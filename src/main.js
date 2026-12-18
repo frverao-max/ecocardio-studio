@@ -37,16 +37,21 @@ const state = {
   activeLab: "orientation", // orientation | compression | thorax
   isolatedLayer: "all", // all | l1 | l2 | l3
 
+  // Visual Style & Finish (Anime Cel / Atlas Papel / Studio Soft)
+  visualStyle: "anime", // anime | paper | soft
+  showInk: true,
+
   // Layer 1: Surface
   showSurface: true,
   surfaceType: "phantom", // phantom | neck | thorax
   surfaceLocked: true,
   autoAlignToSurface: true, // Keep Structures underneath & Probe flush on top!
-  surfaceOpacity: 0.32,
+  surfaceOpacity: 0.28,
   surfaceTransform: { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0, tz: 0, scale: 1.0 },
   surfaceEditTool: "grab", // grab | rotate | scale | pan | orbit
   surfaceAxis: "free", // free | x | y | z
   showRibs: true,
+  showCartilage: true,
   showSternum: true,
   showSkin: true,
 
@@ -110,6 +115,28 @@ const state = {
   hoveredId: null,
 };
 
+// Organic Anime / Medical Illustration pigment palette for NIH HRA v1.3 18-piece heart
+const ORGANIC_HEART_PALETTE = {
+  lv: [0.85, 0.33, 0.34],
+  rv: [0.76, 0.36, 0.42],
+  la: [0.88, 0.44, 0.46],
+  ra: [0.64, 0.37, 0.50],
+  septum: [0.79, 0.31, 0.34],
+  papillary: [0.72, 0.27, 0.31],
+  aorta: [0.92, 0.31, 0.28],
+  desc_aorta: [0.86, 0.29, 0.28],
+  pulmonary: [0.43, 0.56, 0.84],
+  pulmonary_veins: [0.88, 0.41, 0.44],
+  svc: [0.31, 0.54, 0.86],
+  ivc: [0.28, 0.51, 0.82],
+  coronaries: [0.95, 0.38, 0.32],
+  cardiac_veins: [0.33, 0.58, 0.88],
+  mitral: [0.95, 0.89, 0.76],
+  aortic_valve: [0.96, 0.90, 0.77],
+  tricuspid: [0.93, 0.87, 0.75],
+  pulmonary_valve: [0.92, 0.88, 0.78],
+};
+
 // =============================================================================
 // ASSETS & GEOMETRY CACHES
 // =============================================================================
@@ -133,9 +160,9 @@ const probeModels = {
 // Base probe poses anchored cleanly to each anatomy/surface configuration
 function getBaseProbePose() {
   if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
-    // Left parasternal 3rd-4th intercostal window pointing through the intercostal space into the NIH heart!
-    // Origin sits right on the anterior chest wall (X ~ +2.6 cm, Y ~ +1.8 cm, Z ~ 8.3 cm)
-    return createPose([2.55, 1.95, 8.25], [1.1, -0.45, 0.25], [-0.55, 0.78, -0.25]);
+    // Left parasternal 3rd-4th intercostal space calibrated directly to the real AngioTAC ribs/sternum!
+    // Origin sits on the anterior thoracic wall right in the 3rd-4th ICS (X ~ +2.8, Y ~ +1.35, Z ~ +8.95 cm)
+    return createPose([2.8, 1.35, 8.95], [0.95, -0.55, 0.25], [-0.54, 0.78, -0.26]);
   }
   // Vascular / Phantom top-down transverse short-axis pose:
   // Origin right on top of skin pad (Z = 5.58 cm), beam straight down (-Z),
@@ -157,8 +184,107 @@ function getActiveProbePose() {
 }
 
 // =============================================================================
-// NIH HEART LOADING & NON-RIGID CARDIAC DEFORMATION
+// NIH HEART & REAL ANGIOTAC THORAX/LIVER LOADING
 // =============================================================================
+async function loadRealThoraxAtlas() {
+  try {
+    const res = await fetch("./assets/thorax-angiotac/thorax-angiotac.bin.gz");
+    if (!res.ok) throw new Error("Failed loading real AngioTAC thorax asset");
+    const gzBytes = new Uint8Array(await res.arrayBuffer());
+    const meshes = await decodeAtlasGzip(gzBytes);
+    const byId = new Map(meshes.map((m) => [m.id, m]));
+
+    // Replace parametric sternum & ribs in Layer 1 Thorax with real AngioTAC meshes + add Costal Cartilages
+    const skinEntry = surfaceSets.thorax.find((s) => s.id === "skin");
+    const nextThorax = [];
+    if (skinEntry) nextThorax.push(skinEntry);
+
+    if (byId.has("sternum")) {
+      const m = byId.get("sternum");
+      nextThorax.push({
+        id: "sternum",
+        name: "Esternón (AngioTAC real)",
+        shortLabel: "Sternum",
+        layer: "surface",
+        color3D: [0.95, 0.90, 0.79],
+        opacity3D: 0.96,
+        echogenicity: 0.98,
+        acousticImpedance: 0.99,
+        acousticShadow: true,
+        compressible: false,
+        outlineScale: 0.85,
+        restPositions: new Float32Array(m.positions),
+        mesh: m,
+      });
+    }
+    if (byId.has("costal_cartilage")) {
+      const m = byId.get("costal_cartilage");
+      nextThorax.push({
+        id: "costal_cartilage",
+        name: "Cartílagos costales (AngioTAC real)",
+        shortLabel: "Cartilage",
+        layer: "surface",
+        color3D: [0.64, 0.81, 0.84],
+        opacity3D: 0.94,
+        echogenicity: 0.72,
+        acousticImpedance: 0.68,
+        acousticShadow: false,
+        compressible: false,
+        outlineScale: 0.75,
+        restPositions: new Float32Array(m.positions),
+        mesh: m,
+      });
+    }
+    if (byId.has("ribs")) {
+      const m = byId.get("ribs");
+      nextThorax.push({
+        id: "ribs",
+        name: "Parrilla costal 1–9 (AngioTAC real)",
+        shortLabel: "Ribs",
+        layer: "surface",
+        color3D: [0.93, 0.87, 0.75],
+        opacity3D: 0.96,
+        echogenicity: 0.97,
+        acousticImpedance: 0.98,
+        acousticShadow: true,
+        compressible: false,
+        outlineScale: 0.85,
+        restPositions: new Float32Array(m.positions),
+        mesh: m,
+      });
+    }
+    if (nextThorax.length >= 3) {
+      surfaceSets.thorax = nextThorax;
+    }
+
+    // Replace parametric liver in Layer 2 Heart Extras with real EcoCorazón anatomical liver
+    if (byId.has("liver")) {
+      const m = byId.get("liver");
+      const liverIdx = extraHeartStructures.findIndex((s) => s.id === "liver");
+      const realLiver = {
+        id: "liver",
+        name: "Hígado anatómico real (EcoCorazón)",
+        shortLabel: "Liver",
+        layer: "structures",
+        group: "liver",
+        color3D: [0.69, 0.36, 0.31],
+        opacity3D: 0.96,
+        echogenicity: 0.48,
+        acousticImpedance: 0.44,
+        acousticShadow: false,
+        compressible: true,
+        outlineScale: 0.9,
+        restPositions: new Float32Array(m.positions),
+        mesh: m,
+      };
+      if (liverIdx >= 0) extraHeartStructures[liverIdx] = realLiver;
+      else extraHeartStructures.push(realLiver);
+    }
+  } catch (err) {
+    console.warn("Using parametric thorax fallback:", err);
+  }
+}
+
 async function loadNihHeartAtlas() {
   try {
     const [catalogRes, atlasRes] = await Promise.all([
@@ -181,12 +307,13 @@ async function loadNihHeartAtlas() {
           shortLabel: meta.shortLabel,
           layer: "structures",
           group: meta.group,
-          color3D: meta.color3D,
+          color3D: ORGANIC_HEART_PALETTE[m.id] || meta.color3D,
           opacity3D: 0.96,
           echogenicity: meta.echogenicity,
           acousticImpedance: meta.acousticImpedance,
           acousticShadow: false,
           hollowLumen: false,
+          outlineScale: m.id === "coronaries" || m.id === "cardiac_veins" ? 0.45 : 0.85,
           restPositions: new Float32Array(m.positions),
           workPositions: new Float32Array(m.positions),
           mesh: m,
@@ -807,6 +934,12 @@ function toggleSoloAxis(axis) {
 }
 
 function syncUiFromState() {
+  // Visual Style & Ink Outlines
+  document.documentElement.dataset.theme = state.visualStyle;
+  setActiveButtons(["style-anime", "style-paper", "style-soft"], `style-${state.visualStyle}`);
+  $("btn-toggle-ink").classList.toggle("is-amber", state.showInk && state.visualStyle !== "soft");
+  $("btn-toggle-ink").disabled = state.visualStyle === "soft";
+
   // Labs
   setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax"], `lab-${state.activeLab}`);
 
@@ -974,9 +1107,9 @@ function applyLabPreset(labId) {
     state.markerSide = "right";
     state.depthCm = 17.0;
     state.gain = 1.05;
-    state.camera = { yaw: 0.45, pitch: 0.22, distance: 29.0, target: [0.5, -0.5, 1.5] };
+    state.camera = { yaw: 0.42, pitch: 0.16, distance: 37.0, target: [2.2, -1.5, 0.5] };
     $("lab-status").innerHTML =
-      "<strong>Lab 3 · Thorax &amp; Rib Shadow:</strong> Aísla <strong>L1 / L2 / L3</strong> o afina <strong>Tilt / Rock</strong> grado a grado (−1°/+1°) entre costillas y fija tu mejor corte con <strong>Fix Probe</strong>.";
+      "<strong>Lab 3 · Thorax &amp; Rib Shadow:</strong> Aísla <strong>L1 / L2 / L3</strong> o afina <strong>Tilt / Rock</strong> grado a grado (−1°/+1°) entre costillas reales AngioTAC y fija tu mejor corte con <strong>Fix Probe</strong>.";
   }
   syncUiFromState();
 }
@@ -1158,8 +1291,21 @@ $("sl-surf-y").addEventListener("input", (e) => { state.surfaceTransform.ty = Nu
 $("sl-surf-z").addEventListener("input", (e) => { state.surfaceTransform.tz = Number(e.target.value); syncUiFromState(); });
 $("sl-surf-scale").addEventListener("input", (e) => { state.surfaceTransform.scale = Number(e.target.value); syncUiFromState(); });
 $("chk-ribs").addEventListener("change", (e) => { state.showRibs = e.target.checked; });
+$("chk-cartilage").addEventListener("change", (e) => { state.showCartilage = e.target.checked; });
 $("chk-sternum").addEventListener("change", (e) => { state.showSternum = e.target.checked; });
 $("chk-skin").addEventListener("change", (e) => { state.showSkin = e.target.checked; });
+
+// Visual Style Selector (Anime Cel / Atlas Papel / Studio Soft) & Ink Outlines
+for (const styleId of ["anime", "paper", "soft"]) {
+  $(`style-${styleId}`).addEventListener("click", () => {
+    state.visualStyle = styleId;
+    syncUiFromState();
+  });
+}
+$("btn-toggle-ink").addEventListener("click", () => {
+  state.showInk = !state.showInk;
+  syncUiFromState();
+});
 
 // Layer 2 Structure controls & degree transform
 $("anat-vessels").addEventListener("click", () => {
@@ -1432,6 +1578,7 @@ function renderOnce(forceMonitor = false) {
   for (const s of activeSurface) {
     const subVis =
       s.id === "ribs" ? state.showRibs
+      : s.id === "costal_cartilage" ? state.showCartilage
       : s.id === "sternum" ? state.showSternum
       : s.id === "skin" ? state.showSkin
       : true;
@@ -1487,10 +1634,15 @@ function renderOnce(forceMonitor = false) {
     }
     worldPose = transformPoseByRigid(localPose, state.surfaceTransform, surfPivot);
   } else if (state.autoAlignToSurface) {
+    // Restore cached rest normals/bounds for rigid meshes (avoid recomputing 44k AngioTAC tris every frame!)
     for (const s of activeSurface) {
       if (!s.compressible) {
-        s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
-        s.mesh.bounds = computeBounds(s.mesh.positions);
+        if (!s.restNormals) {
+          s.restNormals = computeVertexNormals(s.restPositions, s.mesh.indices);
+          s.restBounds = computeBounds(s.restPositions);
+        }
+        s.mesh.normals = s.restNormals;
+        s.mesh.bounds = s.restBounds;
       }
     }
   }
@@ -1503,6 +1655,7 @@ function renderOnce(forceMonitor = false) {
     for (const s of activeSurface) {
       const subVis =
         s.id === "ribs" ? state.showRibs
+        : s.id === "costal_cartilage" ? state.showCartilage
         : s.id === "sternum" ? state.showSternum
         : s.id === "skin" ? state.showSkin
         : true;
@@ -1514,6 +1667,8 @@ function renderOnce(forceMonitor = false) {
         color3D: s.color3D,
         opacity: s.opacity3D,
         visible: true,
+        noOutline: Boolean(s.noOutline),
+        outlineScale: s.outlineScale ?? 1.0,
         priority: s.acousticShadow ? 0.5 : -0.5,
       });
     }
@@ -1532,6 +1687,8 @@ function renderOnce(forceMonitor = false) {
           color3D: s.color3D,
           opacity: s.opacity3D,
           visible: true,
+          noOutline: Boolean(s.noOutline),
+          outlineScale: s.outlineScale ?? 0.95,
           priority: 1,
         });
       }
@@ -1544,6 +1701,7 @@ function renderOnce(forceMonitor = false) {
             color3D: s.color3D,
             opacity: s.opacity3D,
             visible: true,
+            outlineScale: s.outlineScale ?? 0.85,
             priority: 1,
           });
         }
@@ -1558,13 +1716,15 @@ function renderOnce(forceMonitor = false) {
           color3D: s.color3D,
           opacity: s.opacity3D,
           visible: true,
+          noOutline: Boolean(s.noOutline),
+          outlineScale: s.outlineScale ?? 0.9,
           priority: s.id === "pericardium" ? 0.2 : 0.8,
         });
       }
     }
   }
 
-  // Layer 3: Probe 3D model + prominent Amber Notch
+  // Layer 3: Probe 3D model + prominent Marigold Notch (Warm editorial casing, non-robotic)
   let notchWorldCenter = null;
   if (state.showProbe) {
     const pm = probeModels[state.probeType];
@@ -1579,40 +1739,44 @@ function renderOnce(forceMonitor = false) {
         pickId: `probe_${state.probeType}`,
         tooltipKey: `probe_${state.probeType}`,
         mesh: bodyW,
-        color3D: [0.22, 0.27, 0.34],
+        color3D: [0.33, 0.31, 0.39],
         opacity: 1.0,
         visible: true,
-        shininess: 48,
+        shininess: 44,
+        outlineScale: 0.95,
         priority: 2,
       },
       {
         pickId: `probe_${state.probeType}`,
         tooltipKey: `probe_${state.probeType}`,
         mesh: lensW,
-        color3D: [0.36, 0.42, 0.49],
+        color3D: [0.89, 0.85, 0.77],
         opacity: 1.0,
         visible: true,
-        shininess: 60,
+        shininess: 56,
+        outlineScale: 0.9,
         priority: 2,
       },
       {
         pickId: "probe_notch",
         tooltipKey: "probe_notch",
         mesh: notchW,
-        color3D: [0.98, 0.65, 0.06],
+        color3D: [0.97, 0.65, 0.14],
         opacity: 1.0,
-        emissive: 0.65,
+        emissive: 0.52,
         visible: true,
         shininess: 64,
+        outlineScale: 1.05,
         priority: 4,
       },
       {
         pickId: `probe_${state.probeType}`,
         tooltipKey: `probe_${state.probeType}`,
         mesh: cableW,
-        color3D: [0.14, 0.17, 0.22],
+        color3D: [0.22, 0.20, 0.27],
         opacity: 1.0,
         visible: true,
+        outlineScale: 0.85,
         priority: 1.5,
       }
     );
@@ -1631,6 +1795,8 @@ function renderOnce(forceMonitor = false) {
     depthCm: state.depthCm * rigScale,
     showBeam: state.showProbe && state.showBeam,
     hoveredId: state.hoveredId,
+    visualStyle: state.visualStyle,
+    showInk: state.showInk,
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation
@@ -1690,7 +1856,7 @@ function tick(now) {
 isBooted = true;
 applyLabPreset("orientation");
 renderOnce(true);
-loadNihHeartAtlas().then(() => {
+Promise.all([loadNihHeartAtlas(), loadRealThoraxAtlas()]).then(() => {
   renderOnce(true);
 });
 requestAnimationFrame(tick);

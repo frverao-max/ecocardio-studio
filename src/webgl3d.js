@@ -1,10 +1,13 @@
 /**
- * Clean zero-dependency WebGL2 3D Renderer for the 3-Layer Ultrasound Trainer.
- * Supports:
- * - Opaque + depth-sorted translucent rendering (Skin, Pericardium, Ultrasound Scan Plane)
- * - Blinn-Phong + Fresnel clinical rim shading + hover highlight
- * - Accurate 3D ray-picking on mouse hover (identifies Notch, Probe, Beam, Ribs, Vessels, Heart)
- * - Smooth Orbit / Pan / Zoom + 3D->2D label projection
+ * Zero-dependency WebGL2 3D Renderer for Eco Corazón Level 1 Trainer.
+ * Supports 3 visual styles:
+ * - "anime": Anime Cel-Shading (3-4 smooth-stepped toon bands, colored indigo/warm shadows,
+ *            crisp specular pops, inverted-hull ink outlines & silhouette crease ink)
+ * - "paper": Atlas Papel (light anatomical-plate illustration style on warm ivory paper + espresso ink)
+ * - "soft" : Studio Soft (clean warm matte organic 3-point lighting)
+ *
+ * Also supports depth-sorted translucency, 3D ultrasound beam + Notch ribbon,
+ * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
 const VERT_SRC = `#version 300 es
@@ -23,6 +26,34 @@ void main() {
 }
 `;
 
+const OUTLINE_VERT_SRC = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPosition;
+layout(location = 1) in vec3 aNormal;
+
+uniform mat4 uViewProj;
+uniform vec3 uCamPos;
+uniform float uOutlineWidth;
+
+void main() {
+  float dist = length(uCamPos - aPosition);
+  float w = uOutlineWidth * clamp(dist / 24.0, 0.42, 2.25);
+  vec3 n = length(aNormal) > 0.0001 ? normalize(aNormal) : vec3(0.0, 1.0, 0.0);
+  vec3 extruded = aPosition + n * w;
+  gl_Position = uViewProj * vec4(extruded, 1.0);
+}
+`;
+
+const OUTLINE_FRAG_SRC = `#version 300 es
+precision highp float;
+uniform vec3 uInkColor;
+out vec4 outColor;
+
+void main() {
+  outColor = vec4(uInkColor, 1.0);
+}
+`;
+
 const FRAG_SRC = `#version 300 es
 precision highp float;
 in vec3 vWorldPos;
@@ -33,6 +64,9 @@ uniform vec4 uColor;
 uniform float uEmissive;
 uniform float uHighlight;
 uniform float uShininess;
+uniform int uStyleMode;       // 0 = anime, 1 = paper, 2 = soft
+uniform vec3 uInkColor;
+uniform float uInkStrength;   // 0..1 silhouette crease ink
 
 out vec4 outColor;
 
@@ -41,23 +75,77 @@ void main() {
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(uCamPos - vWorldPos);
 
-  vec3 L1 = normalize(vec3(0.45, 0.72, 0.88));
-  vec3 L2 = normalize(vec3(-0.75, -0.35, 0.55));
-  vec3 L3 = normalize(vec3(0.1, 0.5, -0.9));
+  vec3 L1 = normalize(vec3(0.42, 0.78, 0.85));
+  vec3 L2 = normalize(vec3(-0.78, -0.28, 0.56));
+  vec3 L3 = normalize(vec3(0.08, 0.52, -0.88));
 
-  float diff1 = max(dot(N, L1), 0.0);
-  float diff2 = max(dot(N, L2), 0.0) * 0.38;
-  float diff3 = max(dot(N, L3), 0.0) * 0.25;
-
-  vec3 H1 = normalize(L1 + V);
-  float spec = pow(max(dot(N, H1), 0.0), uShininess) * 0.32;
-
-  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8) * 0.28;
-
+  float ndotl1 = dot(N, L1);
+  float ndotv = clamp(dot(N, V), 0.0, 1.0);
   vec3 base = uColor.rgb;
-  vec3 lit = base * (0.30 + diff1 * 0.68 + diff2 + diff3) + vec3(spec) + base * fresnel;
+  vec3 lit;
+
+  if (uStyleMode == 0 || uStyleMode == 1) {
+    // === ANIME CEL-SHADING & ATLAS PAPEL ===
+    // Half-Lambert wrap for clean organic form transition across curved ribs & chambers
+    float wrap = ndotl1 * 0.5 + 0.5;
+    float fill = max(dot(N, L2), 0.0) * 0.16;
+    float tone = clamp(wrap + fill, 0.0, 1.0);
+
+    // 4 smooth-stepped cel bands (crisp anti-aliased transitions)
+    float b1 = smoothstep(0.28, 0.33, tone);
+    float b2 = smoothstep(0.56, 0.61, tone);
+    float b3 = smoothstep(0.84, 0.89, tone);
+
+    // Tinted shadows instead of dead grey/black
+    vec3 deepShadow = (uStyleMode == 0)
+      ? base * vec3(0.42, 0.37, 0.54) + vec3(0.03, 0.02, 0.05)
+      : base * vec3(0.56, 0.49, 0.46) + vec3(0.02, 0.015, 0.01);
+    vec3 midShadow = (uStyleMode == 0)
+      ? base * vec3(0.76, 0.72, 0.80)
+      : base * vec3(0.82, 0.78, 0.75);
+    vec3 midLit = (uStyleMode == 0)
+      ? base * vec3(1.06, 1.03, 0.98)
+      : base * vec3(0.95, 0.92, 0.87);
+    vec3 keyLit = (uStyleMode == 0)
+      ? mix(base * vec3(1.18, 1.14, 1.05), vec3(1.0, 0.97, 0.92), 0.16)
+      : mix(base * vec3(1.04, 1.01, 0.96), vec3(0.99, 0.96, 0.90), 0.10);
+
+    lit = mix(deepShadow, midShadow, b1);
+    lit = mix(lit, midLit, b2);
+    lit = mix(lit, keyLit, b3);
+
+    // Crisp quantized anime specular highlight
+    vec3 H1 = normalize(L1 + V);
+    float specRaw = pow(max(dot(N, H1), 0.0), max(12.0, uShininess * 0.85));
+    float specBand = smoothstep(0.46, 0.56, specRaw) * (uStyleMode == 0 ? 0.28 : 0.22);
+    lit += vec3(1.0, 0.97, 0.92) * specBand;
+
+    // Warm rim highlight on the lit edge
+    float rim = smoothstep(0.68, 0.78, 1.0 - ndotv) * b2;
+    vec3 rimCol = (uStyleMode == 0) ? vec3(1.0, 0.92, 0.82) : vec3(1.0, 0.98, 0.93);
+    lit += rimCol * rim * (uStyleMode == 0 ? 0.22 : 0.14);
+
+    // Silhouette & anatomical crease ink line (for opaque / semi-opaque organic pieces)
+    if (uInkStrength > 0.01 && uColor.a >= 0.65) {
+      float edgeInk = smoothstep(0.32, 0.16, ndotv) * uInkStrength;
+      lit = mix(lit, uInkColor, edgeInk * (uStyleMode == 1 ? 0.68 : 0.55));
+    }
+  } else {
+    // === STUDIO SOFT (WARM MATTE ORGANIC SHADING) ===
+    float wrap1 = clamp((ndotl1 + 0.25) / 1.25, 0.0, 1.0);
+    float diff2 = max(dot(N, L2), 0.0) * 0.34;
+    float diff3 = max(dot(N, L3), 0.0) * 0.22;
+    vec3 H1 = normalize(L1 + V);
+    float spec = pow(max(dot(N, H1), 0.0), uShininess) * 0.22;
+    float fresnel = pow(1.0 - ndotv, 3.0) * 0.18;
+
+    vec3 shadowTint = base * vec3(0.34, 0.31, 0.36);
+    vec3 warmKey = base * vec3(1.05, 1.01, 0.95) * (wrap1 * 0.68 + diff2 + diff3);
+    lit = shadowTint + warmKey + vec3(1.0, 0.97, 0.93) * spec + base * fresnel;
+  }
+
   lit += base * uEmissive;
-  lit = mix(lit, vec3(0.95, 0.99, 1.0), uHighlight * 0.26);
+  lit = mix(lit, vec3(1.0, 0.96, 0.88), uHighlight * 0.30);
 
   outColor = vec4(clamp(lit, 0.0, 1.0), uColor.a);
 }
@@ -71,6 +159,19 @@ function compileShader(gl, type, src) {
     throw new Error(gl.getShaderInfoLog(s) || "Shader compile error");
   }
   return s;
+}
+
+function linkProgram(gl, vsSrc, fsSrc) {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+  const prog = gl.createProgram();
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(prog) || "Program link error");
+  }
+  return prog;
 }
 
 function mat4Perspective(fovY, aspect, near, far) {
@@ -161,6 +262,36 @@ function rayHitsTriangle(ro, rd, a, b, c) {
   return t > 0.05 ? t : null;
 }
 
+const STYLE_CONFIG = {
+  anime: {
+    mode: 0,
+    clear: [0.102, 0.096, 0.124, 1.0],      // Warm studio graphite-plum
+    ink: [0.065, 0.052, 0.095],             // Rich indigo-charcoal manga ink
+    outlineWidth: 0.088,
+    beamFan: [0.36, 0.78, 0.68, 0.17],      // Soft sage-jade scan plane
+    beamNotch: [0.95, 0.61, 0.18, 0.94],    // Warm marigold Notch edge
+    beamFar: [0.36, 0.78, 0.68, 0.56],
+  },
+  paper: {
+    mode: 1,
+    clear: [0.949, 0.925, 0.878, 1.0],      // Warm anatomical-plate ivory paper
+    ink: [0.135, 0.105, 0.088],             // Classic espresso-sepia ink
+    outlineWidth: 0.095,
+    beamFan: [0.16, 0.52, 0.46, 0.18],      // Deep botanical teal on paper
+    beamNotch: [0.86, 0.43, 0.08, 0.95],    // Burnt tangerine Notch edge
+    beamFar: [0.16, 0.52, 0.46, 0.62],
+  },
+  soft: {
+    mode: 2,
+    clear: [0.112, 0.118, 0.132, 1.0],      // Warm neutral studio slate
+    ink: [0.08, 0.08, 0.10],
+    outlineWidth: 0.0,
+    beamFan: [0.34, 0.75, 0.66, 0.16],
+    beamNotch: [0.94, 0.62, 0.20, 0.92],
+    beamFar: [0.34, 0.75, 0.66, 0.52],
+  },
+};
+
 export class Viewport3D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -168,23 +299,25 @@ export class Viewport3D {
     if (!gl) throw new Error("WebGL2 is required for 3D rendering");
     this.gl = gl;
 
-    const vs = compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
-    const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-    const prog = gl.createProgram();
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      throw new Error(gl.getProgramInfoLog(prog) || "Program link error");
-    }
-    this.program = prog;
+    this.program = linkProgram(gl, VERT_SRC, FRAG_SRC);
     this.loc = {
-      uViewProj: gl.getUniformLocation(prog, "uViewProj"),
-      uCamPos: gl.getUniformLocation(prog, "uCamPos"),
-      uColor: gl.getUniformLocation(prog, "uColor"),
-      uEmissive: gl.getUniformLocation(prog, "uEmissive"),
-      uHighlight: gl.getUniformLocation(prog, "uHighlight"),
-      uShininess: gl.getUniformLocation(prog, "uShininess"),
+      uViewProj: gl.getUniformLocation(this.program, "uViewProj"),
+      uCamPos: gl.getUniformLocation(this.program, "uCamPos"),
+      uColor: gl.getUniformLocation(this.program, "uColor"),
+      uEmissive: gl.getUniformLocation(this.program, "uEmissive"),
+      uHighlight: gl.getUniformLocation(this.program, "uHighlight"),
+      uShininess: gl.getUniformLocation(this.program, "uShininess"),
+      uStyleMode: gl.getUniformLocation(this.program, "uStyleMode"),
+      uInkColor: gl.getUniformLocation(this.program, "uInkColor"),
+      uInkStrength: gl.getUniformLocation(this.program, "uInkStrength"),
+    };
+
+    this.outlineProgram = linkProgram(gl, OUTLINE_VERT_SRC, OUTLINE_FRAG_SRC);
+    this.outlineLoc = {
+      uViewProj: gl.getUniformLocation(this.outlineProgram, "uViewProj"),
+      uCamPos: gl.getUniformLocation(this.outlineProgram, "uCamPos"),
+      uOutlineWidth: gl.getUniformLocation(this.outlineProgram, "uOutlineWidth"),
+      uInkColor: gl.getUniformLocation(this.outlineProgram, "uInkColor"),
     };
 
     this.vao = gl.createVertexArray();
@@ -236,7 +369,6 @@ export class Viewport3D {
     const view = mat4LookAt(eye, target, up);
     const viewProj = mat4Mul(proj, view);
 
-    // Camera basis for ray picking
     let fx = target[0] - eye[0], fy = target[1] - eye[1], fz = target[2] - eye[2];
     const fl = Math.hypot(fx, fy, fz) || 1;
     fx /= fl; fy /= fl; fz /= fl;
@@ -255,7 +387,7 @@ export class Viewport3D {
     return { eye, viewProj };
   }
 
-  drawMesh(mesh, colorRgba, emissive = 0, highlight = 0, shininess = 28) {
+  uploadMesh(mesh) {
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
@@ -264,11 +396,23 @@ export class Viewport3D {
     gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.DYNAMIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.idxBuf);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.DYNAMIC_DRAW);
+  }
 
+  drawMesh(mesh, colorRgba, emissive = 0, highlight = 0, shininess = 28, inkStrength = 0) {
+    const gl = this.gl;
+    this.uploadMesh(mesh);
     gl.uniform4f(this.loc.uColor, colorRgba[0], colorRgba[1], colorRgba[2], colorRgba[3]);
     gl.uniform1f(this.loc.uEmissive, emissive);
     gl.uniform1f(this.loc.uHighlight, highlight);
     gl.uniform1f(this.loc.uShininess, shininess);
+    gl.uniform1f(this.loc.uInkStrength, inkStrength);
+    gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
+  }
+
+  drawOutlineMesh(mesh, outlineWidth) {
+    const gl = this.gl;
+    this.uploadMesh(mesh);
+    gl.uniform1f(this.outlineLoc.uOutlineWidth, outlineWidth);
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
 
@@ -330,7 +474,6 @@ export class Viewport3D {
       },
     };
 
-    // Thin ribbon along the Notch side (+markDir) in bright Amber so student sees Notch -> Edge!
     const makeEdgeRibbon = (pA, pB, w = 0.11) => {
       const p0 = [pA[0] + nx * w, pA[1] + ny * w, pA[2] + nz * w];
       const p1 = [pA[0] - nx * w, pA[1] - ny * w, pA[2] - nz * w];
@@ -350,20 +493,29 @@ export class Viewport3D {
     };
   }
 
-  render({ camera, drawList, beamPose, probeSpec, depthCm, showBeam, hoveredId }) {
+  render({
+    camera,
+    drawList,
+    beamPose,
+    probeSpec,
+    depthCm,
+    showBeam,
+    hoveredId,
+    visualStyle = "anime",
+    showInk = true,
+  }) {
     this.resize();
     const gl = this.gl;
+    const style = STYLE_CONFIG[visualStyle] || STYLE_CONFIG.anime;
+    const useInk = showInk && style.mode !== 2;
+
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(0.043, 0.063, 0.086, 1.0);
+    gl.clearColor(style.clear[0], style.clear[1], style.clear[2], style.clear[3]);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
-    gl.disable(gl.CULL_FACE);
 
     const { eye, viewProj } = this.computeCamera(camera);
-    gl.useProgram(this.program);
-    gl.uniformMatrix4fv(this.loc.uViewProj, false, viewProj);
-    gl.uniform3f(this.loc.uCamPos, eye[0], eye[1], eye[2]);
 
     const opaque = [];
     const transparent = [];
@@ -372,19 +524,46 @@ export class Viewport3D {
     for (const item of drawList) {
       if (!item.mesh || !item.visible) continue;
       if (item.pickId) this.pickables.push(item);
-      if ((item.opacity ?? 1) >= 0.96) opaque.push(item);
+      if ((item.opacity ?? 1) >= 0.92) opaque.push(item);
       else transparent.push(item);
     }
 
-    // 1. Opaque pass
-    gl.disable(gl.BLEND);
-    gl.depthMask(true);
-    for (const item of opaque) {
-      const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
-      this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32);
+    // 1. Inverted-Hull Anime Ink Outline Pass (back-face extruded silhouettes for solid meshes)
+    if (useInk && style.outlineWidth > 0) {
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.FRONT);
+      gl.useProgram(this.outlineProgram);
+      gl.uniformMatrix4fv(this.outlineLoc.uViewProj, false, viewProj);
+      gl.uniform3f(this.outlineLoc.uCamPos, eye[0], eye[1], eye[2]);
+      gl.uniform3f(this.outlineLoc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
+
+      for (const item of opaque) {
+        if (item.noOutline) continue;
+        const scale = item.outlineScale ?? 1.0;
+        this.drawOutlineMesh(item.mesh, style.outlineWidth * scale);
+      }
+      gl.disable(gl.CULL_FACE);
     }
 
-    // 2. Transparent pass (sorted back-to-front by center distance to camera)
+    // 2. Main Opaque Pass (Anime Cel / Atlas Papel / Studio Soft)
+    gl.useProgram(this.program);
+    gl.uniformMatrix4fv(this.loc.uViewProj, false, viewProj);
+    gl.uniform3f(this.loc.uCamPos, eye[0], eye[1], eye[2]);
+    gl.uniform1i(this.loc.uStyleMode, style.mode);
+    gl.uniform3f(this.loc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
+
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.disable(gl.CULL_FACE);
+    for (const item of opaque) {
+      const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
+      const inkS = useInk && !item.noOutline ? (item.inkStrength ?? 0.85) : 0.0;
+      this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS);
+    }
+
+    // 3. Transparent Pass (sorted back-to-front by center distance to camera)
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -399,16 +578,17 @@ export class Viewport3D {
 
     for (const item of transparent) {
       const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
-      this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24);
+      const inkS = useInk && !item.noOutline && item.opacity >= 0.68 ? 0.55 : 0.0;
+      this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS);
     }
 
-    // 3. Ultrasound beam fan + Notch edge highlight
+    // 4. Ultrasound Beam Fan + Warm Notch Edge Ribbon
     if (showBeam && beamPose && probeSpec) {
       const beam = this.buildBeamMeshes(beamPose, probeSpec, depthCm);
       const hiBeam = hoveredId === "beam" ? 1.0 : 0.0;
-      this.drawMesh(beam.fan, [0.18, 0.83, 0.75, 0.18], 0.45, hiBeam, 12);
-      this.drawMesh(beam.notchEdge, [0.96, 0.62, 0.04, 0.92], 0.85, hoveredId === "probe_notch" ? 1 : 0, 12);
-      this.drawMesh(beam.farEdge, [0.18, 0.83, 0.75, 0.55], 0.55, 0, 12);
+      this.drawMesh(beam.fan, style.beamFan, 0.35, hiBeam, 12, 0.0);
+      this.drawMesh(beam.notchEdge, style.beamNotch, 0.72, hoveredId === "probe_notch" ? 1 : 0, 12, 0.0);
+      this.drawMesh(beam.farEdge, style.beamFar, 0.42, 0, 12, 0.0);
       this.pickables.push({ pickId: "beam", tooltipKey: "struct_beam", mesh: beam.fan, priority: -1 });
     }
 
@@ -471,7 +651,6 @@ export class Viewport3D {
       const boxT = rayHitsAabb(eye, rd, m.bounds.min, m.bounds.max);
       if (boxT === null) continue;
 
-      // Subsample very dense NIH meshes for instant 60fps hover responsiveness
       const triCount = m.indices.length / 3;
       const step = triCount > 12000 ? 6 : triCount > 4000 ? 3 : 1;
       const pos = m.positions;
@@ -494,7 +673,6 @@ export class Viewport3D {
       }
 
       if (hitT !== null) {
-        // Give Notch & Probe priority over translucent skin/beam so hovering Notch is effortless
         const priorityBias = (item.priority || 0) * -4.0;
         const score = hitT + priorityBias;
         if (score < bestScore) {

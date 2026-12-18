@@ -257,22 +257,22 @@ export function buildThoraxSurfaceStructures() {
   }
   const ribsMesh = mergeMeshes(ribMeshes);
 
-  // Translucent curved anterior thoracic skin layer sitting ~0.6 cm outside ribs
+  // Translucent curved anterior thoracic skin layer smoothly hugging the real AngioTAC ribcage
   const skinPos = [];
   const skinIdx = [];
-  const nx = 26;
-  const ny = 20;
+  const nx = 28;
+  const ny = 22;
   for (let layer = 0; layer < 2; layer++) {
     const rOffset = layer === 0 ? 0.55 : -0.18;
     for (let j = 0; j <= ny; j++) {
       const v = j / ny;
-      const y = -8.5 + v * 17.5;
+      const y = -11.5 + v * 23.0;
       for (let i = 0; i <= nx; i++) {
         const u = i / nx - 0.5;
-        const ang = u * Math.PI * 0.92;
-        const rx = 13.0 + rOffset;
-        const rz = 8.15 + rOffset;
-        skinPos.push(Math.sin(ang) * rx, y, Math.cos(ang) * rz);
+        const ang = u * Math.PI * 0.94;
+        const rx = 14.6 + rOffset;
+        const rz = 9.25 + rOffset;
+        skinPos.push(-0.65 + Math.sin(ang) * rx, y, -0.35 + Math.cos(ang) * rz);
       }
     }
   }
@@ -296,12 +296,13 @@ export function buildThoraxSurfaceStructures() {
       name: "Piel y pared torácica",
       shortLabel: "Skin",
       layer: "surface",
-      color3D: [0.82, 0.65, 0.56],
-      opacity3D: 0.28,
+      color3D: [0.92, 0.72, 0.60],
+      opacity3D: 0.26,
       echogenicity: 0.42,
       acousticImpedance: 0.44,
       acousticShadow: false,
       compressible: true,
+      noOutline: true,
       restPositions: new Float32Array(skinMesh.positions),
       mesh: skinMesh,
     },
@@ -310,8 +311,8 @@ export function buildThoraxSurfaceStructures() {
       name: "Esternón",
       shortLabel: "Sternum",
       layer: "surface",
-      color3D: [0.89, 0.86, 0.78],
-      opacity3D: 0.78,
+      color3D: [0.95, 0.90, 0.79],
+      opacity3D: 0.96,
       echogenicity: 0.98,
       acousticImpedance: 0.99,
       acousticShadow: true,
@@ -324,8 +325,8 @@ export function buildThoraxSurfaceStructures() {
       name: "Parrilla costal (costillas)",
       shortLabel: "Ribs",
       layer: "surface",
-      color3D: [0.86, 0.83, 0.75],
-      opacity3D: 0.76,
+      color3D: [0.93, 0.87, 0.75],
+      opacity3D: 0.96,
       echogenicity: 0.97,
       acousticImpedance: 0.98,
       acousticShadow: true,
@@ -344,12 +345,13 @@ export function buildNeckSoftSurfaceStructures() {
       name: "Superficie cervical blanda (piel + gel)",
       shortLabel: "Skin",
       layer: "surface",
-      color3D: [0.84, 0.68, 0.59],
-      opacity3D: 0.34,
+      color3D: [0.93, 0.74, 0.62],
+      opacity3D: 0.32,
       echogenicity: 0.46,
       acousticImpedance: 0.48,
       acousticShadow: false,
       compressible: true,
+      noOutline: true,
       restPositions: new Float32Array(pad.positions),
       mesh: pad,
     },
@@ -364,12 +366,13 @@ export function buildFlatPhantomSurfaceStructures() {
       name: "Phantom acústico plano (entrenamiento)",
       shortLabel: "Phantom",
       layer: "surface",
-      color3D: [0.36, 0.56, 0.62],
+      color3D: [0.54, 0.75, 0.69],
       opacity3D: 0.3,
       echogenicity: 0.36,
       acousticImpedance: 0.38,
       acousticShadow: false,
       compressible: true,
+      noOutline: true,
       restPositions: new Float32Array(pad.positions),
       mesh: pad,
     },
@@ -421,7 +424,7 @@ export function buildSuperficialVesselsStructures() {
       shortLabel: "IJV (Vein)",
       layer: "structures",
       group: "vessels",
-      color3D: [0.24, 0.49, 0.84],
+      color3D: [0.31, 0.58, 0.90],
       opacity3D: 1.0,
       echogenicity: 0.1,
       wallEchogenicity: 0.76,
@@ -439,7 +442,7 @@ export function buildSuperficialVesselsStructures() {
       shortLabel: "Carotid (Art)",
       layer: "structures",
       group: "vessels",
-      color3D: [0.85, 0.25, 0.27],
+      color3D: [0.91, 0.30, 0.31],
       opacity3D: 1.0,
       echogenicity: 0.08,
       wallEchogenicity: 0.92,
@@ -458,7 +461,7 @@ export function buildSuperficialVesselsStructures() {
       shortLabel: "Trachea",
       layer: "structures",
       group: "vessels",
-      color3D: [0.76, 0.74, 0.72],
+      color3D: [0.88, 0.84, 0.76],
       opacity3D: 1.0,
       echogenicity: 0.94,
       acousticImpedance: 0.95,
@@ -473,7 +476,7 @@ export function buildSuperficialVesselsStructures() {
       shortLabel: "Thyroid",
       layer: "structures",
       group: "vessels",
-      color3D: [0.72, 0.46, 0.48],
+      color3D: [0.85, 0.54, 0.55],
       opacity3D: 1.0,
       echogenicity: 0.56,
       acousticImpedance: 0.52,
@@ -540,14 +543,15 @@ export function buildPericardiumAndLiverStructures() {
       shortLabel: "Pericardium",
       layer: "structures",
       group: "pericardium",
-      color3D: [0.92, 0.88, 0.78],
-      opacity3D: 0.22,
+      color3D: [0.96, 0.91, 0.80],
+      opacity3D: 0.19,
       echogenicity: 0.94,
       wallEchogenicity: 0.96,
       acousticImpedance: 0.92,
       acousticShadow: false,
       hollowLumen: true,
       compressible: false,
+      noOutline: true,
       restPositions: new Float32Array(pericardiumMesh.positions),
       mesh: pericardiumMesh,
     },
@@ -557,8 +561,8 @@ export function buildPericardiumAndLiverStructures() {
       shortLabel: "Liver",
       layer: "structures",
       group: "liver",
-      color3D: [0.54, 0.31, 0.27],
-      opacity3D: 0.84,
+      color3D: [0.69, 0.36, 0.31],
+      opacity3D: 0.96,
       echogenicity: 0.48,
       acousticImpedance: 0.44,
       acousticShadow: false,

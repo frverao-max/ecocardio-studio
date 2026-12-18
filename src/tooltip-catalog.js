@@ -189,10 +189,22 @@ export const TOOLTIPS = {
     screenEffect: "Produce un arco anterior blanco muy brillante seguido de una SOMBRA ACÚSTICA NEGRA detrás. Debes usar Slide/Tilt/Rock para mirar por el espacio intercostal.",
   },
   struct_sternum: {
-    term: "Sternum (Esternón)",
+    term: "Sternum (Esternón · AngioTAC)",
     badge: "Layer 1 · Acoustic Barrier",
-    summary: "Hueso central anterior del tórax. Límite medial de la ventana paraesternal izquierda.",
+    summary: "Esternón anatómico real reconstruido de AngioTAC (atlas-svm). Límite medial de la ventana paraesternal izquierda.",
     screenEffect: "Bloquea por completo el haz de ultrasonido generando sombra acústica posterior. Desliza hacia el borde paraesternal izquierdo.",
+  },
+  struct_costal_cartilage: {
+    term: "Costal Cartilages (Cartílagos Costales · AngioTAC)",
+    badge: "Layer 1 · Thoracic Arch",
+    summary: "Cartílagos costales reales (AngioTAC) que unen las costillas anteriores con el esternón y delimitan los espacios intercostales.",
+    screenEffect: "Atenúan parcialmente el haz (menos opacos que el hueso calcificado); sirven de referencia anatómica para encontrar la ventana paraesternal.",
+  },
+  visual_style: {
+    term: "Visual Style (Anime Cel · Atlas Papel · Studio Soft)",
+    badge: "Personalización Visual",
+    summary: "Cambia en vivo el acabado 3D y la paleta orgánica: Anime Cel (sombreo por bandas toon + tinta), Atlas Papel (lámina anatómica clara sobre papel marfil) o Studio Soft.",
+    screenEffect: "No altera el monitor ecógrafo 2D ni las mecánicas físicas; solo transforma la ilustración 3D y la estética del entorno.",
   },
   struct_phantom: {
     term: "Acoustic Gel Phantom",

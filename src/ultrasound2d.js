@@ -438,7 +438,17 @@ export class UltrasoundMonitor2D {
       }
     }
 
-    // 4. Optional anatomical callout tags inside 2D view (with collision avoidance)
+    ctx.restore(); // end clip before drawing labels & sector outline
+
+    // 4. Crisp sector outline
+    ctx.save();
+    clipField();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 5. Optional anatomical callout tags (drawn cleanly outside sector clip so text never clips!)
     if (showLabels) {
       ctx.font = '600 10px "Inter", system-ui, sans-serif';
       ctx.textAlign = "center";
@@ -456,36 +466,26 @@ export class UltrasoundMonitor2D {
         const s = item.structure;
         if (s.id === "skin" || s.id === "phantom" || drawn.has(s.shortLabel)) continue;
         const [lx, ly] = toPx(item.centroid[0], item.centroid[1]);
-        if (ly < topY + 18 || ly > topY + depthCm * scale - 14) continue;
+        if (ly < topY + 20 || ly > topY + depthCm * scale - 14) continue;
         const label = s.id === "ijv" && compression01 > 0.72 ? "IJV (Collapsed)" : s.shortLabel;
         const tw = ctx.measureText(label).width + 10;
         const th = 16;
-        const clampedX = Math.max(tw * 0.5 + 8, Math.min(cssW - tw * 0.5 - 24, lx));
+        const clampedX = Math.max(tw * 0.5 + 10, Math.min(cssW - tw * 0.5 - 26, lx));
         const box = { x0: clampedX - tw * 0.5 - 2, y0: ly - th * 0.5 - 2, x1: clampedX + tw * 0.5 + 2, y1: ly + th * 0.5 + 2 };
         const collides = placedBoxes.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1));
         if (collides) continue;
         placedBoxes.push(box);
         drawn.add(s.shortLabel);
 
-        ctx.fillStyle = "rgba(6, 12, 18, 0.82)";
+        ctx.fillStyle = "rgba(10, 12, 16, 0.86)";
         ctx.fillRect(clampedX - tw * 0.5, ly - 8, tw, th);
-        ctx.strokeStyle = hoveredId === s.id ? "#2dd4bf" : "rgba(148, 163, 184, 0.35)";
+        ctx.strokeStyle = hoveredId === s.id ? "#62c4a6" : "rgba(236, 224, 210, 0.28)";
         ctx.lineWidth = 1;
         ctx.strokeRect(clampedX - tw * 0.5, ly - 8, tw, th);
-        ctx.fillStyle = s.acousticShadow ? "#fde68a" : "#e2e8f0";
+        ctx.fillStyle = s.acousticShadow ? "#ffebc2" : "#f3ede4";
         ctx.fillText(label, clampedX, ly);
       }
     }
-
-    ctx.restore(); // end clip
-
-    // 5. Crisp sector outline
-    ctx.save();
-    clipField();
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.restore();
 
     // 6. ORIENTATION MARKER DOT (LEFT or RIGHT) synced directly to the 3D Probe Notch!
     const markerX = markerSide === "right" ? cssW - 22 : 22;

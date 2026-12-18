@@ -1,0 +1,114 @@
+{
+  "source": "AngioTAC Thoracic Reconstruction & EcoCorazón Liver (extracted from frverao-max/atlas-svm)",
+  "registration": {
+    "target_frame": "NIH HuBMAP HRA v1.3 Male Heart (cm, +X left, +Y superior, +Z anterior)",
+    "scale": 0.9,
+    "translation_cm": [
+      -0.35,
+      4.45,
+      -1.65
+    ],
+    "reference_mesh": "051 · Corazón · contorno"
+  },
+  "file": {
+    "path": "thorax-angiotac.bin.gz",
+    "bytes": 316664,
+    "decompressed_bytes": 830084,
+    "sha256": "239bb508f148b1c711c09c3090e46bba142bd138b688cb6fa2d3022596559bf5"
+  },
+  "totals": {
+    "meshes": 4,
+    "vertices": 27227,
+    "triangles": 55553
+  },
+  "meshes": [
+    {
+      "id": "sternum",
+      "vertices": 2635,
+      "triangles": 5300,
+      "bounds_cm": {
+        "min": [
+          -3.509,
+          -4.909,
+          1.705
+        ],
+        "max": [
+          2.104,
+          10.605,
+          7.906
+        ],
+        "center": [
+          -0.702,
+          2.848,
+          4.806
+        ]
+      }
+    },
+    {
+      "id": "costal_cartilage",
+      "vertices": 5091,
+      "triangles": 10396,
+      "bounds_cm": {
+        "min": [
+          -12.964,
+          -13.181,
+          0.972
+        ],
+        "max": [
+          10.308,
+          10.577,
+          9.097
+        ],
+        "center": [
+          -1.328,
+          -1.302,
+          5.034
+        ]
+      }
+    },
+    {
+      "id": "ribs",
+      "vertices": 13622,
+      "triangles": 28011,
+      "bounds_cm": {
+        "min": [
+          -15.671,
+          -13.164,
+          -11.039
+        ],
+        "max": [
+          13.307,
+          15.316,
+          7.786
+        ],
+        "center": [
+          -1.182,
+          1.076,
+          -1.627
+        ]
+      }
+    },
+    {
+      "id": "liver",
+      "vertices": 5879,
+      "triangles": 11846,
+      "bounds_cm": {
+        "min": [
+          -15.145,
+          -19.726,
+          -10.358
+        ],
+        "max": [
+          8.639,
+          -0.84,
+          6.176
+        ],
+        "center": [
+          -3.253,
+          -10.283,
+          -2.091
+        ]
+      }
+    }
+  ]
+}
