@@ -37,10 +37,40 @@ export const TOOLTIPS = {
     screenEffect: "Colapsa estructuras de baja presión (venas como la yugular interna) mientras las arterias (carótida) resisten y pulsan. Clave para distinguir vena vs. arteria y descartar trombosis.",
   },
   axis_lock: {
-    term: "Lock Axis",
+    term: "Fix / Lock Axis",
     badge: "Training Constraint",
-    summary: "Bloquea este movimiento para aislar y practicar exclusivamente otros grados de libertad.",
-    screenEffect: "Impide cambios accidentales en este eje mientras ajustas el resto de los movimientos.",
+    summary: "Fija (bloquea) este movimiento en el ángulo o posición exacta que lograste para que no se desajuste.",
+    screenEffect: "Impide cambios accidentales en este eje mientras ajustas otros movimientos u orbitas la cámara.",
+  },
+  solo_movement: {
+    term: "Solo (Isolate Movement)",
+    badge: "Isolated Training",
+    summary: "Aísla exclusivamente este movimiento del transductor: bloquea automáticamente los otros 4 ejes y activa su control por teclado/dedo.",
+    screenEffect: "Te permite afinar en grados un único movimiento sin alterar accidentalmente la posición ni otros ángulos.",
+  },
+  fix_probe: {
+    term: "Fix Probe (Fijar Transductor)",
+    badge: "Layer 3 · Lock",
+    summary: "Fija por completo el transductor en la mejor imagen que lograste y libera la cámara para orbitar 360° alrededor sin mover la sonda.",
+    screenEffect: "Mantiene congelada la postura exacta de la sonda mientras inspeccionas el 3D o cambias capas.",
+  },
+  save_fixed_pose: {
+    term: "Save / Restore Fixed Pose",
+    badge: "Reference Snapshot",
+    summary: "Guarda el ángulo y posición óptimos actuales del transductor como punto de referencia fijo para volver a ellos en 1 clic.",
+    screenEffect: "Ideal para guardar tu mejor imagen, practicar desviaciones (Tilt/Rock/Rotate) y regresar al corte óptimo.",
+  },
+  isolate_layers: {
+    term: "Isolate Layer (1 / 2 / 3)",
+    badge: "3-Layer Separation",
+    summary: "Aísla visualmente una sola capa (Layer 1 Superficie, Layer 2 Estructuras o Layer 3 Transductor) para analizarla y ajustarla en grados por separado.",
+    screenEffect: "Te permite preparar y fijar cada capa de forma independiente antes de volver a ver las 3 juntas.",
+  },
+  layer_transform_deg: {
+    term: "Adjust Layer (° / cm) & Fix",
+    badge: "Independent Layer Transform",
+    summary: "Desbloquea esta capa para rotarla en grados (Rot X / Y / Z) o desplazarla sin mover el transductor, y luego pulsa Fix para dejarla anclada.",
+    screenEffect: "La rotación y desplazamiento en grados se reflejan en tiempo real tanto en el 3D como en el corte del monitor.",
   },
 
   // === PROBE ANATOMY & TYPES ===

@@ -34,14 +34,14 @@ const $ = (id) => document.getElementById(id);
 // =============================================================================
 const state = {
   activeLab: "orientation", // orientation | compression | thorax
+  isolatedLayer: "all", // all | l1 | l2 | l3
 
   // Layer 1: Surface
   showSurface: true,
   surfaceType: "phantom", // phantom | neck | thorax
   surfaceLocked: true,
   surfaceOpacity: 0.32,
-  surfaceShiftX: 0,
-  surfaceShiftY: 0,
+  surfaceTransform: { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 },
   showRibs: true,
   showSternum: true,
   showSkin: true,
@@ -49,6 +49,8 @@ const state = {
   // Layer 2: Structures
   showStructures: true,
   anatomyPack: "vessels", // vessels | heart
+  structLocked: true,
+  structTransform: { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 },
   showIjv: true,
   showCca: true,
   showTrachea: true,
@@ -64,6 +66,9 @@ const state = {
   showBeam: true,
   showNotchPin: true,
   probeType: "linear", // linear | phased | curvilinear
+  probeFixed: false,
+  savedProbePose: null,
+  soloAxis: null, // null | slide | rotate | tilt | rock | compress
   moves: {
     slideX: 0,
     slideY: 0,
@@ -378,18 +383,20 @@ function updateGestureHud() {
 
   let valuePart = "";
   if (mode === "slide") valuePart = ` (${state.moves.slideX.toFixed(1)}, ${state.moves.slideY.toFixed(1)} cm)`;
-  else if (mode === "rotate") valuePart = ` (${Math.round(state.moves.rotate)}°)`;
-  else if (mode === "tilt") valuePart = ` (${Math.round(state.moves.tilt)}°)`;
-  else if (mode === "rock") valuePart = ` (${Math.round(state.moves.rock)}°)`;
+  else if (mode === "rotate") valuePart = ` (${state.moves.rotate.toFixed(1)}°)`;
+  else if (mode === "tilt") valuePart = ` (${state.moves.tilt.toFixed(1)}°)`;
+  else if (mode === "rock") valuePart = ` (${state.moves.rock.toFixed(1)}°)`;
   else if (mode === "compress") valuePart = ` (${Math.round(state.moves.compress)}%)`;
 
-  const locked = mode !== "orbit" && state.locks[mode];
-  textEl.textContent = locked
-    ? `${meta.label} is LOCKED · unlock in sidebar or pick another key`
-    : `${meta.label}${valuePart} · ${meta.hint}`;
+  const locked = mode !== "orbit" && (state.probeFixed || state.locks[mode]);
+  textEl.textContent = state.probeFixed && mode !== "orbit"
+    ? `Probe FIXED · Drag orbits 360° safely (click Fixed to unlock)`
+    : locked
+      ? `${meta.label} is FIXED · click Fixed in sidebar to adjust`
+      : `${meta.label}${valuePart} · ${meta.hint}`;
 
-  hud.classList.toggle("is-compress", mode === "compress");
-  canvas3d.classList.toggle("is-probe-gesture", mode !== "orbit");
+  hud.classList.toggle("is-compress", mode === "compress" || state.probeFixed);
+  canvas3d.classList.toggle("is-probe-gesture", mode !== "orbit" && !state.probeFixed);
 
   for (const m of Object.keys(GESTURE_META)) {
     const btn = $(`gmode-${m}`);
@@ -479,9 +486,9 @@ canvas3d.addEventListener("pointermove", (e) => {
       return;
     }
 
-    // Single-finger / mouse drag applies active gestureMode directly
+    // Single-finger / mouse drag applies active gestureMode directly (if Probe is Fixed, drag safely orbits 360°)
     const mode = state.gestureMode;
-    if (mode === "orbit") {
+    if (mode === "orbit" || state.probeFixed) {
       state.camera.yaw -= dx * 0.008;
       state.camera.pitch = clampNum(state.camera.pitch + dy * 0.008, -1.35, 1.35);
     } else if (!state.locks[mode]) {
@@ -490,14 +497,14 @@ canvas3d.addEventListener("pointermove", (e) => {
         state.moves.slideX = clampNum(state.moves.slideX + dx * 0.022, -4.5, 4.5);
         state.moves.slideY = clampNum(state.moves.slideY - dy * 0.022, -4.5, 4.5);
       } else if (mode === "rotate") {
-        let next = state.moves.rotate + dx * 0.65;
+        let next = state.moves.rotate + dx * 0.55;
         if (next > 180) next -= 360;
         if (next < -180) next += 360;
-        state.moves.rotate = next;
+        state.moves.rotate = Math.round(next * 2) / 2;
       } else if (mode === "tilt") {
-        state.moves.tilt = clampNum(state.moves.tilt + (dy * 0.35 + dx * 0.15), -45, 45);
+        state.moves.tilt = Math.round(clampNum(state.moves.tilt + (dy * 0.3 + dx * 0.12), -45, 45) * 2) / 2;
       } else if (mode === "rock") {
-        state.moves.rock = clampNum(state.moves.rock + dx * 0.35, -35, 35);
+        state.moves.rock = Math.round(clampNum(state.moves.rock + dx * 0.3, -35, 35) * 2) / 2;
       } else if (mode === "compress") {
         state.moves.compress = clampNum(state.moves.compress + dy * 0.55, 0, 100);
       }
@@ -571,58 +578,136 @@ function setActiveButtons(ids, activeId) {
   }
 }
 
+function setIsolatedLayer(mode) {
+  state.isolatedLayer = mode;
+  if (mode === "all") {
+    state.showSurface = true;
+    state.showStructures = true;
+    state.showProbe = true;
+  } else if (mode === "l1") {
+    state.showSurface = true;
+    state.showStructures = false;
+    state.showProbe = false;
+  } else if (mode === "l2") {
+    state.showSurface = false;
+    state.showStructures = true;
+    state.showProbe = false;
+  } else if (mode === "l3") {
+    state.showSurface = false;
+    state.showStructures = false;
+    state.showProbe = true;
+    state.showBeam = true;
+  }
+  syncUiFromState();
+}
+
+function toggleSoloAxis(axis) {
+  const axes = ["slide", "rotate", "tilt", "rock", "compress"];
+  if (state.soloAxis === axis) {
+    state.soloAxis = null;
+    for (const a of axes) state.locks[a] = false;
+  } else {
+    state.probeFixed = false;
+    state.soloAxis = axis;
+    for (const a of axes) state.locks[a] = a !== axis;
+    setGestureMode(axis);
+  }
+  syncUiFromState();
+}
+
 function syncUiFromState() {
   // Labs
   setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax"], `lab-${state.activeLab}`);
 
-  // Probe type
+  // 3-Layer Isolation bar & sidebar card highlights
+  setActiveButtons(["iso-all", "iso-l1", "iso-l2", "iso-l3"], `iso-${state.isolatedLayer}`);
+  $("btn-iso-l1").classList.toggle("is-active", state.isolatedLayer === "l1");
+  $("btn-iso-l2").classList.toggle("is-active", state.isolatedLayer === "l2");
+  $("btn-iso-l3").classList.toggle("is-active", state.isolatedLayer === "l3");
+  $("card-layer-1").classList.toggle("is-isolated", state.isolatedLayer === "l1");
+  $("card-layer-2").classList.toggle("is-isolated", state.isolatedLayer === "l2");
+  $("card-layer-3").classList.toggle("is-isolated", state.isolatedLayer === "l3");
+
+  // Probe type & Fix Probe / Save Fixed Pose
   setActiveButtons(["probe-linear", "probe-phased", "probe-curvilinear"], `probe-${state.probeType}`);
   $("chk-layer-probe").checked = state.showProbe;
   $("chk-show-beam").checked = state.showBeam;
   $("chk-notch-pin").checked = state.showNotchPin;
+  $("btn-fix-probe").classList.toggle("is-amber", state.probeFixed);
+  $("btn-fix-probe").textContent = state.probeFixed ? "Fixed" : "Fix Probe";
+  $("btn-restore-pose").disabled = !state.savedProbePose;
+  $("btn-save-pose").classList.toggle("is-active", Boolean(state.savedProbePose));
 
-  // Movements & Locks
+  // Movements, Solo & Fix
   $("sl-slide-x").value = state.moves.slideX;
   $("val-slide-x").textContent = `${state.moves.slideX.toFixed(1)} cm`;
   $("sl-slide-y").value = state.moves.slideY;
   $("val-slide-y").textContent = `${state.moves.slideY.toFixed(1)} cm`;
   $("sl-rotate").value = state.moves.rotate;
-  $("val-rotate").textContent = `${Math.round(state.moves.rotate)}°`;
+  $("val-rotate").textContent = `${state.moves.rotate.toFixed(1)}°`;
   $("sl-tilt").value = state.moves.tilt;
-  $("val-tilt").textContent = `${Math.round(state.moves.tilt)}°`;
+  $("val-tilt").textContent = `${state.moves.tilt.toFixed(1)}°`;
   $("sl-rock").value = state.moves.rock;
-  $("val-rock").textContent = `${Math.round(state.moves.rock)}°`;
+  $("val-rock").textContent = `${state.moves.rock.toFixed(1)}°`;
   $("sl-compress").value = state.moves.compress;
   $("val-compress").textContent = `${Math.round(state.moves.compress)}%`;
 
   for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
-    const locked = state.locks[key];
+    const locked = state.probeFixed || state.locks[key];
+    const isSolo = state.soloAxis === key && !state.probeFixed;
     $(`row-${key}`).classList.toggle("is-locked", locked);
+    $(`row-${key}`).classList.toggle("is-solo", isSolo);
     $(`lock-${key}`).classList.toggle("is-amber", locked);
-    $(`lock-${key}`).textContent = locked ? "Locked" : "Lock";
+    $(`lock-${key}`).textContent = locked ? "Fixed" : "Fix";
+    $(`solo-${key}`).classList.toggle("is-active", isSolo);
     $(`demo-${key}`).classList.toggle("is-active", state.activeDemo === key);
     $(`demo-${key}`).textContent = state.activeDemo === key ? "■" : "▶";
   }
-  $("sl-slide-x").disabled = state.locks.slide;
-  $("sl-slide-y").disabled = state.locks.slide;
-  $("sl-rotate").disabled = state.locks.rotate;
-  $("sl-tilt").disabled = state.locks.tilt;
-  $("sl-rock").disabled = state.locks.rock;
-  $("sl-compress").disabled = state.locks.compress;
+  $("sl-slide-x").disabled = state.probeFixed || state.locks.slide;
+  $("sl-slide-y").disabled = state.probeFixed || state.locks.slide;
+  $("sl-rotate").disabled = state.probeFixed || state.locks.rotate;
+  $("sl-tilt").disabled = state.probeFixed || state.locks.tilt;
+  $("sl-rock").disabled = state.probeFixed || state.locks.rock;
+  $("sl-compress").disabled = state.probeFixed || state.locks.compress;
 
-  // Layer 1 Surface
+  // Layer 1 Surface & Degree transform
   setActiveButtons(["surf-phantom", "surf-neck", "surf-thorax"], `surf-${state.surfaceType}`);
   $("chk-layer-surface").checked = state.showSurface;
   $("btn-lock-surface").classList.toggle("is-active", state.surfaceLocked);
-  $("btn-lock-surface").textContent = state.surfaceLocked ? "Fixed" : "Unlocked";
-  $("surface-move-wrap").style.display = state.surfaceLocked ? "none" : "grid";
+  $("btn-lock-surface").classList.toggle("is-amber", !state.surfaceLocked);
+  $("btn-lock-surface").textContent = state.surfaceLocked ? "Fixed" : "Adjusting";
+  $("surface-move-wrap").style.display = state.surfaceLocked ? "none" : "flex";
   $("thorax-toggles").style.display = state.surfaceType === "thorax" ? "flex" : "none";
   $("sl-surf-opacity").value = Math.round(state.surfaceOpacity * 100);
   $("val-surf-opacity").textContent = `${Math.round(state.surfaceOpacity * 100)}%`;
+  $("sl-surf-rx").value = state.surfaceTransform.rx;
+  $("val-surf-rx").textContent = `${state.surfaceTransform.rx}°`;
+  $("sl-surf-ry").value = state.surfaceTransform.ry;
+  $("val-surf-ry").textContent = `${state.surfaceTransform.ry}°`;
+  $("sl-surf-rz").value = state.surfaceTransform.rz;
+  $("val-surf-rz").textContent = `${state.surfaceTransform.rz}°`;
+  $("sl-surf-x").value = state.surfaceTransform.tx;
+  $("val-surf-x").textContent = `${state.surfaceTransform.tx.toFixed(1)} cm`;
+  $("sl-surf-y").value = state.surfaceTransform.ty;
+  $("val-surf-y").textContent = `${state.surfaceTransform.ty.toFixed(1)} cm`;
 
-  // Layer 2 Structures
+  // Layer 2 Structures & Degree transform
   setActiveButtons(["anat-vessels", "anat-heart"], `anat-${state.anatomyPack}`);
   $("chk-layer-structures").checked = state.showStructures;
+  $("btn-lock-struct").classList.toggle("is-active", state.structLocked);
+  $("btn-lock-struct").classList.toggle("is-amber", !state.structLocked);
+  $("btn-lock-struct").textContent = state.structLocked ? "Fixed" : "Adjusting";
+  $("struct-move-wrap").style.display = state.structLocked ? "none" : "flex";
+  $("sl-struct-rx").value = state.structTransform.rx;
+  $("val-struct-rx").textContent = `${state.structTransform.rx}°`;
+  $("sl-struct-ry").value = state.structTransform.ry;
+  $("val-struct-ry").textContent = `${state.structTransform.ry}°`;
+  $("sl-struct-rz").value = state.structTransform.rz;
+  $("val-struct-rz").textContent = `${state.structTransform.rz}°`;
+  $("sl-struct-x").value = state.structTransform.tx;
+  $("val-struct-x").textContent = `${state.structTransform.tx.toFixed(1)} cm`;
+  $("sl-struct-y").value = state.structTransform.ty;
+  $("val-struct-y").textContent = `${state.structTransform.ty.toFixed(1)} cm`;
   $("vessels-toggles").style.display = state.anatomyPack === "vessels" ? "flex" : "none";
   $("heart-toggles").style.display = state.anatomyPack === "heart" ? "flex" : "none";
   $("btn-play-pulse").textContent = state.playPulse ? "Pause Pulse" : "Play Pulse";
@@ -648,8 +733,16 @@ function syncUiFromState() {
 
 function applyLabPreset(labId) {
   state.activeLab = labId;
+  state.isolatedLayer = "all";
   state.activeDemo = null;
   state.isFrozen = false;
+  state.probeFixed = false;
+  state.soloAxis = null;
+  state.locks = { slide: false, rotate: false, tilt: false, rock: false, compress: false };
+  state.surfaceLocked = true;
+  state.structLocked = true;
+  state.surfaceTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
+  state.structTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
   state.showSurface = true;
   state.showStructures = true;
   state.showProbe = true;
@@ -665,7 +758,7 @@ function applyLabPreset(labId) {
     state.gain = 1.0;
     state.camera = { yaw: 0.36, pitch: 0.35, distance: 20.5, target: [0, 0, 2.2] };
     $("lab-status").innerHTML =
-      "<strong>Lab 1 · Notch &amp; Orientation:</strong> Prueba <strong>Marker: LEFT vs RIGHT</strong> en el monitor y <strong>+90° Rotate</strong> para ver cómo cambia el eje corto (círculos) a eje largo (tubos).";
+      "<strong>Lab 1 · Notch &amp; Orientation:</strong> Aísla cualquiera de las 3 capas arriba, usa <strong>Solo</strong> para afinar un movimiento en grados y pulsa <strong>Fix Probe</strong> al lograr la mejor imagen.";
   } else if (labId === "compression") {
     state.surfaceType = "neck";
     state.anatomyPack = "vessels";
@@ -675,7 +768,7 @@ function applyLabPreset(labId) {
     state.gain = 1.05;
     state.camera = { yaw: 0.28, pitch: 0.25, distance: 18.5, target: [0.3, 0, 2.4] };
     $("lab-status").innerHTML =
-      "<strong>Lab 2 · Compression Test:</strong> Mueve <strong>Compress (0% → 100%)</strong> o pulsa ▶ para ver cómo colapsa la <strong>Vena Yugular (IJV)</strong> mientras la <strong>Carótida</strong> resiste y pulsa.";
+      "<strong>Lab 2 · Compression Test:</strong> Pulsa <strong>[T] Compress</strong> (o <strong>Solo</strong> en Compress) y arrastra ↓ para colapsar la <strong>IJV</strong> mientras la <strong>Carótida</strong> pulsa.";
   } else if (labId === "thorax") {
     state.surfaceType = "thorax";
     state.anatomyPack = "heart";
@@ -685,7 +778,7 @@ function applyLabPreset(labId) {
     state.gain = 1.05;
     state.camera = { yaw: 0.45, pitch: 0.22, distance: 29.0, target: [0.5, -0.5, 1.5] };
     $("lab-status").innerHTML =
-      "<strong>Lab 3 · Thorax &amp; Rib Shadow:</strong> Usa <strong>Slide</strong> o <strong>Tilt</strong> sobre la parrilla costal para cruzar una costilla y observar la <strong>sombra acústica negra</strong> en vivo.";
+      "<strong>Lab 3 · Thorax &amp; Rib Shadow:</strong> Aísla <strong>L1 / L2 / L3</strong> o afina <strong>Tilt / Rock</strong> grado a grado (−1°/+1°) entre costillas y fija tu mejor corte con <strong>Fix Probe</strong>.";
   }
   syncUiFromState();
 }
@@ -696,8 +789,16 @@ function applyLabPreset(labId) {
 $("lab-orientation").addEventListener("click", () => applyLabPreset("orientation"));
 $("lab-compression").addEventListener("click", () => applyLabPreset("compression"));
 $("lab-thorax").addEventListener("click", () => applyLabPreset("thorax"));
-
 $("btn-reset-all").addEventListener("click", () => applyLabPreset(state.activeLab));
+
+// 3-Layer Isolation bar & per-card Isolate buttons
+$("iso-all").addEventListener("click", () => setIsolatedLayer("all"));
+$("iso-l1").addEventListener("click", () => setIsolatedLayer("l1"));
+$("iso-l2").addEventListener("click", () => setIsolatedLayer("l2"));
+$("iso-l3").addEventListener("click", () => setIsolatedLayer("l3"));
+$("btn-iso-l1").addEventListener("click", () => setIsolatedLayer(state.isolatedLayer === "l1" ? "all" : "l1"));
+$("btn-iso-l2").addEventListener("click", () => setIsolatedLayer(state.isolatedLayer === "l2" ? "all" : "l2"));
+$("btn-iso-l3").addEventListener("click", () => setIsolatedLayer(state.isolatedLayer === "l3" ? "all" : "l3"));
 
 // Basics modal
 $("btn-basics").addEventListener("click", () => $("basics-backdrop").classList.add("is-open"));
@@ -706,7 +807,7 @@ $("basics-backdrop").addEventListener("click", (e) => {
   if (e.target === $("basics-backdrop")) $("basics-backdrop").classList.remove("is-open");
 });
 
-// Probe type buttons
+// Probe type, Fix Probe, Save/Restore Fixed Pose
 for (const type of ["linear", "phased", "curvilinear"]) {
   $(`probe-${type}`).addEventListener("click", () => {
     state.probeType = type;
@@ -717,16 +818,62 @@ for (const type of ["linear", "phased", "curvilinear"]) {
   });
 }
 
-$("chk-layer-probe").addEventListener("change", (e) => { state.showProbe = e.target.checked; });
+$("chk-layer-probe").addEventListener("change", (e) => {
+  state.showProbe = e.target.checked;
+  state.isolatedLayer = "all";
+  syncUiFromState();
+});
 $("chk-show-beam").addEventListener("change", (e) => { state.showBeam = e.target.checked; });
 $("chk-notch-pin").addEventListener("change", (e) => { state.showNotchPin = e.target.checked; });
+
+$("btn-fix-probe").addEventListener("click", () => {
+  state.probeFixed = !state.probeFixed;
+  if (state.probeFixed) state.activeDemo = null;
+  syncUiFromState();
+});
+
+$("btn-save-pose").addEventListener("click", () => {
+  state.savedProbePose = { ...state.moves };
+  state.probeFixed = true;
+  state.activeDemo = null;
+  syncUiFromState();
+});
+
+$("btn-restore-pose").addEventListener("click", () => {
+  if (!state.savedProbePose) return;
+  state.moves = { ...state.savedProbePose };
+  state.activeDemo = null;
+  syncUiFromState();
+});
+
 $("btn-rotate-90").addEventListener("click", () => {
-  if (state.locks.rotate) return;
+  if (state.probeFixed || state.locks.rotate) return;
   let next = state.moves.rotate + 90;
   if (next > 180) next -= 360;
   state.moves.rotate = next;
   syncUiFromState();
 });
+
+// Fine +/-1° degree stepper buttons
+for (const btn of document.querySelectorAll(".deg-step-btn")) {
+  btn.addEventListener("click", () => {
+    const axis = btn.dataset.axis;
+    const delta = Number(btn.dataset.delta);
+    if (state.probeFixed || state.locks[axis]) return;
+    state.activeDemo = null;
+    if (axis === "rotate") {
+      let next = state.moves.rotate + delta;
+      if (next > 180) next -= 360;
+      if (next < -180) next += 360;
+      state.moves.rotate = Math.round(next * 2) / 2;
+    } else if (axis === "tilt") {
+      state.moves.tilt = clampNum(state.moves.tilt + delta, -45, 45);
+    } else if (axis === "rock") {
+      state.moves.rock = clampNum(state.moves.rock + delta, -35, 35);
+    }
+    syncUiFromState();
+  });
+}
 
 // Movement sliders
 $("sl-slide-x").addEventListener("input", (e) => { state.activeDemo = null; state.moves.slideX = Number(e.target.value); syncUiFromState(); });
@@ -737,42 +884,50 @@ $("sl-rock").addEventListener("input", (e) => { state.activeDemo = null; state.m
 $("sl-compress").addEventListener("input", (e) => { state.activeDemo = null; state.moves.compress = Number(e.target.value); syncUiFromState(); });
 
 for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
+  $(`solo-${key}`).addEventListener("click", () => toggleSoloAxis(key));
   $(`lock-${key}`).addEventListener("click", () => {
+    if (state.probeFixed) state.probeFixed = false;
+    state.soloAxis = null;
     state.locks[key] = !state.locks[key];
     if (state.locks[key] && state.activeDemo === key) state.activeDemo = null;
     syncUiFromState();
   });
   $(`demo-${key}`).addEventListener("click", () => {
-    if (state.locks[key]) return;
+    if (state.probeFixed || state.locks[key]) return;
     state.activeDemo = state.activeDemo === key ? null : key;
     state.demoTime = 0;
     syncUiFromState();
   });
 }
 
-// Layer 1 Surface controls
+// Layer 1 Surface controls & degree transform
 for (const type of ["phantom", "neck", "thorax"]) {
   $(`surf-${type}`).addEventListener("click", () => {
     state.surfaceType = type;
     syncUiFromState();
   });
 }
-$("chk-layer-surface").addEventListener("change", (e) => { state.showSurface = e.target.checked; });
+$("chk-layer-surface").addEventListener("change", (e) => {
+  state.showSurface = e.target.checked;
+  state.isolatedLayer = "all";
+  syncUiFromState();
+});
 $("btn-lock-surface").addEventListener("click", () => { state.surfaceLocked = !state.surfaceLocked; syncUiFromState(); });
+$("btn-reset-surf-tf").addEventListener("click", () => {
+  state.surfaceTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
+  syncUiFromState();
+});
 $("sl-surf-opacity").addEventListener("input", (e) => { state.surfaceOpacity = Number(e.target.value) / 100; syncUiFromState(); });
-$("sl-surf-x").addEventListener("input", (e) => {
-  state.surfaceShiftX = Number(e.target.value);
-  $("val-surf-x").textContent = `${state.surfaceShiftX.toFixed(1)} cm`;
-});
-$("sl-surf-y").addEventListener("input", (e) => {
-  state.surfaceShiftY = Number(e.target.value);
-  $("val-surf-y").textContent = `${state.surfaceShiftY.toFixed(1)} cm`;
-});
+$("sl-surf-rx").addEventListener("input", (e) => { state.surfaceTransform.rx = Number(e.target.value); syncUiFromState(); });
+$("sl-surf-ry").addEventListener("input", (e) => { state.surfaceTransform.ry = Number(e.target.value); syncUiFromState(); });
+$("sl-surf-rz").addEventListener("input", (e) => { state.surfaceTransform.rz = Number(e.target.value); syncUiFromState(); });
+$("sl-surf-x").addEventListener("input", (e) => { state.surfaceTransform.tx = Number(e.target.value); syncUiFromState(); });
+$("sl-surf-y").addEventListener("input", (e) => { state.surfaceTransform.ty = Number(e.target.value); syncUiFromState(); });
 $("chk-ribs").addEventListener("change", (e) => { state.showRibs = e.target.checked; });
 $("chk-sternum").addEventListener("change", (e) => { state.showSternum = e.target.checked; });
 $("chk-skin").addEventListener("change", (e) => { state.showSkin = e.target.checked; });
 
-// Layer 2 Structure controls
+// Layer 2 Structure controls & degree transform
 $("anat-vessels").addEventListener("click", () => {
   state.anatomyPack = "vessels";
   if (state.surfaceType === "thorax") state.surfaceType = "neck";
@@ -793,7 +948,21 @@ $("anat-heart").addEventListener("click", () => {
   state.camera = { yaw: 0.45, pitch: 0.22, distance: 29.0, target: [0.5, -0.5, 1.5] };
   syncUiFromState();
 });
-$("chk-layer-structures").addEventListener("change", (e) => { state.showStructures = e.target.checked; });
+$("chk-layer-structures").addEventListener("change", (e) => {
+  state.showStructures = e.target.checked;
+  state.isolatedLayer = "all";
+  syncUiFromState();
+});
+$("btn-lock-struct").addEventListener("click", () => { state.structLocked = !state.structLocked; syncUiFromState(); });
+$("btn-reset-struct-tf").addEventListener("click", () => {
+  state.structTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
+  syncUiFromState();
+});
+$("sl-struct-rx").addEventListener("input", (e) => { state.structTransform.rx = Number(e.target.value); syncUiFromState(); });
+$("sl-struct-ry").addEventListener("input", (e) => { state.structTransform.ry = Number(e.target.value); syncUiFromState(); });
+$("sl-struct-rz").addEventListener("input", (e) => { state.structTransform.rz = Number(e.target.value); syncUiFromState(); });
+$("sl-struct-x").addEventListener("input", (e) => { state.structTransform.tx = Number(e.target.value); syncUiFromState(); });
+$("sl-struct-y").addEventListener("input", (e) => { state.structTransform.ty = Number(e.target.value); syncUiFromState(); });
 $("chk-ijv").addEventListener("change", (e) => { state.showIjv = e.target.checked; });
 $("chk-cca").addEventListener("change", (e) => { state.showCca = e.target.checked; });
 $("chk-trachea").addEventListener("change", (e) => { state.showTrachea = e.target.checked; });
@@ -834,16 +1003,56 @@ $("cam-slice").addEventListener("click", () => {
   state.camera.yaw = Math.atan2(n[0], n[2]);
   state.camera.pitch = Math.asin(Math.max(-0.92, Math.min(0.92, n[1])));
 });
-$("isolate-probe").addEventListener("click", () => {
-  const isolating = state.showSurface || state.showStructures;
-  state.showSurface = !isolating;
-  state.showStructures = !isolating;
-  state.showProbe = true;
-  state.showBeam = true;
-  $("isolate-probe").classList.toggle("is-active", isolating);
-  $("isolate-probe").textContent = isolating ? "Show All 3 Layers" : "Isolate Probe Only";
-  syncUiFromState();
-});
+
+// =============================================================================
+// INDEPENDENT LAYER RIGID DEGREE TRANSFORM (ROT X/Y/Z + SHIFT X/Y)
+// =============================================================================
+function hasRigidTransform(tf) {
+  return (
+    Math.abs(tf.rx) > 0.01 ||
+    Math.abs(tf.ry) > 0.01 ||
+    Math.abs(tf.rz) > 0.01 ||
+    Math.abs(tf.tx) > 0.01 ||
+    Math.abs(tf.ty) > 0.01
+  );
+}
+
+function applyRigidTransformInPlace(mesh, tf, pivot) {
+  if (!hasRigidTransform(tf)) return;
+  const rx = (tf.rx * Math.PI) / 180;
+  const ry = (tf.ry * Math.PI) / 180;
+  const rz = (tf.rz * Math.PI) / 180;
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const cy = Math.cos(ry), sy = Math.sin(ry);
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+  const [px, py, pz] = pivot;
+  const { tx, ty } = tf;
+  const pos = mesh.positions;
+
+  for (let i = 0; i < pos.length; i += 3) {
+    let x = pos[i] - px;
+    let y = pos[i + 1] - py;
+    let z = pos[i + 2] - pz;
+
+    // Rotate X
+    let y1 = y * cx - z * sx;
+    let z1 = y * sx + z * cx;
+    y = y1; z = z1;
+    // Rotate Y
+    let x2 = x * cy + z * sy;
+    let z2 = -x * sy + z * cy;
+    x = x2; z = z2;
+    // Rotate Z
+    let x3 = x * cz - y * sz;
+    let y3 = x * sz + y * cz;
+
+    pos[i] = x3 + px + tx;
+    pos[i + 1] = y3 + py + ty;
+    pos[i + 2] = z + pz;
+  }
+  mesh.normals = computeVertexNormals(pos, mesh.indices);
+  mesh.bounds = computeBounds(pos);
+}
 
 // =============================================================================
 // MAIN REAL-TIME SIMULATION LOOP
@@ -860,45 +1069,87 @@ function renderOnce(forceMonitor = false) {
   // Gather active Layer 1 (Surface)
   const activeSurface = surfaceSets[state.surfaceType] || [];
   for (const s of activeSurface) {
-    // Apply user surface offset when unlocked
-    if (!state.surfaceLocked && (Math.abs(state.surfaceShiftX) > 0.01 || Math.abs(state.surfaceShiftY) > 0.01)) {
-      const shifted = new Float32Array(s.restPositions.length);
-      for (let i = 0; i < shifted.length; i += 3) {
-        shifted[i] = s.restPositions[i] + state.surfaceShiftX;
-        shifted[i + 1] = s.restPositions[i + 1] + state.surfaceShiftY;
-        shifted[i + 2] = s.restPositions[i + 2];
-      }
-      s.mesh.positions.set(shifted);
-      s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
-      s.mesh.bounds = computeBounds(s.mesh.positions);
-    } else if (!s.compressible) {
-      s.mesh.positions.set(s.restPositions);
-    }
+    s.mesh.positions.set(s.restPositions);
     if (s.id === "skin" || s.id === "phantom") s.opacity3D = state.surfaceOpacity;
+  }
+
+  // Reset Layer 2 vessels from restPositions before compression/pulse & rigid transform
+  if (state.anatomyPack === "vessels") {
+    for (const s of vesselStructures) s.mesh.positions.set(s.restPositions);
   }
 
   // Apply physical compression & arterial pulsation to surface + vessels
   const deformTargets = [...activeSurface, ...(state.anatomyPack === "vessels" ? vesselStructures : [])];
   applyCompressionAndPulse(deformTargets, pose, comp01, arterialPulse);
 
-  // Update NIH heart contraction when Heart pack active
-  if (state.anatomyPack === "heart" && nihHeartStructures.length > 0) {
-    updateNihHeartKinematics(kin);
+  // Apply independent Layer 1 (Surface) degree rotation & shift
+  const surfPivot = state.surfaceType === "thorax" ? [0, 0, 1.5] : [0, 0, 5.2];
+  if (hasRigidTransform(state.surfaceTransform)) {
+    for (const s of activeSurface) {
+      applyRigidTransformInPlace(s.mesh, state.surfaceTransform, surfPivot);
+    }
+  } else {
+    for (const s of activeSurface) {
+      if (!s.compressible) {
+        s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
+        s.mesh.bounds = computeBounds(s.mesh.positions);
+      }
+    }
+  }
+
+  // Update Layer 2 (Structures): NIH heart kinematics or vessel rest + independent degree transform
+  const structPivot = state.anatomyPack === "heart" ? [0.8, -0.5, 0.5] : [0.2, 0, 2.7];
+  if (state.anatomyPack === "heart") {
+    for (const s of nihHeartStructures) {
+      s.workPositions.set(s.restPositions);
+      s.mesh.positions = s.workPositions;
+    }
+    if (nihHeartStructures.length > 0) updateNihHeartKinematics(kin);
+    for (const s of extraHeartStructures) s.mesh.positions.set(s.restPositions);
+    if (hasRigidTransform(state.structTransform)) {
+      for (const s of nihHeartStructures) {
+        applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
+      }
+      for (const s of extraHeartStructures) {
+        applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
+      }
+    } else {
+      for (const s of nihHeartStructures) {
+        s.mesh.bounds = computeBounds(s.mesh.positions);
+      }
+      for (const s of extraHeartStructures) {
+        s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
+        s.mesh.bounds = computeBounds(s.mesh.positions);
+      }
+    }
+  } else if (hasRigidTransform(state.structTransform)) {
+    for (const s of vesselStructures) {
+      applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
+    }
+  } else {
+    for (const s of vesselStructures) {
+      if (s.id === "trachea") {
+        s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
+        s.mesh.bounds = computeBounds(s.mesh.positions);
+      }
+    }
   }
 
   // Build unified 3D drawList & 2D sliceable list
+  // Note: when isolating a single layer in 3D, keep slicing active anatomy/surface in the 2D monitor
+  // so you always see the resulting ultrasound image in real time while adjusting degrees!
   const drawList = [];
   const sliceList = [];
 
   // Layer 1: Surface
-  if (state.showSurface) {
-    for (const s of activeSurface) {
-      const vis =
-        s.id === "ribs" ? state.showRibs
-        : s.id === "sternum" ? state.showSternum
-        : s.id === "skin" ? state.showSkin
-        : true;
-      if (!vis) continue;
+  for (const s of activeSurface) {
+    const subVis =
+      s.id === "ribs" ? state.showRibs
+      : s.id === "sternum" ? state.showSternum
+      : s.id === "skin" ? state.showSkin
+      : true;
+    if (!subVis) continue;
+    if (state.showSurface) {
       drawList.push({
         pickId: s.id,
         tooltipKey: `struct_${s.id}`,
@@ -908,19 +1159,22 @@ function renderOnce(forceMonitor = false) {
         visible: true,
         priority: s.acousticShadow ? 0.5 : -0.5,
       });
+    }
+    if (state.showSurface || state.isolatedLayer !== "all") {
       sliceList.push({ ...s, visible: true });
     }
   }
 
   // Layer 2: Structures
-  if (state.showStructures) {
-    if (state.anatomyPack === "vessels") {
-      for (const s of vesselStructures) {
-        const vis =
-          s.id === "ijv" ? state.showIjv
-          : s.id === "cca" ? state.showCca
-          : state.showTrachea;
-        if (!vis) continue;
+  const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
+  if (state.anatomyPack === "vessels") {
+    for (const s of vesselStructures) {
+      const subVis =
+        s.id === "ijv" ? state.showIjv
+        : s.id === "cca" ? state.showCca
+        : state.showTrachea;
+      if (!subVis) continue;
+      if (state.showStructures) {
         drawList.push({
           pickId: s.id,
           tooltipKey: `struct_${s.id === "thyroid" ? "trachea" : s.id}`,
@@ -930,11 +1184,13 @@ function renderOnce(forceMonitor = false) {
           visible: true,
           priority: 1,
         });
-        sliceList.push({ ...s, visible: true });
       }
-    } else {
-      if (state.showHeartNih) {
-        for (const s of nihHeartStructures) {
+      if (includeStructInSlice) sliceList.push({ ...s, visible: true });
+    }
+  } else {
+    if (state.showHeartNih) {
+      for (const s of nihHeartStructures) {
+        if (state.showStructures) {
           drawList.push({
             pickId: s.id,
             mesh: s.mesh,
@@ -943,12 +1199,14 @@ function renderOnce(forceMonitor = false) {
             visible: true,
             priority: 1,
           });
-          sliceList.push({ ...s, visible: true });
         }
+        if (includeStructInSlice) sliceList.push({ ...s, visible: true });
       }
-      for (const s of extraHeartStructures) {
-        const vis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
-        if (!vis) continue;
+    }
+    for (const s of extraHeartStructures) {
+      const subVis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
+      if (!subVis) continue;
+      if (state.showStructures) {
         drawList.push({
           pickId: s.id,
           tooltipKey: `struct_${s.id}`,
@@ -958,8 +1216,8 @@ function renderOnce(forceMonitor = false) {
           visible: true,
           priority: s.id === "pericardium" ? 0.2 : 0.8,
         });
-        sliceList.push({ ...s, visible: true });
       }
+      if (includeStructInSlice) sliceList.push({ ...s, visible: true });
     }
   }
 

@@ -36,13 +36,17 @@
       </div>
 
       <!-- LAYER 3: PROBE & MOVEMENTS (PRIMARY FOCUS OF LEVEL 1) -->
-      <section class="panel-card" data-tooltip="layer_probe">
+      <section id="card-layer-3" class="panel-card" data-tooltip="layer_probe">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot l3"></span>Layer 3 · Probe &amp; Movements</h2>
-          <label class="check-pill" data-tooltip="layer_probe">
-            <input id="chk-layer-probe" type="checkbox" checked />
-            <span>Show</span>
-          </label>
+          <h2 class="panel-title"><span class="layer-dot l3"></span>Layer 3 · Probe</h2>
+          <div class="head-actions">
+            <button id="btn-iso-l3" type="button" class="btn-sm" data-tooltip="isolate_layers">Isolate</button>
+            <button id="btn-fix-probe" type="button" class="btn-sm" data-tooltip="fix_probe">Fix Probe</button>
+            <label class="check-pill" data-tooltip="layer_probe">
+              <input id="chk-layer-probe" type="checkbox" checked />
+              <span>Show</span>
+            </label>
+          </div>
         </div>
 
         <div class="segmented" role="group" aria-label="Transducer Type">
@@ -54,23 +58,26 @@
         <div class="toggle-row">
           <label class="check-pill" data-tooltip="struct_beam">
             <input id="chk-show-beam" type="checkbox" checked />
-            <span>Scan Beam</span>
+            <span>Beam</span>
           </label>
           <label class="check-pill" data-tooltip="probe_notch">
             <input id="chk-notch-pin" type="checkbox" checked />
-            <span>Notch Label</span>
+            <span>Notch</span>
           </label>
-          <button id="btn-rotate-90" type="button" class="btn-sm is-amber" data-tooltip="move_rotate">+90° Rotate</button>
+          <button id="btn-rotate-90" type="button" class="btn-sm is-amber" data-tooltip="move_rotate">+90°</button>
+          <button id="btn-save-pose" type="button" class="btn-sm" data-tooltip="save_fixed_pose">Save Fixed</button>
+          <button id="btn-restore-pose" type="button" class="btn-sm" data-tooltip="save_fixed_pose" disabled>Restore</button>
         </div>
 
         <div class="move-group">
           <!-- SLIDE -->
           <div id="row-slide" class="move-row" data-tooltip="move_slide">
             <div class="move-row-top">
-              <span class="move-label">Slide <small>X / Y</small></span>
+              <span class="move-label">Slide <small>Q · X/Y</small></span>
               <div class="move-controls">
+                <button id="solo-slide" type="button" class="btn-sm" data-tooltip="solo_movement">Solo</button>
                 <button id="demo-slide" type="button" class="btn-icon" title="Animate Slide">▶</button>
-                <button id="lock-slide" type="button" class="btn-sm" data-tooltip="axis_lock">Lock</button>
+                <button id="lock-slide" type="button" class="btn-sm" data-tooltip="axis_lock">Fix</button>
               </div>
             </div>
             <div class="dual-sliders">
@@ -88,50 +95,60 @@
           <!-- ROTATE -->
           <div id="row-rotate" class="move-row" data-tooltip="move_rotate">
             <div class="move-row-top">
-              <span class="move-label">Rotate <small>Axial Spin</small></span>
+              <span class="move-label">Rotate <small>W</small></span>
               <div class="move-controls">
-                <span id="val-rotate" class="move-val">0°</span>
+                <button type="button" class="btn-icon deg-step-btn" data-axis="rotate" data-delta="-1" title="-1°">−1°</button>
+                <span id="val-rotate" class="move-val">0.0°</span>
+                <button type="button" class="btn-icon deg-step-btn" data-axis="rotate" data-delta="1" title="+1°">+1°</button>
+                <button id="solo-rotate" type="button" class="btn-sm" data-tooltip="solo_movement">Solo</button>
                 <button id="demo-rotate" type="button" class="btn-icon" title="Animate Rotate">▶</button>
-                <button id="lock-rotate" type="button" class="btn-sm" data-tooltip="axis_lock">Lock</button>
+                <button id="lock-rotate" type="button" class="btn-sm" data-tooltip="axis_lock">Fix</button>
               </div>
             </div>
-            <input id="sl-rotate" type="range" min="-180" max="180" step="1" value="0" />
+            <input id="sl-rotate" type="range" min="-180" max="180" step="0.5" value="0" />
           </div>
 
           <!-- TILT -->
           <div id="row-tilt" class="move-row" data-tooltip="move_tilt">
             <div class="move-row-top">
-              <span class="move-label">Tilt <small>Fan / Sweep</small></span>
+              <span class="move-label">Tilt <small>E</small></span>
               <div class="move-controls">
-                <span id="val-tilt" class="move-val">0°</span>
+                <button type="button" class="btn-icon deg-step-btn" data-axis="tilt" data-delta="-1" title="-1°">−1°</button>
+                <span id="val-tilt" class="move-val">0.0°</span>
+                <button type="button" class="btn-icon deg-step-btn" data-axis="tilt" data-delta="1" title="+1°">+1°</button>
+                <button id="solo-tilt" type="button" class="btn-sm" data-tooltip="solo_movement">Solo</button>
                 <button id="demo-tilt" type="button" class="btn-icon" title="Animate Tilt">▶</button>
-                <button id="lock-tilt" type="button" class="btn-sm" data-tooltip="axis_lock">Lock</button>
+                <button id="lock-tilt" type="button" class="btn-sm" data-tooltip="axis_lock">Fix</button>
               </div>
             </div>
-            <input id="sl-tilt" type="range" min="-45" max="45" step="1" value="0" />
+            <input id="sl-tilt" type="range" min="-45" max="45" step="0.5" value="0" />
           </div>
 
           <!-- ROCK -->
           <div id="row-rock" class="move-row" data-tooltip="move_rock">
             <div class="move-row-top">
-              <span class="move-label">Rock <small>Heel-Toe</small></span>
+              <span class="move-label">Rock <small>R</small></span>
               <div class="move-controls">
-                <span id="val-rock" class="move-val">0°</span>
+                <button type="button" class="btn-icon deg-step-btn" data-axis="rock" data-delta="-1" title="-1°">−1°</button>
+                <span id="val-rock" class="move-val">0.0°</span>
+                <button type="button" class="btn-icon deg-step-btn" data-axis="rock" data-delta="1" title="+1°">+1°</button>
+                <button id="solo-rock" type="button" class="btn-sm" data-tooltip="solo_movement">Solo</button>
                 <button id="demo-rock" type="button" class="btn-icon" title="Animate Rock">▶</button>
-                <button id="lock-rock" type="button" class="btn-sm" data-tooltip="axis_lock">Lock</button>
+                <button id="lock-rock" type="button" class="btn-sm" data-tooltip="axis_lock">Fix</button>
               </div>
             </div>
-            <input id="sl-rock" type="range" min="-35" max="35" step="1" value="0" />
+            <input id="sl-rock" type="range" min="-35" max="35" step="0.5" value="0" />
           </div>
 
           <!-- COMPRESS -->
           <div id="row-compress" class="move-row" data-tooltip="move_compress">
             <div class="move-row-top">
-              <span class="move-label">Compress <small>Pressure</small></span>
+              <span class="move-label">Compress <small>T</small></span>
               <div class="move-controls">
                 <span id="val-compress" class="move-val">0%</span>
+                <button id="solo-compress" type="button" class="btn-sm" data-tooltip="solo_movement">Solo</button>
                 <button id="demo-compress" type="button" class="btn-icon" title="Animate Compress">▶</button>
-                <button id="lock-compress" type="button" class="btn-sm" data-tooltip="axis_lock">Lock</button>
+                <button id="lock-compress" type="button" class="btn-sm" data-tooltip="axis_lock">Fix</button>
               </div>
             </div>
             <input id="sl-compress" type="range" class="range-amber" min="0" max="100" step="1" value="0" />
@@ -140,11 +157,12 @@
       </section>
 
       <!-- LAYER 1: SURFACE -->
-      <section class="panel-card" data-tooltip="layer_surface">
+      <section id="card-layer-1" class="panel-card" data-tooltip="layer_surface">
         <div class="panel-head">
           <h2 class="panel-title"><span class="layer-dot l1"></span>Layer 1 · Surface</h2>
-          <div style="display:flex;align-items:center;gap:6px;">
-            <button id="btn-lock-surface" type="button" class="btn-sm is-active" data-tooltip="layer_lock_surface">Fixed</button>
+          <div class="head-actions">
+            <button id="btn-iso-l1" type="button" class="btn-sm" data-tooltip="isolate_layers">Isolate</button>
+            <button id="btn-lock-surface" type="button" class="btn-sm is-active" data-tooltip="layer_transform_deg">Fixed</button>
             <label class="check-pill">
               <input id="chk-layer-surface" type="checkbox" checked />
               <span>Show</span>
@@ -163,14 +181,34 @@
           <input id="sl-surf-opacity" type="range" min="10" max="90" step="2" value="32" />
         </div>
 
-        <div id="surface-move-wrap" class="dual-sliders" style="display:none;">
-          <div class="sub-slider">
-            <div class="sub-slider-head"><span>Shift X</span><span id="val-surf-x">0.0 cm</span></div>
-            <input id="sl-surf-x" type="range" min="-3" max="3" step="0.1" value="0" />
+        <div id="surface-move-wrap" class="transform-box" style="display:none;" data-tooltip="layer_transform_deg">
+          <div class="transform-head">
+            <span>Adjust Surface (° / cm)</span>
+            <button id="btn-reset-surf-tf" type="button" class="btn-sm">Reset</button>
           </div>
-          <div class="sub-slider">
-            <div class="sub-slider-head"><span>Shift Y</span><span id="val-surf-y">0.0 cm</span></div>
-            <input id="sl-surf-y" type="range" min="-3" max="3" step="0.1" value="0" />
+          <div class="tri-sliders">
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Rot X</span><span id="val-surf-rx">0°</span></div>
+              <input id="sl-surf-rx" type="range" min="-45" max="45" step="1" value="0" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Rot Y</span><span id="val-surf-ry">0°</span></div>
+              <input id="sl-surf-ry" type="range" min="-45" max="45" step="1" value="0" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Rot Z</span><span id="val-surf-rz">0°</span></div>
+              <input id="sl-surf-rz" type="range" min="-45" max="45" step="1" value="0" />
+            </div>
+          </div>
+          <div class="dual-sliders">
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Shift X</span><span id="val-surf-x">0.0 cm</span></div>
+              <input id="sl-surf-x" type="range" min="-3" max="3" step="0.1" value="0" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Shift Y</span><span id="val-surf-y">0.0 cm</span></div>
+              <input id="sl-surf-y" type="range" min="-3" max="3" step="0.1" value="0" />
+            </div>
           </div>
         </div>
 
@@ -182,18 +220,53 @@
       </section>
 
       <!-- LAYER 2: STRUCTURES -->
-      <section class="panel-card" data-tooltip="layer_structures">
+      <section id="card-layer-2" class="panel-card" data-tooltip="layer_structures">
         <div class="panel-head">
           <h2 class="panel-title"><span class="layer-dot l2"></span>Layer 2 · Structures</h2>
-          <label class="check-pill">
-            <input id="chk-layer-structures" type="checkbox" checked />
-            <span>Show</span>
-          </label>
+          <div class="head-actions">
+            <button id="btn-iso-l2" type="button" class="btn-sm" data-tooltip="isolate_layers">Isolate</button>
+            <button id="btn-lock-struct" type="button" class="btn-sm is-active" data-tooltip="layer_transform_deg">Fixed</button>
+            <label class="check-pill">
+              <input id="chk-layer-structures" type="checkbox" checked />
+              <span>Show</span>
+            </label>
+          </div>
         </div>
 
         <div class="segmented" role="group" aria-label="Anatomy Pack">
           <button id="anat-vessels" type="button" class="is-active" data-tooltip="struct_ijv">Superficial Vessels</button>
           <button id="anat-heart" type="button" data-tooltip="struct_lv">Heart + Pericardium + Liver</button>
+        </div>
+
+        <div id="struct-move-wrap" class="transform-box" style="display:none;" data-tooltip="layer_transform_deg">
+          <div class="transform-head">
+            <span>Adjust Structures (° / cm)</span>
+            <button id="btn-reset-struct-tf" type="button" class="btn-sm">Reset</button>
+          </div>
+          <div class="tri-sliders">
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Rot X</span><span id="val-struct-rx">0°</span></div>
+              <input id="sl-struct-rx" type="range" min="-45" max="45" step="1" value="0" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Rot Y</span><span id="val-struct-ry">0°</span></div>
+              <input id="sl-struct-ry" type="range" min="-45" max="45" step="1" value="0" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Rot Z</span><span id="val-struct-rz">0°</span></div>
+              <input id="sl-struct-rz" type="range" min="-45" max="45" step="1" value="0" />
+            </div>
+          </div>
+          <div class="dual-sliders">
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Shift X</span><span id="val-struct-x">0.0 cm</span></div>
+              <input id="sl-struct-x" type="range" min="-3" max="3" step="0.1" value="0" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Shift Y</span><span id="val-struct-y">0.0 cm</span></div>
+              <input id="sl-struct-y" type="range" min="-3" max="3" step="0.1" value="0" />
+            </div>
+          </div>
         </div>
 
         <div id="vessels-toggles" class="chip-grid">
@@ -221,11 +294,18 @@
       <canvas id="canvas-3d"></canvas>
 
       <div class="stage-hud-top">
-        <button id="cam-front" type="button" class="btn-sm is-active">Front View</button>
-        <button id="cam-oblique" type="button" class="btn-sm">Oblique</button>
-        <button id="cam-side" type="button" class="btn-sm">Side</button>
-        <button id="cam-slice" type="button" class="btn-sm">Align to Beam</button>
-        <button id="isolate-probe" type="button" class="btn-sm" data-tooltip="layer_probe">Isolate Probe Only</button>
+        <div class="iso-bar" role="group" aria-label="Isolate 3 Layers" data-tooltip="isolate_layers">
+          <button id="iso-all" type="button" class="btn-sm is-active">All 3 Layers</button>
+          <button id="iso-l1" type="button" class="btn-sm">Only L1 · Surface</button>
+          <button id="iso-l2" type="button" class="btn-sm">Only L2 · Structures</button>
+          <button id="iso-l3" type="button" class="btn-sm">Only L3 · Probe</button>
+        </div>
+        <div class="cam-bar">
+          <button id="cam-front" type="button" class="btn-sm is-active">Front</button>
+          <button id="cam-oblique" type="button" class="btn-sm">Oblique</button>
+          <button id="cam-side" type="button" class="btn-sm">Side</button>
+          <button id="cam-slice" type="button" class="btn-sm">Align Beam</button>
+        </div>
       </div>
 
       <div id="gesture-hud" class="gesture-hud">
