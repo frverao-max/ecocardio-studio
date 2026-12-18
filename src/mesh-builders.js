@@ -616,6 +616,8 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
       }
       s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
       s.mesh.bounds = computeBounds(out);
+      s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+      s.mesh._normalsDirty = true;
     } else if (s.id === "cca") {
       // Carotid resists compression (max ~10% flattening at extreme pressure) and visibly pulses
       const [vcx, , vcz] = s.vesselCenter;
@@ -631,11 +633,20 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
       }
       s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
       s.mesh.bounds = computeBounds(out);
+      s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+      s.mesh._normalsDirty = true;
     } else if (s.compressible) {
       // Smooth Gaussian indentation on skin / phantom / thyroid under the probe footprint
       const indentCm = c * (s.layer === "surface" ? 1.15 : 0.45);
       if (indentCm < 0.002) {
-        out.set(rest);
+        if (s._wasIndented) {
+          out.set(rest);
+          s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
+          s.mesh.bounds = computeBounds(out);
+          s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+          s.mesh._normalsDirty = true;
+          s._wasIndented = false;
+        }
       } else {
         for (let i = 0; i < rest.length; i += 3) {
           const rx = rest[i] - ox;
@@ -648,9 +659,12 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
           out[i + 1] = rest[i + 1] + by * indentCm * w;
           out[i + 2] = rest[i + 2] + bz * indentCm * w;
         }
+        s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
+        s.mesh.bounds = computeBounds(out);
+        s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+        s.mesh._normalsDirty = true;
+        s._wasIndented = true;
       }
-      s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
-      s.mesh.bounds = computeBounds(out);
     }
   }
 }
@@ -830,5 +844,8 @@ export function transformLocalToWorldMesh(localMesh, pose, scale = 1.0) {
     dst[i + 1] = oy + my * lx + ny * ly + by * lz;
     dst[i + 2] = oz + mz * lx + nz * ly + bz * lz;
   }
-  return makeMesh(dst, localMesh.indices);
+  return {
+    ...makeMesh(dst, localMesh.indices),
+    ephemeral: true,
+  };
 }

@@ -36,112 +36,150 @@ function speckleNoise(x, y) {
   );
 }
 
+// Reusable scratch typed array to eliminate per-frame Float32Array GC churn
+let _scratchDists = new Float32Array(32768);
+
 /**
- * Exact 3D plane-triangle intersection returning 2D scan-plane segments [latA, depA, latB, depB].
+ * Fast, zero-GC 3D plane-triangle intersection returning 2D scan-plane segments.
  */
 function sliceMeshTo2DSegments(mesh, pose, maxDepthCm) {
   const pos = mesh.positions;
   const idx = mesh.indices;
-  const vCount = pos.length / 3;
-  const [ox, oy, oz] = pose.origin;
-  const [nx, ny, nz] = pose.planeNormal;
+  const vCount = (pos.length / 3) | 0;
+  const ox = pose.origin[0], oy = pose.origin[1], oz = pose.origin[2];
+  const nx = pose.planeNormal[0], ny = pose.planeNormal[1], nz = pose.planeNormal[2];
 
-  // Quick AABB rejection against plane
-  if (mesh.bounds) {
-    const { min, max } = mesh.bounds;
-    let hasPos = false, hasNeg = false;
-    for (let cx = 0; cx < 2; cx++) {
-      for (let cy = 0; cy < 2; cy++) {
-        for (let cz = 0; cz < 2; cz++) {
-          const d =
-            ((cx ? max[0] : min[0]) - ox) * nx +
-            ((cy ? max[1] : min[1]) - oy) * ny +
-            ((cz ? max[2] : min[2]) - oz) * nz;
-          if (d >= 0) hasPos = true;
-          if (d <= 0) hasNeg = true;
-        }
-      }
-    }
-    if (!hasPos || !hasNeg) return [];
+  // Fast AABB-to-plane rejection using center + half-extents (6 ops instead of 8 corner loops!)
+  const b = mesh.bounds;
+  if (b) {
+    const cx = (b.min[0] + b.max[0]) * 0.5;
+    const cy = (b.min[1] + b.max[1]) * 0.5;
+    const cz = (b.min[2] + b.max[2]) * 0.5;
+    const ex = (b.max[0] - b.min[0]) * 0.5;
+    const ey = (b.max[1] - b.min[1]) * 0.5;
+    const ez = (b.max[2] - b.min[2]) * 0.5;
+    const centerDist = (cx - ox) * nx + (cy - oy) * ny + (cz - oz) * nz;
+    const radius = ex * Math.abs(nx) + ey * Math.abs(ny) + ez * Math.abs(nz);
+    if (Math.abs(centerDist) > radius) return [];
   }
 
-  const dists = new Float32Array(vCount);
-  for (let i = 0; i < vCount; i++) {
-    const k = i * 3;
+  if (_scratchDists.length < vCount) {
+    _scratchDists = new Float32Array(Math.max(vCount, _scratchDists.length * 2));
+  }
+  const dists = _scratchDists;
+  for (let i = 0, k = 0; i < vCount; i++, k += 3) {
     dists[i] = (pos[k] - ox) * nx + (pos[k + 1] - oy) * ny + (pos[k + 2] - oz) * nz;
   }
 
+  const mx = pose.markDir[0], my = pose.markDir[1], mz = pose.markDir[2];
+  const bx = pose.beamDir[0], by = pose.beamDir[1], bz = pose.beamDir[2];
+  const maxD = maxDepthCm + 1.5;
+
   const segs = [];
-  for (let t = 0; t < idx.length; t += 3) {
+  const iLen = idx.length;
+  for (let t = 0; t < iLen; t += 3) {
     const i0 = idx[t], i1 = idx[t + 1], i2 = idx[t + 2];
     const d0 = dists[i0], d1 = dists[i1], d2 = dists[i2];
     if ((d0 > 0 && d1 > 0 && d2 > 0) || (d0 < 0 && d1 < 0 && d2 < 0)) continue;
 
-    const pts = [];
-    const addEdge = (a, b, da, db) => {
-      if ((da >= 0 && db < 0) || (da < 0 && db >= 0)) {
-        const f = da / (da - db);
-        const ka = a * 3, kb = b * 3;
-        const wx = pos[ka] + (pos[kb] - pos[ka]) * f;
-        const wy = pos[ka + 1] + (pos[kb + 1] - pos[ka + 1]) * f;
-        const wz = pos[ka + 2] + (pos[kb + 2] - pos[ka + 2]) * f;
-        pts.push(worldToScanPlane(pose, [wx, wy, wz]));
-      }
-    };
-    addEdge(i0, i1, d0, d1);
-    addEdge(i1, i2, d1, d2);
-    addEdge(i2, i0, d2, d0);
+    let ax = 0, ay = 0, px = 0, py = 0, count = 0;
 
-    if (pts.length >= 2) {
-      const a = pts[0], b = pts[1];
-      if ((a[1] < -0.5 && b[1] < -0.5) || (a[1] > maxDepthCm + 1.5 && b[1] > maxDepthCm + 1.5)) continue;
-      const dx = b[0] - a[0], dy = b[1] - a[1];
-      const len = Math.hypot(dx, dy);
-      if (len < 1e-4) continue;
+    // Edge 0-1
+    if ((d0 >= 0 && d1 < 0) || (d0 < 0 && d1 >= 0)) {
+      const f = d0 / (d0 - d1);
+      const k0 = i0 * 3, k1 = i1 * 3;
+      const rx = pos[k0] + (pos[k1] - pos[k0]) * f - ox;
+      const ry = pos[k0 + 1] + (pos[k1 + 1] - pos[k0 + 1]) * f - oy;
+      const rz = pos[k0 + 2] + (pos[k1 + 2] - pos[k0 + 2]) * f - oz;
+      ax = rx * mx + ry * my + rz * mz;
+      ay = rx * bx + ry * by + rz * bz;
+      count = 1;
+    }
+    // Edge 1-2
+    if ((d1 >= 0 && d2 < 0) || (d1 < 0 && d2 >= 0)) {
+      const f = d1 / (d1 - d2);
+      const k1 = i1 * 3, k2 = i2 * 3;
+      const rx = pos[k1] + (pos[k2] - pos[k1]) * f - ox;
+      const ry = pos[k1 + 1] + (pos[k2 + 1] - pos[k1 + 1]) * f - oy;
+      const rz = pos[k1 + 2] + (pos[k2 + 2] - pos[k1 + 2]) * f - oz;
+      const lx = rx * mx + ry * my + rz * mz;
+      const ly = rx * bx + ry * by + rz * bz;
+      if (count === 0) { ax = lx; ay = ly; count = 1; }
+      else { px = lx; py = ly; count = 2; }
+    }
+    // Edge 2-0
+    if (count < 2 && ((d2 >= 0 && d0 < 0) || (d2 < 0 && d0 >= 0))) {
+      const f = d2 / (d2 - d0);
+      const k2 = i2 * 3, k0 = i0 * 3;
+      const rx = pos[k2] + (pos[k0] - pos[k2]) * f - ox;
+      const ry = pos[k2 + 1] + (pos[k0 + 1] - pos[k2 + 1]) * f - oy;
+      const rz = pos[k2 + 2] + (pos[k0 + 2] - pos[k2 + 2]) * f - oz;
+      const lx = rx * mx + ry * my + rz * mz;
+      const ly = rx * bx + ry * by + rz * bz;
+      if (count === 0) { ax = lx; ay = ly; count = 1; }
+      else { px = lx; py = ly; count = 2; }
+    }
+
+    if (count === 2) {
+      if ((ay < -0.5 && py < -0.5) || (ay > maxD && py > maxD)) continue;
+      const dx = px - ax, dy = py - ay;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-8) continue;
+      const invLen = 1 / Math.sqrt(lenSq);
       segs.push({
-        ax: a[0], ay: a[1],
-        bx: b[0], by: b[1],
-        nx: -dy / len,
-        ny: dx / len,
+        ax, ay,
+        bx: px, by: py,
+        nx: -dy * invLen,
+        ny: dx * invLen,
       });
     }
   }
   return segs;
 }
 
-/** Chain unordered 2D segments into closed loops for crisp tissue/lumen rendering. */
+/** Chain unordered 2D segments into closed loops using integer hash keys (zero string GC). */
 function chainSegments(segs) {
-  if (!segs.length) return [];
-  const keyOf = (x, y) => `${Math.round(x * 45)},${Math.round(y * 45)}`;
+  const n = segs.length;
+  if (!n) return [];
+  const keyOf = (x, y) => ((Math.round(x * 45) + 4096) << 14) | ((Math.round(y * 45) + 4096) & 0x3fff);
   const adj = new Map();
-  const addNode = (k, segIdx, end) => {
-    let arr = adj.get(k);
-    if (!arr) { arr = []; adj.set(k, arr); }
-    arr.push({ segIdx, end });
-  };
-  for (let i = 0; i < segs.length; i++) {
-    addNode(keyOf(segs[i].ax, segs[i].ay), i, 0);
-    addNode(keyOf(segs[i].bx, segs[i].by), i, 1);
+  for (let i = 0; i < n; i++) {
+    const s = segs[i];
+    const k0 = keyOf(s.ax, s.ay);
+    let a0 = adj.get(k0);
+    if (!a0) { a0 = []; adj.set(k0, a0); }
+    a0.push((i << 1) | 0);
+    const k1 = keyOf(s.bx, s.by);
+    let a1 = adj.get(k1);
+    if (!a1) { a1 = []; adj.set(k1, a1); }
+    a1.push((i << 1) | 1);
   }
-  const used = new Uint8Array(segs.length);
+  const used = new Uint8Array(n);
   const loops = [];
-  for (let i = 0; i < segs.length; i++) {
+  for (let i = 0; i < n; i++) {
     if (used[i]) continue;
     used[i] = 1;
-    const poly = [[segs[i].ax, segs[i].ay], [segs[i].bx, segs[i].by]];
+    const s0 = segs[i];
+    const poly = [[s0.ax, s0.ay], [s0.bx, s0.by]];
+    let tx = s0.bx, ty = s0.by;
     let guard = 0;
-    while (guard++ < segs.length + 2) {
-      const tail = poly[poly.length - 1];
-      const list = adj.get(keyOf(tail[0], tail[1]));
+    while (guard++ < n + 2) {
+      const list = adj.get(keyOf(tx, ty));
       if (!list) break;
-      let next = null;
-      for (const cand of list) {
-        if (!used[cand.segIdx]) { next = cand; break; }
+      let found = -1;
+      for (let j = 0; j < list.length; j++) {
+        const entry = list[j];
+        const si = entry >> 1;
+        if (!used[si]) { found = entry; break; }
       }
-      if (!next) break;
-      used[next.segIdx] = 1;
-      const s = segs[next.segIdx];
-      poly.push(next.end === 0 ? [s.bx, s.by] : [s.ax, s.ay]);
+      if (found < 0) break;
+      const si = found >> 1;
+      const end = found & 1;
+      used[si] = 1;
+      const s = segs[si];
+      tx = end === 0 ? s.bx : s.ax;
+      ty = end === 0 ? s.by : s.ay;
+      poly.push([tx, ty]);
     }
     if (poly.length >= 3) loops.push(poly);
   }

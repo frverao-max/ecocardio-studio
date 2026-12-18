@@ -90,6 +90,42 @@ export const TOOLTIPS = {
     summary: "Muestra los 3 ejes del espacio 3D en tiempo real (X rojo, Y verde, Z azul). Haz clic o toca cualquier eje para alinear la cámara al instante.",
     screenEffect: "Facilita comprobar desde frente, perfil o arriba que tu superficie y estructuras estén perfectamente centradas.",
   },
+  probe_gizmo: {
+    term: "Blender 3D Probe Gizmo (Círculos y Flechas)",
+    badge: "Layer 3 · Visual Guide",
+    summary: "Muestra los 3 círculos de rotación estilo Blender alrededor del transductor al activar Rotate (W), Tilt (E) o Rock (R), y flechas 3D al activar Slide (Q) o Compress (T).",
+    screenEffect: "El aro grueso iluminado indica tu eje activo y el sector relleno muestra el ángulo exacto girado en grados.",
+  },
+  win_plax: {
+    term: "PLAX · Paraesternal Eje Largo",
+    badge: "Ventana 1 · 3.º–4.º EIC Izq.",
+    summary: "Borde esternal izquierdo, 3.º–4.º espacio intercostal. Apunta el Notch hacia el hombro derecho (10–11 h).",
+    screenEffect: "VD arriba (campo cercano), septo continuo con pared anterior de la aorta, válvula aórtica, válvula mitral, VI, AI y aorta descendente posterior.",
+  },
+  win_psax: {
+    term: "PSAX · Paraesternal Eje Corto",
+    badge: "Ventana 1 · Rotate +90° desde PLAX",
+    summary: "Mismo punto paraesternal izquierdo rotando +90° horario desde PLAX. Notch hacia el hombro izquierdo (1–2 h).",
+    screenEffect: "Corte transversal circular: con Tilt puedes barrer desde Válvula Aórtica («Mercedes-Benz») → Válvula Mitral («boca de pez») → Músculos Papilares («dona» del VI).",
+  },
+  win_a4c: {
+    term: "A4C · Apical 4 Cámaras",
+    badge: "Ventana 2 · 5.º EIC LMC Izq.",
+    summary: "En el ápex cardíaco (5.º espacio intercostal línea medioclavicular izquierda). Notch hacia la izquierda del paciente (3 h).",
+    screenEffect: "Muestra las 4 cámaras a la vez (VI, VD arriba; AI, AD abajo), septo vertical y ambas válvulas AV (mitral y tricúspide).",
+  },
+  win_a5c: {
+    term: "A5C · Apical 5 Cámaras",
+    badge: "Ventana 2 · Tilt anterior desde A4C",
+    summary: "Desde A4C, inclina la cola del transductor hacia abajo (Tilt anterior) sin mover la huella del ápex.",
+    screenEffect: "Abre el tracto de salida del VI (TSVI) y la válvula/raíz aórtica en el centro («quinta cámara»), ideal para evaluar flujo aórtico.",
+  },
+  win_subx: {
+    term: "Subxifoidea / Subcostal (4C y VCI)",
+    badge: "Ventana 3 · Epigastrio / Hígado",
+    summary: "Bajo la apófisis xifoides apuntando hacia el hombro izquierdo usando el hígado real como ventana acústica (Notch a 3 h para 4C; Rotate −90° a 12 h para VCI).",
+    screenEffect: "El parénquima hepático aparece arriba conduciendo el haz hacia VD/AD (4C) o siguiendo la Vena Cava Inferior entrando a la AD.",
+  },
 
   // === PROBE ANATOMY & TYPES ===
   probe_notch: {

@@ -320,6 +320,10 @@ export class Viewport3D {
       uInkColor: gl.getUniformLocation(this.outlineProgram, "uInkColor"),
     };
 
+    // Per-mesh GPU buffer cache (avoids re-uploading 330k+ triangles twice per frame!)
+    this.meshCache = new WeakMap();
+
+    // Shared scratch VAO for short-lived dynamic geometry (beam fan, gizmo arcs)
     this.vao = gl.createVertexArray();
     this.posBuf = gl.createBuffer();
     this.normBuf = gl.createBuffer();
@@ -387,20 +391,76 @@ export class Viewport3D {
     return { eye, viewProj };
   }
 
-  uploadMesh(mesh) {
+  bindMeshVao(mesh) {
     const gl = this.gl;
-    gl.bindVertexArray(this.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.normBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.idxBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.DYNAMIC_DRAW);
+    // Ephemeral per-frame meshes (beam fan, probe transforms, Blender gizmos) ALWAYS reuse the single scratch VAO (zero GPU leaks!)
+    if (mesh.ephemeral || (mesh.indices.length < 600 && mesh._gpuVersion === undefined)) {
+      gl.bindVertexArray(this.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.STREAM_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.normBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.STREAM_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.idxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STREAM_DRAW);
+      return;
+    }
+
+    const ver = mesh._gpuVersion ?? 0;
+    let entry = this.meshCache.get(mesh);
+    if (!entry) {
+      const vao = gl.createVertexArray();
+      const posBuf = gl.createBuffer();
+      const normBuf = gl.createBuffer();
+      const idxBuf = gl.createBuffer();
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+
+      entry = {
+        vao,
+        posBuf,
+        normBuf,
+        idxBuf,
+        version: ver,
+        posLen: mesh.positions.length,
+        normRef: mesh.normals,
+      };
+      this.meshCache.set(mesh, entry);
+      return;
+    }
+
+    gl.bindVertexArray(entry.vao);
+    if (entry.version !== ver) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, entry.posBuf);
+      if (mesh.positions.length === entry.posLen) {
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.positions);
+      } else {
+        gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.DYNAMIC_DRAW);
+        entry.posLen = mesh.positions.length;
+      }
+      if (mesh.normals !== entry.normRef || mesh._normalsDirty) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.normBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.normals);
+        entry.normRef = mesh.normals;
+        mesh._normalsDirty = false;
+      }
+      entry.version = ver;
+    }
   }
 
   drawMesh(mesh, colorRgba, emissive = 0, highlight = 0, shininess = 28, inkStrength = 0) {
     const gl = this.gl;
-    this.uploadMesh(mesh);
+    this.bindMeshVao(mesh);
     gl.uniform4f(this.loc.uColor, colorRgba[0], colorRgba[1], colorRgba[2], colorRgba[3]);
     gl.uniform1f(this.loc.uEmissive, emissive);
     gl.uniform1f(this.loc.uHighlight, highlight);
@@ -411,7 +471,7 @@ export class Viewport3D {
 
   drawOutlineMesh(mesh, outlineWidth) {
     const gl = this.gl;
-    this.uploadMesh(mesh);
+    this.bindMeshVao(mesh);
     gl.uniform1f(this.outlineLoc.uOutlineWidth, outlineWidth);
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
@@ -519,12 +579,14 @@ export class Viewport3D {
 
     const opaque = [];
     const transparent = [];
+    const overlay = [];
     this.pickables = [];
 
     for (const item of drawList) {
       if (!item.mesh || !item.visible) continue;
       if (item.pickId) this.pickables.push(item);
-      if ((item.opacity ?? 1) >= 0.92) opaque.push(item);
+      if (item.alwaysOnTop) overlay.push(item);
+      else if ((item.opacity ?? 1) >= 0.92) opaque.push(item);
       else transparent.push(item);
     }
 
@@ -590,6 +652,24 @@ export class Viewport3D {
       this.drawMesh(beam.notchEdge, style.beamNotch, 0.72, hoveredId === "probe_notch" ? 1 : 0, 12, 0.0);
       this.drawMesh(beam.farEdge, style.beamFar, 0.42, 0, 12, 0.0);
       this.pickables.push({ pickId: "beam", tooltipKey: "struct_beam", mesh: beam.fan, priority: -1 });
+    }
+
+    // 5. Blender-style 3D Transform Gizmos Overlay Pass (renders cleanly above anatomy so rings & arrows never clip)
+    if (overlay.length > 0) {
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      // Draw translucent reference rings first, then solid active ring/arrows with depth test
+      gl.depthMask(false);
+      for (const item of overlay) {
+        if ((item.opacity ?? 1) >= 0.92) continue;
+        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0.5, 0, item.shininess || 18, 0.0);
+      }
+      gl.depthMask(true);
+      for (const item of overlay) {
+        if ((item.opacity ?? 1) < 0.92) continue;
+        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0.6, 0, item.shininess || 18, 0.0);
+      }
     }
 
     gl.depthMask(true);

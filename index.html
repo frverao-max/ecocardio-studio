@@ -41,6 +41,51 @@
         <strong>Tip:</strong> Pasa el mouse sobre cualquier control, sobre el <strong>Notch</strong>, sobre las estructuras 3D o sobre el monitor 2D para ver su explicación instantánea.
       </div>
 
+      <!-- INTERACTIVE CARDIAC WINDOWS GUIDE (SHOWN IN LAB 3 / HEART MODE) -->
+      <section id="card-windows" class="panel-card windows-card" style="display:none;">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="layer-dot notch"></span>Ventanas Cardíacas (5 Planos)</h2>
+          <label class="check-pill" title="Mostrar anillos guía de ventanas sobre el tórax 3D">
+            <input id="chk-window-spots" type="checkbox" checked />
+            <span>Guías 3D</span>
+          </label>
+        </div>
+
+        <div class="window-grid" role="group" aria-label="Echocardiographic Acoustic Windows">
+          <button id="win-plax" type="button" class="win-btn is-active" data-win="plax" data-tooltip="win_plax">
+            <strong>PLAX</strong><small>Paraest. Largo</small>
+          </button>
+          <button id="win-psax_mv" type="button" class="win-btn" data-win="psax_mv" data-tooltip="win_psax">
+            <strong>PSAX</strong><small>Paraest. Corto</small>
+          </button>
+          <button id="win-a4c" type="button" class="win-btn" data-win="a4c" data-tooltip="win_a4c">
+            <strong>A4C</strong><small>4 Cámaras</small>
+          </button>
+          <button id="win-a5c" type="button" class="win-btn" data-win="a5c" data-tooltip="win_a5c">
+            <strong>A5C</strong><small>5 Cámaras</small>
+          </button>
+          <button id="win-subx_4c" type="button" class="win-btn" data-win="subx_4c" data-tooltip="win_subx">
+            <strong>Subx 4C</strong><small>Subxifoidea</small>
+          </button>
+          <button id="win-subx_ivc" type="button" class="win-btn" data-win="subx_ivc" data-tooltip="win_subx">
+            <strong>Subx VCI</strong><small>Cava Inferior</small>
+          </button>
+        </div>
+
+        <div id="psax-levels" class="segmented" style="display:none;" role="group" aria-label="PSAX Tilt Levels">
+          <button id="win-psax_ao" type="button" data-win="psax_ao" data-tooltip="win_psax">PSAX · Aórtica</button>
+          <button id="win-psax_mv_sub" type="button" class="is-active" data-win="psax_mv" data-tooltip="win_psax">PSAX · Mitral</button>
+          <button id="win-psax_pm" type="button" data-win="psax_pm" data-tooltip="win_psax">PSAX · Papilares</button>
+        </div>
+
+        <div id="window-guide-box" class="window-guide-box">
+          <div class="wg-row"><span class="wg-tag">Dónde apoyar</span><span id="wg-place">3.º–4.º EIC izquierdo, borde esternal</span></div>
+          <div class="wg-row"><span class="wg-tag">Notch (reloj)</span><span id="wg-notch" style="color:var(--amber-text);font-weight:600;">Hombro derecho (10–11 h)</span></div>
+          <div class="wg-row"><span class="wg-tag">Qué ver 2D</span><span id="wg-see">VD arriba, septo continuo con aorta, mitral, VI y AI.</span></div>
+          <div id="wg-tip" class="wg-tip">Siguiente paso: pulsa <strong>W · Rotate +90°</strong> para pasar de PLAX a PSAX.</div>
+        </div>
+      </section>
+
       <!-- LAYER 3: PROBE & MOVEMENTS (PRIMARY FOCUS OF LEVEL 1) -->
       <section id="card-layer-3" class="panel-card" data-tooltip="layer_probe">
         <div class="panel-head">
@@ -70,8 +115,12 @@
             <input id="chk-notch-pin" type="checkbox" checked />
             <span>Notch</span>
           </label>
+          <label class="check-pill" data-tooltip="probe_gizmo">
+            <input id="chk-probe-gizmo" type="checkbox" checked />
+            <span>Gizmo</span>
+          </label>
           <button id="btn-rotate-90" type="button" class="btn-sm is-amber" data-tooltip="move_rotate">+90°</button>
-          <button id="btn-save-pose" type="button" class="btn-sm" data-tooltip="save_fixed_pose">Save Fixed</button>
+          <button id="btn-save-pose" type="button" class="btn-sm" data-tooltip="save_fixed_pose">Save</button>
           <button id="btn-restore-pose" type="button" class="btn-sm" data-tooltip="save_fixed_pose" disabled>Restore</button>
         </div>
 
@@ -362,6 +411,11 @@
       </div>
 
       <div id="notch-pin" class="notch-callout-pin" data-tooltip="probe_notch">NOTCH (Marker)</div>
+      <div id="window-pins-layer" class="window-pins-layer" aria-label="3D Acoustic Window Markers">
+        <button id="wpin-parasternal" type="button" class="win-pin" data-win="plax" data-tooltip="win_plax">1. Paraesternal</button>
+        <button id="wpin-apical" type="button" class="win-pin" data-win="a4c" data-tooltip="win_a4c">2. Apical (4C/5C)</button>
+        <button id="wpin-subxiphoid" type="button" class="win-pin" data-win="subx_4c" data-tooltip="win_subx">3. Subxifoidea</button>
+      </div>
 
       <div id="touch-dock-probe" class="touch-dock" role="toolbar" aria-label="Touch & Keyboard Probe Controls">
         <button id="gmode-slide" type="button" class="touch-key-btn" data-gesture="slide" data-tooltip="move_slide">
