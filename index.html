@@ -6,7 +6,7 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC, Estructuras con compresión y Transductor con Notch), 5 ventanas cardíacas, gizmos Blender y paletas personalizables estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261218d" />
+  <link rel="stylesheet" href="./styles.css?v=20261218e" />
 </head>
 <body>
   <header class="topbar">
@@ -16,9 +16,9 @@
     </div>
 
     <nav class="lab-bar" aria-label="Level 1 Training Labs">
-      <button id="lab-orientation" type="button" class="is-active" data-tooltip="probe_notch">1. Notch &amp; Orientation</button>
-      <button id="lab-compression" type="button" data-tooltip="move_compress">2. Compression (IJV vs CCA)</button>
-      <button id="lab-thorax" type="button" data-tooltip="struct_ribs">3. Thorax, Heart &amp; Rib Shadow</button>
+      <button id="lab-orientation" type="button" class="is-active" data-tooltip="probe_notch">1. Notch &amp; Forearm</button>
+      <button id="lab-compression" type="button" data-tooltip="move_compress">2. Compression (Right Forearm)</button>
+      <button id="lab-thorax" type="button" data-tooltip="struct_ribs">3. Thorax &amp; Heart (Netter)</button>
     </nav>
 
     <div class="topbar-actions">
@@ -147,6 +147,23 @@
       <div id="lab-status" class="lab-status">
         <strong>Tip:</strong> Pasa el mouse sobre cualquier control, sobre el <strong>Notch</strong>, sobre las estructuras 3D o sobre el monitor 2D para ver su explicación instantánea.
       </div>
+
+      <!-- RIGHT FOREARM ANATOMICAL LEVELS (NETTER · SHOWN IN LAB 1 & LAB 2) -->
+      <section id="card-forearm-levels" class="panel-card windows-card" data-tooltip="forearm_levels">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="layer-dot l2"></span>Antebrazo Derecho (Netter)</h2>
+          <span style="font-size:10px;color:var(--teal);font-weight:700;">Supinación</span>
+        </div>
+        <div class="segmented" role="group" aria-label="Right Forearm Anatomical Levels">
+          <button id="flevel-cubital" type="button" data-flevel="cubital">Fosa Cubital</button>
+          <button id="flevel-mid" type="button" class="is-active" data-flevel="mid">Medio</button>
+          <button id="flevel-wrist" type="button" data-flevel="wrist">Muñeca</button>
+        </div>
+        <div id="forearm-guide-box" class="window-guide-box">
+          <div class="wg-row"><span class="wg-tag">Notch</span><span style="color:var(--amber-text);font-weight:600;">Lateral / Radial (pulgar → izq. pantalla)</span></div>
+          <div class="wg-row"><span class="wg-tag">Qué ver 2D</span><span id="fg-see">V. Cefálica/Basílica superficiales, A. Radial + Ulnar con venas comitantes, N. Mediano central y sombra de Radio/Cúbito.</span></div>
+        </div>
+      </section>
 
       <!-- INTERACTIVE CARDIAC WINDOWS GUIDE (SHOWN IN LAB 3 / HEART MODE) -->
       <section id="card-windows" class="panel-card windows-card" style="display:none;">
@@ -334,7 +351,7 @@
 
         <div class="segmented" role="group" aria-label="Surface Preset">
           <button id="surf-phantom" type="button" class="is-active" data-tooltip="struct_phantom">Flat Phantom</button>
-          <button id="surf-neck" type="button" data-tooltip="struct_skin">Neck Pad</button>
+          <button id="surf-neck" type="button" data-tooltip="struct_skin">Right Forearm</button>
           <button id="surf-thorax" type="button" data-tooltip="struct_ribs">Thorax + Ribs</button>
         </div>
 
@@ -437,8 +454,8 @@
         </div>
 
         <div class="segmented" role="group" aria-label="Anatomy Pack">
-          <button id="anat-vessels" type="button" class="is-active" data-tooltip="struct_ijv">Superficial Vessels</button>
-          <button id="anat-heart" type="button" data-tooltip="struct_lv">Heart + Liver (CT/NIH)</button>
+          <button id="anat-vessels" type="button" class="is-active" data-tooltip="forearm_levels">Right Forearm (Netter)</button>
+          <button id="anat-heart" type="button" data-tooltip="struct_lv">Heart + Thorax (Netter)</button>
         </div>
 
         <div id="struct-move-wrap" class="transform-box" style="display:none;" data-tooltip="layer_transform_deg">
@@ -473,15 +490,19 @@
         </div>
 
         <div id="vessels-toggles" class="chip-grid">
-          <label class="check-pill" data-tooltip="struct_ijv"><input id="chk-ijv" type="checkbox" checked /><span>IJV (Vein)</span></label>
-          <label class="check-pill" data-tooltip="struct_cca"><input id="chk-cca" type="checkbox" checked /><span>Carotid (Art)</span></label>
-          <label class="check-pill" data-tooltip="struct_trachea"><input id="chk-trachea" type="checkbox" checked /><span>Trachea &amp; Thyroid</span></label>
+          <label class="check-pill" data-tooltip="struct_ijv"><input id="chk-ijv" type="checkbox" checked /><span>Venas sup.</span></label>
+          <label class="check-pill" data-tooltip="struct_cca"><input id="chk-cca" type="checkbox" checked /><span>Arterias + Comit.</span></label>
+          <label class="check-pill" data-tooltip="struct_median_n"><input id="chk-nerves" type="checkbox" checked /><span>Nervios (3)</span></label>
+          <label class="check-pill" data-tooltip="struct_trachea"><input id="chk-trachea" type="checkbox" checked /><span>Radio / Cúbito</span></label>
         </div>
 
         <div id="heart-toggles" class="chip-grid" style="display:none;">
           <label class="check-pill" data-tooltip="struct_lv"><input id="chk-heart-nih" type="checkbox" checked /><span>Heart (NIH 18)</span></label>
           <label class="check-pill" data-tooltip="struct_pericardium"><input id="chk-pericardium" type="checkbox" checked /><span>Pericardium</span></label>
           <label class="check-pill" data-tooltip="struct_liver"><input id="chk-liver" type="checkbox" checked /><span>Liver</span></label>
+          <label class="check-pill" data-tooltip="struct_coronary_sinus"><input id="chk-netter-extras" type="checkbox" checked /><span>Seno Cor. + B. Mod.</span></label>
+          <label class="check-pill" data-tooltip="struct_diaphragm"><input id="chk-diaphragm" type="checkbox" checked /><span>Diafragma</span></label>
+          <label class="check-pill" data-tooltip="struct_lungs"><input id="chk-lungs" type="checkbox" /><span>Pulmones (Aire)</span></label>
         </div>
 
         <div class="toggle-row">
@@ -693,6 +714,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261218d"></script>
+  <script type="module" src="./src/main.js?v=20261218e"></script>
 </body>
 </html>

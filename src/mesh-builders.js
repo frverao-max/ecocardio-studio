@@ -113,6 +113,124 @@ function buildTube(centerline, radiusA, radiusB, segs = 14, closedEnds = true) {
   return makeMesh(pos, idx);
 }
 
+/** Smooth Catmull-Rom spline interpolation along control points (cm). */
+function sampleSpline(ctrlPts, samplesPerSeg = 6) {
+  if (ctrlPts.length <= 2) return ctrlPts;
+  const out = [];
+  const n = ctrlPts.length;
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = ctrlPts[Math.max(0, i - 1)];
+    const p1 = ctrlPts[i];
+    const p2 = ctrlPts[i + 1];
+    const p3 = ctrlPts[Math.min(n - 1, i + 2)];
+    const steps = i === n - 2 ? samplesPerSeg : samplesPerSeg - 1;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / samplesPerSeg;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      const z = 0.5 * ((2 * p1[2]) + (-p0[2] + p2[2]) * t + (2 * p0[2] - 5 * p1[2] + 4 * p2[2] - p3[2]) * t2 + (-p0[2] + 3 * p1[2] - 3 * p2[2] + p3[2]) * t3);
+      out.push([x, y, z]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Build a curved tubular mesh while recording the exact centerline center for every vertex
+ * (enables realistic anteroposterior collapse of curved veins & radial pulsation of curved arteries).
+ */
+function buildTubeWithCenters(centerline, radiusA, radiusB, segs = 18, closedEnds = true) {
+  const rings = centerline.length;
+  const pos = [];
+  const centers = [];
+  const idx = [];
+
+  for (let i = 0; i < rings; i++) {
+    const p = centerline[i];
+    const pPrev = centerline[Math.max(0, i - 1)];
+    const pNext = centerline[Math.min(rings - 1, i + 1)];
+    let tx = pNext[0] - pPrev[0];
+    let ty = pNext[1] - pPrev[1];
+    let tz = pNext[2] - pPrev[2];
+    const tLen = Math.hypot(tx, ty, tz) || 1;
+    tx /= tLen; ty /= tLen; tz /= tLen;
+
+    // Keep local X/Z axes aligned with forearm anatomical lateral (X) & anterior-posterior (Z)
+    let bx = 1 - tx * tx;
+    let by = -tx * ty;
+    let bz = -tx * tz;
+    let bLen = Math.hypot(bx, by, bz);
+    if (bLen < 0.15) {
+      bx = -ty * 0; by = 1 - ty * ty; bz = -ty * tz;
+      bLen = Math.hypot(bx, by, bz) || 1;
+    }
+    bx /= bLen; by /= bLen; bz /= bLen;
+
+    const nx = ty * bz - tz * by;
+    const ny = tz * bx - tx * bz;
+    const nz = tx * by - ty * bx;
+
+    const u = i / Math.max(1, rings - 1);
+    const rA = typeof radiusA === "function" ? radiusA(u) : radiusA;
+    const rB = typeof radiusB === "function" ? radiusB(u) : radiusB;
+
+    for (let s = 0; s < segs; s++) {
+      const ang = (s / segs) * Math.PI * 2;
+      const ca = Math.cos(ang) * rA;
+      const sa = Math.sin(ang) * rB;
+      pos.push(p[0] + bx * ca + nx * sa, p[1] + by * ca + ny * sa, p[2] + bz * ca + nz * sa);
+      centers.push(p[0], p[1], p[2]);
+    }
+  }
+
+  for (let i = 0; i < rings - 1; i++) {
+    for (let s = 0; s < segs; s++) {
+      const sn = (s + 1) % segs;
+      const a = i * segs + s;
+      const b = i * segs + sn;
+      const c = (i + 1) * segs + s;
+      const d = (i + 1) * segs + sn;
+      idx.push(a, b, d, a, d, c);
+    }
+  }
+
+  if (closedEnds) {
+    const startCenterIdx = pos.length / 3;
+    pos.push(...centerline[0]);
+    centers.push(...centerline[0]);
+    for (let s = 0; s < segs; s++) {
+      idx.push(startCenterIdx, (s + 1) % segs, s);
+    }
+    const endCenterIdx = pos.length / 3;
+    pos.push(...centerline[rings - 1]);
+    centers.push(...centerline[rings - 1]);
+    const base = (rings - 1) * segs;
+    for (let s = 0; s < segs; s++) {
+      idx.push(endCenterIdx, base + s, base + ((s + 1) % segs));
+    }
+  }
+
+  const mesh = makeMesh(pos, idx);
+  mesh.ringCenters = new Float32Array(centers);
+  return mesh;
+}
+
+function mergeMeshesWithCenters(list) {
+  const merged = mergeMeshes(list);
+  const total = merged.positions.length;
+  const rc = new Float32Array(total);
+  let off = 0;
+  for (const m of list) {
+    if (m.ringCenters) rc.set(m.ringCenters, off);
+    else rc.set(m.positions, off);
+    off += m.positions.length;
+  }
+  merged.ringCenters = rc;
+  return merged;
+}
+
 /** Build a deformed ellipsoid mesh. */
 function buildEllipsoid(center, radii, rings = 16, segs = 24, deformFn = null) {
   const pos = [];
@@ -337,29 +455,115 @@ export function buildThoraxSurfaceStructures() {
   ];
 }
 
-export function buildNeckSoftSurfaceStructures() {
-  const pad = buildSubdividedSlab([0, 0, 5.2], [13.5, 11.5], 24, 18, 0.75);
+/**
+ * Build a realistic tapered right-forearm volar skin sleeve (supination, anterior face at +Z).
+ * +Y = proximal (cubital fossa / elbow), -Y = distal (wrist).
+ * -X = lateral / radial (thumb side), +X = medial / ulnar (pinky side).
+ */
+function buildRightForearmSkinShell(lengthY = 13.4, ny = 28, segs = 34) {
+  const pos = [];
+  const idx = [];
+  for (let r = 0; r <= ny; r++) {
+    const v = r / ny; // 0 = distal wrist (-Y), 1 = proximal cubital fossa (+Y)
+    const y = -lengthY * 0.5 + v * lengthY;
+    // Realistic anatomical forearm taper: narrower oval wrist -> fuller proximal flexor belly
+    const halfX = 3.05 + 1.35 * Math.pow(v, 0.85);
+    const halfZ = 2.05 + 0.55 * Math.pow(v, 0.85);
+    const centerZ = 3.10 - 0.35 * (1 - v); // keeps anterior volar skin near Z = +5.25 cm
+    for (let s = 0; s < segs; s++) {
+      const ang = (s / segs) * Math.PI * 2;
+      const cx = Math.cos(ang);
+      const sz = Math.sin(ang);
+      // Slightly flatter anterior volar surface facing transducer (+Z), fuller rounded dorsal curve (-Z)
+      const volarFlat = sz > 0 ? Math.pow(sz, 0.86) : -Math.pow(-sz, 0.96);
+      const x = cx * halfX;
+      const z = centerZ + volarFlat * halfZ;
+      pos.push(x, y, z);
+    }
+  }
+  for (let r = 0; r < ny; r++) {
+    for (let s = 0; s < segs; s++) {
+      const sn = (s + 1) % segs;
+      const a = r * segs + s;
+      const b = r * segs + sn;
+      const c = (r + 1) * segs + s;
+      const d = (r + 1) * segs + sn;
+      idx.push(a, b, d, a, d, c);
+    }
+  }
+  return makeMesh(pos, idx);
+}
+
+/** Build thin arched antebrachial fascia sheet separating superficial veins from deep neurovascular bundles. */
+function buildAntebrachialFascia(lengthY = 12.6, ny = 18, nx = 18) {
+  const pos = [];
+  const idx = [];
+  const stride = nx + 1;
+  for (let iy = 0; iy <= ny; iy++) {
+    const vy = iy / ny;
+    const y = -lengthY * 0.5 + vy * lengthY;
+    const halfX = 2.65 + 1.15 * Math.pow(vy, 0.85);
+    for (let ix = 0; ix <= nx; ix++) {
+      const u = (ix / nx) * 2 - 1; // -1..+1
+      const x = u * halfX;
+      const z = 4.18 - 0.55 * u * u;
+      pos.push(x, y, z);
+    }
+  }
+  for (let iy = 0; iy < ny; iy++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const a = iy * stride + ix;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      idx.push(a, b, d, a, d, c);
+    }
+  }
+  return makeMesh(pos, idx);
+}
+
+export function buildRightForearmSurfaceStructures() {
+  const skinMesh = buildRightForearmSkinShell(13.4, 28, 34);
+  const fasciaMesh = buildAntebrachialFascia(12.6, 18, 18);
   return [
     {
       id: "skin",
-      name: "Superficie cervical blanda (piel + gel)",
+      name: "Piel volar y subcutáneo · Antebrazo Derecho (supinación)",
       shortLabel: "Skin",
       layer: "surface",
-      color3D: [0.93, 0.74, 0.62],
-      opacity3D: 0.32,
-      echogenicity: 0.46,
+      color3D: [0.92, 0.75, 0.62],
+      opacity3D: 0.30,
+      echogenicity: 0.44,
       acousticImpedance: 0.48,
       acousticShadow: false,
       compressible: true,
       noOutline: true,
-      restPositions: new Float32Array(pad.positions),
-      mesh: pad,
+      restPositions: new Float32Array(skinMesh.positions),
+      mesh: skinMesh,
+    },
+    {
+      id: "fascia",
+      name: "Fascia antebraquial (separa plano venoso superficial de plano neurovascular profundo)",
+      shortLabel: "Fascia",
+      layer: "surface",
+      color3D: [0.93, 0.90, 0.80],
+      opacity3D: 0.16,
+      echogenicity: 0.78,
+      wallEchogenicity: 0.82,
+      acousticImpedance: 0.76,
+      acousticShadow: false,
+      compressible: true,
+      noOutline: true,
+      restPositions: new Float32Array(fasciaMesh.positions),
+      mesh: fasciaMesh,
     },
   ];
 }
 
+export const buildNeckSoftSurfaceStructures = buildRightForearmSurfaceStructures;
+
 export function buildFlatPhantomSurfaceStructures() {
-  const pad = buildSubdividedSlab([0, 0, 5.2], [14.5, 12.0], 22, 18, 0.7);
+  const pad = buildSubdividedSlab([0, 0, 5.25], [12.5, 13.0], 22, 18, 0.72);
   return [
     {
       id: "phantom",
@@ -367,7 +571,7 @@ export function buildFlatPhantomSurfaceStructures() {
       shortLabel: "Phantom",
       layer: "surface",
       color3D: [0.54, 0.75, 0.69],
-      opacity3D: 0.3,
+      opacity3D: 0.28,
       echogenicity: 0.36,
       acousticImpedance: 0.38,
       acousticShadow: false,
@@ -380,127 +584,408 @@ export function buildFlatPhantomSurfaceStructures() {
 }
 
 // =============================================================================
-// LAYER 2: SUPERFICIAL VESSELS (COMPRESSIBLE IJV + PULSATILE CCA + TRACHEA/THYROID)
+// LAYER 2: RIGHT FOREARM ANATOMY (NETTER · VOLAR VIEW IN SUPINATION)
+// Orientation (facing patient's right arm in anatomical supination):
+//   -X = Lateral / Radial (Thumb side)    | +X = Medial / Ulnar (Pinky side)
+//   +Y = Proximal (Cubital Fossa / Elbow) | -Y = Distal (Wrist / Radial Pulse)
+//   +Z = Anterior / Volar (Skin ~5.25 cm) | -Z = Posterior / Dorsal (Radius & Ulna)
 // =============================================================================
 
-export function buildSuperficialVesselsStructures() {
-  // Vessels run along Y (superior-inferior), located ~2.2-2.8 cm below skin (Z = 5.2 -> vessel Z ~ 2.4..3.1)
-  const makeVesselCylinder = (cx, cz, rx, rz, lengthY = 11.0, rings = 28, segs = 28) => {
-    const pos = [];
-    const idx = [];
-    for (let r = 0; r <= rings; r++) {
-      const y = -lengthY * 0.5 + (r / rings) * lengthY;
-      for (let s = 0; s < segs; s++) {
-        const ang = (s / segs) * Math.PI * 2;
-        pos.push(cx + Math.cos(ang) * rx, y, cz + Math.sin(ang) * rz);
-      }
-    }
-    for (let r = 0; r < rings; r++) {
-      for (let s = 0; s < segs; s++) {
-        const sn = (s + 1) % segs;
-        const a = r * segs + s;
-        const b = r * segs + sn;
-        const c = (r + 1) * segs + s;
-        const d = (r + 1) * segs + sn;
-        idx.push(a, b, d, a, d, c);
-      }
-    }
-    return makeMesh(pos, idx);
-  };
+export function buildRightForearmStructures() {
+  // --- 1. SUPERFICIAL VENOUS NETWORK (Subcutaneous, Z ~4.4..4.68 cm, HIGHLY COMPRESSIBLE) ---
+  const cephalicPts = sampleSpline([
+    [-2.25, -6.3, 4.38],
+    [-2.20, -3.2, 4.50],
+    [-2.10, 0.0, 4.58],
+    [-2.15, 3.0, 4.62],
+    [-2.30, 6.3, 4.55],
+  ], 7);
+  const cephalicMesh = buildTubeWithCenters(cephalicPts, 0.33, 0.24, 20, true);
 
-  // Internal Jugular Vein (IJV): lateral (+X = +1.45 cm), slightly shallower (Z = 3.1 cm), larger & oval, HIGHLY COMPRESSIBLE
-  const ijvMesh = makeVesselCylinder(1.45, 3.15, 0.92, 0.72, 10.6, 28, 30);
-  // Common Carotid Artery (CCA): medial (+X = -0.65 cm), slightly deeper (Z = 2.45 cm), circular, PULSATILE & RESISTANT
-  const ccaMesh = makeVesselCylinder(-0.65, 2.45, 0.56, 0.56, 10.6, 26, 28);
-  // Trachea (medial landmark at X = -3.1, Z = 2.55): bright cartilaginous anterior ring + acoustic shadow
-  const tracheaMesh = makeVesselCylinder(-3.2, 2.55, 0.98, 0.95, 10.6, 20, 24);
-  // Thyroid lobe / fascial bed (between CCA and trachea)
-  const thyroidMesh = buildEllipsoid([-2.05, 0.0, 2.85], [0.85, 2.9, 0.95], 14, 20);
+  const basilicPts = sampleSpline([
+    [2.10, -6.3, 4.35],
+    [2.12, -3.0, 4.46],
+    [2.10, 0.0, 4.54],
+    [2.15, 3.2, 4.56],
+    [2.00, 6.3, 4.32],
+  ], 7);
+  const basilicMesh = buildTubeWithCenters(basilicPts, 0.34, 0.25, 20, true);
+
+  // Classic Netter oblique Median Cubital Vein bridging Cephalic (-X) -> Basilic (+X) across cubital fossa
+  const medCubitalPts = sampleSpline([
+    [-2.10, 2.55, 4.62],
+    [-0.95, 3.35, 4.68],
+    [0.55, 4.15, 4.66],
+    [2.10, 4.95, 4.54],
+  ], 7);
+  const medAntebrachialPts = sampleSpline([
+    [-0.12, -6.2, 4.52],
+    [-0.22, -2.5, 4.60],
+    [-0.38, 0.2, 4.64],
+    [-0.65, 2.4, 4.66],
+    [-0.95, 3.35, 4.68],
+  ], 7);
+  const medianCubitalMesh = mergeMeshesWithCenters([
+    buildTubeWithCenters(medCubitalPts, 0.36, 0.26, 20, true),
+    buildTubeWithCenters(medAntebrachialPts, 0.25, 0.19, 18, true),
+  ]);
+
+  // --- 2. DEEP ARTERIAL TREE (PULSATILE, RESISTANT TO COMPRESSION) ---
+  // Brachial Artery in cubital fossa -> bifurcates at y ≈ +2.8 cm into Radial (-X) & Ulnar (+X)
+  const brachialPts = sampleSpline([
+    [0.52, 6.3, 3.65],
+    [0.36, 4.7, 3.55],
+    [0.14, 2.85, 3.45],
+  ], 6);
+  const brachialMesh = buildTubeWithCenters(brachialPts, (u) => 0.33 - 0.03 * u, (u) => 0.33 - 0.03 * u, 20, true);
+
+  const radialPts = sampleSpline([
+    [0.14, 2.85, 3.45],
+    [-0.78, 1.55, 3.36],
+    [-1.42, 0.0, 3.48],
+    [-1.60, -2.6, 3.74],
+    [-1.50, -4.6, 4.12],
+    [-1.42, -6.3, 4.24],
+  ], 7);
+  const radialMesh = buildTubeWithCenters(radialPts, (u) => 0.25 - 0.04 * u, (u) => 0.25 - 0.04 * u, 20, true);
+
+  const ulnarPts = sampleSpline([
+    [0.14, 2.85, 3.45],
+    [0.92, 1.50, 2.98],
+    [1.42, 0.0, 3.06],
+    [1.52, -2.8, 3.42],
+    [1.42, -4.8, 3.78],
+    [1.32, -6.3, 3.88],
+  ], 7);
+  const ulnarMesh = buildTubeWithCenters(ulnarPts, (u) => 0.26 - 0.04 * u, (u) => 0.26 - 0.04 * u, 20, true);
+
+  // Paired Venae Comitantes flanking Radial & Ulnar arteries (classic "Mickey Mouse / double-eye" venous collapse!)
+  const offsetCurve = (pts, dx, dz) => pts.map(([x, y, z]) => [x + dx, y, z + dz]);
+  const deepVeinsMesh = mergeMeshesWithCenters([
+    buildTubeWithCenters(offsetCurve(radialPts, -0.35, 0.08), 0.16, 0.14, 14, true),
+    buildTubeWithCenters(offsetCurve(radialPts, 0.35, 0.06), 0.16, 0.14, 14, true),
+    buildTubeWithCenters(offsetCurve(ulnarPts, -0.36, 0.06), 0.17, 0.14, 14, true),
+    buildTubeWithCenters(offsetCurve(ulnarPts, 0.36, 0.08), 0.16, 0.14, 14, true),
+    buildTubeWithCenters(offsetCurve(brachialPts, -0.44, 0.08), 0.20, 0.17, 14, true),
+    buildTubeWithCenters(offsetCurve(brachialPts, 0.42, 0.06), 0.19, 0.16, 14, true),
+  ]);
+
+  // --- 3. PERIPHERAL NERVES (Bright honeycomb fascicular pattern in 2D, NON-compressible, NON-pulsatile) ---
+  // Median Nerve: medial to brachial artery in elbow, then right down forearm midline into carpal tunnel
+  const medianNPts = sampleSpline([
+    [1.12, 6.3, 3.56],
+    [0.88, 4.4, 3.46],
+    [0.52, 2.4, 3.32],
+    [0.14, 0.0, 3.36],
+    [0.05, -2.8, 3.68],
+    [0.0, -4.8, 4.06],
+    [0.0, -6.3, 4.16],
+  ], 7);
+  const medianNMesh = buildTubeWithCenters(medianNPts, 0.27, 0.17, 18, true);
+
+  // Ulnar Nerve: medial border accompanying ulnar artery toward Guyon's canal
+  const ulnarNPts = sampleSpline([
+    [2.28, 6.3, 2.68],
+    [2.12, 3.2, 2.90],
+    [2.04, 0.0, 3.08],
+    [1.98, -3.2, 3.48],
+    [1.86, -6.3, 3.86],
+  ], 7);
+  const ulnarNMesh = buildTubeWithCenters(ulnarNPts, 0.22, 0.16, 16, true);
+
+  // Superficial branch of Radial Nerve: lateral to radial artery under brachioradialis
+  const radialNPts = sampleSpline([
+    [-1.48, 6.3, 3.12],
+    [-1.88, 3.0, 3.28],
+    [-2.04, 0.0, 3.52],
+    [-2.14, -3.4, 3.86],
+    [-2.18, -6.3, 4.04],
+  ], 7);
+  const radialNMesh = buildTubeWithCenters(radialNPts, 0.17, 0.13, 16, true);
+
+  // --- 4. FOREARM BONES & INTEROSSEOUS MEMBRANE (True bright anterior cortex + black posterior acoustic shadow!) ---
+  // Radius (Lateral / -X): slender proximal neck -> broad flared distal wrist epiphysis
+  const radiusPts = sampleSpline([
+    [-1.52, 6.3, 1.56],
+    [-1.70, 2.0, 1.54],
+    [-1.74, -1.6, 1.66],
+    [-1.44, -6.3, 1.98],
+  ], 7);
+  const radiusMesh = buildTubeWithCenters(
+    radiusPts,
+    (u) => 0.62 + 0.36 * Math.pow(u, 1.4),
+    (u) => 0.56 + 0.26 * Math.pow(u, 1.4),
+    20,
+    true
+  );
+
+  // Ulna (Medial / +X): broad proximal coronoid/olecranon -> slender distal ulnar head
+  const ulnaPts = sampleSpline([
+    [1.42, 6.3, 1.46],
+    [1.56, 2.0, 1.46],
+    [1.56, -2.0, 1.62],
+    [1.36, -6.3, 1.90],
+  ], 7);
+  const ulnaMesh = buildTubeWithCenters(
+    ulnaPts,
+    (u) => 0.94 - 0.38 * Math.pow(u, 0.95),
+    (u) => 0.80 - 0.28 * Math.pow(u, 0.95),
+    20,
+    true
+  );
+
+  // Interosseous membrane strip linking Radius and Ulna
+  const ioMemMesh = buildSubdividedSlab([0.0, 0.0, 1.66], [2.4, 11.6], 8, 12, 0.12);
 
   return [
     {
-      id: "ijv",
-      name: "Vena Yugular Interna (IJV)",
-      shortLabel: "IJV (Vein)",
+      id: "cephalic_v",
+      name: "Vena Cefálica (superficial lateral / radial)",
+      shortLabel: "V. Cefálica",
       layer: "structures",
-      group: "vessels",
-      color3D: [0.31, 0.58, 0.90],
+      group: "superficial_veins",
+      color3D: [0.24, 0.54, 0.90],
       opacity3D: 1.0,
-      echogenicity: 0.1,
+      echogenicity: 0.08,
+      wallEchogenicity: 0.74,
+      acousticImpedance: 0.70,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressibleVein: true,
+      compressible: true,
+      restPositions: new Float32Array(cephalicMesh.positions),
+      mesh: cephalicMesh,
+    },
+    {
+      id: "basilic_v",
+      name: "Vena Basílica (superficial medial / ulnar)",
+      shortLabel: "V. Basílica",
+      layer: "structures",
+      group: "superficial_veins",
+      color3D: [0.22, 0.50, 0.88],
+      opacity3D: 1.0,
+      echogenicity: 0.08,
+      wallEchogenicity: 0.74,
+      acousticImpedance: 0.70,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressibleVein: true,
+      compressible: true,
+      restPositions: new Float32Array(basilicMesh.positions),
+      mesh: basilicMesh,
+    },
+    {
+      id: "median_cubital_v",
+      name: "Vena Mediana Cubital y Mediana del Antebrazo",
+      shortLabel: "V. Med. Cubital",
+      layer: "structures",
+      group: "superficial_veins",
+      color3D: [0.30, 0.62, 0.94],
+      opacity3D: 1.0,
+      echogenicity: 0.08,
       wallEchogenicity: 0.76,
       acousticImpedance: 0.72,
       acousticShadow: false,
       hollowLumen: true,
+      compressibleVein: true,
       compressible: true,
-      vesselCenter: [1.45, 0, 3.15],
-      restPositions: new Float32Array(ijvMesh.positions),
-      mesh: ijvMesh,
+      restPositions: new Float32Array(medianCubitalMesh.positions),
+      mesh: medianCubitalMesh,
     },
     {
-      id: "cca",
-      name: "Arteria Carótida Común (CCA)",
-      shortLabel: "Carotid (Art)",
+      id: "deep_veins",
+      name: "Venas Comitantes pareadas (braquiales, radiales y ulnares)",
+      shortLabel: "V. Comitantes",
       layer: "structures",
-      group: "vessels",
-      color3D: [0.91, 0.30, 0.31],
+      group: "arteries",
+      color3D: [0.26, 0.48, 0.82],
       opacity3D: 1.0,
-      echogenicity: 0.08,
+      echogenicity: 0.09,
+      wallEchogenicity: 0.72,
+      acousticImpedance: 0.68,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressibleVein: true,
+      compressible: true,
+      noOutline: true,
+      restPositions: new Float32Array(deepVeinsMesh.positions),
+      mesh: deepVeinsMesh,
+    },
+    {
+      id: "brachial_a",
+      name: "Arteria Braquial (fosa cubital, previa a bifurcación)",
+      shortLabel: "A. Braquial",
+      layer: "structures",
+      group: "arteries",
+      color3D: [0.91, 0.28, 0.30],
+      opacity3D: 1.0,
+      echogenicity: 0.07,
+      wallEchogenicity: 0.94,
+      acousticImpedance: 0.88,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressible: false,
+      pulsatileArtery: true,
+      pulsatile: true,
+      restPositions: new Float32Array(brachialMesh.positions),
+      mesh: brachialMesh,
+    },
+    {
+      id: "radial_a",
+      name: "Arteria Radial (borde lateral / pulso radial)",
+      shortLabel: "A. Radial",
+      layer: "structures",
+      group: "arteries",
+      color3D: [0.93, 0.31, 0.32],
+      opacity3D: 1.0,
+      echogenicity: 0.07,
+      wallEchogenicity: 0.94,
+      acousticImpedance: 0.88,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressible: false,
+      pulsatileArtery: true,
+      pulsatile: true,
+      restPositions: new Float32Array(radialMesh.positions),
+      mesh: radialMesh,
+    },
+    {
+      id: "ulnar_a",
+      name: "Arteria Ulnar / Cubital (borde medial)",
+      shortLabel: "A. Ulnar",
+      layer: "structures",
+      group: "arteries",
+      color3D: [0.88, 0.27, 0.31],
+      opacity3D: 1.0,
+      echogenicity: 0.07,
       wallEchogenicity: 0.92,
       acousticImpedance: 0.86,
       acousticShadow: false,
       hollowLumen: true,
       compressible: false,
+      pulsatileArtery: true,
       pulsatile: true,
-      vesselCenter: [-0.65, 0, 2.45],
-      restPositions: new Float32Array(ccaMesh.positions),
-      mesh: ccaMesh,
+      restPositions: new Float32Array(ulnarMesh.positions),
+      mesh: ulnarMesh,
     },
     {
-      id: "trachea",
-      name: "Tráquea (referencia medial)",
-      shortLabel: "Trachea",
+      id: "median_n",
+      name: "Nervio Mediano (eje central entre flexores, panal de abeja)",
+      shortLabel: "N. Mediano",
       layer: "structures",
-      group: "vessels",
-      color3D: [0.88, 0.84, 0.76],
+      group: "nerves",
+      color3D: [0.95, 0.80, 0.32],
       opacity3D: 1.0,
-      echogenicity: 0.94,
-      acousticImpedance: 0.95,
+      echogenicity: 0.82,
+      wallEchogenicity: 0.92,
+      acousticImpedance: 0.80,
+      acousticShadow: false,
+      isNerve: true,
+      compressible: false,
+      restPositions: new Float32Array(medianNMesh.positions),
+      mesh: medianNMesh,
+    },
+    {
+      id: "ulnar_n",
+      name: "Nervio Ulnar (borde medial junto a A. Ulnar)",
+      shortLabel: "N. Ulnar",
+      layer: "structures",
+      group: "nerves",
+      color3D: [0.93, 0.77, 0.29],
+      opacity3D: 1.0,
+      echogenicity: 0.80,
+      wallEchogenicity: 0.90,
+      acousticImpedance: 0.78,
+      acousticShadow: false,
+      isNerve: true,
+      compressible: false,
+      restPositions: new Float32Array(ulnarNMesh.positions),
+      mesh: ulnarNMesh,
+    },
+    {
+      id: "radial_n",
+      name: "Nervio Radial · Rama Superficial (lateral a A. Radial)",
+      shortLabel: "N. Radial",
+      layer: "structures",
+      group: "nerves",
+      color3D: [0.94, 0.79, 0.34],
+      opacity3D: 1.0,
+      echogenicity: 0.78,
+      wallEchogenicity: 0.88,
+      acousticImpedance: 0.76,
+      acousticShadow: false,
+      isNerve: true,
+      compressible: false,
+      restPositions: new Float32Array(radialNMesh.positions),
+      mesh: radialNMesh,
+    },
+    {
+      id: "radius",
+      name: "Radio (hueso lateral · sombra acústica posterior)",
+      shortLabel: "Radio",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.92, 0.88, 0.78],
+      opacity3D: 1.0,
+      echogenicity: 0.96,
+      wallEchogenicity: 0.99,
+      acousticImpedance: 0.98,
       acousticShadow: true,
       compressible: false,
-      restPositions: new Float32Array(tracheaMesh.positions),
-      mesh: tracheaMesh,
+      restPositions: new Float32Array(radiusMesh.positions),
+      mesh: radiusMesh,
     },
     {
-      id: "thyroid",
-      name: "Lóbulo tiroideo / fascia cervical",
-      shortLabel: "Thyroid",
+      id: "ulna",
+      name: "Cúbito / Ulna (hueso medial · sombra acústica posterior)",
+      shortLabel: "Cúbito",
       layer: "structures",
-      group: "vessels",
-      color3D: [0.85, 0.54, 0.55],
+      group: "bones",
+      color3D: [0.90, 0.85, 0.75],
       opacity3D: 1.0,
-      echogenicity: 0.56,
-      acousticImpedance: 0.52,
+      echogenicity: 0.96,
+      wallEchogenicity: 0.99,
+      acousticImpedance: 0.98,
+      acousticShadow: true,
+      compressible: false,
+      restPositions: new Float32Array(ulnaMesh.positions),
+      mesh: ulnaMesh,
+    },
+    {
+      id: "interosseous_mem",
+      name: "Membrana interósea antebraquial",
+      shortLabel: "Memb. Interósea",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.85, 0.82, 0.74],
+      opacity3D: 0.55,
+      echogenicity: 0.72,
+      wallEchogenicity: 0.78,
+      acousticImpedance: 0.72,
       acousticShadow: false,
-      compressible: true,
-      restPositions: new Float32Array(thyroidMesh.positions),
-      mesh: thyroidMesh,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(ioMemMesh.positions),
+      mesh: ioMemMesh,
     },
   ];
 }
 
+export const buildSuperficialVesselsStructures = buildRightForearmStructures;
+
 // =============================================================================
-// LAYER 2 EXTRAS: ANATOMICAL PERICARDIUM & BILOBAR LIVER (FOR NIH HEART)
+// LAYER 2 EXTRAS: NETTER CARDIAC & THORACIC LANDMARKS (PERICARDIUM, LIVER,
+// CORONARY SINUS, MODERATOR BAND, DIAPHRAGM & PLEURAL LUNG MARGINS)
 // =============================================================================
 
 export function buildPericardiumAndLiverStructures() {
-  // Anatomical fibrous pericardial sac snugly wrapping the NIH heart chambers
+  // 1. Anatomical fibrous pericardial sac snugly wrapping the NIH heart chambers (Netter Lám. 4)
   const pericardiumMesh = buildEllipsoid(
     [0.95, -0.75, 0.45],
     [5.75, 5.15, 4.95],
     22,
     30,
     ([x, y, z], ux, uy, uz) => {
-      // Taper gently toward the left-inferior-anterior LV apex
       const apexPull = Math.max(0, ux * 0.65 - uy * 0.55 + uz * 0.52);
       return [
         x + apexPull * 1.15,
@@ -510,14 +995,13 @@ export function buildPericardiumAndLiverStructures() {
     }
   );
 
-  // Bilobar anatomical liver (right dome + tapered left lobe serving as subcostal acoustic window)
+  // 2. Bilobar anatomical liver fallback (replaced at boot by real EcoCorazón AngioTAC liver)
   const rightLobe = buildEllipsoid(
     [-6.6, -7.7, 0.9],
     [4.4, 3.0, 3.8],
     18,
     24,
     ([x, y, z], ux, uy, uz) => {
-      // Flat diaphragmatic dome on top, concave visceral underside
       const dome = uy > 0 ? 1 - 0.14 * uy : 1;
       const visceral = uy < 0 ? 0.45 * (-uy) : 0;
       return [x, y + visceral * 0.5, z * dome - 0.3 * ux * uy];
@@ -529,17 +1013,76 @@ export function buildPericardiumAndLiverStructures() {
     16,
     22,
     ([x, y, z], ux, uy, uz) => {
-      // Taper sharply toward patient left (+X) under xiphoid
       const taper = ux > 0 ? 1 - 0.52 * ux : 1;
       return [x, y + (1 - taper) * 0.55, z - 0.25 * uy];
     }
   );
   const liverMesh = mergeMeshes([rightLobe, leftLobe]);
 
+  // 3. Coronary Sinus (Netter Lám. 3, 5, 6, 10): posterior left AV groove draining into posterior-inferior RA
+  // Classic PLAX reference right anterior to descending thoracic aorta!
+  const csPts = sampleSpline([
+    [2.15, 0.25, -2.55],
+    [0.85, -0.35, -3.10],
+    [-0.75, -0.85, -2.95],
+    [-2.15, -0.95, -2.10],
+  ], 5);
+  const coronarySinusMesh = buildTube(csPts, (u) => 0.34 + 0.14 * u, (u) => 0.32 + 0.12 * u, 14, true);
+
+  // 4. Moderator Band / Septomarginal Trabecula (Netter Lám. 9, 13, 14): crosses lower RV from IVS to RV anterior free wall
+  // Key anatomical sign identifying the Right Ventricle in Apical 4-Chamber (A4C)!
+  const mbPts = sampleSpline([
+    [1.65, -2.05, 1.85],
+    [1.15, -2.35, 2.55],
+    [0.45, -2.20, 3.10],
+  ], 5);
+  const moderatorBandMesh = buildTube(mbPts, 0.26, 0.22, 12, true);
+
+  // 5. Diaphragmatic Dome (Netter Lám. 2 & 4): muscular fibrous line fused to inferior pericardium over liver dome
+  const diagPos = [];
+  const diagIdx = [];
+  const dnx = 20, dnz = 14;
+  for (let iz = 0; iz <= dnz; iz++) {
+    const vz = (iz / dnz) * 2 - 1;
+    const z = 0.6 + vz * 5.2;
+    for (let ix = 0; ix <= dnx; ix++) {
+      const vx = (ix / dnx) * 2 - 1;
+      const x = -1.2 + vx * 9.5;
+      // Right hemidiaphragm slightly higher than left (Netter CXR Lám. 2!)
+      const domeR = Math.exp(-Math.pow((x + 5.2) / 5.5, 2) - vz * vz * 0.7) * 1.65;
+      const domeL = Math.exp(-Math.pow((x - 4.4) / 5.2, 2) - vz * vz * 0.7) * 1.15;
+      const y = -6.15 + domeR + domeL - 0.55 * vz * vz;
+      diagPos.push(x, y, z);
+    }
+  }
+  const dStride = dnx + 1;
+  for (let iz = 0; iz < dnz; iz++) {
+    for (let ix = 0; ix < dnx; ix++) {
+      const a = iz * dStride + ix;
+      const b = a + 1;
+      const c = a + dStride;
+      const d = c + 1;
+      diagIdx.push(a, b, d, a, d, c);
+    }
+  }
+  const diaphragmMesh = makeMesh(diagPos, diagIdx);
+
+  // 6. Bilateral Pleural Lung Margins with true Left Parasternal Cardiac Notch (Netter Lám. 1 & 5)
+  const rightLung = buildEllipsoid([-8.4, 0.6, 0.2], [4.2, 7.6, 5.2], 14, 18, ([x, y, z], ux, uy, uz) => {
+    const medFlatten = ux > 0.2 ? (ux - 0.2) * 1.3 : 0;
+    return [x - medFlatten, y, z];
+  });
+  const leftLung = buildEllipsoid([9.2, 0.8, -0.3], [4.0, 7.4, 5.0], 14, 18, ([x, y, z], ux, uy, uz) => {
+    // Carve left cardiac notch anteriorly around 3rd-5th intercostal space (x ~ 1..5, y ~ -3..2, z > 1)
+    const notch = ux < -0.1 && uz > 0.0 && y > -4.5 && y < 3.0 ? Math.abs(ux) * Math.max(0, uz) * 2.2 : 0;
+    return [x + notch, y, z - notch * 0.4];
+  });
+  const lungsMesh = mergeMeshes([rightLung, leftLung]);
+
   return [
     {
       id: "pericardium",
-      name: "Pericardio fibroso",
+      name: "Pericardio fibroso (Netter Lám. 4)",
       shortLabel: "Pericardium",
       layer: "structures",
       group: "pericardium",
@@ -570,6 +1113,76 @@ export function buildPericardiumAndLiverStructures() {
       restPositions: new Float32Array(liverMesh.positions),
       mesh: liverMesh,
     },
+    {
+      id: "coronary_sinus",
+      name: "Seno coronario (surco AV posterior · Netter Lám. 3, 5, 6)",
+      shortLabel: "Seno Cor.",
+      layer: "structures",
+      group: "coronary_sinus",
+      color3D: [0.27, 0.56, 0.88],
+      opacity3D: 1.0,
+      echogenicity: 0.10,
+      wallEchogenicity: 0.82,
+      acousticImpedance: 0.78,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(coronarySinusMesh.positions),
+      mesh: coronarySinusMesh,
+    },
+    {
+      id: "moderator_band",
+      name: "Banda moderadora / Trabécula septomarginal (VD · Netter Lám. 9, 13)",
+      shortLabel: "Banda Mod.",
+      layer: "structures",
+      group: "moderator_band",
+      color3D: [0.82, 0.46, 0.48],
+      opacity3D: 1.0,
+      echogenicity: 0.78,
+      wallEchogenicity: 0.84,
+      acousticImpedance: 0.74,
+      acousticShadow: false,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(moderatorBandMesh.positions),
+      mesh: moderatorBandMesh,
+    },
+    {
+      id: "diaphragm",
+      name: "Cúpula diafragmática (Netter Lám. 2 y 4)",
+      shortLabel: "Diafragma",
+      layer: "structures",
+      group: "diaphragm",
+      color3D: [0.80, 0.48, 0.44],
+      opacity3D: 0.62,
+      echogenicity: 0.92,
+      wallEchogenicity: 0.95,
+      acousticImpedance: 0.90,
+      acousticShadow: false,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(diaphragmMesh.positions),
+      mesh: diaphragmMesh,
+    },
+    {
+      id: "lungs",
+      name: "Pulmones y pleuras · Escotadura cardíaca (Netter Lám. 1 y 5)",
+      shortLabel: "Pulmón (Aire)",
+      layer: "structures",
+      group: "lungs",
+      color3D: [0.84, 0.64, 0.68],
+      opacity3D: 0.34,
+      echogenicity: 0.96,
+      wallEchogenicity: 0.98,
+      acousticImpedance: 0.99,
+      acousticShadow: true,
+      isAirArtifact: true,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(lungsMesh.positions),
+      mesh: lungsMesh,
+    },
   ];
 }
 
@@ -578,11 +1191,8 @@ export function buildPericardiumAndLiverStructures() {
 // =============================================================================
 
 /**
- * Apply physical probe compression + arterial pulsatility to Surface & Vessel structures.
- * @param {Array} structures - surface and/or vessel structure objects
- * @param {object} pose - active probe pose { origin, beamDir, markDir, planeNormal }
- * @param {number} compression01 - 0..1 compression level
- * @param {number} pulse01 - 0..1 arterial systolic expansion
+ * Apply physical probe compression + arterial pulsatility to Surface & Forearm Vessel structures.
+ * Supports arbitrarily curved veins (via per-vertex ringCenters) and curved pulsatile arteries!
  */
 export function applyCompressionAndPulse(structures, pose, compression01, pulse01) {
   const c = Math.max(0, Math.min(1, compression01));
@@ -594,50 +1204,74 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
     const rest = s.restPositions;
     const out = s.mesh.positions;
 
-    if (s.id === "ijv") {
-      // Realistic venous collapse: anteroposterior axis flattens down to ~4% lumen while lateral widens slightly
-      const [vcx, vcy, vcz] = s.vesselCenter;
-      const distLat = Math.hypot(ox - vcx, (oy - vcy) * 0.25);
-      const localFocus = Math.exp(-(distLat * distLat) / 14.0);
-      const effC = Math.min(1, c * (0.55 + 0.55 * localFocus));
-      const scaleZ = Math.max(0.04, 1 - 0.96 * Math.pow(effC, 0.85));
-      const scaleX = 1 + 0.34 * effC;
-      const pushDown = effC * 0.55;
+    if (s.compressibleVein) {
+      // Realistic venous collapse along true curved vessel centerline!
+      if (c < 0.004) {
+        if (s._wasDeformed) {
+          out.set(rest);
+          s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
+          s.mesh.bounds = computeBounds(out);
+          s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+          s.mesh._normalsDirty = true;
+          s._wasDeformed = false;
+        }
+        continue;
+      }
+      const rc = s.mesh.ringCenters;
       for (let i = 0; i < rest.length; i += 3) {
-        const dx = rest[i] - vcx;
-        const dy = rest[i + 1] - vcy;
-        const dz = rest[i + 2] - vcz;
-        const axialFalloff = Math.exp(-((rest[i + 1] - oy) * (rest[i + 1] - oy)) / 18.0);
-        const sz = 1 - (1 - scaleZ) * (0.35 + 0.65 * axialFalloff);
-        const sx = 1 + (scaleX - 1) * (0.35 + 0.65 * axialFalloff);
-        out[i] = vcx + dx * sx;
-        out[i + 1] = rest[i + 1];
-        out[i + 2] = vcz + dz * sz - pushDown * (0.35 + 0.65 * axialFalloff);
+        const cx = rc ? rc[i] : s.vesselCenter[0];
+        const cy = rc ? rc[i + 1] : rest[i + 1];
+        const cz = rc ? rc[i + 2] : s.vesselCenter[2];
+        const dx = rest[i] - cx;
+        const dy = rest[i + 1] - cy;
+        const dz = rest[i + 2] - cz;
+
+        // Strongest compression right beneath the linear probe footprint (width ~5.4 cm, elevation ~2.5 cm)
+        const latDist = Math.abs(cx - ox);
+        const axDist = Math.abs(cy - oy);
+        const focus =
+          Math.exp(-(latDist * latDist) / 10.5) *
+          Math.exp(-(axDist * axDist) / 14.0);
+        const effC = Math.min(1, c * (0.28 + 0.92 * focus));
+        const sz = Math.max(0.05, 1 - 0.95 * Math.pow(effC, 0.82));
+        const sx = 1 + 0.36 * effC;
+        const pushDown = effC * (s.group === "superficial_veins" ? 0.52 : 0.30);
+
+        out[i] = cx + dx * sx;
+        out[i + 1] = cy + dy;
+        out[i + 2] = cz + dz * sz - pushDown;
       }
       s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
       s.mesh.bounds = computeBounds(out);
       s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
       s.mesh._normalsDirty = true;
-    } else if (s.id === "cca") {
-      // Carotid resists compression (max ~10% flattening at extreme pressure) and visibly pulses
-      const [vcx, , vcz] = s.vesselCenter;
-      const pulseScale = 1 + 0.085 * pulse01;
-      const tinySquish = 1 - 0.09 * c * c;
-      const pushDown = c * 0.14;
+      s._wasDeformed = true;
+    } else if (s.pulsatileArtery) {
+      // Arteries resist compression (<8% flattening at extreme pressure) and visibly expand radially with systole!
+      const rc = s.mesh.ringCenters;
+      const pulseScale = 1 + 0.11 * pulse01;
+      const tinySquish = 1 - 0.08 * c * c;
+      const pushDown = c * 0.12;
       for (let i = 0; i < rest.length; i += 3) {
-        const dx = rest[i] - vcx;
-        const dz = rest[i + 2] - vcz;
-        out[i] = vcx + dx * pulseScale * (1 + 0.04 * c);
-        out[i + 1] = rest[i + 1];
-        out[i + 2] = vcz + dz * pulseScale * tinySquish - pushDown;
+        const cx = rc ? rc[i] : s.vesselCenter[0];
+        const cy = rc ? rc[i + 1] : rest[i + 1];
+        const cz = rc ? rc[i + 2] : s.vesselCenter[2];
+        const dx = rest[i] - cx;
+        const dy = rest[i + 1] - cy;
+        const dz = rest[i + 2] - cz;
+        const axDist = Math.abs(cy - oy);
+        const localPush = pushDown * Math.exp(-(axDist * axDist) / 16.0);
+        out[i] = cx + dx * pulseScale * (1 + 0.03 * c);
+        out[i + 1] = cy + dy;
+        out[i + 2] = cz + dz * pulseScale * tinySquish - localPush;
       }
       s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
       s.mesh.bounds = computeBounds(out);
       s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
       s.mesh._normalsDirty = true;
     } else if (s.compressible) {
-      // Smooth Gaussian indentation on skin / phantom / thyroid under the probe footprint
-      const indentCm = c * (s.layer === "surface" ? 1.15 : 0.45);
+      // Smooth Gaussian indentation on volar skin / fascia / phantom directly under the probe footprint
+      const indentCm = c * (s.layer === "surface" ? 1.05 : 0.42);
       if (indentCm < 0.002) {
         if (s._wasIndented) {
           out.set(rest);

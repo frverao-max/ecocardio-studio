@@ -8,26 +8,26 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218d";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218d";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218d";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218e";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218e";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218e";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
-  buildNeckSoftSurfaceStructures,
+  buildRightForearmSurfaceStructures,
   buildFlatPhantomSurfaceStructures,
-  buildSuperficialVesselsStructures,
+  buildRightForearmStructures,
   buildPericardiumAndLiverStructures,
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218d";
-import { Viewport3D } from "./webgl3d.js?v=20261218d";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218d";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218d";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218d";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218d";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218d";
+} from "./mesh-builders.js?v=20261218e";
+import { Viewport3D } from "./webgl3d.js?v=20261218e";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218e";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218e";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218e";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218e";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218e";
 
 const $ = (id) => document.getElementById(id);
 
@@ -37,6 +37,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   activeLab: "orientation", // orientation | compression | thorax
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
+  forearmLevel: "mid", // cubital | mid | wrist
   isolatedLayer: "all", // all | l1 | l2 | l3
 
   // Visual Style & Personalization (Zelda Hyrule default + 4 more palettes, saved in localStorage)
@@ -55,7 +56,7 @@ const state = {
 
   // Layer 1: Surface
   showSurface: true,
-  surfaceType: "phantom", // phantom | neck | thorax
+  surfaceType: "phantom", // phantom | neck (Right Forearm) | thorax
   surfaceLocked: true,
   autoAlignToSurface: true, // Keep Structures underneath & Probe flush on top!
   surfaceOpacity: 0.28,
@@ -69,15 +70,19 @@ const state = {
 
   // Layer 2: Structures
   showStructures: true,
-  anatomyPack: "vessels", // vessels | heart
+  anatomyPack: "vessels", // vessels (Right Forearm Netter) | heart (NIH + Netter)
   structLocked: true,
   structTransform: { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 },
-  showIjv: true,
-  showCca: true,
-  showTrachea: true,
+  showIjv: true, // Superficial veins (Cephalic, Basilic, Median Cubital)
+  showCca: true, // Deep arteries (Brachial, Radial, Ulnar) + paired Venae Comitantes
+  showNerves: true, // Median, Ulnar & Superficial Radial Nerves
+  showTrachea: true, // Forearm bones (Radius, Ulna & Interosseous Membrane)
   showHeartNih: true,
   showPericardium: true,
   showLiver: true,
+  showNetterExtras: true, // Coronary Sinus + Moderator Band
+  showDiaphragm: true, // Diaphragmatic dome
+  showLungs: false, // Bilateral lung pleura with cardiac notch (air artifact)
   playPulse: true,
   bpm: 72,
   cyclePhase: 0.18,
@@ -163,11 +168,11 @@ const ORGANIC_HEART_PALETTE = {
 // =============================================================================
 const surfaceSets = {
   phantom: buildFlatPhantomSurfaceStructures(),
-  neck: buildNeckSoftSurfaceStructures(),
+  neck: buildRightForearmSurfaceStructures(),
   thorax: buildThoraxSurfaceStructures(),
 };
 
-const vesselStructures = buildSuperficialVesselsStructures();
+const vesselStructures = buildRightForearmStructures();
 const extraHeartStructures = buildPericardiumAndLiverStructures();
 let nihHeartStructures = [];
 let nihKinematicsData = null;
@@ -410,15 +415,48 @@ function selectCardiacWindow(winId, animate = true) {
   syncUiFromState();
 }
 
+const FOREARM_LEVEL_META = {
+  cubital: {
+    slideY: 3.8,
+    depthCm: 5.5,
+    see: "V. Mediana Cubital (puente oblicuo superficial), V. Cefálica/Basílica, bifurcación de A. Braquial + N. Mediano medial.",
+  },
+  mid: {
+    slideY: 0.0,
+    depthCm: 5.5,
+    see: "V. Cefálica/Basílica superficiales, A. Radial + Ulnar con venas comitantes, N. Mediano central y sombra de Radio/Cúbito.",
+  },
+  wrist: {
+    slideY: -4.2,
+    depthCm: 5.0,
+    see: "A. Radial superficial sobre el Radio (pulso radial), V. Cefálica, N. Mediano hacia túnel carpiano y A./N. Ulnar (canal de Guyon).",
+  },
+};
+
+function selectForearmLevel(levelId, animate = true) {
+  const meta = FOREARM_LEVEL_META[levelId];
+  if (!meta) return;
+  state.forearmLevel = levelId;
+  state.activeDemo = null;
+  state.depthCm = meta.depthCm;
+  state.targetMoves.slideX = 0;
+  state.targetMoves.slideY = meta.slideY;
+  if (!animate) {
+    state.moves.slideX = 0;
+    state.moves.slideY = meta.slideY;
+  }
+  syncUiFromState();
+}
+
 // Base probe poses anchored cleanly to each anatomy/surface configuration
 function getBaseProbePose() {
   if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
     return currentHeartBasePose;
   }
-  // Vascular / Phantom top-down transverse short-axis pose:
-  // Origin right on top of skin pad (Z = 5.58 cm), beam straight down (-Z),
-  // Notch (+markDir) pointing toward patient RIGHT (-X) by default so IJV (+X, lateral) appears on the opposite side of Notch!
-  return createPose([0.35, 0.0, 5.58], [0.35, 0.0, 0.0], [-1, 0, 0]);
+  // Right Forearm volar transverse short-axis pose (supination):
+  // Origin flush on volar skin (Z = 5.45 cm), beam straight down (-Z),
+  // Notch (+markDir) pointing toward Lateral / Radial (-X, thumb side) so Left screen = Radial, Right screen = Ulnar!
+  return createPose([0.0, 0.0, 5.45], [0.0, 0.0, 0.0], [-1, 0, 0]);
 }
 
 function getActiveProbePose() {
@@ -585,7 +623,9 @@ async function loadNihHeartAtlas() {
     const la = nihHeartStructures.find((s) => s.id === "la");
     const ra = nihHeartStructures.find((s) => s.id === "ra");
     const mitral = nihHeartStructures.find((s) => s.id === "mitral");
+    const tricuspid = nihHeartStructures.find((s) => s.id === "tricuspid");
     const aoValve = nihHeartStructures.find((s) => s.id === "aortic_valve");
+    const puValve = nihHeartStructures.find((s) => s.id === "pulmonary_valve");
 
     const baseCenter = mitral && aoValve
       ? [
@@ -607,6 +647,12 @@ async function loadNihHeartAtlas() {
       rvCenter: rv ? [...rv.mesh.bounds.center] : [0.26, -0.39, 2.15],
       laCenter: la ? [...la.mesh.bounds.center] : [-1.06, 1.63, -2.76],
       raCenter: ra ? [...ra.mesh.bounds.center] : [-3.24, 0.48, -0.17],
+      valveCenters: {
+        mitral: mitral ? [...mitral.mesh.bounds.center] : [0.55, 0.45, -1.35],
+        tricuspid: tricuspid ? [...tricuspid.mesh.bounds.center] : [-1.55, -0.15, 0.65],
+        aortic_valve: aoValve ? [...aoValve.mesh.bounds.center] : [-0.45, 1.65, -0.85],
+        pulmonary_valve: puValve ? [...puValve.mesh.bounds.center] : [0.45, 2.55, 1.35],
+      },
     };
 
     for (const s of nihHeartStructures) {
@@ -629,12 +675,18 @@ async function loadNihHeartAtlas() {
 
 function updateNihHeartKinematics(kin) {
   if (!nihKinematicsData || !nihHeartStructures.length) return;
-  const { longAxis, lvCenter, rvCenter, laCenter, raCenter } = nihKinematicsData;
+  const { longAxis, lvCenter, rvCenter, laCenter, raCenter, valveCenters } = nihKinematicsData;
   const [ax, ay, az] = longAxis;
   const sys = kin.ventSystole;
   const desc = kin.annularDescent;
   const kick = kin.atrialKick;
   const res = kin.atrialReservoir;
+
+  // Netter Plate 216 physiological valve antiphase:
+  // Systole: AV valves (Mitral/Tricuspid) CLOSE while Semilunar valves (Aortic/Pulmonary) OPEN
+  // Diastole: Semilunar valves CLOSE tightly while AV valves OPEN wide (E-wave + atrial kick A-wave)
+  const avOpen = Math.max(0, Math.min(1, 1.0 - sys * 2.1 + kick * 0.45));
+  const slOpen = Math.max(0, Math.min(1, (sys - 0.12) * 1.45));
 
   for (const s of nihHeartStructures) {
     const id = s.id;
@@ -671,6 +723,34 @@ function updateNihHeartKinematics(kin) {
         out[k] = c[0] + (rest[k] - c[0]) * scale;
         out[k + 1] = c[1] + (rest[k + 1] - c[1]) * scale;
         out[k + 2] = c[2] + (rest[k + 2] - c[2]) * scale;
+      }
+      s.mesh.positions = out;
+      s.mesh.bounds = computeBounds(out);
+      s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+    } else if (id === "mitral" || id === "tricuspid") {
+      // AV valves open wide in diastole ("fish-mouth" in PSAX) and coapt + descend in systole
+      const c = valveCenters[id];
+      const radScale = 0.84 + 0.28 * avOpen;
+      const axialShift = (id === "tricuspid" ? 0.95 : 0.65) * desc + 0.26 * avOpen;
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        out[k] = c[0] + (rest[k] - c[0]) * radScale + ax * axialShift;
+        out[k + 1] = c[1] + (rest[k + 1] - c[1]) * radScale + ay * axialShift;
+        out[k + 2] = c[2] + (rest[k + 2] - c[2]) * radScale + az * axialShift;
+      }
+      s.mesh.positions = out;
+      s.mesh.bounds = computeBounds(out);
+      s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+    } else if (id === "aortic_valve" || id === "pulmonary_valve") {
+      // Semilunar valves snap open in systole and coapt ("Mercedes-Benz" in PSAX Ao) in diastole
+      const c = valveCenters[id];
+      const radScale = 0.84 + 0.28 * slOpen;
+      const outflowShift = -0.22 * slOpen;
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        out[k] = c[0] + (rest[k] - c[0]) * radScale + ax * outflowShift;
+        out[k + 1] = c[1] + (rest[k + 1] - c[1]) * radScale + ay * outflowShift;
+        out[k + 2] = c[2] + (rest[k + 2] - c[2]) * radScale + az * outflowShift;
       }
       s.mesh.positions = out;
       s.mesh.bounds = computeBounds(out);
@@ -1369,9 +1449,15 @@ function syncUiFromState() {
   $("cust-show-gizmo").checked = state.showProbeGizmo;
   $("cust-show-spots").checked = state.showWindowSpots;
 
-  // Labs & Interactive 5 Cardiac Windows Card
+  // Labs, Right Forearm Levels Card & Interactive 6 Cardiac Windows Card
   setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax"], `lab-${state.activeLab}`);
   const showWinCard = state.anatomyPack === "heart";
+  $("card-forearm-levels").style.display = showWinCard ? "none" : "flex";
+  if (!showWinCard) {
+    setActiveButtons(["flevel-cubital", "flevel-mid", "flevel-wrist"], `flevel-${state.forearmLevel}`);
+    const fMeta = FOREARM_LEVEL_META[state.forearmLevel] || FOREARM_LEVEL_META.mid;
+    $("fg-see").textContent = fMeta.see;
+  }
   $("card-windows").style.display = showWinCard ? "flex" : "none";
   if (showWinCard) {
     $("chk-window-spots").checked = state.showWindowSpots;
@@ -1490,6 +1576,10 @@ function syncUiFromState() {
   $("val-struct-y").textContent = `${state.structTransform.ty.toFixed(1)} cm`;
   $("vessels-toggles").style.display = state.anatomyPack === "vessels" ? "flex" : "none";
   $("heart-toggles").style.display = state.anatomyPack === "heart" ? "flex" : "none";
+  $("chk-nerves").checked = state.showNerves;
+  $("chk-netter-extras").checked = state.showNetterExtras;
+  $("chk-diaphragm").checked = state.showDiaphragm;
+  $("chk-lungs").checked = state.showLungs;
   $("btn-play-pulse").textContent = state.playPulse ? "Pause Pulse" : "Play Pulse";
   $("btn-play-pulse").classList.toggle("is-active", state.playPulse);
   $("val-bpm").textContent = state.bpm;
@@ -1537,25 +1627,29 @@ function applyLabPreset(labId) {
   targetCamera = null;
 
   if (labId === "orientation") {
-    state.surfaceType = "phantom";
+    state.surfaceType = "neck";
     state.anatomyPack = "vessels";
+    state.forearmLevel = "mid";
     state.probeType = "linear";
     state.markerSide = "left";
-    state.depthCm = 6.5;
+    state.depthCm = 5.5;
     state.gain = 1.0;
-    state.camera = { yaw: 0.36, pitch: 0.35, distance: 20.5, target: [0, 0, 2.2] };
+    state.camera = { yaw: 0.36, pitch: 0.34, distance: 20.0, target: [0, 0, 2.6] };
     $("lab-status").innerHTML =
-      "<strong>Lab 1 · Notch &amp; Orientation:</strong> Pulsa <strong>W (Rotate)</strong>, <strong>E (Tilt)</strong> o <strong>R (Rock)</strong> para ver los círculos estilo Blender alrededor del transductor.";
+      "<strong>Lab 1 · Antebrazo Derecho (Netter):</strong> Notch apunta a <strong>Lateral/Radial</strong> (pulgar → izq. del monitor). Cambia entre <strong>Fosa Cubital · Medio · Muñeca</strong> o usa <strong>W/E/R</strong>.";
   } else if (labId === "compression") {
     state.surfaceType = "neck";
     state.anatomyPack = "vessels";
+    state.forearmLevel = "cubital";
     state.probeType = "linear";
     state.markerSide = "left";
-    state.depthCm = 6.0;
+    state.depthCm = 5.5;
     state.gain = 1.05;
-    state.camera = { yaw: 0.28, pitch: 0.25, distance: 18.5, target: [0.3, 0, 2.4] };
+    state.moves.slideY = 3.8;
+    state.targetMoves.slideY = 3.8;
+    state.camera = { yaw: 0.28, pitch: 0.26, distance: 18.2, target: [0.0, 2.2, 2.8] };
     $("lab-status").innerHTML =
-      "<strong>Lab 2 · Compression Test:</strong> Pulsa <strong>[T] Compress</strong> y arrastra ↓ para colapsar la <strong>IJV</strong> mientras la <strong>Carótida</strong> pulsa.";
+      "<strong>Lab 2 · Compression Test (Antebrazo Der.):</strong> Pulsa <strong>[T] Compress</strong> y arrastra ↓ para colapsar la <strong>V. Mediana Cubital / Cefálica / Comitantes</strong> mientras la <strong>A. Braquial/Radial</strong> pulsa y el <strong>N. Mediano</strong> no colapsa.";
   } else if (labId === "thorax") {
     state.surfaceType = "thorax";
     state.anatomyPack = "heart";
@@ -1564,7 +1658,7 @@ function applyLabPreset(labId) {
     state.gain = 1.05;
     selectCardiacWindow("plax", false);
     $("lab-status").innerHTML =
-      "<strong>Lab 3 · Ventanas Cardíacas:</strong> Toca <strong>PLAX · PSAX · A4C · A5C · Subx</strong> o haz clic directo en los anillos del tórax 3D para practicar cada ventana.";
+      "<strong>Lab 3 · Corazón y Tórax (Netter):</strong> Toca <strong>PLAX · PSAX · A4C · A5C · Subx</strong>; las 4 válvulas abren y cierran en contrafase real junto a <strong>Seno Coronario, Banda Moderadora y Diafragma</strong>.";
     return;
   }
   syncUiFromState();
@@ -1578,7 +1672,14 @@ $("lab-compression").addEventListener("click", () => applyLabPreset("compression
 $("lab-thorax").addEventListener("click", () => applyLabPreset("thorax"));
 $("btn-reset-all").addEventListener("click", () => applyLabPreset(state.activeLab));
 
-// Interactive 5 Cardiac Windows buttons & 3D chest window pins
+// Right Forearm Anatomical Level buttons (Cubital Fossa / Mid-Forearm / Wrist Pulse)
+for (const btn of document.querySelectorAll("[data-flevel]")) {
+  btn.addEventListener("click", () => {
+    selectForearmLevel(btn.dataset.flevel, true);
+  });
+}
+
+// Interactive 6 Cardiac Windows buttons & 3D chest window pins
 for (const btn of document.querySelectorAll("[data-win]")) {
   btn.addEventListener("click", () => {
     selectCardiacWindow(btn.dataset.win, true);
@@ -1908,10 +2009,14 @@ $("sl-struct-x").addEventListener("input", (e) => { state.structTransform.tx = N
 $("sl-struct-y").addEventListener("input", (e) => { state.structTransform.ty = Number(e.target.value); syncUiFromState(); });
 $("chk-ijv").addEventListener("change", (e) => { state.showIjv = e.target.checked; });
 $("chk-cca").addEventListener("change", (e) => { state.showCca = e.target.checked; });
+$("chk-nerves").addEventListener("change", (e) => { state.showNerves = e.target.checked; });
 $("chk-trachea").addEventListener("change", (e) => { state.showTrachea = e.target.checked; });
 $("chk-heart-nih").addEventListener("change", (e) => { state.showHeartNih = e.target.checked; });
 $("chk-pericardium").addEventListener("change", (e) => { state.showPericardium = e.target.checked; });
 $("chk-liver").addEventListener("change", (e) => { state.showLiver = e.target.checked; });
+$("chk-netter-extras").addEventListener("change", (e) => { state.showNetterExtras = e.target.checked; });
+$("chk-diaphragm").addEventListener("change", (e) => { state.showDiaphragm = e.target.checked; });
+$("chk-lungs").addEventListener("change", (e) => { state.showLungs = e.target.checked; });
 $("btn-play-pulse").addEventListener("click", () => { state.playPulse = !state.playPulse; syncUiFromState(); });
 $("sl-bpm").addEventListener("input", (e) => { state.bpm = Number(e.target.value); syncUiFromState(); });
 
@@ -2083,9 +2188,29 @@ function restoreRigidRestIfNeeded(s) {
 let lastTs = performance.now();
 let last2dRenderTs = 0;
 let last2dSig = "";
-const ANIMATED_HEART_IDS = new Set(["lv", "rv", "septum", "papillary", "coronaries", "la", "ra"]);
+const ANIMATED_HEART_IDS = new Set([
+  "lv", "rv", "septum", "papillary", "coronaries", "la", "ra",
+  "mitral", "tricuspid", "aortic_valve", "pulmonary_valve",
+]);
 const SKIP_2D_SLICE_IDS = new Set(["coronaries", "cardiac_veins"]); // <2mm epicardial vessels: saves 52k tris/frame in 2D slice!
 const SKIP_3D_HIDDEN_IDS = new Set(["mitral", "tricuspid", "aortic_valve", "pulmonary_valve", "papillary"]); // Enclosed inside opaque chambers in 3D (kept in 2D ultrasound slice!)
+
+function isForearmStructVisible(s) {
+  if (s.group === "superficial_veins") return state.showIjv;
+  if (s.group === "arteries") return state.showCca;
+  if (s.group === "nerves") return state.showNerves;
+  if (s.group === "bones") return state.showTrachea;
+  return true;
+}
+
+function isExtraHeartStructVisible(s) {
+  if (s.id === "pericardium") return state.showPericardium;
+  if (s.id === "liver") return state.showLiver;
+  if (s.id === "coronary_sinus" || s.id === "moderator_band") return state.showNetterExtras;
+  if (s.id === "diaphragm") return state.showDiaphragm;
+  if (s.id === "lungs") return state.showLungs;
+  return true;
+}
 
 function renderOnce(forceMonitor = false, pulseTick = false) {
   const localPose = getActiveProbePose();
@@ -2188,8 +2313,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   if (includeStructInSlice) {
     if (state.anatomyPack === "vessels") {
       for (const s of vesselStructures) {
-        const subVis = s.id === "ijv" ? state.showIjv : s.id === "cca" ? state.showCca : state.showTrachea;
-        if (subVis) sliceList.push({ ...s, visible: true });
+        if (isForearmStructVisible(s)) sliceList.push({ ...s, visible: true });
       }
     } else {
       if (state.showHeartNih) {
@@ -2199,8 +2323,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         }
       }
       for (const s of extraHeartStructures) {
-        const subVis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
-        if (subVis) sliceList.push({ ...s, visible: true });
+        if (isExtraHeartStructVisible(s)) sliceList.push({ ...s, visible: true });
       }
     }
   }
@@ -2211,7 +2334,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const poseSig =
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
-    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${Math.round(comp01 * 100)},${state.hoveredId || ""}`;
+    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${Math.round(comp01 * 100)},${state.hoveredId || ""}`;
   const controlsChanged = poseSig !== last2dSig;
   const min2dInterval = state.anatomyPack === "heart" && activePointers.size > 0 ? 42 : 33;
   const shouldRender2d =
@@ -2294,18 +2417,17 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   if (state.showStructures) {
     if (state.anatomyPack === "vessels") {
       for (const s of vesselStructures) {
-        const subVis = s.id === "ijv" ? state.showIjv : s.id === "cca" ? state.showCca : state.showTrachea;
-        if (!subVis) continue;
+        if (!isForearmStructVisible(s)) continue;
         drawList.push({
           pickId: s.id,
-          tooltipKey: `struct_${s.id === "thyroid" ? "trachea" : s.id}`,
+          tooltipKey: `struct_${s.id}`,
           mesh: s.mesh,
           color3D: s.color3D,
           opacity: s.opacity3D,
           visible: true,
           noOutline: Boolean(s.noOutline),
-          outlineScale: s.outlineScale ?? 0.95,
-          priority: 1,
+          outlineScale: s.outlineScale ?? 0.9,
+          priority: s.group === "superficial_veins" ? 1.4 : s.group === "arteries" ? 1.2 : s.group === "nerves" ? 1.1 : 0.7,
         });
       }
     } else {
@@ -2325,8 +2447,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         }
       }
       for (const s of extraHeartStructures) {
-        const subVis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
-        if (!subVis) continue;
+        if (!isExtraHeartStructVisible(s)) continue;
         drawList.push({
           pickId: s.id,
           tooltipKey: `struct_${s.id}`,
@@ -2336,7 +2457,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
           visible: true,
           noOutline: Boolean(s.noOutline),
           outlineScale: s.outlineScale ?? 0.9,
-          priority: s.id === "pericardium" ? 0.2 : 0.8,
+          priority: s.id === "pericardium" || s.id === "lungs" ? 0.15 : 0.85,
         });
       }
     }
@@ -2522,9 +2643,9 @@ function computeSceneSignature() {
     `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
     `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
     `${state.visualStyle},${state.showInk},${state.inkWidthScale},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
-    `${state.gestureMode},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.isolatedLayer}|` +
+    `${state.gestureMode},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
-    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver}|` +
+    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs}|` +
     `${state.showProbe},${state.showBeam},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );
