@@ -204,11 +204,17 @@ export const TOOLTIPS = {
     summary: "Capa del transductor aislado: cuerpo, huella, Notch físico y abanico del plano de corte ultrasónico.",
     screenEffect: "Permite aislar solo el instrumento y su haz para entender exactamente cómo se orienta el plano de imagen en el espacio 3D.",
   },
-  layer_lock_surface: {
-    term: "Fix / Lock Surface",
-    badge: "Layer 1 Control",
-    summary: "Fija la superficie corporal en su posición para que el transductor se apoye y deslice sobre ella sin desplazar el paciente.",
-    screenEffect: "Al desbloquearla puedes rotar/reposicionar el bloque superficial de entrenamiento.",
+  basics_guide: {
+    term: "Ultrasound Basics (Guía Rápida)",
+    badge: "Fundamentos Nivel 1",
+    summary: "Abre la guía visual de tipos de transductor (Linear, Phased Array, Curvilinear), Gain, Depth, los 5 movimientos y la regla del Notch.",
+    screenEffect: "Referencia rápida para interpretar sombras acústicas, orientación del marcador y colapso venoso.",
+  },
+  touch_keypad: {
+    term: "Teclado Táctil & S-Pen (Tablet)",
+    badge: "Touch / Lápiz / Dedos",
+    summary: "Muestra u oculta el pad de teclas virtuales (Q/W/E/R/T/H/Y). Puedes tocar para fijar, mantener con un dedo mientras arrastras con otro/S-Pen, o deslizar directo desde cada letra.",
+    screenEffect: "Reemplaza teclado y mouse en tablets Samsung: 2 dedos hacen Zoom + Pan simultáneo y el botón del S-Pen activa Pan.",
   },
 
   // === 3D & 2D ANATOMICAL STRUCTURES ===

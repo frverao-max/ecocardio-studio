@@ -1,5 +1,6 @@
 /**
  * Floating, collapsible, draggable, and resizable Ultrasound Monitor Window controller.
+ * Responsive across Desktop, Samsung Galaxy Tab (Landscape & Portrait), and Split-Screen viewports.
  */
 
 export function initFloatingMonitor({
@@ -13,6 +14,7 @@ export function initFloatingMonitor({
   let collapsed = false;
   let dragging = false;
   let resizing = false;
+  let userCustomized = false;
   let startX = 0;
   let startY = 0;
   let startLeft = 0;
@@ -20,37 +22,95 @@ export function initFloatingMonitor({
   let startW = 0;
   let startH = 0;
 
+  const getViewportMetrics = () => {
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    const topbar = document.querySelector(".topbar");
+    const topSafe = topbar ? Math.ceil(topbar.getBoundingClientRect().bottom) + 8 : 58;
+    return { vw, vh, topSafe };
+  };
+
   const clampToViewport = () => {
-    const rect = windowEl.getBoundingClientRect();
-    const maxL = Math.max(12, window.innerWidth - rect.width - 12);
-    const maxT = Math.max(58, window.innerHeight - rect.height - 12);
-    const left = Math.max(12, Math.min(maxL, rect.left));
-    const top = Math.max(58, Math.min(maxT, rect.top));
-    windowEl.style.left = `${left}px`;
-    windowEl.style.top = `${top}px`;
+    const { vw, vh, topSafe } = getViewportMetrics();
+    const pad = vw <= 900 ? 10 : 12;
+    const minW = vw <= 900 ? 248 : 268;
+    const minH = collapsed ? 36 : (vw <= 900 || vh <= 680 ? 228 : 260);
+    const maxW = Math.max(minW, vw - pad * 2);
+    const maxH = Math.max(minH, vh - topSafe - pad);
+
+    let rect = windowEl.getBoundingClientRect();
+    if (!collapsed) {
+      let w = Math.max(minW, Math.min(maxW, rect.width || minW));
+      let h = Math.max(minH, Math.min(maxH, rect.height || minH));
+      windowEl.style.width = `${Math.round(w)}px`;
+      windowEl.style.height = `${Math.round(h)}px`;
+      rect = windowEl.getBoundingClientRect();
+    } else if (rect.width > maxW) {
+      windowEl.style.width = `${Math.round(maxW)}px`;
+      rect = windowEl.getBoundingClientRect();
+    }
+
+    const maxL = Math.max(pad, vw - rect.width - pad);
+    const maxT = Math.max(topSafe, vh - rect.height - pad);
+    const left = Math.max(pad, Math.min(maxL, rect.left));
+    const top = Math.max(topSafe, Math.min(maxT, rect.top));
+    windowEl.style.left = `${Math.round(left)}px`;
+    windowEl.style.top = `${Math.round(top)}px`;
     windowEl.style.right = "auto";
     windowEl.style.bottom = "auto";
   };
 
-  // Initial placement: top-right of the 3D stage, clear of sidebars
+  // Adaptive default placement: zero-collision across Desktop, Tablet Landscape, and Tablet Portrait
   const placeDefault = () => {
-    const w = Math.min(460, Math.max(330, Math.round(window.innerWidth * 0.34)));
-    const h = Math.min(450, Math.max(340, Math.round(window.innerHeight * 0.56)));
-    windowEl.style.width = `${w}px`;
-    windowEl.style.height = `${h}px`;
-    const left = Math.max(16, window.innerWidth - w - 24);
-    const top = 66;
-    windowEl.style.left = `${left}px`;
-    windowEl.style.top = `${top}px`;
+    userCustomized = false;
+    const { vw, vh, topSafe } = getViewportMetrics();
+    const availH = Math.max(240, vh - topSafe - 16);
+    let w, h, left, top;
+
+    if (vw <= 900) {
+      // Tablet Portrait / narrow split: dock cleanly top-right BELOW stage-hud-top so HUD & 3D center stay unobstructed
+      const hudTop = document.querySelector(".stage-hud-top");
+      const hudBottom = hudTop ? Math.ceil(hudTop.getBoundingClientRect().bottom) + 8 : topSafe + 82;
+      w = Math.min(340, Math.max(256, Math.round(vw * 0.44)));
+      h = Math.min(310, Math.max(236, Math.round(availH * 0.30)));
+      left = Math.max(10, vw - w - 12);
+      top = Math.min(Math.max(topSafe, hudBottom), Math.max(topSafe, vh - h - 148));
+    } else if (vw <= 1220 || vh <= 700) {
+      // Samsung Galaxy Tab Landscape (e.g. 1138x640, 1024x600, 1280x720)
+      // Reserve bottom ~158px for Blender nav cluster & touch keypad so ZERO overlap ever happens!
+      const maxSafeH = Math.max(232, vh - topSafe - 164);
+      w = Math.min(352, Math.max(276, Math.round(vw * 0.30)));
+      h = Math.min(324, Math.min(maxSafeH, Math.round(vh * 0.48)));
+      left = Math.max(12, vw - w - 14);
+      top = topSafe;
+    } else {
+      // Desktop widescreen
+      w = Math.min(450, Math.max(340, Math.round(vw * 0.31)));
+      h = Math.min(430, Math.max(330, Math.round(vh * 0.52)));
+      left = Math.max(16, vw - w - 20);
+      top = topSafe + 6;
+    }
+
+    windowEl.style.width = `${Math.round(w)}px`;
+    windowEl.style.height = `${Math.round(h)}px`;
+    windowEl.style.left = `${Math.round(left)}px`;
+    windowEl.style.top = `${Math.round(top)}px`;
     windowEl.style.right = "auto";
+    windowEl.style.bottom = "auto";
+    clampToViewport();
     onResize?.();
   };
 
+  // Run after initial layout settles so topbar/hud bounding rects are exact
   placeDefault();
+  requestAnimationFrame(() => {
+    if (!userCustomized) placeDefault();
+  });
 
   headerEl.addEventListener("pointerdown", (e) => {
     if (e.target.closest("button")) return;
     dragging = true;
+    userCustomized = true;
     const rect = windowEl.getBoundingClientRect();
     startX = e.clientX;
     startY = e.clientY;
@@ -62,13 +122,15 @@ export function initFloatingMonitor({
 
   headerEl.addEventListener("pointermove", (e) => {
     if (!dragging) return;
+    const { vw, vh, topSafe } = getViewportMetrics();
     const dx = e.clientX - startX;
     const dy = e.clientY - startY;
     const rect = windowEl.getBoundingClientRect();
-    const maxL = Math.max(12, window.innerWidth - rect.width - 12);
-    const maxT = Math.max(56, window.innerHeight - rect.height - 12);
-    windowEl.style.left = `${Math.max(12, Math.min(maxL, startLeft + dx))}px`;
-    windowEl.style.top = `${Math.max(56, Math.min(maxT, startTop + dy))}px`;
+    const pad = 10;
+    const maxL = Math.max(pad, vw - rect.width - pad);
+    const maxT = Math.max(topSafe - 2, vh - rect.height - pad);
+    windowEl.style.left = `${Math.round(Math.max(pad, Math.min(maxL, startLeft + dx)))}px`;
+    windowEl.style.top = `${Math.round(Math.max(topSafe - 2, Math.min(maxT, startTop + dy)))}px`;
     windowEl.style.right = "auto";
   });
 
@@ -82,6 +144,7 @@ export function initFloatingMonitor({
   resizeHandleEl.addEventListener("pointerdown", (e) => {
     e.stopPropagation();
     resizing = true;
+    userCustomized = true;
     const rect = windowEl.getBoundingClientRect();
     startX = e.clientX;
     startY = e.clientY;
@@ -92,12 +155,16 @@ export function initFloatingMonitor({
 
   resizeHandleEl.addEventListener("pointermove", (e) => {
     if (!resizing) return;
-    const maxW = Math.min(820, window.innerWidth - 32);
-    const maxH = Math.min(760, window.innerHeight - 76);
-    const newW = Math.max(300, Math.min(maxW, startW + (e.clientX - startX)));
-    const newH = Math.max(290, Math.min(maxH, startH + (e.clientY - startY)));
-    windowEl.style.width = `${newW}px`;
-    windowEl.style.height = `${newH}px`;
+    const { vw, vh, topSafe } = getViewportMetrics();
+    const minW = vw <= 900 ? 248 : 268;
+    const minH = vw <= 900 || vh <= 680 ? 228 : 260;
+    const maxW = Math.min(820, vw - 24);
+    const maxH = Math.min(760, vh - topSafe - 16);
+    const newW = Math.max(minW, Math.min(maxW, startW + (e.clientX - startX)));
+    const newH = Math.max(minH, Math.min(maxH, startH + (e.clientY - startY)));
+    windowEl.style.width = `${Math.round(newW)}px`;
+    windowEl.style.height = `${Math.round(newH)}px`;
+    clampToViewport();
     onResize?.();
   });
 
@@ -111,32 +178,53 @@ export function initFloatingMonitor({
     collapsed = !collapsed;
     windowEl.classList.toggle("is-collapsed", collapsed);
     collapseBtn.textContent = collapsed ? "Expand" : "Collapse";
-    if (!collapsed) onResize?.();
+    if (!collapsed) {
+      clampToViewport();
+      onResize?.();
+    }
   });
 
   for (const btn of sizeBtns) {
     btn.addEventListener("click", () => {
+      userCustomized = true;
       collapsed = false;
       windowEl.classList.remove("is-collapsed");
       collapseBtn.textContent = "Collapse";
+      const { vw, vh, topSafe } = getViewportMetrics();
       const preset = btn.dataset.size;
-      const sizes = {
-        sm: [340, 340],
-        md: [460, 440],
-        lg: [640, 560],
-      };
+      const isCompact = vw <= 1180 || vh <= 700;
+      const sizes = isCompact
+        ? { sm: [268, 242], md: [340, 310], lg: [460, 410] }
+        : { sm: [320, 310], md: [440, 420], lg: [620, 540] };
       const [w, h] = sizes[preset] || sizes.md;
-      windowEl.style.width = `${Math.min(w, window.innerWidth - 28)}px`;
-      windowEl.style.height = `${Math.min(h, window.innerHeight - 80)}px`;
+      windowEl.style.width = `${Math.round(Math.min(w, vw - 24))}px`;
+      windowEl.style.height = `${Math.round(Math.min(h, vh - topSafe - 24))}px`;
       clampToViewport();
       onResize?.();
     });
   }
 
-  window.addEventListener("resize", () => {
-    clampToViewport();
-    onResize?.();
-  });
+  let resizeTimer = null;
+  const handleViewportChange = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!userCustomized) {
+        placeDefault();
+      } else {
+        clampToViewport();
+        onResize?.();
+      }
+    }, 60);
+  };
 
-  return { placeDefault };
+  window.addEventListener("resize", handleViewportChange);
+  window.addEventListener("orientationchange", () => {
+    userCustomized = false;
+    setTimeout(placeDefault, 140);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", handleViewportChange);
+  }
+
+  return { placeDefault, clampToViewport };
 }

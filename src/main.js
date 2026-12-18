@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218e";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218e";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218e";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218f";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218f";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218f";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,13 +21,13 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218e";
-import { Viewport3D } from "./webgl3d.js?v=20261218e";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218e";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218e";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218e";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218e";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218e";
+} from "./mesh-builders.js?v=20261218f";
+import { Viewport3D } from "./webgl3d.js?v=20261218f";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218f";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218f";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218f";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218f";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218f";
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,6 +52,8 @@ const state = {
   gizmoOpacity: 0.85,
   showProbeGizmo: true,
   showWindowSpots: true,
+  touchPadVisible: true,
+  touchPadLayout: "bottom", // bottom | left | right
   hoverAxisGizmo: null, // temporarily previews Blender gizmo when hovering a movement slider
 
   // Layer 1: Surface
@@ -317,10 +319,10 @@ function orthonormalizePose(origin, beamDir, markDir) {
   const ml = Math.hypot(mx, my, mz) || 1;
   mx /= ml; my /= ml; mz /= ml;
 
-  // planeNormal = markDir x beamDir (matching probe-geometry.mjs convention!)
-  let nx = my * bz - mz * by;
-  let ny = mz * bx - mx * bz;
-  let nz = mx * by - my * bx;
+  // planeNormal = beamDir x markDir (matching lib/probe-geometry.mjs convention)
+  let nx = by * mz - bz * my;
+  let ny = bz * mx - bx * mz;
+  let nz = bx * my - by * mx;
   const nl = Math.hypot(nx, ny, nz) || 1;
   nx /= nl; ny /= nl; nz /= nl;
 
@@ -775,6 +777,8 @@ const DEFAULT_PREFS = {
   gizmoOpacity: 0.85,
   showProbeGizmo: true,
   showWindowSpots: true,
+  touchPadVisible: true,
+  touchPadLayout: "bottom",
 };
 
 function loadUserPrefs() {
@@ -793,6 +797,8 @@ function loadUserPrefs() {
     if (typeof p.gizmoOpacity === "number") state.gizmoOpacity = Math.max(0.35, Math.min(1.0, p.gizmoOpacity));
     if (typeof p.showProbeGizmo === "boolean") state.showProbeGizmo = p.showProbeGizmo;
     if (typeof p.showWindowSpots === "boolean") state.showWindowSpots = p.showWindowSpots;
+    if (typeof p.touchPadVisible === "boolean") state.touchPadVisible = p.touchPadVisible;
+    if (["bottom", "left", "right"].includes(p.touchPadLayout)) state.touchPadLayout = p.touchPadLayout;
   } catch {
     // ignore storage errors
   }
@@ -812,6 +818,8 @@ function saveUserPrefs() {
       gizmoOpacity: state.gizmoOpacity,
       showProbeGizmo: state.showProbeGizmo,
       showWindowSpots: state.showWindowSpots,
+      touchPadVisible: state.touchPadVisible,
+      touchPadLayout: state.touchPadLayout,
     }));
   } catch {
     // ignore storage errors
@@ -915,8 +923,9 @@ function hideTooltip(resetDismissed = true) {
   tooltipEl.classList.remove("is-visible", "is-fading");
 }
 
-// Bind declarative UI hover tooltips (respecting quiet-during-probe & Customize panel)
+// Bind declarative UI hover tooltips (Mouse & S-Pen Air View hover only — never sticky on finger touch!)
 document.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch") return;
   const c3d = $("canvas-3d");
   const c2d = $("canvas-2d");
   if (e.target === c3d || e.target === c2d) return;
@@ -966,21 +975,138 @@ const axisGizmo = new AxisGizmo($("axis-gizmo"), (axis) => {
 });
 
 // =============================================================================
-// 3D GESTURE ENGINE (TOUCH + MOUSE + KEYBOARD Q/W/E/R/T/H/Y + BLENDER G/R/S/C)
+// 3D GESTURE ENGINE (TABLET TOUCH + S-PEN + MULTI-TOUCH KEYPAD + PC KEYBOARD/MOUSE)
 // =============================================================================
 const GESTURE_META = {
-  slide: { key: "Q", label: "Slide", hint: "Drag ↔ / ↕ to slide probe on surface" },
-  rotate: { key: "W", label: "Rotate", hint: "Drag ↔ to rotate axial angle" },
-  tilt: { key: "E", label: "Tilt", hint: "Drag ↕ or ↔ to fan beam out-of-plane" },
-  rock: { key: "R", label: "Rock", hint: "Drag ↔ to heel-toe rock in-plane" },
-  compress: { key: "T", label: "Compress", hint: "Drag ↓ to apply compression (↑ to release)" },
-  pan: { key: "H", label: "✋ Hand / Pan", hint: "Drag ↑ ↓ ← → to move the entire 3D view" },
-  orbit: { key: "Y", label: "Orbit 3D", hint: "Drag finger/mouse to rotate 3D camera" },
+  slide: { key: "Q", label: "Slide", hint: "Arrastra ↔ / ↕ para deslizar sonda" },
+  rotate: { key: "W", label: "Rotate", hint: "Arrastra ↔ para rotar eje axial" },
+  tilt: { key: "E", label: "Tilt", hint: "Arrastra ↕ / ↔ para abanicar haz" },
+  rock: { key: "R", label: "Rock", hint: "Arrastra ↔ para balancear (heel-toe)" },
+  compress: { key: "T", label: "Compress", hint: "Arrastra ↓ presionar (↑ soltar)" },
+  pan: { key: "H", label: "✋ Pan", hint: "Arrastra para mover encuadre 3D" },
+  orbit: { key: "Y", label: "Orbit 3D", hint: "Arrastra 1 dedo/lápiz · 2 dedos=Zoom+Pan" },
 };
+
+const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
 
 function wrapDeg360(deg) {
   let v = ((deg + 180) % 360 + 360) % 360 - 180;
   return Math.round(v);
+}
+
+function formatModeValue(mode) {
+  if (mode === "slide") return `${state.moves.slideX.toFixed(1)}, ${state.moves.slideY.toFixed(1)} cm`;
+  if (mode === "rotate") return `${state.moves.rotate.toFixed(1)}°`;
+  if (mode === "tilt") return `${state.moves.tilt.toFixed(1)}°`;
+  if (mode === "rock") return `${state.moves.rock.toFixed(1)}°`;
+  if (mode === "compress") return `${Math.round(state.moves.compress)}%`;
+  if (mode === "pan") return "✋ Pan";
+  return "Orbit";
+}
+
+function applyProbeDelta(mode, dx, dy, pointerType = "mouse") {
+  if (state.probeFixed || state.locks[mode]) return false;
+  // Slightly finer control when using Samsung S-Pen stylus for precision micro-angles
+  const k = pointerType === "pen" ? 0.82 : 1.0;
+  state.activeDemo = null;
+  if (mode === "slide") {
+    state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * 0.022 * k, -4.5, 4.5);
+    state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * 0.022 * k, -4.5, 4.5);
+  } else if (mode === "rotate") {
+    let next = state.targetMoves.rotate + dx * 0.52 * k;
+    if (next > 180) next -= 360;
+    if (next < -180) next += 360;
+    state.targetMoves.rotate = next;
+  } else if (mode === "tilt") {
+    state.targetMoves.tilt = clampNum(state.targetMoves.tilt + (dy * 0.28 + dx * 0.10) * k, -45, 45);
+  } else if (mode === "rock") {
+    state.targetMoves.rock = clampNum(state.targetMoves.rock + dx * 0.28 * k, -35, 35);
+  } else if (mode === "compress") {
+    state.targetMoves.compress = clampNum(state.targetMoves.compress + dy * 0.55 * k, 0, 100);
+  } else {
+    return false;
+  }
+  state.uiDirty = true;
+  return true;
+}
+
+function applySurfaceDelta(tool, dx, dy) {
+  const tf = state.surfaceTransform;
+  const ax = state.surfaceAxis;
+  if (tool === "grab") {
+    if (ax === "x") tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
+    else if (ax === "y") tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
+    else if (ax === "z") tf.tz = clampNum(tf.tz + (dx - dy) * 0.03, -10, 10);
+    else {
+      tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
+      tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
+    }
+  } else if (tool === "rotate") {
+    if (ax === "x") tf.rx = wrapDeg360(tf.rx + (dy + dx) * 0.7);
+    else if (ax === "y") tf.ry = wrapDeg360(tf.ry + dx * 0.75);
+    else if (ax === "z") tf.rz = wrapDeg360(tf.rz - dx * 0.75);
+    else {
+      tf.ry = wrapDeg360(tf.ry + dx * 0.7);
+      tf.rx = wrapDeg360(tf.rx + dy * 0.7);
+    }
+  } else if (tool === "scale") {
+    tf.scale = Number(clampNum(tf.scale + (dx - dy) * 0.005, 0.3, 2.5).toFixed(2));
+  } else {
+    return false;
+  }
+  state.uiDirty = true;
+  return true;
+}
+
+// Floating Live Scrub Pill (feedback right above Finger / S-Pen when scrubbing a letter key or holding + dragging)
+const scrubPillEl = $("touch-scrub-pill");
+const scrubKeyEl = $("scrub-pill-key");
+const scrubLabelEl = $("scrub-pill-label");
+const scrubValEl = $("scrub-pill-val");
+
+function showScrubPill(keyText, labelText, valText, clientX, clientY, isAmber = false) {
+  if (!scrubPillEl) return;
+  scrubKeyEl.textContent = keyText;
+  scrubLabelEl.textContent = labelText;
+  scrubValEl.textContent = valText;
+  scrubPillEl.classList.toggle("is-compress", isAmber);
+  scrubPillEl.hidden = false;
+  const x = clampNum(clientX, 78, window.innerWidth - 78);
+  const y = clampNum(clientY - 18, 62, window.innerHeight - 28);
+  scrubPillEl.style.left = `${Math.round(x)}px`;
+  scrubPillEl.style.top = `${Math.round(y)}px`;
+}
+
+function hideScrubPill() {
+  if (scrubPillEl) scrubPillEl.hidden = true;
+}
+
+function syncTouchPadUi() {
+  const stageWrap = document.querySelector(".stage-wrap");
+  const probeDock = $("touch-dock-probe");
+  const surfDock = $("touch-dock-surface");
+  const padBtn = $("btn-touch-pad");
+  if (stageWrap) stageWrap.classList.toggle("is-pad-hidden", !state.touchPadVisible);
+  if (padBtn) padBtn.classList.toggle("is-active", state.touchPadVisible);
+
+  const layout = state.touchPadLayout || "bottom";
+  if (probeDock) probeDock.dataset.padLayout = layout;
+  if (surfDock) surfDock.dataset.padLayout = layout;
+
+  const layoutIcon = layout === "bottom" ? "◧" : layout === "left" ? "◨" : "⬓";
+  const layoutTitle =
+    layout === "bottom"
+      ? "Cambiar a Pulgar Izquierdo (ideal S-Pen derecho)"
+      : layout === "left"
+        ? "Cambiar a Pulgar Derecho (ideal S-Pen zurdo)"
+        : "Cambiar a Barra Inferior";
+  for (const id of ["btn-pad-layout", "btn-pad-layout-surf"]) {
+    const b = $(id);
+    if (b) {
+      b.textContent = layoutIcon;
+      b.title = layoutTitle;
+    }
+  }
 }
 
 function updateGestureHud() {
@@ -989,6 +1115,10 @@ function updateGestureHud() {
   const textEl = $("gesture-hud-text");
   const probeDock = $("touch-dock-probe");
   const surfDock = $("touch-dock-surface");
+  const padValEl = $("pad-active-val");
+  const padFreezeBtn = $("pad-freeze");
+
+  syncTouchPadUi();
 
   const isPanActive = state.surfaceLocked
     ? state.gestureMode === "pan"
@@ -1000,6 +1130,7 @@ function updateGestureHud() {
   $("nav-pan").classList.toggle("is-active", isPanActive);
   $("nav-orbit").classList.toggle("is-active", isOrbitActive);
   canvas3d.classList.toggle("is-pan-mode", isPanActive);
+  if (padFreezeBtn) padFreezeBtn.classList.toggle("is-amber", state.isFrozen);
 
   // When Layer 1 Surface is unlocked (Blender Surface Edit Mode), switch dock & HUD seamlessly
   if (!state.surfaceLocked) {
@@ -1010,19 +1141,19 @@ function updateGestureHud() {
     const tf = state.surfaceTransform;
     if (t === "grab") {
       keyEl.textContent = "G";
-      textEl.textContent = `Surface MOVE [${ax}] (${tf.tx.toFixed(1)}, ${tf.ty.toFixed(1)}, ${tf.tz.toFixed(1)} cm) · Drag ↔/↕`;
+      textEl.textContent = `Surface MOVE [${ax}] (${tf.tx.toFixed(1)}, ${tf.ty.toFixed(1)}, ${tf.tz.toFixed(1)} cm)`;
     } else if (t === "rotate") {
       keyEl.textContent = "R";
-      textEl.textContent = `Surface ROTATE 360° [${ax}] (${tf.rx}°, ${tf.ry}°, ${tf.rz}°) · Drag to spin`;
+      textEl.textContent = `Surface ROTATE 360° [${ax}] (${tf.rx}°, ${tf.ry}°, ${tf.rz}°)`;
     } else if (t === "scale") {
       keyEl.textContent = "S";
-      textEl.textContent = `Surface SCALE (${tf.scale.toFixed(2)}×) · Drag →/↑ Enlarge · ←/↓ Shrink`;
+      textEl.textContent = `Surface SCALE (${tf.scale.toFixed(2)}×)`;
     } else if (t === "pan") {
       keyEl.textContent = "H";
-      textEl.textContent = `✋ Hand / Pan · Drag ↑ ↓ ← → to move viewport`;
+      textEl.textContent = `✋ Pan · Arrastra para mover encuadre`;
     } else {
       keyEl.textContent = "Y";
-      textEl.textContent = `Orbit 3D Camera · Tap G/R/S to edit Surface`;
+      textEl.textContent = `Orbit 3D · Toca G/R/S para editar superficie`;
     }
     hud.classList.toggle("is-compress", t === "scale");
     canvas3d.classList.toggle("is-probe-gesture", t !== "orbit" && t !== "pan");
@@ -1036,6 +1167,8 @@ function updateGestureHud() {
     for (const a of ["free", "x", "y", "z"]) {
       const ab = $(`saxis-${a}`);
       if (ab) ab.classList.toggle("is-active", state.surfaceAxis === a);
+      const dab = $(`sdock-axis-${a}`);
+      if (dab) dab.classList.toggle("is-active", state.surfaceAxis === a);
     }
     return;
   }
@@ -1047,19 +1180,21 @@ function updateGestureHud() {
   const meta = GESTURE_META[mode] || GESTURE_META.orbit;
   keyEl.textContent = meta.key;
 
-  let valuePart = "";
-  if (mode === "slide") valuePart = ` (${state.moves.slideX.toFixed(1)}, ${state.moves.slideY.toFixed(1)} cm)`;
-  else if (mode === "rotate") valuePart = ` (${state.moves.rotate.toFixed(1)}°)`;
-  else if (mode === "tilt") valuePart = ` (${state.moves.tilt.toFixed(1)}°)`;
-  else if (mode === "rock") valuePart = ` (${state.moves.rock.toFixed(1)}°)`;
-  else if (mode === "compress") valuePart = ` (${Math.round(state.moves.compress)}%)`;
+  const valStr = formatModeValue(mode);
+  const valuePart = mode === "orbit" || mode === "pan" ? "" : ` (${valStr})`;
 
   const locked = mode !== "orbit" && mode !== "pan" && (state.probeFixed || state.locks[mode]);
   textEl.textContent = state.probeFixed && mode !== "orbit" && mode !== "pan"
-    ? `Probe FIXED · Drag orbits 360° safely (click Fixed to unlock)`
+    ? `Sonda FIJA · Arrastra para orbitar 360°`
     : locked
-      ? `${meta.label} is FIXED · click Fixed in sidebar to adjust`
+      ? `${meta.label} FIJO · desbloquea en Panel`
       : `${meta.label}${valuePart} · ${meta.hint}`;
+
+  if (padValEl) {
+    padValEl.textContent = mode === "orbit" || mode === "pan"
+      ? `${meta.key} · ${valStr}`
+      : `${meta.key} · ${valStr}`;
+  }
 
   hud.classList.toggle("is-compress", mode === "compress" || state.probeFixed);
   canvas3d.classList.toggle("is-probe-gesture", mode !== "orbit" && mode !== "pan" && !state.probeFixed);
@@ -1119,37 +1254,226 @@ $("nav-orbit").addEventListener("click", () => {
   else setGestureMode("orbit");
 });
 $("nav-zoom-in").addEventListener("click", () => {
-  state.camera.distance = clampNum(state.camera.distance - 2.4, 8.0, 48);
+  state.camera.distance = clampNum(state.camera.distance - 2.4, 8.0, 48.0);
 });
 $("nav-zoom-out").addEventListener("click", () => {
-  state.camera.distance = clampNum(state.camera.distance + 2.4, 8.0, 48);
+  state.camera.distance = clampNum(state.camera.distance + 2.4, 8.0, 48.0);
 });
 $("nav-center-cam").addEventListener("click", centerCameraView);
 
-// On-screen Probe touch buttons (Q/W/E/R/T/H/Y)
-for (const btn of document.querySelectorAll("#touch-dock-probe .touch-key-btn")) {
-  btn.addEventListener("click", () => {
-    setGestureMode(btn.dataset.gesture);
-  });
+// =============================================================================
+// 3-IN-1 VIRTUAL KEYCAP ENGINE FOR SAMSUNG TABLET (TOUCH + S-PEN + MULTI-TOUCH)
+// 1) Tap a letter -> Latches mode active for single-finger / S-Pen dragging
+// 2) Hold a letter with Thumb + Drag 3D canvas with 2nd Finger/S-Pen -> Keyboard+Mouse! (auto-returns on release)
+// 3) Press a letter & Scrub directly off the key -> Continuous precision adjustment with live floating pill!
+// =============================================================================
+let heldVirtualKey = null;
+
+function bindVirtualKeycaps(selector, isSurfaceDock) {
+  for (const btn of document.querySelectorAll(selector)) {
+    const mode = isSurfaceDock ? btn.dataset.stool : btn.dataset.gesture;
+    if (!mode) continue;
+
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hideTooltip(true);
+
+      const prevMode = isSurfaceDock ? state.surfaceEditTool : state.gestureMode;
+      if (isSurfaceDock) setSurfaceEditTool(mode);
+      else setGestureMode(mode);
+
+      btn.classList.add("is-held");
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+
+      heldVirtualKey = {
+        pointerId: e.pointerId,
+        btn,
+        isSurfaceDock,
+        mode,
+        prevMode,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        scrubbed: false,
+        usedWithCanvas: false,
+        pointerType: e.pointerType || "touch",
+      };
+    });
+
+    btn.addEventListener("pointermove", (e) => {
+      if (!heldVirtualKey || heldVirtualKey.pointerId !== e.pointerId) return;
+      const dx = e.clientX - heldVirtualKey.lastX;
+      const dy = e.clientY - heldVirtualKey.lastY;
+      heldVirtualKey.lastX = e.clientX;
+      heldVirtualKey.lastY = e.clientY;
+
+      const distFromStart = Math.hypot(e.clientX - heldVirtualKey.startX, e.clientY - heldVirtualKey.startY);
+      if (!heldVirtualKey.scrubbed && distFromStart > 9) {
+        heldVirtualKey.scrubbed = true;
+      }
+      if (!heldVirtualKey.scrubbed) return;
+
+      if (isSurfaceDock) {
+        if (mode === "pan") viewport3d.panCamera(state.camera, dx, dy);
+        else if (mode === "orbit") {
+          state.camera.yaw -= dx * 0.0075;
+          state.camera.pitch = clampNum(state.camera.pitch + dy * 0.0075, -1.48, 1.48);
+        } else {
+          applySurfaceDelta(mode, dx, dy);
+        }
+        const keyMap = { grab: "G", rotate: "R", scale: "S", pan: "H", orbit: "Y" };
+        showScrubPill(keyMap[mode] || "G", mode.toUpperCase(), state.surfaceAxis.toUpperCase(), e.clientX, e.clientY, mode === "scale");
+      } else {
+        if (mode === "pan") {
+          viewport3d.panCamera(state.camera, dx, dy);
+        } else if (mode === "orbit") {
+          state.camera.yaw -= dx * 0.0075;
+          state.camera.pitch = clampNum(state.camera.pitch + dy * 0.0075, -1.48, 1.48);
+        } else {
+          applyProbeDelta(mode, dx, dy, heldVirtualKey.pointerType);
+        }
+        const meta = GESTURE_META[mode] || GESTURE_META.orbit;
+        showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, e.clientY, mode === "compress");
+      }
+    });
+
+    const releaseKey = (e) => {
+      if (!heldVirtualKey || heldVirtualKey.pointerId !== e.pointerId) return;
+      const hk = heldVirtualKey;
+      heldVirtualKey = null;
+      hk.btn.classList.remove("is-held");
+      hideScrubPill();
+
+      // True Keyboard+Mouse emulation: if user held this key with thumb while dragging canvas with other finger/S-Pen,
+      // spring back smoothly to previous mode (usually Orbit) when releasing the key!
+      if (hk.usedWithCanvas && !hk.scrubbed && hk.prevMode !== hk.mode) {
+        if (hk.isSurfaceDock) setSurfaceEditTool(hk.prevMode);
+        else setGestureMode(hk.prevMode);
+      }
+    };
+
+    btn.addEventListener("pointerup", releaseKey);
+    btn.addEventListener("pointercancel", releaseKey);
+  }
 }
 
-// On-screen Surface Blender touch buttons (G/R/S/C/H/Y/Fix)
-for (const btn of document.querySelectorAll("#touch-dock-surface [data-stool]")) {
-  btn.addEventListener("click", () => setSurfaceEditTool(btn.dataset.stool));
-}
+bindVirtualKeycaps("#touch-dock-probe .touch-key-btn[data-gesture]", false);
+bindVirtualKeycaps("#touch-dock-surface .touch-key-btn[data-stool]", true);
+
 $("sdock-center").addEventListener("click", centerSurface);
 $("sdock-fix").addEventListener("click", fixSurfaceAndReturn);
 
-// Sidebar collapse toggle for touchscreens / tablets
-$("btn-toggle-sidebar").addEventListener("click", () => {
-  const ws = document.querySelector(".workspace");
-  const hidden = ws.classList.toggle("is-sidebar-hidden");
-  $("btn-toggle-sidebar").classList.toggle("is-active", hidden);
-  $("btn-toggle-sidebar").textContent = hidden ? "Show Panel" : "Panel";
-  setTimeout(() => renderOnce(true), 20);
+// Surface dock axis toggles
+for (const btn of document.querySelectorAll("#touch-dock-surface [data-saxis]")) {
+  btn.addEventListener("click", () => {
+    state.surfaceAxis = btn.dataset.saxis;
+    updateGestureHud();
+  });
+}
+
+// Precision Micro-Strip on Touch Keypad (-, +, +90°, Reset Axis, Freeze, Layout Switch)
+function nudgeActiveAxis(dir) {
+  const mode = state.gestureMode;
+  if (mode === "orbit" || mode === "pan") {
+    state.camera.distance = clampNum(state.camera.distance - dir * 2.0, 8.0, 48.0);
+    return;
+  }
+  if (state.probeFixed || state.locks[mode]) return;
+  state.activeDemo = null;
+  if (mode === "rotate") {
+    let next = state.targetMoves.rotate + dir * 1;
+    if (next > 180) next -= 360;
+    if (next < -180) next += 360;
+    state.targetMoves.rotate = next;
+  } else if (mode === "tilt") {
+    state.targetMoves.tilt = clampNum(state.targetMoves.tilt + dir * 1, -45, 45);
+  } else if (mode === "rock") {
+    state.targetMoves.rock = clampNum(state.targetMoves.rock + dir * 1, -35, 35);
+  } else if (mode === "compress") {
+    state.targetMoves.compress = clampNum(state.targetMoves.compress + dir * 5, 0, 100);
+  } else if (mode === "slide") {
+    state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dir * 0.25, -4.5, 4.5);
+  }
+  state.uiDirty = true;
+}
+
+$("pad-step-minus").addEventListener("click", () => nudgeActiveAxis(-1));
+$("pad-step-plus").addEventListener("click", () => nudgeActiveAxis(1));
+$("pad-rot-90").addEventListener("click", () => {
+  if (state.probeFixed || state.locks.rotate) return;
+  let next = state.targetMoves.rotate + 90;
+  if (next > 180) next -= 360;
+  state.targetMoves.rotate = next;
+  setGestureMode("rotate");
+  syncUiFromState();
+});
+$("pad-zero-axis").addEventListener("click", () => {
+  const mode = state.gestureMode;
+  if (mode === "orbit" || mode === "pan") {
+    centerCameraView();
+    return;
+  }
+  if (state.probeFixed || state.locks[mode]) return;
+  state.activeDemo = null;
+  if (mode === "slide") {
+    state.targetMoves.slideX = 0;
+    state.targetMoves.slideY = 0;
+  } else if (mode in state.targetMoves) {
+    state.targetMoves[mode] = 0;
+  }
+  state.uiDirty = true;
+});
+$("pad-freeze").addEventListener("click", () => {
+  state.isFrozen = !state.isFrozen;
+  syncUiFromState();
 });
 
-// Keyboard shortcuts:
+const cyclePadLayout = () => {
+  const order = ["bottom", "left", "right"];
+  const idx = order.indexOf(state.touchPadLayout);
+  state.touchPadLayout = order[(idx + 1) % order.length];
+  saveUserPrefs();
+  syncTouchPadUi();
+};
+$("btn-pad-layout").addEventListener("click", cyclePadLayout);
+$("btn-pad-layout-surf").addEventListener("click", cyclePadLayout);
+
+$("btn-touch-pad").addEventListener("click", () => {
+  state.touchPadVisible = !state.touchPadVisible;
+  saveUserPrefs();
+  syncTouchPadUi();
+});
+
+// Sidebar collapse & Tablet Slide-Over Drawer management
+function setSidebarHidden(hidden) {
+  const ws = document.querySelector(".workspace");
+  ws.classList.toggle("is-sidebar-hidden", hidden);
+  const btn = $("btn-toggle-sidebar");
+  btn.classList.toggle("is-active", !hidden && window.innerWidth <= 1080);
+  btn.textContent = hidden ? "Panel" : (window.innerWidth <= 1080 ? "Cerrar Panel" : "Panel");
+  setTimeout(() => renderOnce(true), 40);
+}
+
+$("btn-toggle-sidebar").addEventListener("click", () => {
+  const ws = document.querySelector(".workspace");
+  const currentlyHidden = ws.classList.contains("is-sidebar-hidden");
+  setSidebarHidden(!currentlyHidden);
+});
+$("btn-sidebar-close").addEventListener("click", () => setSidebarHidden(true));
+$("sidebar-backdrop").addEventListener("click", () => setSidebarHidden(true));
+
+// Collapsible panel cards inside sidebar (tap card title to fold/unfold cleanly on tablets)
+for (const titleEl of document.querySelectorAll(".sidebar .panel-card .panel-title")) {
+  titleEl.title = "Toca para plegar/desplegar esta sección";
+  titleEl.addEventListener("click", () => {
+    const card = titleEl.closest(".panel-card");
+    if (card) card.classList.toggle("is-folded");
+  });
+}
+
+// Keyboard shortcuts (PC):
 // - When Surface is unlocked (Blender Edit): G=Move, R=Rotate 360°, S=Scale, C=Center, H=Hand Pan, X/Z=Axis, Y=Orbit, Enter=Fix
 // - When Surface is fixed (Probe Mode): Q=Slide, W=Rotate, E=Tilt, R=Rock, T=Compress, H=Hand Pan, Y=Orbit 3D, Space=Freeze
 const KEY_TO_GESTURE = {
@@ -1189,13 +1513,15 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-// Multi-touch aware Pointer Events on 3D canvas (plus Shift+drag / Right-click Hand Pan!)
+// Multi-touch + S-Pen aware Pointer Events on 3D canvas
+// - 1 finger / S-Pen: executes active letter mode (or Orbit by default)
+// - 2 fingers: SIMULTANEOUS Pinch-to-Zoom + 2-Finger Pan with anti-jump lift guard!
+// - S-Pen barrel button / Shift+Drag / Right-Click: instant Hand Pan!
 const activePointers = new Map();
-let pinchStartDist = 0;
-let pinchStartCamDist = 20;
+let prevPinchDist = 0;
+let prevPinchMid = null;
+let suppressSingleAfterPinch = false;
 let dragButton = 0;
-
-const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
 
 canvas3d.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -1208,14 +1534,15 @@ canvas3d.addEventListener("pointerdown", (e) => {
   pointerDownPos = { x: e.clientX, y: e.clientY };
   pointerDragged = false;
   targetCamera = null; // user immediately takes control of camera
-  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  canvas3d.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+  try { canvas3d.setPointerCapture(e.pointerId); } catch {}
   hideTooltip();
 
   if (activePointers.size === 2) {
     const pts = [...activePointers.values()];
-    pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-    pinchStartCamDist = state.camera.distance;
+    prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+    prevPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+    suppressSingleAfterPinch = true;
   }
 });
 
@@ -1227,20 +1554,40 @@ canvas3d.addEventListener("pointermove", (e) => {
     if (pointerDownPos && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 5) {
       pointerDragged = true;
     }
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
 
-    // Two-finger touch pinch-to-zoom + 2-finger pan
-    if (activePointers.size === 2) {
+    // True Two-Finger Touch: SIMULTANEOUS Pinch-to-Zoom + 2-Finger Pan!
+    if (activePointers.size >= 2) {
       const pts = [...activePointers.values()];
       const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      const ratio = pinchStartDist / curDist;
-      state.camera.distance = clampNum(pinchStartCamDist * ratio, 8.0, 48);
+      const curMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+      if (prevPinchDist > 4 && prevPinchMid) {
+        const ratio = prevPinchDist / curDist;
+        state.camera.distance = clampNum(state.camera.distance * ratio, 8.0, 48.0);
+        viewport3d.panCamera(state.camera, curMid.x - prevPinchMid.x, curMid.y - prevPinchMid.y);
+      }
+      prevPinchDist = curDist;
+      prevPinchMid = curMid;
+      suppressSingleAfterPinch = true;
+      hideScrubPill();
       return;
     }
 
-    // Blender Hand / Pan: active via H / ✋ button, Shift+drag, or Right/Middle mouse button
+    // Anti-jump guard: ignore leftover single finger after a 2-finger pinch/pan until all fingers lift
+    if (suppressSingleAfterPinch) return;
+
+    // Mark multi-touch Keyboard+Mouse hold as used on canvas!
+    if (heldVirtualKey && pointerDragged) {
+      heldVirtualKey.usedWithCanvas = true;
+    }
+
+    // Blender Hand / Pan: H / ✋ button, Shift+drag, Right/Middle click, or Samsung S-Pen side button
+    const isPenBarrelPan =
+      e.pointerType === "pen" &&
+      (Boolean(e.buttons & 2) || Boolean(e.buttons & 32) || dragButton === 2 || dragButton === 5);
     const wantsPan =
       e.shiftKey ||
+      isPenBarrelPan ||
       dragButton === 1 ||
       dragButton === 2 ||
       (state.surfaceLocked ? state.gestureMode === "pan" : state.surfaceEditTool === "pan");
@@ -1253,61 +1600,27 @@ canvas3d.addEventListener("pointermove", (e) => {
 
     // BLENDER SURFACE EDIT MODE (when Layer 1 Surface is unlocked)
     if (!state.surfaceLocked && state.surfaceEditTool !== "orbit") {
-      const tf = state.surfaceTransform;
-      const ax = state.surfaceAxis;
-      if (state.surfaceEditTool === "grab") {
-        if (ax === "x") tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
-        else if (ax === "y") tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
-        else if (ax === "z") tf.tz = clampNum(tf.tz + (dx - dy) * 0.03, -10, 10);
-        else {
-          tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
-          tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
-        }
-      } else if (state.surfaceEditTool === "rotate") {
-        if (ax === "x") tf.rx = wrapDeg360(tf.rx + (dy + dx) * 0.7);
-        else if (ax === "y") tf.ry = wrapDeg360(tf.ry + dx * 0.75);
-        else if (ax === "z") tf.rz = wrapDeg360(tf.rz - dx * 0.75);
-        else {
-          tf.ry = wrapDeg360(tf.ry + dx * 0.7);
-          tf.rx = wrapDeg360(tf.rx + dy * 0.7);
-        }
-      } else if (state.surfaceEditTool === "scale") {
-        tf.scale = Number(clampNum(tf.scale + (dx - dy) * 0.005, 0.3, 2.5).toFixed(2));
-      }
-      state.uiDirty = true;
+      applySurfaceDelta(state.surfaceEditTool, dx, dy);
       hideTooltip();
       return;
     }
 
-    // Single-finger / mouse drag applies active gestureMode smoothly via continuous targetMoves (zero stepping!)
+    // Single-finger / S-Pen / mouse drag applies active gestureMode smoothly via continuous targetMoves
     const mode = state.gestureMode;
     if (mode === "orbit" || state.probeFixed || (!state.surfaceLocked && state.surfaceEditTool === "orbit")) {
       state.camera.yaw -= dx * 0.0075;
       state.camera.pitch = clampNum(state.camera.pitch + dy * 0.0075, -1.48, 1.48);
-    } else if (!state.locks[mode]) {
-      state.activeDemo = null;
-      if (mode === "slide") {
-        state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * 0.022, -4.5, 4.5);
-        state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * 0.022, -4.5, 4.5);
-      } else if (mode === "rotate") {
-        let next = state.targetMoves.rotate + dx * 0.52;
-        if (next > 180) next -= 360;
-        if (next < -180) next += 360;
-        state.targetMoves.rotate = next;
-      } else if (mode === "tilt") {
-        state.targetMoves.tilt = clampNum(state.targetMoves.tilt + (dy * 0.28 + dx * 0.10), -45, 45);
-      } else if (mode === "rock") {
-        state.targetMoves.rock = clampNum(state.targetMoves.rock + dx * 0.28, -35, 35);
-      } else if (mode === "compress") {
-        state.targetMoves.compress = clampNum(state.targetMoves.compress + dy * 0.55, 0, 100);
+    } else if (applyProbeDelta(mode, dx, dy, e.pointerType)) {
+      if (e.pointerType !== "mouse" || heldVirtualKey) {
+        const meta = GESTURE_META[mode] || GESTURE_META.orbit;
+        showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, e.clientY, mode === "compress");
       }
-      state.uiDirty = true;
     }
     hideTooltip();
     return;
   }
 
-  // Hover 3D ray-picking throttled to ~30 Hz so mouse movement never stalls 60 FPS rendering
+  // Hover 3D ray-picking (Mouse + Samsung S-Pen Air View hover; disabled for finger touch!)
   if (e.pointerType === "touch") return;
   const now = performance.now();
   if (now - lastPickTs < 32) return;
@@ -1323,14 +1636,14 @@ canvas3d.addEventListener("pointermove", (e) => {
     }
   } else {
     state.hoveredId = null;
-    hoverReadoutEl.textContent = "Keys Q/W/E/R/T · H=✋ Pan · Y=Orbit · Shift+Drag=Pan";
+    hoverReadoutEl.textContent = "Teclas Q/W/E/R/T · H=✋ Pan · Y=Orbit · 2 dedos=Zoom+Pan · Mantén letra+arrastra";
     hideTooltip();
   }
 });
 
 const releasePointer = (e) => {
-  // Click (no drag) on a 3D thoracic window target ring glides the probe directly to that window!
-  if (!pointerDragged && e.type === "pointerup" && state.anatomyPack === "heart" && state.showWindowSpots) {
+  // Tap / Click (no drag) on a 3D thoracic window target ring glides the probe directly to that window!
+  if (!pointerDragged && !suppressSingleAfterPinch && e.type === "pointerup" && state.anatomyPack === "heart" && state.showWindowSpots) {
     const rect = canvas3d.getBoundingClientRect();
     const hit = viewport3d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
     if (hit && hit.pickId && hit.pickId.startsWith("winspot_")) {
@@ -1340,6 +1653,14 @@ const releasePointer = (e) => {
     }
   }
   activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) {
+    prevPinchDist = 0;
+    prevPinchMid = null;
+  }
+  if (activePointers.size === 0) {
+    suppressSingleAfterPinch = false;
+    if (!heldVirtualKey || !heldVirtualKey.scrubbed) hideScrubPill();
+  }
 };
 canvas3d.addEventListener("pointerup", releasePointer);
 canvas3d.addEventListener("pointercancel", releasePointer);
@@ -1350,11 +1671,12 @@ canvas3d.addEventListener("pointerleave", () => {
 
 canvas3d.addEventListener("wheel", (e) => {
   e.preventDefault();
-  state.camera.distance = clampNum(state.camera.distance + e.deltaY * 0.015, 9.5, 44);
+  state.camera.distance = clampNum(state.camera.distance + e.deltaY * 0.015, 8.0, 48.0);
 }, { passive: false });
 
-// 2D Monitor hover picking
+// 2D Monitor hover picking (Mouse + S-Pen hover only — prevents sticky touch tooltips!)
 canvas2d.addEventListener("pointermove", (e) => {
+  if (e.pointerType === "touch") return;
   const rect = canvas2d.getBoundingClientRect();
   const hitStruct = monitor2d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
   if (hitStruct) {
@@ -1987,10 +2309,8 @@ $("anat-heart").addEventListener("click", () => {
   state.anatomyPack = "heart";
   state.surfaceType = "thorax";
   state.probeType = "phased";
-  state.depthCm = 17.0;
   state.markerSide = "right";
-  state.camera = { yaw: 0.45, pitch: 0.22, distance: 29.0, target: [0.5, -0.5, 1.5] };
-  syncUiFromState();
+  selectCardiacWindow(state.activeWindowId || "plax", false);
 });
 $("chk-layer-structures").addEventListener("change", (e) => {
   state.showStructures = e.target.checked;
@@ -2782,6 +3102,19 @@ function tick(now) {
 // =============================================================================
 loadUserPrefs();
 isBooted = true;
+// On tablets / compact viewports (<= 1080px), start with sidebar drawer closed so 3D + Monitor + Virtual Keys have 100% space
+let lastWasDrawerMode = window.innerWidth <= 1080;
+if (lastWasDrawerMode) {
+  setSidebarHidden(true);
+}
+window.addEventListener("resize", () => {
+  const isDrawerMode = window.innerWidth <= 1080;
+  if (isDrawerMode !== lastWasDrawerMode) {
+    lastWasDrawerMode = isDrawerMode;
+    setSidebarHidden(isDrawerMode);
+  }
+});
+
 applyLabPreset("orientation");
 lastSceneSig = computeSceneSignature();
 lastPulseRenderTs = performance.now();

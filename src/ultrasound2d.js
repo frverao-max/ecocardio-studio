@@ -6,8 +6,7 @@
  * shows real-time venous collapse under Compress, and respects Screen Marker (LEFT vs RIGHT), Gain, and Depth.
  */
 
-import { worldToScanPlane } from "../lib/probe-geometry.mjs";
-import { computeAcousticTiming } from "../lib/hemodynamics.mjs";
+import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218f";
 
 function hash2(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -589,30 +588,32 @@ export class UltrasoundMonitor2D {
       if (d > 0) ctx.fillText(`${d}`, cssW - 13, y + 3);
     }
 
-    // 8. Top clinical HUD bar
+    // 8. Top clinical HUD bar (responsive for compact tablet monitor widths)
     const timing = computeAcousticTiming(depthCm, probeSpec.apertureDeg || 60, true);
-    ctx.font = '600 10.5px ui-monospace, "JetBrains Mono", monospace';
+    const isNarrowHud = cssW < 360;
+    ctx.font = isNarrowHud
+      ? '600 9.5px ui-monospace, "JetBrains Mono", monospace'
+      : '600 10.5px ui-monospace, "JetBrains Mono", monospace';
     ctx.fillStyle = "#94a3b8";
     ctx.textAlign = "left";
-    ctx.fillText(
-      `${probeSpec.name.toUpperCase()} · ${probeSpec.freqLabel} · D ${depthCm.toFixed(1)}cm · G ${Math.round(gain * 100)}% · ${timing.fps} FPS`,
-      12,
-      17
-    );
+    const hudLeft = isNarrowHud
+      ? `${probeSpec.name.split(" ")[0].toUpperCase()} · D${depthCm.toFixed(1)}cm · G${Math.round(gain * 100)}%`
+      : `${probeSpec.name.toUpperCase()} · ${probeSpec.freqLabel} · D ${depthCm.toFixed(1)}cm · G ${Math.round(gain * 100)}% · ${timing.fps} FPS`;
+    ctx.fillText(hudLeft, 10, 17);
 
     if (isFrozen) {
       ctx.fillStyle = "#38bdf8";
       ctx.textAlign = "right";
-      ctx.fillText("FROZEN", cssW - 12, 17);
+      ctx.fillText("FROZEN", cssW - 10, 17);
     } else if (shadowedRayCount > 24) {
       const hasForearmBone = shadowCasters.some((sc) => sc.structure.id === "radius" || sc.structure.id === "ulna");
       ctx.fillStyle = "#fbbf24";
       ctx.textAlign = "right";
-      ctx.fillText(hasForearmBone ? "BONE SHADOW" : "RIB SHADOW", cssW - 12, 17);
+      ctx.fillText(hasForearmBone ? "BONE SHADOW" : "RIB SHADOW", cssW - 10, 17);
     } else {
       ctx.fillStyle = "#2dd4bf";
       ctx.textAlign = "right";
-      ctx.fillText("LIVE B-MODE", cssW - 12, 17);
+      ctx.fillText(isNarrowHud ? "LIVE" : "LIVE B-MODE", cssW - 10, 17);
     }
 
     // 9. Bottom orientation bar confirming Marker <-> Notch convention

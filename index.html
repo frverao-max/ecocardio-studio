@@ -2,31 +2,33 @@
 <html lang="es" data-theme="hyrule">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC, Estructuras con compresión y Transductor con Notch), 5 ventanas cardíacas, gizmos Blender y paletas personalizables estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261218e" />
+  <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
+  <link rel="stylesheet" href="./styles.css?v=20261218f" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <h1>Eco Corazón · Level 1</h1>
+      <h1>Eco Corazón</h1>
+      <span class="brand-level">Level 1</span>
       <span class="brand-sub">3-Layer Transducer &amp; Live Monitor</span>
     </div>
 
     <nav class="lab-bar" aria-label="Level 1 Training Labs">
-      <button id="lab-orientation" type="button" class="is-active" data-tooltip="probe_notch">1. Notch &amp; Forearm</button>
-      <button id="lab-compression" type="button" data-tooltip="move_compress">2. Compression (Right Forearm)</button>
-      <button id="lab-thorax" type="button" data-tooltip="struct_ribs">3. Thorax &amp; Heart (Netter)</button>
+      <button id="lab-orientation" type="button" class="is-active" data-tooltip="probe_notch"><span class="lab-full">1. Notch &amp; Forearm</span><span class="lab-short">1. Forearm</span></button>
+      <button id="lab-compression" type="button" data-tooltip="move_compress"><span class="lab-full">2. Compression (Right Forearm)</span><span class="lab-short">2. Compress</span></button>
+      <button id="lab-thorax" type="button" data-tooltip="struct_ribs"><span class="lab-full">3. Thorax &amp; Heart (Netter)</span><span class="lab-short">3. Heart</span></button>
     </nav>
 
     <div class="topbar-actions">
+      <button id="btn-touch-pad" type="button" class="is-active" data-tooltip="touch_keypad" title="Mostrar/Ocultar teclado táctil en pantalla">⌨ Teclas</button>
       <button id="btn-customize" type="button" class="is-amber customize-trigger" data-tooltip="visual_style">
-        <span class="customize-dot" aria-hidden="true"></span>✦ Personalizar
+        <span class="customize-dot" aria-hidden="true"></span><span class="btn-label-full">✦ Personalizar</span><span class="btn-label-short">✦ Estilo</span>
       </button>
-      <button id="btn-toggle-sidebar" type="button" title="Show/Hide side panel">Panel</button>
-      <button id="btn-basics" type="button" data-tooltip="probe_phased">Basics</button>
+      <button id="btn-toggle-sidebar" type="button" title="Mostrar/Ocultar panel lateral">Panel</button>
+      <button id="btn-basics" type="button" data-tooltip="basics_guide">Basics</button>
       <button id="btn-reset-all" type="button">Reset</button>
     </div>
   </header>
@@ -142,10 +144,17 @@
   </section>
 
   <main class="workspace">
-    <!-- LEFT CONTROL SIDEBAR -->
+    <!-- TABLET DRAWER BACKDROP -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- LEFT CONTROL SIDEBAR (DOCKED ON PC · SLIDE-OVER DRAWER ON TABLETS) -->
     <aside class="sidebar">
+      <div class="sidebar-drawer-bar">
+        <strong>Controles &amp; Capas</strong>
+        <button id="btn-sidebar-close" type="button" class="btn-sm">✕ Cerrar</button>
+      </div>
       <div id="lab-status" class="lab-status">
-        <strong>Tip:</strong> Pasa el mouse sobre cualquier control, sobre el <strong>Notch</strong>, sobre las estructuras 3D o sobre el monitor 2D para ver su explicación instantánea.
+        <strong>Tip:</strong> En PC usa <strong>Q/W/E/R/T/H/Y</strong> + mouse. En tablet toca o mantén las <strong>teclas en pantalla</strong> mientras arrastras con dedo/S-Pen, o desliza directo sobre cada letra.
       </div>
 
       <!-- RIGHT FOREARM ANATOMICAL LEVELS (NETTER · SHOWN IN LAB 1 & LAB 2) -->
@@ -168,7 +177,7 @@
       <!-- INTERACTIVE CARDIAC WINDOWS GUIDE (SHOWN IN LAB 3 / HEART MODE) -->
       <section id="card-windows" class="panel-card windows-card" style="display:none;">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot notch"></span>Ventanas Cardíacas (6 Cortes)</h2>
+          <h2 class="panel-title"><span class="layer-dot notch"></span>Ventanas Cardíacas (8 Cortes)</h2>
           <label class="check-pill" title="Mostrar anillos guía de ventanas sobre el tórax 3D">
             <input id="chk-window-spots" type="checkbox" checked />
             <span>Guías 3D</span>
@@ -363,8 +372,8 @@
         </div>
 
         <div class="sub-slider">
-          <div class="sub-slider-head"><span>Surface Opacity</span><span id="val-surf-opacity">32%</span></div>
-          <input id="sl-surf-opacity" type="range" min="10" max="90" step="2" value="32" />
+          <div class="sub-slider-head"><span>Surface Opacity</span><span id="val-surf-opacity">28%</span></div>
+          <input id="sl-surf-opacity" type="range" min="10" max="90" step="2" value="28" />
         </div>
 
         <div id="surface-move-wrap" class="transform-box" style="display:none;" data-tooltip="layer_transform_deg">
@@ -545,61 +554,89 @@
         <button id="wpin-subxiphoid" type="button" class="win-pin" data-win="subx_4c" data-tooltip="win_subx">3. Subxifoidea</button>
       </div>
 
-      <div id="touch-dock-probe" class="touch-dock" role="toolbar" aria-label="Touch & Keyboard Probe Controls">
-        <button id="gmode-slide" type="button" class="touch-key-btn" data-gesture="slide" data-tooltip="move_slide">
-          <kbd>Q</kbd><span>Slide</span>
-        </button>
-        <button id="gmode-rotate" type="button" class="touch-key-btn" data-gesture="rotate" data-tooltip="move_rotate">
-          <kbd>W</kbd><span>Rotate</span>
-        </button>
-        <button id="gmode-tilt" type="button" class="touch-key-btn" data-gesture="tilt" data-tooltip="move_tilt">
-          <kbd>E</kbd><span>Tilt</span>
-        </button>
-        <button id="gmode-rock" type="button" class="touch-key-btn" data-gesture="rock" data-tooltip="move_rock">
-          <kbd>R</kbd><span>Rock</span>
-        </button>
-        <button id="gmode-compress" type="button" class="touch-key-btn is-compress" data-gesture="compress" data-tooltip="move_compress">
-          <kbd>T</kbd><span>Compress</span>
-        </button>
-        <div class="touch-dock-sep" aria-hidden="true"></div>
-        <button id="gmode-pan" type="button" class="touch-key-btn" data-gesture="pan" data-tooltip="blender_hand">
-          <kbd>H</kbd><span>✋ Pan</span>
-        </button>
-        <button id="gmode-orbit" type="button" class="touch-key-btn is-active" data-gesture="orbit" title="Orbit 3D camera freely">
-          <kbd>Y</kbd><span>Orbit 3D</span>
-        </button>
+      <!-- ON-SCREEN VIRTUAL KEYPAD (TOUCH / S-PEN / MULTI-TOUCH KEYBOARD+MOUSE EMULATION) -->
+      <div id="touch-dock-probe" class="touch-dock" data-pad-layout="bottom" role="toolbar" aria-label="Teclado Táctil en Pantalla para Transductor">
+        <div class="touch-dock-keys">
+          <button id="gmode-slide" type="button" class="touch-key-btn" data-gesture="slide" data-tooltip="move_slide">
+            <kbd>Q</kbd><span>Slide</span>
+          </button>
+          <button id="gmode-rotate" type="button" class="touch-key-btn" data-gesture="rotate" data-tooltip="move_rotate">
+            <kbd>W</kbd><span>Rotate</span>
+          </button>
+          <button id="gmode-tilt" type="button" class="touch-key-btn" data-gesture="tilt" data-tooltip="move_tilt">
+            <kbd>E</kbd><span>Tilt</span>
+          </button>
+          <button id="gmode-rock" type="button" class="touch-key-btn" data-gesture="rock" data-tooltip="move_rock">
+            <kbd>R</kbd><span>Rock</span>
+          </button>
+          <button id="gmode-compress" type="button" class="touch-key-btn is-compress" data-gesture="compress" data-tooltip="move_compress">
+            <kbd>T</kbd><span>Compr.</span>
+          </button>
+          <div class="touch-dock-sep" aria-hidden="true"></div>
+          <button id="gmode-pan" type="button" class="touch-key-btn" data-gesture="pan" data-tooltip="blender_hand">
+            <kbd>H</kbd><span>✋ Pan</span>
+          </button>
+          <button id="gmode-orbit" type="button" class="touch-key-btn is-active" data-gesture="orbit" title="Orbit 3D camera freely">
+            <kbd>Y</kbd><span>Orbit</span>
+          </button>
+        </div>
+        <div class="touch-dock-micro" aria-label="Ajuste fino y posición del teclado táctil">
+          <button id="pad-step-minus" type="button" class="pad-micro-btn" title="Disminuir eje activo (−1° / −5% / −0.2cm)">−</button>
+          <span id="pad-active-val" class="pad-active-val">Y · Orbit</span>
+          <button id="pad-step-plus" type="button" class="pad-micro-btn" title="Aumentar eje activo (+1° / +5% / +0.2cm)">+</button>
+          <button id="pad-rot-90" type="button" class="pad-micro-btn is-amber" title="Rotar sonda +90° (PLAX ↔ PSAX)">+90°</button>
+          <button id="pad-zero-axis" type="button" class="pad-micro-btn" title="Reiniciar eje activo a 0">↺0</button>
+          <button id="pad-freeze" type="button" class="pad-micro-btn" title="Congelar monitor (Espacio)">❄</button>
+          <button id="btn-pad-layout" type="button" class="pad-micro-btn pad-layout-btn" title="Cambiar posición del teclado (Abajo · Pulgar Izq. · Pulgar Der.)">◧</button>
+        </div>
       </div>
 
-      <div id="touch-dock-surface" class="touch-dock" role="toolbar" aria-label="Blender Surface Touch Controls" style="display:none;">
-        <button id="sdock-grab" type="button" class="touch-key-btn is-active" data-stool="grab">
-          <kbd>G</kbd><span>Move</span>
-        </button>
-        <button id="sdock-rotate" type="button" class="touch-key-btn" data-stool="rotate">
-          <kbd>R</kbd><span>Rotate 360°</span>
-        </button>
-        <button id="sdock-scale" type="button" class="touch-key-btn" data-stool="scale">
-          <kbd>S</kbd><span>Scale</span>
-        </button>
-        <button id="sdock-center" type="button" class="touch-key-btn">
-          <kbd>C</kbd><span>Center</span>
-        </button>
-        <div class="touch-dock-sep" aria-hidden="true"></div>
-        <button id="sdock-pan" type="button" class="touch-key-btn" data-stool="pan" data-tooltip="blender_hand">
-          <kbd>H</kbd><span>✋ Pan</span>
-        </button>
-        <button id="sdock-orbit" type="button" class="touch-key-btn" data-stool="orbit">
-          <kbd>Y</kbd><span>Orbit</span>
-        </button>
-        <button id="sdock-fix" type="button" class="touch-key-btn is-compress is-active">
-          <span>✓ Fix Surface</span>
-        </button>
+      <div id="touch-dock-surface" class="touch-dock" data-pad-layout="bottom" role="toolbar" aria-label="Teclado Táctil Edición de Superficie" style="display:none;">
+        <div class="touch-dock-keys">
+          <button id="sdock-grab" type="button" class="touch-key-btn is-active" data-stool="grab">
+            <kbd>G</kbd><span>Move</span>
+          </button>
+          <button id="sdock-rotate" type="button" class="touch-key-btn" data-stool="rotate">
+            <kbd>R</kbd><span>Rot 360°</span>
+          </button>
+          <button id="sdock-scale" type="button" class="touch-key-btn" data-stool="scale">
+            <kbd>S</kbd><span>Scale</span>
+          </button>
+          <button id="sdock-center" type="button" class="touch-key-btn">
+            <kbd>C</kbd><span>Center</span>
+          </button>
+          <div class="touch-dock-sep" aria-hidden="true"></div>
+          <button id="sdock-pan" type="button" class="touch-key-btn" data-stool="pan" data-tooltip="blender_hand">
+            <kbd>H</kbd><span>✋ Pan</span>
+          </button>
+          <button id="sdock-orbit" type="button" class="touch-key-btn" data-stool="orbit">
+            <kbd>Y</kbd><span>Orbit</span>
+          </button>
+          <button id="sdock-fix" type="button" class="touch-key-btn is-compress is-active">
+            <span>✓ Fix</span>
+          </button>
+        </div>
+        <div class="touch-dock-micro">
+          <button id="sdock-axis-free" type="button" class="pad-micro-btn is-active" data-saxis="free">Free</button>
+          <button id="sdock-axis-x" type="button" class="pad-micro-btn" data-saxis="x">X</button>
+          <button id="sdock-axis-y" type="button" class="pad-micro-btn" data-saxis="y">Y</button>
+          <button id="sdock-axis-z" type="button" class="pad-micro-btn" data-saxis="z">Z</button>
+          <button id="btn-pad-layout-surf" type="button" class="pad-micro-btn pad-layout-btn" title="Cambiar posición del teclado">◧</button>
+        </div>
+      </div>
+
+      <!-- FLOATING LIVE TOUCH/S-PEN SCRUB VALUE PILL -->
+      <div id="touch-scrub-pill" class="touch-scrub-pill" aria-live="polite" hidden>
+        <kbd id="scrub-pill-key">W</kbd>
+        <span id="scrub-pill-label">Rotate</span>
+        <strong id="scrub-pill-val">0.0°</strong>
       </div>
 
       <!-- BLENDER-STYLE 3D VIEWPORT NAVIGATION CLUSTER (XYZ GIZMO + HAND PAN + ZOOM + CENTER) -->
       <div class="blender-nav-cluster" aria-label="Blender 3D Viewport Navigation">
         <canvas id="axis-gizmo" width="96" height="96" data-tooltip="blender_gizmo"></canvas>
         <div class="blender-nav-btns">
-          <button id="nav-pan" type="button" class="blender-nav-btn" data-tooltip="blender_hand" title="Hand / Pan (H or Shift+Drag)">✋</button>
+          <button id="nav-pan" type="button" class="blender-nav-btn" data-tooltip="blender_hand" title="Hand / Pan (H o 2 dedos / botón S-Pen)">✋</button>
           <button id="nav-orbit" type="button" class="blender-nav-btn is-active" title="Orbit 3D (Y)">↻</button>
           <button id="nav-zoom-in" type="button" class="blender-nav-btn" title="Zoom In">+</button>
           <button id="nav-zoom-out" type="button" class="blender-nav-btn" title="Zoom Out">−</button>
@@ -608,7 +645,7 @@
       </div>
 
       <div class="stage-hud-bottom">
-        <span id="hover-readout" style="color:var(--teal);">Keys Q/W/E/R/T · H=✋ Pan · Y=Orbit · Shift+Drag=Pan</span>
+        <span id="hover-readout" style="color:var(--teal);">Teclas Q/W/E/R/T · H=✋ Pan · Y=Orbit · 2 dedos=Zoom+Pan · Mantén letra+arrastra</span>
       </div>
     </section>
   </main>
@@ -618,7 +655,7 @@
     <div id="monitor-header" class="monitor-header" data-tooltip="ctrl_monitor_drag">
       <div class="monitor-title">
         <span id="monitor-live-dot" class="live-indicator"></span>
-        <span>ULTRASOUND MONITOR · LIVE SLICE</span>
+        <span>ULTRASOUND · LIVE</span>
       </div>
       <div class="monitor-header-actions">
         <button type="button" class="btn-icon monitor-size-btn" data-size="sm" title="Small">S</button>
@@ -714,6 +751,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261218e"></script>
+  <script type="module" src="./src/main.js?v=20261218f"></script>
 </body>
 </html>
