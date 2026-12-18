@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218j";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218j";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218j";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218k";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218k";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218k";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,14 +21,15 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218j";
-import { Viewport3D } from "./webgl3d.js?v=20261218j";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218j";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218j";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218j";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218j";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218j";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218j";
+} from "./mesh-builders.js?v=20261218k";
+import { Viewport3D } from "./webgl3d.js?v=20261218k";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218k";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218k";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218k";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218k";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218k";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218k";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261218k";
 
 const $ = (id) => document.getElementById(id);
 
@@ -850,6 +851,9 @@ function clearTooltipTimers() {
 
 function shouldSuppressTooltip(source = "ui") {
   if (state.tooltipMode === "off") return true;
+  const notesWin = $("ncs-notes-window");
+  const capBack = $("ncs-capture-backdrop");
+  if ((notesWin && !notesWin.hidden) || (capBack && !capBack.hidden)) return true;
   if (!state.tooltipQuietDuringProbe) return false;
   // Suppress tooltips while actively using any probe movement mode on 3D canvas or dragging sliders
   const inProbeMove = state.gestureMode !== "orbit" && state.gestureMode !== "pan";
@@ -947,7 +951,12 @@ document.addEventListener("pointermove", (e) => {
       return;
     }
   }
-  if (e.target.closest("#customize-panel") || e.target.closest("#spen-console")) {
+  if (
+    e.target.closest("#customize-panel") ||
+    e.target.closest("#spen-console") ||
+    e.target.closest("#ncs-capture-backdrop") ||
+    e.target.closest("#ncs-notes-window")
+  ) {
     if (activeTooltipKey) hideTooltip(true);
     return;
   }
@@ -991,6 +1000,43 @@ spenLayer = new StylusOverlayLayer({
     state.uiDirty = true;
   },
 });
+
+const PALETTE_CAPTURE_BG = {
+  hyrule: "#dce8e3",
+  zonai: "#151f1d",
+  paper: "#f1ece1",
+  anime: "#181720",
+  soft: "#181b22",
+};
+
+const notesCaptureStudio = new NotesCaptureStudio({
+  captureBtn: $("btn-capture"),
+  notesBtn: $("btn-notes"),
+  spenLayer,
+  appTitle: "Eco Corazón · Apuntes S-Pen",
+  onBeforeCapture: () => {
+    hideTooltip(true);
+    if (isBooted) renderOnce(true);
+  },
+  getContextLabel: () => {
+    if (state.activeLab === "thorax") {
+      return `Lab 3 · Tórax & Corazón · ${String(state.activeWindowId || "plax").toUpperCase()}`;
+    }
+    const lvl = state.forearmLevel === "cubital" ? "Fosa cubital" : state.forearmLevel === "wrist" ? "Muñeca" : "Antebrazo medio";
+    if (state.activeLab === "compression") {
+      return `Lab 2 · Compresión · ${lvl}`;
+    }
+    return `Lab 1 · Notch & Antebrazo · ${lvl}`;
+  },
+  getCaptureTargets: () => ({
+    stageCanvas: canvas3d,
+    monitorWindow: $("monitor-window"),
+    monitorCanvas: canvas2d,
+    backgroundColor: PALETTE_CAPTURE_BG[state.visualStyle] || "#dce8e3",
+  }),
+});
+$("btn-notes")?.addEventListener("click", () => hideTooltip(true));
+$("btn-capture")?.addEventListener("click", () => hideTooltip(true));
 
 const axisGizmo = new AxisGizmo($("axis-gizmo"), (axis) => {
   state.camera.yaw = axis.yaw;

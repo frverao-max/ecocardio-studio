@@ -344,7 +344,7 @@ export class Viewport3D {
     const gl = canvas.getContext("webgl2", {
       antialias: true,
       alpha: false,
-      preserveDrawingBuffer: false,
+      preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });
     if (!gl) throw new Error("WebGL2 is required for 3D rendering");

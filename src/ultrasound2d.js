@@ -6,7 +6,7 @@
  * shows real-time venous collapse under Compress, and respects Screen Marker (LEFT vs RIGHT), Gain, and Depth.
  */
 
-import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218j";
+import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218k";
 
 function hash2(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);

@@ -1,0 +1,461 @@
+/* ============================================================================
+   NOTAS & CAPTURA S-PEN · PORTABLE STYLESHEET (.ncs-* namespace)
+   Self-contained styles for:
+   1. Live Capture -> Crop -> S-Pen Color Annotation Studio
+   2. Floating S-Pen + Keyboard Study Notes Window (IndexedDB + MD/JSON/PNG)
+   ============================================================================ */
+
+/* === 1. FULLSCREEN CAPTURE / CROP / ANNOTATE OVERLAY === */
+.ncs-capture-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(11, 16, 16, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  gap: 8px;
+  color: var(--text, #1c2924);
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.ncs-capture-backdrop[hidden] {
+  display: none;
+}
+
+.ncs-cap-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 10px;
+  background: var(--surface, #f4f0e2);
+  border: 1.5px solid var(--border-strong, rgba(168, 129, 44, 0.44));
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.ncs-cap-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ncs-cap-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--teal-text, #0c4d42);
+  margin-right: 4px;
+}
+
+.ncs-tool-btn {
+  min-height: 34px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: var(--surface-elev, #fffdf7);
+  border: 1.5px solid var(--border, rgba(74, 92, 78, 0.25));
+  color: var(--text, #1c2924);
+  touch-action: manipulation;
+}
+
+.ncs-tool-btn.is-active {
+  background: var(--teal-soft, rgba(21, 135, 116, 0.16));
+  border-color: var(--teal-border, rgba(21, 135, 116, 0.6));
+  color: var(--teal-text, #0c4d42);
+}
+
+.ncs-tool-btn.is-amber {
+  background: var(--amber-soft, rgba(194, 141, 34, 0.18));
+  border-color: var(--amber-border, rgba(194, 141, 34, 0.65));
+  color: var(--amber-text, #6e4b08);
+}
+
+.ncs-swatch {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28);
+  touch-action: manipulation;
+}
+
+.ncs-swatch.is-active {
+  transform: scale(1.18);
+  box-shadow: 0 0 0 2.5px var(--teal, #158774), 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+
+.ncs-cap-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0d1212;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.ncs-cap-canvas-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  max-height: 100%;
+  line-height: 0;
+}
+
+.ncs-cap-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 150px);
+  width: auto;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.ncs-cap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface, #f4f0e2);
+  border: 1.5px solid var(--border-strong, rgba(168, 129, 44, 0.44));
+  border-radius: 12px;
+}
+
+.ncs-cap-hint {
+  font-size: 11px;
+  color: var(--text-muted, #4b5d56);
+}
+
+.ncs-toast {
+  position: fixed;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 150;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #102420;
+  border: 1.5px solid #49d8be;
+  color: #e6fff9;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.ncs-toast[hidden] {
+  display: none;
+}
+
+/* === 2. FLOATING EMERGENT NOTES WINDOW (KEYBOARD + S-PEN + ATTACHED CAPTURES) === */
+.ncs-notes-window {
+  position: fixed;
+  top: 56px;
+  right: 14px;
+  width: min(680px, calc(100vw - 24px));
+  height: min(560px, calc(100dvh - 76px));
+  z-index: 88;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #f4f0e2);
+  border: 1.5px solid var(--border-strong, rgba(168, 129, 44, 0.5));
+  border-radius: 14px;
+  box-shadow: var(--shadow-float, 0 22px 54px rgba(0, 0, 0, 0.34));
+  color: var(--text, #1c2924);
+  overflow: hidden;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.ncs-notes-window[hidden] {
+  display: none;
+}
+
+.ncs-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  background: var(--surface-card, rgba(252, 249, 240, 0.94));
+  border-bottom: 1px solid var(--border, rgba(74, 92, 78, 0.2));
+  cursor: move;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.ncs-notes-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--teal-text, #0c4d42);
+}
+
+.ncs-notes-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.ncs-notes-main {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 186px 1fr;
+  overflow: hidden;
+}
+
+.ncs-notes-list-col {
+  border-right: 1px solid var(--border, rgba(74, 92, 78, 0.2));
+  background: var(--surface-inset, rgba(226, 222, 206, 0.5));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ncs-notes-list-top {
+  padding: 7px;
+  border-bottom: 1px solid var(--border, rgba(74, 92, 78, 0.2));
+  display: flex;
+  gap: 5px;
+}
+
+.ncs-notes-list {
+  flex: 1 1 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ncs-note-item {
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--surface-elev, #fffdf7);
+  border: 1px solid var(--border, rgba(74, 92, 78, 0.2));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+
+.ncs-note-item.is-active {
+  background: var(--teal-soft, rgba(21, 135, 116, 0.14));
+  border-color: var(--teal-border, rgba(21, 135, 116, 0.56));
+}
+
+.ncs-note-item strong {
+  font-size: 11.5px;
+  color: var(--text, #1c2924);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ncs-note-item small {
+  font-size: 9.5px;
+  color: var(--text-muted, #4b5d56);
+}
+
+.ncs-note-editor-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 9px 11px 14px;
+  gap: 8px;
+}
+
+.ncs-note-editor-col > * {
+  flex-shrink: 0;
+}
+
+.ncs-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ncs-title-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border, rgba(74, 92, 78, 0.24));
+  background: var(--surface-elev, #fffdf7);
+  color: var(--text, #1c2924);
+  font: inherit;
+  font-weight: 700;
+  font-size: 12.5px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ncs-tag-select {
+  padding: 5px 7px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border, rgba(74, 92, 78, 0.24));
+  background: var(--surface-elev, #fffdf7);
+  color: var(--text, #1c2924);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ncs-textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border, rgba(74, 92, 78, 0.24));
+  background: var(--surface-elev, #fffdf7);
+  color: var(--text, #1c2924);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Freehand S-Pen Sketch Pad inside Note */
+.ncs-sketch-card {
+  border: 1.5px solid var(--border, rgba(74, 92, 78, 0.24));
+  border-radius: 10px;
+  background: var(--surface-elev, #fffdf7);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.ncs-sketch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 8px;
+  background: var(--surface-card, rgba(252, 249, 240, 0.92));
+  border-bottom: 1px solid var(--border, rgba(74, 92, 78, 0.18));
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--teal-text, #0c4d42);
+}
+
+.ncs-sketch-canvas {
+  width: 100%;
+  height: 176px;
+  display: block;
+  background: #fffdf8;
+  background-image: radial-gradient(rgba(74, 92, 78, 0.18) 1px, transparent 1px);
+  background-size: 18px 18px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Attached Annotated Captures Gallery */
+.ncs-attach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 7px;
+}
+
+.ncs-attach-card {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px solid var(--border-strong, rgba(168, 129, 44, 0.4));
+  background: #101414;
+  display: flex;
+  flex-direction: column;
+}
+
+.ncs-attach-card img {
+  width: 100%;
+  height: 92px;
+  object-fit: contain;
+  display: block;
+  background: #0d1212;
+}
+
+.ncs-attach-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 5px;
+  background: var(--surface-card, rgba(252, 249, 240, 0.94));
+  gap: 4px;
+}
+
+.ncs-notes-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 11px;
+  background: var(--surface-card, rgba(252, 249, 240, 0.94));
+  border-top: 1px solid var(--border, rgba(74, 92, 78, 0.2));
+  flex-shrink: 0;
+}
+
+.ncs-storage-badge {
+  font-size: 10.5px;
+  color: var(--text-muted, #4b5d56);
+}
+
+@media (max-width: 760px) {
+  .ncs-notes-window {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: 84px;
+    height: calc(100dvh - 96px);
+  }
+
+  .ncs-notes-main {
+    grid-template-columns: 1fr;
+    grid-template-rows: 118px 1fr;
+  }
+
+  .ncs-notes-list-col {
+    border-right: none;
+    border-bottom: 1px solid var(--border, rgba(74, 92, 78, 0.2));
+  }
+
+  .ncs-notes-list {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .ncs-note-item {
+    min-width: 150px;
+    flex-shrink: 0;
+  }
+}

@@ -222,6 +222,18 @@ export const TOOLTIPS = {
     summary: "Enciende o apaga la capa modular de física S-Pen: silueta de mano diestra/zurda, ventanas emergentes arriba-izquierda (sin taparse con tu mano), rechazo de palma y presión → Compress.",
     screenEffect: "Te permite ver y mover el S-Pen simulado en vivo o usar tu S-Pen real de Samsung Galaxy Tab con máxima precisión.",
   },
+  capture_studio: {
+    term: "📸 Captura, Recorte y Dibujo S-Pen",
+    badge: "Módulo Portable · Portapapeles",
+    summary: "Toma una captura instantánea del 3D + Monitor 2D en tiempo real, te deja recortar la zona exacta, dibujar con colores encima (Rojo=Error, Verde=OK, Ámbar=Duda, flechas) y copiar directo al portapapeles de tu Samsung Galaxy Tab o enviarlo a Notas.",
+    screenEffect: "Lo que copias entra al portapapeles del sistema (barra lateral Samsung) y también puedes pegarlo o adjuntarlo en 1 toque a tus notas.",
+  },
+  notes_window: {
+    term: "📝 Notas de Estudio Emergentes (Privadas)",
+    badge: "Teclado + S-Pen · IndexedDB",
+    summary: "Abre tu cuaderno flotante donde puedes escribir con teclado, dibujar apuntes a mano con S-Pen (palma protegida) y pegar capturas anotadas.",
+    screenEffect: "Todo queda guardado en privado dentro de tu tablet (IndexedDB) y puedes exportar en .MD (legible por IA), .PNG o respaldo .JSON.",
+  },
 
   // === 3D & 2D ANATOMICAL STRUCTURES ===
   struct_skin: {
