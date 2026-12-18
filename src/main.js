@@ -1,0 +1,973 @@
+/**
+ * Eco Corazón · Level 1 Ultrasound & Probe Movement Trainer
+ * Orchestrates:
+ * - 3 Independent Layers (Surface, Structures, Probe & Beam)
+ * - English Probe Movements (Slide, Rotate, Tilt, Rock, Compress) + Individual Axis Locks + Live Demos
+ * - Real NIH HRA v1.3 18-mesh cardiac atlas + Anatomical Pericardium + Bilobar Liver + Compressible Vessels
+ * - Real-time Floating Ultrasound Monitor (Draggable, Collapsible, Resizable, Marker L/R, Gain, Depth, Freeze)
+ * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
+ */
+
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs";
+import {
+  PROBE_SPECS,
+  buildThoraxSurfaceStructures,
+  buildNeckSoftSurfaceStructures,
+  buildFlatPhantomSurfaceStructures,
+  buildSuperficialVesselsStructures,
+  buildPericardiumAndLiverStructures,
+  buildProbeModel,
+  transformLocalToWorldMesh,
+  applyCompressionAndPulse,
+} from "./mesh-builders.js";
+import { Viewport3D } from "./webgl3d.js";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js";
+import { initFloatingMonitor } from "./monitor-window.js";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js";
+
+const $ = (id) => document.getElementById(id);
+
+// =============================================================================
+// APPLICATION STATE
+// =============================================================================
+const state = {
+  activeLab: "orientation", // orientation | compression | thorax
+
+  // Layer 1: Surface
+  showSurface: true,
+  surfaceType: "phantom", // phantom | neck | thorax
+  surfaceLocked: true,
+  surfaceOpacity: 0.32,
+  surfaceShiftX: 0,
+  surfaceShiftY: 0,
+  showRibs: true,
+  showSternum: true,
+  showSkin: true,
+
+  // Layer 2: Structures
+  showStructures: true,
+  anatomyPack: "vessels", // vessels | heart
+  showIjv: true,
+  showCca: true,
+  showTrachea: true,
+  showHeartNih: true,
+  showPericardium: true,
+  showLiver: true,
+  playPulse: true,
+  bpm: 72,
+  cyclePhase: 0.18,
+
+  // Layer 3: Probe & Movements (English names)
+  showProbe: true,
+  showBeam: true,
+  showNotchPin: true,
+  probeType: "linear", // linear | phased | curvilinear
+  moves: {
+    slideX: 0,
+    slideY: 0,
+    rotate: 0,
+    tilt: 0,
+    rock: 0,
+    compress: 0, // 0..100%
+  },
+  locks: {
+    slide: false,
+    rotate: false,
+    tilt: false,
+    rock: false,
+    compress: false,
+  },
+  activeDemo: null, // null | slide | rotate | tilt | rock | compress
+  demoTime: 0,
+
+  // Ultrasound Monitor
+  markerSide: "left", // left | right
+  gain: 1.0,
+  depthCm: 6.5,
+  isFrozen: false,
+  showLabels2D: true,
+
+  // Camera
+  camera: {
+    yaw: 0.38,
+    pitch: 0.32,
+    distance: 21.5,
+    target: [0, 0, 2.2],
+  },
+
+  hoveredId: null,
+};
+
+// =============================================================================
+// ASSETS & GEOMETRY CACHES
+// =============================================================================
+const surfaceSets = {
+  phantom: buildFlatPhantomSurfaceStructures(),
+  neck: buildNeckSoftSurfaceStructures(),
+  thorax: buildThoraxSurfaceStructures(),
+};
+
+const vesselStructures = buildSuperficialVesselsStructures();
+const extraHeartStructures = buildPericardiumAndLiverStructures();
+let nihHeartStructures = [];
+let nihKinematicsData = null;
+
+const probeModels = {
+  linear: buildProbeModel("linear"),
+  phased: buildProbeModel("phased"),
+  curvilinear: buildProbeModel("curvilinear"),
+};
+
+// Base probe poses anchored cleanly to each anatomy/surface configuration
+function getBaseProbePose() {
+  if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
+    // Left parasternal 3rd-4th intercostal window pointing through the intercostal space into the NIH heart!
+    // Origin sits right on the anterior chest wall (X ~ +2.6 cm, Y ~ +1.8 cm, Z ~ 8.3 cm)
+    return createPose([2.55, 1.95, 8.25], [1.1, -0.45, 0.25], [-0.55, 0.78, -0.25]);
+  }
+  // Vascular / Phantom top-down transverse short-axis pose:
+  // Origin right on top of skin pad (Z = 5.58 cm), beam straight down (-Z),
+  // Notch (+markDir) pointing toward patient RIGHT (-X) by default so IJV (+X, lateral) appears on the opposite side of Notch!
+  return createPose([0.35, 0.0, 5.58], [0.35, 0.0, 0.0], [-1, 0, 0]);
+}
+
+function getActiveProbePose() {
+  const base = getBaseProbePose();
+  const indentCm = (state.moves.compress / 100) * 1.05;
+  return applyProbeControls(base, {
+    slideMarkCm: -state.moves.slideX,
+    slideElevCm: state.moves.slideY,
+    slideDepthCm: indentCm,
+    rotationDeg: state.moves.rotate,
+    tiltDeg: state.moves.tilt,
+    rockDeg: state.moves.rock,
+  });
+}
+
+// =============================================================================
+// NIH HEART LOADING & NON-RIGID CARDIAC DEFORMATION
+// =============================================================================
+async function loadNihHeartAtlas() {
+  try {
+    const [catalogRes, atlasRes] = await Promise.all([
+      fetch("./data/anatomy-catalog.json"),
+      fetch("./assets/atlas-nih-v1.3/hra-cardiac-atlas.bin.gz"),
+    ]);
+    if (!catalogRes.ok || !atlasRes.ok) throw new Error("Failed loading NIH atlas resources");
+    const catalog = await catalogRes.json();
+    const byId = new Map(catalog.structures.map((s) => [s.id, s]));
+    const gzBytes = new Uint8Array(await atlasRes.arrayBuffer());
+    const meshes = await decodeAtlasGzip(gzBytes);
+
+    nihHeartStructures = meshes
+      .filter((m) => byId.has(m.id))
+      .map((m) => {
+        const meta = byId.get(m.id);
+        return {
+          id: m.id,
+          name: meta.name,
+          shortLabel: meta.shortLabel,
+          layer: "structures",
+          group: meta.group,
+          color3D: meta.color3D,
+          opacity3D: 0.96,
+          echogenicity: meta.echogenicity,
+          acousticImpedance: meta.acousticImpedance,
+          acousticShadow: false,
+          hollowLumen: false,
+          restPositions: new Float32Array(m.positions),
+          workPositions: new Float32Array(m.positions),
+          mesh: m,
+        };
+      });
+
+    // Precompute longitudinal axis parameters for realistic cardiac contraction
+    const lv = nihHeartStructures.find((s) => s.id === "lv");
+    const rv = nihHeartStructures.find((s) => s.id === "rv");
+    const la = nihHeartStructures.find((s) => s.id === "la");
+    const ra = nihHeartStructures.find((s) => s.id === "ra");
+    const mitral = nihHeartStructures.find((s) => s.id === "mitral");
+    const aoValve = nihHeartStructures.find((s) => s.id === "aortic_valve");
+
+    const baseCenter = mitral && aoValve
+      ? [
+          (mitral.mesh.bounds.center[0] + aoValve.mesh.bounds.center[0]) * 0.5,
+          (mitral.mesh.bounds.center[1] + aoValve.mesh.bounds.center[1]) * 0.5,
+          (mitral.mesh.bounds.center[2] + aoValve.mesh.bounds.center[2]) * 0.5,
+        ]
+      : [-0.02, 1.21, -1.58];
+    const apex = [5.81, -4.24, 4.53];
+    const dx = apex[0] - baseCenter[0], dy = apex[1] - baseCenter[1], dz = apex[2] - baseCenter[2];
+    const axisLen = Math.max(4, Math.hypot(dx, dy, dz));
+    const longAxis = [dx / axisLen, dy / axisLen, dz / axisLen];
+
+    nihKinematicsData = {
+      baseCenter,
+      longAxis,
+      axisLen,
+      lvCenter: lv ? [...lv.mesh.bounds.center] : [2.77, -1.17, 0.55],
+      rvCenter: rv ? [...rv.mesh.bounds.center] : [0.26, -0.39, 2.15],
+      laCenter: la ? [...la.mesh.bounds.center] : [-1.06, 1.63, -2.76],
+      raCenter: ra ? [...ra.mesh.bounds.center] : [-3.24, 0.48, -0.17],
+    };
+
+    for (const s of nihHeartStructures) {
+      const n = s.restPositions.length / 3;
+      const tApex = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        const proj =
+          (s.restPositions[k] - baseCenter[0]) * longAxis[0] +
+          (s.restPositions[k + 1] - baseCenter[1]) * longAxis[1] +
+          (s.restPositions[k + 2] - baseCenter[2]) * longAxis[2];
+        tApex[i] = Math.max(-0.5, Math.min(1.15, proj / axisLen));
+      }
+      s.tApex = tApex;
+    }
+  } catch (err) {
+    console.error("Error loading NIH atlas:", err);
+  }
+}
+
+function updateNihHeartKinematics(kin) {
+  if (!nihKinematicsData || !nihHeartStructures.length) return;
+  const { longAxis, lvCenter, rvCenter, laCenter, raCenter } = nihKinematicsData;
+  const [ax, ay, az] = longAxis;
+  const sys = kin.ventSystole;
+  const desc = kin.annularDescent;
+  const kick = kin.atrialKick;
+  const res = kin.atrialReservoir;
+
+  for (const s of nihHeartStructures) {
+    const id = s.id;
+    const rest = s.restPositions;
+    const out = s.workPositions;
+    const n = rest.length / 3;
+
+    if (id === "lv" || id === "rv" || id === "septum" || id === "papillary" || id === "coronaries") {
+      const isRv = id === "rv";
+      const radAmp = (isRv ? 0.14 : 0.17) * sys;
+      const descAmp = (isRv ? 1.25 : 0.88) * desc;
+      const c = isRv ? rvCenter : lvCenter;
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const t = Math.max(0, Math.min(1, s.tApex[i]));
+        const e = descAmp * (1 - t);
+        const w = Math.sin(Math.min(1, t * 0.92 + 0.06) * Math.PI);
+        const proj = (px - c[0]) * ax + (py - c[1]) * ay + (pz - c[2]) * az;
+        const bx = c[0] + ax * proj, by = c[1] + ay * proj, bz = c[2] + az * proj;
+        const radialScale = 1 - radAmp * w;
+        out[k] = bx + (px - bx) * radialScale + ax * e;
+        out[k + 1] = by + (py - by) * radialScale + ay * e;
+        out[k + 2] = bz + (pz - bz) * radialScale + az * e;
+      }
+      s.mesh.positions = out;
+      s.mesh.bounds = computeBounds(out);
+    } else if (id === "la" || id === "ra") {
+      const c = id === "ra" ? raCenter : laCenter;
+      const scale = 0.94 + 0.12 * res - 0.15 * kick;
+      for (let i = 0; i < n; i++) {
+        const k = i * 3;
+        out[k] = c[0] + (rest[k] - c[0]) * scale;
+        out[k + 1] = c[1] + (rest[k + 1] - c[1]) * scale;
+        out[k + 2] = c[2] + (rest[k + 2] - c[2]) * scale;
+      }
+      s.mesh.positions = out;
+      s.mesh.bounds = computeBounds(out);
+    }
+  }
+}
+
+// =============================================================================
+// EDUCATIONAL HOVER TOOLTIP ENGINE
+// =============================================================================
+const tooltipEl = $("edu-tooltip");
+const ttTermEl = $("tt-term");
+const ttBadgeEl = $("tt-badge");
+const ttSummaryEl = $("tt-summary");
+const ttScreenEl = $("tt-screen");
+const hoverReadoutEl = $("hover-readout");
+
+let activeTooltipKey = null;
+
+function showTooltip(keyOrObj, clientX, clientY) {
+  const data = typeof keyOrObj === "string" ? TOOLTIPS[keyOrObj] : keyOrObj;
+  if (!data) {
+    hideTooltip();
+    return;
+  }
+  ttTermEl.textContent = data.term;
+  ttBadgeEl.textContent = data.badge || "";
+  ttSummaryEl.textContent = data.summary;
+  ttScreenEl.textContent = data.screenEffect ? `En el monitor: ${data.screenEffect}` : "";
+  ttScreenEl.style.display = data.screenEffect ? "block" : "none";
+
+  tooltipEl.classList.add("is-visible");
+  const pad = 14;
+  const rect = tooltipEl.getBoundingClientRect();
+  let x = clientX + 16;
+  let y = clientY + 16;
+  if (x + rect.width > window.innerWidth - pad) x = Math.max(pad, clientX - rect.width - 16);
+  if (y + rect.height > window.innerHeight - pad) y = Math.max(pad, clientY - rect.height - 16);
+  tooltipEl.style.left = `${x}px`;
+  tooltipEl.style.top = `${y}px`;
+}
+
+function hideTooltip() {
+  activeTooltipKey = null;
+  tooltipEl.classList.remove("is-visible");
+}
+
+// Bind declarative UI hover tooltips
+document.addEventListener("pointermove", (e) => {
+  const canvas3d = $("canvas-3d");
+  const canvas2d = $("canvas-2d");
+  if (e.target === canvas3d || e.target === canvas2d) return;
+
+  const target = e.target.closest("[data-tooltip]");
+  if (target) {
+    const key = target.getAttribute("data-tooltip");
+    activeTooltipKey = key;
+    showTooltip(key, e.clientX, e.clientY);
+  } else if (activeTooltipKey) {
+    hideTooltip();
+  }
+});
+
+// =============================================================================
+// RENDERERS & FLOATING MONITOR INIT
+// =============================================================================
+const canvas3d = $("canvas-3d");
+const canvas2d = $("canvas-2d");
+const viewport3d = new Viewport3D(canvas3d);
+const monitor2d = new UltrasoundMonitor2D(canvas2d);
+let isBooted = false;
+
+initFloatingMonitor({
+  windowEl: $("monitor-window"),
+  headerEl: $("monitor-header"),
+  resizeHandleEl: $("monitor-resize"),
+  collapseBtn: $("btn-monitor-collapse"),
+  sizeBtns: document.querySelectorAll(".monitor-size-btn"),
+  onResize: () => { if (isBooted) renderOnce(true); },
+});
+
+// =============================================================================
+// 3D ORBIT / ZOOM & LIVE 3D / 2D HOVER PICKING
+// =============================================================================
+let orbiting = false;
+let lastMouseX = 0;
+let lastMouseY = 0;
+
+canvas3d.addEventListener("pointerdown", (e) => {
+  orbiting = true;
+  lastMouseX = e.clientX;
+  lastMouseY = e.clientY;
+  canvas3d.setPointerCapture(e.pointerId);
+});
+
+canvas3d.addEventListener("pointermove", (e) => {
+  if (orbiting) {
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    state.camera.yaw -= dx * 0.008;
+    state.camera.pitch = Math.max(-1.35, Math.min(1.35, state.camera.pitch + dy * 0.008));
+    hideTooltip();
+    return;
+  }
+
+  // Live 3D ray-picking for hover tooltips
+  const rect = canvas3d.getBoundingClientRect();
+  const hit = viewport3d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
+  if (hit) {
+    state.hoveredId = hit.pickId;
+    const tt = hit.tooltipKey ? TOOLTIPS[hit.tooltipKey] : lookupStructureTooltip(hit.pickId);
+    if (tt) {
+      hoverReadoutEl.textContent = `3D Hover: ${tt.term}`;
+      showTooltip(tt, e.clientX, e.clientY);
+    }
+  } else {
+    state.hoveredId = null;
+    hoverReadoutEl.textContent = "Hover any 3D part or control for explanation";
+    hideTooltip();
+  }
+});
+
+const stopOrbit = () => { orbiting = false; };
+canvas3d.addEventListener("pointerup", stopOrbit);
+canvas3d.addEventListener("pointercancel", stopOrbit);
+canvas3d.addEventListener("pointerleave", () => {
+  state.hoveredId = null;
+  hideTooltip();
+});
+
+canvas3d.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  state.camera.distance = Math.max(9.5, Math.min(44, state.camera.distance + e.deltaY * 0.015));
+}, { passive: false });
+
+// 2D Monitor hover picking
+canvas2d.addEventListener("pointermove", (e) => {
+  const rect = canvas2d.getBoundingClientRect();
+  const hitStruct = monitor2d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
+  if (hitStruct) {
+    state.hoveredId = hitStruct.id;
+    const tt = lookupStructureTooltip(hitStruct.id);
+    if (tt) {
+      hoverReadoutEl.textContent = `2D Monitor Hover: ${tt.term}`;
+      showTooltip(tt, e.clientX, e.clientY);
+    }
+  } else {
+    state.hoveredId = null;
+    hideTooltip();
+  }
+});
+canvas2d.addEventListener("pointerleave", () => {
+  state.hoveredId = null;
+  hideTooltip();
+});
+
+// =============================================================================
+// UI SYNC & LEVEL 1 TRAINING LABS
+// =============================================================================
+function setActiveButtons(ids, activeId) {
+  for (const id of ids) {
+    $(id).classList.toggle("is-active", id === activeId);
+  }
+}
+
+function syncUiFromState() {
+  // Labs
+  setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax"], `lab-${state.activeLab}`);
+
+  // Probe type
+  setActiveButtons(["probe-linear", "probe-phased", "probe-curvilinear"], `probe-${state.probeType}`);
+  $("chk-layer-probe").checked = state.showProbe;
+  $("chk-show-beam").checked = state.showBeam;
+  $("chk-notch-pin").checked = state.showNotchPin;
+
+  // Movements & Locks
+  $("sl-slide-x").value = state.moves.slideX;
+  $("val-slide-x").textContent = `${state.moves.slideX.toFixed(1)} cm`;
+  $("sl-slide-y").value = state.moves.slideY;
+  $("val-slide-y").textContent = `${state.moves.slideY.toFixed(1)} cm`;
+  $("sl-rotate").value = state.moves.rotate;
+  $("val-rotate").textContent = `${Math.round(state.moves.rotate)}°`;
+  $("sl-tilt").value = state.moves.tilt;
+  $("val-tilt").textContent = `${Math.round(state.moves.tilt)}°`;
+  $("sl-rock").value = state.moves.rock;
+  $("val-rock").textContent = `${Math.round(state.moves.rock)}°`;
+  $("sl-compress").value = state.moves.compress;
+  $("val-compress").textContent = `${Math.round(state.moves.compress)}%`;
+
+  for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
+    const locked = state.locks[key];
+    $(`row-${key}`).classList.toggle("is-locked", locked);
+    $(`lock-${key}`).classList.toggle("is-amber", locked);
+    $(`lock-${key}`).textContent = locked ? "Locked" : "Lock";
+    $(`demo-${key}`).classList.toggle("is-active", state.activeDemo === key);
+    $(`demo-${key}`).textContent = state.activeDemo === key ? "■" : "▶";
+  }
+  $("sl-slide-x").disabled = state.locks.slide;
+  $("sl-slide-y").disabled = state.locks.slide;
+  $("sl-rotate").disabled = state.locks.rotate;
+  $("sl-tilt").disabled = state.locks.tilt;
+  $("sl-rock").disabled = state.locks.rock;
+  $("sl-compress").disabled = state.locks.compress;
+
+  // Layer 1 Surface
+  setActiveButtons(["surf-phantom", "surf-neck", "surf-thorax"], `surf-${state.surfaceType}`);
+  $("chk-layer-surface").checked = state.showSurface;
+  $("btn-lock-surface").classList.toggle("is-active", state.surfaceLocked);
+  $("btn-lock-surface").textContent = state.surfaceLocked ? "Fixed" : "Unlocked";
+  $("surface-move-wrap").style.display = state.surfaceLocked ? "none" : "grid";
+  $("thorax-toggles").style.display = state.surfaceType === "thorax" ? "flex" : "none";
+  $("sl-surf-opacity").value = Math.round(state.surfaceOpacity * 100);
+  $("val-surf-opacity").textContent = `${Math.round(state.surfaceOpacity * 100)}%`;
+
+  // Layer 2 Structures
+  setActiveButtons(["anat-vessels", "anat-heart"], `anat-${state.anatomyPack}`);
+  $("chk-layer-structures").checked = state.showStructures;
+  $("vessels-toggles").style.display = state.anatomyPack === "vessels" ? "flex" : "none";
+  $("heart-toggles").style.display = state.anatomyPack === "heart" ? "flex" : "none";
+  $("btn-play-pulse").textContent = state.playPulse ? "Pause Pulse" : "Play Pulse";
+  $("btn-play-pulse").classList.toggle("is-active", state.playPulse);
+  $("val-bpm").textContent = state.bpm;
+
+  // Monitor controls
+  $("btn-marker-left").classList.toggle("is-amber", state.markerSide === "left");
+  $("btn-marker-right").classList.toggle("is-amber", state.markerSide === "right");
+  $("btn-freeze").classList.toggle("is-active", state.isFrozen);
+  $("btn-freeze").textContent = state.isFrozen ? "Unfreeze" : "Freeze";
+  $("monitor-live-dot").classList.toggle("is-frozen", state.isFrozen);
+  $("sl-gain").value = Math.round(state.gain * 100);
+  $("val-gain").textContent = `${Math.round(state.gain * 100)}%`;
+  const spec = PROBE_SPECS[state.probeType];
+  $("sl-depth").min = spec.minDepthCm;
+  $("sl-depth").max = spec.maxDepthCm;
+  $("sl-depth").value = state.depthCm;
+  $("val-depth").textContent = `${state.depthCm.toFixed(1)} cm`;
+  $("chk-labels-2d").checked = state.showLabels2D;
+}
+
+function applyLabPreset(labId) {
+  state.activeLab = labId;
+  state.activeDemo = null;
+  state.isFrozen = false;
+  state.showSurface = true;
+  state.showStructures = true;
+  state.showProbe = true;
+  state.showBeam = true;
+  state.moves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
+
+  if (labId === "orientation") {
+    state.surfaceType = "phantom";
+    state.anatomyPack = "vessels";
+    state.probeType = "linear";
+    state.markerSide = "left";
+    state.depthCm = 6.5;
+    state.gain = 1.0;
+    state.camera = { yaw: 0.36, pitch: 0.35, distance: 20.5, target: [0, 0, 2.2] };
+    $("lab-status").innerHTML =
+      "<strong>Lab 1 · Notch &amp; Orientation:</strong> Prueba <strong>Marker: LEFT vs RIGHT</strong> en el monitor y <strong>+90° Rotate</strong> para ver cómo cambia el eje corto (círculos) a eje largo (tubos).";
+  } else if (labId === "compression") {
+    state.surfaceType = "neck";
+    state.anatomyPack = "vessels";
+    state.probeType = "linear";
+    state.markerSide = "left";
+    state.depthCm = 6.0;
+    state.gain = 1.05;
+    state.camera = { yaw: 0.28, pitch: 0.25, distance: 18.5, target: [0.3, 0, 2.4] };
+    $("lab-status").innerHTML =
+      "<strong>Lab 2 · Compression Test:</strong> Mueve <strong>Compress (0% → 100%)</strong> o pulsa ▶ para ver cómo colapsa la <strong>Vena Yugular (IJV)</strong> mientras la <strong>Carótida</strong> resiste y pulsa.";
+  } else if (labId === "thorax") {
+    state.surfaceType = "thorax";
+    state.anatomyPack = "heart";
+    state.probeType = "phased";
+    state.markerSide = "right";
+    state.depthCm = 17.0;
+    state.gain = 1.05;
+    state.camera = { yaw: 0.45, pitch: 0.22, distance: 29.0, target: [0.5, -0.5, 1.5] };
+    $("lab-status").innerHTML =
+      "<strong>Lab 3 · Thorax &amp; Rib Shadow:</strong> Usa <strong>Slide</strong> o <strong>Tilt</strong> sobre la parrilla costal para cruzar una costilla y observar la <strong>sombra acústica negra</strong> en vivo.";
+  }
+  syncUiFromState();
+}
+
+// =============================================================================
+// WIRE ALL CONTROLS
+// =============================================================================
+$("lab-orientation").addEventListener("click", () => applyLabPreset("orientation"));
+$("lab-compression").addEventListener("click", () => applyLabPreset("compression"));
+$("lab-thorax").addEventListener("click", () => applyLabPreset("thorax"));
+
+$("btn-reset-all").addEventListener("click", () => applyLabPreset(state.activeLab));
+
+// Basics modal
+$("btn-basics").addEventListener("click", () => $("basics-backdrop").classList.add("is-open"));
+$("btn-basics-close").addEventListener("click", () => $("basics-backdrop").classList.remove("is-open"));
+$("basics-backdrop").addEventListener("click", (e) => {
+  if (e.target === $("basics-backdrop")) $("basics-backdrop").classList.remove("is-open");
+});
+
+// Probe type buttons
+for (const type of ["linear", "phased", "curvilinear"]) {
+  $(`probe-${type}`).addEventListener("click", () => {
+    state.probeType = type;
+    const spec = PROBE_SPECS[type];
+    state.depthCm = spec.defaultDepthCm;
+    state.markerSide = spec.defaultMarkerSide;
+    syncUiFromState();
+  });
+}
+
+$("chk-layer-probe").addEventListener("change", (e) => { state.showProbe = e.target.checked; });
+$("chk-show-beam").addEventListener("change", (e) => { state.showBeam = e.target.checked; });
+$("chk-notch-pin").addEventListener("change", (e) => { state.showNotchPin = e.target.checked; });
+$("btn-rotate-90").addEventListener("click", () => {
+  if (state.locks.rotate) return;
+  let next = state.moves.rotate + 90;
+  if (next > 180) next -= 360;
+  state.moves.rotate = next;
+  syncUiFromState();
+});
+
+// Movement sliders
+$("sl-slide-x").addEventListener("input", (e) => { state.activeDemo = null; state.moves.slideX = Number(e.target.value); syncUiFromState(); });
+$("sl-slide-y").addEventListener("input", (e) => { state.activeDemo = null; state.moves.slideY = Number(e.target.value); syncUiFromState(); });
+$("sl-rotate").addEventListener("input", (e) => { state.activeDemo = null; state.moves.rotate = Number(e.target.value); syncUiFromState(); });
+$("sl-tilt").addEventListener("input", (e) => { state.activeDemo = null; state.moves.tilt = Number(e.target.value); syncUiFromState(); });
+$("sl-rock").addEventListener("input", (e) => { state.activeDemo = null; state.moves.rock = Number(e.target.value); syncUiFromState(); });
+$("sl-compress").addEventListener("input", (e) => { state.activeDemo = null; state.moves.compress = Number(e.target.value); syncUiFromState(); });
+
+for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
+  $(`lock-${key}`).addEventListener("click", () => {
+    state.locks[key] = !state.locks[key];
+    if (state.locks[key] && state.activeDemo === key) state.activeDemo = null;
+    syncUiFromState();
+  });
+  $(`demo-${key}`).addEventListener("click", () => {
+    if (state.locks[key]) return;
+    state.activeDemo = state.activeDemo === key ? null : key;
+    state.demoTime = 0;
+    syncUiFromState();
+  });
+}
+
+// Layer 1 Surface controls
+for (const type of ["phantom", "neck", "thorax"]) {
+  $(`surf-${type}`).addEventListener("click", () => {
+    state.surfaceType = type;
+    syncUiFromState();
+  });
+}
+$("chk-layer-surface").addEventListener("change", (e) => { state.showSurface = e.target.checked; });
+$("btn-lock-surface").addEventListener("click", () => { state.surfaceLocked = !state.surfaceLocked; syncUiFromState(); });
+$("sl-surf-opacity").addEventListener("input", (e) => { state.surfaceOpacity = Number(e.target.value) / 100; syncUiFromState(); });
+$("sl-surf-x").addEventListener("input", (e) => {
+  state.surfaceShiftX = Number(e.target.value);
+  $("val-surf-x").textContent = `${state.surfaceShiftX.toFixed(1)} cm`;
+});
+$("sl-surf-y").addEventListener("input", (e) => {
+  state.surfaceShiftY = Number(e.target.value);
+  $("val-surf-y").textContent = `${state.surfaceShiftY.toFixed(1)} cm`;
+});
+$("chk-ribs").addEventListener("change", (e) => { state.showRibs = e.target.checked; });
+$("chk-sternum").addEventListener("change", (e) => { state.showSternum = e.target.checked; });
+$("chk-skin").addEventListener("change", (e) => { state.showSkin = e.target.checked; });
+
+// Layer 2 Structure controls
+$("anat-vessels").addEventListener("click", () => {
+  state.anatomyPack = "vessels";
+  if (state.surfaceType === "thorax") state.surfaceType = "neck";
+  if (state.probeType === "phased") {
+    state.probeType = "linear";
+    state.depthCm = PROBE_SPECS.linear.defaultDepthCm;
+    state.markerSide = "left";
+  }
+  state.camera = { yaw: 0.34, pitch: 0.32, distance: 19.5, target: [0.2, 0, 2.2] };
+  syncUiFromState();
+});
+$("anat-heart").addEventListener("click", () => {
+  state.anatomyPack = "heart";
+  state.surfaceType = "thorax";
+  state.probeType = "phased";
+  state.depthCm = 17.0;
+  state.markerSide = "right";
+  state.camera = { yaw: 0.45, pitch: 0.22, distance: 29.0, target: [0.5, -0.5, 1.5] };
+  syncUiFromState();
+});
+$("chk-layer-structures").addEventListener("change", (e) => { state.showStructures = e.target.checked; });
+$("chk-ijv").addEventListener("change", (e) => { state.showIjv = e.target.checked; });
+$("chk-cca").addEventListener("change", (e) => { state.showCca = e.target.checked; });
+$("chk-trachea").addEventListener("change", (e) => { state.showTrachea = e.target.checked; });
+$("chk-heart-nih").addEventListener("change", (e) => { state.showHeartNih = e.target.checked; });
+$("chk-pericardium").addEventListener("change", (e) => { state.showPericardium = e.target.checked; });
+$("chk-liver").addEventListener("change", (e) => { state.showLiver = e.target.checked; });
+$("btn-play-pulse").addEventListener("click", () => { state.playPulse = !state.playPulse; syncUiFromState(); });
+$("sl-bpm").addEventListener("input", (e) => { state.bpm = Number(e.target.value); syncUiFromState(); });
+
+// Monitor controls
+$("btn-marker-left").addEventListener("click", () => { state.markerSide = "left"; syncUiFromState(); });
+$("btn-marker-right").addEventListener("click", () => { state.markerSide = "right"; syncUiFromState(); });
+$("btn-freeze").addEventListener("click", () => { state.isFrozen = !state.isFrozen; syncUiFromState(); });
+$("chk-labels-2d").addEventListener("change", (e) => { state.showLabels2D = e.target.checked; });
+$("sl-gain").addEventListener("input", (e) => { state.gain = Number(e.target.value) / 100; syncUiFromState(); });
+$("sl-depth").addEventListener("input", (e) => { state.depthCm = Number(e.target.value); syncUiFromState(); });
+
+// Camera quick buttons
+$("cam-front").addEventListener("click", () => {
+  setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-front");
+  state.camera.yaw = 0.08;
+  state.camera.pitch = 0.22;
+});
+$("cam-oblique").addEventListener("click", () => {
+  setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-oblique");
+  state.camera.yaw = 0.62;
+  state.camera.pitch = 0.34;
+});
+$("cam-side").addEventListener("click", () => {
+  setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-side");
+  state.camera.yaw = 1.48;
+  state.camera.pitch = 0.14;
+});
+$("cam-slice").addEventListener("click", () => {
+  setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-slice");
+  const pose = getActiveProbePose();
+  const n = pose.planeNormal;
+  state.camera.yaw = Math.atan2(n[0], n[2]);
+  state.camera.pitch = Math.asin(Math.max(-0.92, Math.min(0.92, n[1])));
+});
+$("isolate-probe").addEventListener("click", () => {
+  const isolating = state.showSurface || state.showStructures;
+  state.showSurface = !isolating;
+  state.showStructures = !isolating;
+  state.showProbe = true;
+  state.showBeam = true;
+  $("isolate-probe").classList.toggle("is-active", isolating);
+  $("isolate-probe").textContent = isolating ? "Show All 3 Layers" : "Isolate Probe Only";
+  syncUiFromState();
+});
+
+// =============================================================================
+// MAIN REAL-TIME SIMULATION LOOP
+// =============================================================================
+let lastTs = performance.now();
+
+function renderOnce(forceMonitor = false) {
+  const pose = getActiveProbePose();
+  const probeSpec = PROBE_SPECS[state.probeType];
+  const kin = evaluateCardiacCycle(state.cyclePhase, state.bpm);
+  const arterialPulse = Math.max(0, Math.min(1, (kin.pAoMmHg - 80) / 42));
+  const comp01 = state.moves.compress / 100;
+
+  // Gather active Layer 1 (Surface)
+  const activeSurface = surfaceSets[state.surfaceType] || [];
+  for (const s of activeSurface) {
+    // Apply user surface offset when unlocked
+    if (!state.surfaceLocked && (Math.abs(state.surfaceShiftX) > 0.01 || Math.abs(state.surfaceShiftY) > 0.01)) {
+      const shifted = new Float32Array(s.restPositions.length);
+      for (let i = 0; i < shifted.length; i += 3) {
+        shifted[i] = s.restPositions[i] + state.surfaceShiftX;
+        shifted[i + 1] = s.restPositions[i + 1] + state.surfaceShiftY;
+        shifted[i + 2] = s.restPositions[i + 2];
+      }
+      s.mesh.positions.set(shifted);
+      s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
+      s.mesh.bounds = computeBounds(s.mesh.positions);
+    } else if (!s.compressible) {
+      s.mesh.positions.set(s.restPositions);
+    }
+    if (s.id === "skin" || s.id === "phantom") s.opacity3D = state.surfaceOpacity;
+  }
+
+  // Apply physical compression & arterial pulsation to surface + vessels
+  const deformTargets = [...activeSurface, ...(state.anatomyPack === "vessels" ? vesselStructures : [])];
+  applyCompressionAndPulse(deformTargets, pose, comp01, arterialPulse);
+
+  // Update NIH heart contraction when Heart pack active
+  if (state.anatomyPack === "heart" && nihHeartStructures.length > 0) {
+    updateNihHeartKinematics(kin);
+  }
+
+  // Build unified 3D drawList & 2D sliceable list
+  const drawList = [];
+  const sliceList = [];
+
+  // Layer 1: Surface
+  if (state.showSurface) {
+    for (const s of activeSurface) {
+      const vis =
+        s.id === "ribs" ? state.showRibs
+        : s.id === "sternum" ? state.showSternum
+        : s.id === "skin" ? state.showSkin
+        : true;
+      if (!vis) continue;
+      drawList.push({
+        pickId: s.id,
+        tooltipKey: `struct_${s.id}`,
+        mesh: s.mesh,
+        color3D: s.color3D,
+        opacity: s.opacity3D,
+        visible: true,
+        priority: s.acousticShadow ? 0.5 : -0.5,
+      });
+      sliceList.push({ ...s, visible: true });
+    }
+  }
+
+  // Layer 2: Structures
+  if (state.showStructures) {
+    if (state.anatomyPack === "vessels") {
+      for (const s of vesselStructures) {
+        const vis =
+          s.id === "ijv" ? state.showIjv
+          : s.id === "cca" ? state.showCca
+          : state.showTrachea;
+        if (!vis) continue;
+        drawList.push({
+          pickId: s.id,
+          tooltipKey: `struct_${s.id === "thyroid" ? "trachea" : s.id}`,
+          mesh: s.mesh,
+          color3D: s.color3D,
+          opacity: s.opacity3D,
+          visible: true,
+          priority: 1,
+        });
+        sliceList.push({ ...s, visible: true });
+      }
+    } else {
+      if (state.showHeartNih) {
+        for (const s of nihHeartStructures) {
+          drawList.push({
+            pickId: s.id,
+            mesh: s.mesh,
+            color3D: s.color3D,
+            opacity: s.opacity3D,
+            visible: true,
+            priority: 1,
+          });
+          sliceList.push({ ...s, visible: true });
+        }
+      }
+      for (const s of extraHeartStructures) {
+        const vis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
+        if (!vis) continue;
+        drawList.push({
+          pickId: s.id,
+          tooltipKey: `struct_${s.id}`,
+          mesh: s.mesh,
+          color3D: s.color3D,
+          opacity: s.opacity3D,
+          visible: true,
+          priority: s.id === "pericardium" ? 0.2 : 0.8,
+        });
+        sliceList.push({ ...s, visible: true });
+      }
+    }
+  }
+
+  // Layer 3: Probe 3D model + prominent Amber Notch
+  let notchWorldCenter = null;
+  if (state.showProbe) {
+    const pm = probeModels[state.probeType];
+    const bodyW = transformLocalToWorldMesh(pm.body, pose, 1.0);
+    const lensW = transformLocalToWorldMesh(pm.lens, pose, 1.0);
+    const notchW = transformLocalToWorldMesh(pm.notch, pose, 1.0);
+    const cableW = transformLocalToWorldMesh(pm.cable, pose, 1.0);
+    notchWorldCenter = notchW.bounds.center;
+
+    drawList.push(
+      {
+        pickId: `probe_${state.probeType}`,
+        tooltipKey: `probe_${state.probeType}`,
+        mesh: bodyW,
+        color3D: [0.22, 0.27, 0.34],
+        opacity: 1.0,
+        visible: true,
+        shininess: 48,
+        priority: 2,
+      },
+      {
+        pickId: `probe_${state.probeType}`,
+        tooltipKey: `probe_${state.probeType}`,
+        mesh: lensW,
+        color3D: [0.36, 0.42, 0.49],
+        opacity: 1.0,
+        visible: true,
+        shininess: 60,
+        priority: 2,
+      },
+      {
+        pickId: "probe_notch",
+        tooltipKey: "probe_notch",
+        mesh: notchW,
+        color3D: [0.98, 0.65, 0.06],
+        opacity: 1.0,
+        emissive: 0.65,
+        visible: true,
+        shininess: 64,
+        priority: 4,
+      },
+      {
+        pickId: `probe_${state.probeType}`,
+        tooltipKey: `probe_${state.probeType}`,
+        mesh: cableW,
+        color3D: [0.14, 0.17, 0.22],
+        opacity: 1.0,
+        visible: true,
+        priority: 1.5,
+      }
+    );
+  }
+
+  // Render 3D scene
+  viewport3d.render({
+    camera: state.camera,
+    drawList,
+    beamPose: pose,
+    probeSpec,
+    depthCm: state.depthCm,
+    showBeam: state.showProbe && state.showBeam,
+    hoveredId: state.hoveredId,
+  });
+
+  // Update 3D Notch floating badge pin position
+  const pinEl = $("notch-pin");
+  if (state.showProbe && state.showNotchPin && notchWorldCenter) {
+    const p2d = viewport3d.projectToCss(notchWorldCenter);
+    if (p2d && p2d.x > 0 && p2d.x < canvas3d.clientWidth && p2d.y > 0 && p2d.y < canvas3d.clientHeight) {
+      pinEl.style.display = "block";
+      pinEl.style.left = `${Math.max(12, Math.min(canvas3d.clientWidth - 130, p2d.x))}px`;
+      pinEl.style.top = `${Math.max(48, Math.min(canvas3d.clientHeight - 36, p2d.y))}px`;
+    } else {
+      pinEl.style.display = "none";
+    }
+  } else {
+    pinEl.style.display = "none";
+  }
+
+  // Render live 2D ultrasound monitor (skip updating image when Frozen unless forced)
+  if (!state.isFrozen || forceMonitor) {
+    monitor2d.render({
+      structures: sliceList,
+      pose,
+      probeSpec,
+      depthCm: state.depthCm,
+      gain: state.gain,
+      markerSide: state.markerSide,
+      showLabels: state.showLabels2D,
+      isFrozen: state.isFrozen,
+      compression01: comp01,
+      hoveredId: state.hoveredId,
+    });
+  }
+}
+
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastTs) / 1000);
+  lastTs = now;
+
+  if (state.playPulse && !state.isFrozen) {
+    const beatsPerSec = state.bpm / 60;
+    state.cyclePhase = (state.cyclePhase + dt * beatsPerSec) % 1;
+  }
+
+  // Live animated movement demos
+  if (state.activeDemo) {
+    state.demoTime += dt;
+    const t = state.demoTime;
+    if (state.activeDemo === "slide") {
+      state.moves.slideX = Math.sin(t * 1.4) * 2.4;
+      state.moves.slideY = Math.cos(t * 0.9) * 1.2;
+    } else if (state.activeDemo === "rotate") {
+      state.moves.rotate = Math.round(((t * 45) % 180) - 90);
+    } else if (state.activeDemo === "tilt") {
+      state.moves.tilt = Math.round(Math.sin(t * 1.5) * 28);
+    } else if (state.activeDemo === "rock") {
+      state.moves.rock = Math.round(Math.sin(t * 1.5) * 24);
+    } else if (state.activeDemo === "compress") {
+      state.moves.compress = Math.round((0.5 - 0.5 * Math.cos(t * 1.7)) * 100);
+    }
+    syncUiFromState();
+  }
+
+  renderOnce(false);
+  requestAnimationFrame(tick);
+}
+
+// =============================================================================
+// BOOT
+// =============================================================================
+isBooted = true;
+applyLabPreset("orientation");
+renderOnce(true);
+loadNihHeartAtlas().then(() => {
+  renderOnce(true);
+});
+requestAnimationFrame(tick);
