@@ -416,6 +416,19 @@ export class Viewport3D {
     gl.disable(gl.BLEND);
   }
 
+  /** Pan camera target parallel to screen plane (Blender Hand tool: up/down/left/right). */
+  panCamera(camera, dxCss, dyCss) {
+    if (!this.lastCamBasis) return;
+    const { right, up, fov } = this.lastCamBasis;
+    const h = Math.max(1, this.canvas.clientHeight);
+    const worldPerPx = (2 * camera.distance * Math.tan(fov * 0.5)) / h;
+    const mx = -dxCss * worldPerPx;
+    const my = dyCss * worldPerPx;
+    camera.target[0] += right[0] * mx + up[0] * my;
+    camera.target[1] += right[1] * mx + up[1] * my;
+    camera.target[2] += right[2] * mx + up[2] * my;
+  }
+
   /** Project a 3D world point to CSS pixel coordinates inside the canvas. */
   projectToCss(worldPt) {
     const m = this.lastViewProj;

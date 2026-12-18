@@ -25,6 +25,7 @@ import {
 import { Viewport3D } from "./webgl3d.js";
 import { UltrasoundMonitor2D } from "./ultrasound2d.js";
 import { initFloatingMonitor } from "./monitor-window.js";
+import { AxisGizmo } from "./axis-gizmo.js";
 import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js";
 
 const $ = (id) => document.getElementById(id);
@@ -40,9 +41,10 @@ const state = {
   showSurface: true,
   surfaceType: "phantom", // phantom | neck | thorax
   surfaceLocked: true,
+  autoAlignToSurface: true, // Keep Structures underneath & Probe flush on top!
   surfaceOpacity: 0.32,
   surfaceTransform: { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0, tz: 0, scale: 1.0 },
-  surfaceEditTool: "grab", // grab | rotate | scale | orbit
+  surfaceEditTool: "grab", // grab | rotate | scale | pan | orbit
   surfaceAxis: "free", // free | x | y | z
   showRibs: true,
   showSternum: true,
@@ -363,8 +365,13 @@ initFloatingMonitor({
   onResize: () => { if (isBooted) renderOnce(true); },
 });
 
+const axisGizmo = new AxisGizmo($("axis-gizmo"), (axis) => {
+  state.camera.yaw = axis.yaw;
+  state.camera.pitch = axis.pitch;
+});
+
 // =============================================================================
-// 3D GESTURE ENGINE (TOUCH + MOUSE + KEYBOARD Q/W/E/R/T/Y) & HOVER PICKING
+// 3D GESTURE ENGINE (TOUCH + MOUSE + KEYBOARD Q/W/E/R/T/H/Y + BLENDER G/R/S/C)
 // =============================================================================
 const GESTURE_META = {
   slide: { key: "Q", label: "Slide", hint: "Drag ↔ / ↕ to slide probe on surface" },
@@ -372,6 +379,7 @@ const GESTURE_META = {
   tilt: { key: "E", label: "Tilt", hint: "Drag ↕ or ↔ to fan beam out-of-plane" },
   rock: { key: "R", label: "Rock", hint: "Drag ↔ to heel-toe rock in-plane" },
   compress: { key: "T", label: "Compress", hint: "Drag ↓ to apply compression (↑ to release)" },
+  pan: { key: "H", label: "✋ Hand / Pan", hint: "Drag ↑ ↓ ← → to move the entire 3D view" },
   orbit: { key: "Y", label: "Orbit 3D", hint: "Drag finger/mouse to rotate 3D camera" },
 };
 
@@ -386,6 +394,17 @@ function updateGestureHud() {
   const textEl = $("gesture-hud-text");
   const probeDock = $("touch-dock-probe");
   const surfDock = $("touch-dock-surface");
+
+  const isPanActive = state.surfaceLocked
+    ? state.gestureMode === "pan"
+    : state.surfaceEditTool === "pan";
+  const isOrbitActive = state.surfaceLocked
+    ? state.gestureMode === "orbit"
+    : state.surfaceEditTool === "orbit";
+
+  $("nav-pan").classList.toggle("is-active", isPanActive);
+  $("nav-orbit").classList.toggle("is-active", isOrbitActive);
+  canvas3d.classList.toggle("is-pan-mode", isPanActive);
 
   // When Layer 1 Surface is unlocked (Blender Surface Edit Mode), switch dock & HUD seamlessly
   if (!state.surfaceLocked) {
@@ -403,14 +422,17 @@ function updateGestureHud() {
     } else if (t === "scale") {
       keyEl.textContent = "S";
       textEl.textContent = `Surface SCALE (${tf.scale.toFixed(2)}×) · Drag →/↑ Enlarge · ←/↓ Shrink`;
+    } else if (t === "pan") {
+      keyEl.textContent = "H";
+      textEl.textContent = `✋ Hand / Pan · Drag ↑ ↓ ← → to move viewport`;
     } else {
       keyEl.textContent = "Y";
       textEl.textContent = `Orbit 3D Camera · Tap G/R/S to edit Surface`;
     }
     hud.classList.toggle("is-compress", t === "scale");
-    canvas3d.classList.toggle("is-probe-gesture", t !== "orbit");
+    canvas3d.classList.toggle("is-probe-gesture", t !== "orbit" && t !== "pan");
 
-    for (const tool of ["grab", "rotate", "scale", "orbit"]) {
+    for (const tool of ["grab", "rotate", "scale", "pan", "orbit"]) {
       const dockBtn = $(`sdock-${tool}`);
       if (dockBtn) dockBtn.classList.toggle("is-active", t === tool);
       const sideBtn = $(`stool-${tool}`);
@@ -437,15 +459,15 @@ function updateGestureHud() {
   else if (mode === "rock") valuePart = ` (${state.moves.rock.toFixed(1)}°)`;
   else if (mode === "compress") valuePart = ` (${Math.round(state.moves.compress)}%)`;
 
-  const locked = mode !== "orbit" && (state.probeFixed || state.locks[mode]);
-  textEl.textContent = state.probeFixed && mode !== "orbit"
+  const locked = mode !== "orbit" && mode !== "pan" && (state.probeFixed || state.locks[mode]);
+  textEl.textContent = state.probeFixed && mode !== "orbit" && mode !== "pan"
     ? `Probe FIXED · Drag orbits 360° safely (click Fixed to unlock)`
     : locked
       ? `${meta.label} is FIXED · click Fixed in sidebar to adjust`
       : `${meta.label}${valuePart} · ${meta.hint}`;
 
   hud.classList.toggle("is-compress", mode === "compress" || state.probeFixed);
-  canvas3d.classList.toggle("is-probe-gesture", mode !== "orbit" && !state.probeFixed);
+  canvas3d.classList.toggle("is-probe-gesture", mode !== "orbit" && mode !== "pan" && !state.probeFixed);
 
   for (const m of Object.keys(GESTURE_META)) {
     const btn = $(`gmode-${m}`);
@@ -456,7 +478,7 @@ function updateGestureHud() {
 function setGestureMode(mode) {
   if (!GESTURE_META[mode]) return;
   state.gestureMode = mode;
-  if (mode !== "orbit") state.activeDemo = null;
+  if (mode !== "orbit" && mode !== "pan") state.activeDemo = null;
   updateGestureHud();
 }
 
@@ -472,6 +494,17 @@ function centerSurface() {
   syncUiFromState();
 }
 
+function centerCameraView() {
+  const tf = state.surfaceTransform;
+  if (state.anatomyPack === "heart") {
+    state.camera.target = [0.5 + tf.tx, -0.5 + tf.ty, 1.5 + tf.tz];
+    state.camera.distance = 28.0;
+  } else {
+    state.camera.target = [0.2 + tf.tx, 0 + tf.ty, 2.2 + tf.tz];
+    state.camera.distance = 20.0;
+  }
+}
+
 function fixSurfaceAndReturn() {
   state.surfaceLocked = true;
   if (state.isolatedLayer === "l1") {
@@ -481,14 +514,31 @@ function fixSurfaceAndReturn() {
   }
 }
 
-// On-screen Probe touch buttons (Q/W/E/R/T/Y)
+// Blender Navigation Cluster buttons (Hand Pan, Orbit, Zoom +/-, Center View)
+$("nav-pan").addEventListener("click", () => {
+  if (!state.surfaceLocked) setSurfaceEditTool("pan");
+  else setGestureMode("pan");
+});
+$("nav-orbit").addEventListener("click", () => {
+  if (!state.surfaceLocked) setSurfaceEditTool("orbit");
+  else setGestureMode("orbit");
+});
+$("nav-zoom-in").addEventListener("click", () => {
+  state.camera.distance = clampNum(state.camera.distance - 2.4, 8.0, 48);
+});
+$("nav-zoom-out").addEventListener("click", () => {
+  state.camera.distance = clampNum(state.camera.distance + 2.4, 8.0, 48);
+});
+$("nav-center-cam").addEventListener("click", centerCameraView);
+
+// On-screen Probe touch buttons (Q/W/E/R/T/H/Y)
 for (const btn of document.querySelectorAll("#touch-dock-probe .touch-key-btn")) {
   btn.addEventListener("click", () => {
     setGestureMode(btn.dataset.gesture);
   });
 }
 
-// On-screen Surface Blender touch buttons (G/R/S/C/Y/Fix)
+// On-screen Surface Blender touch buttons (G/R/S/C/H/Y/Fix)
 for (const btn of document.querySelectorAll("#touch-dock-surface [data-stool]")) {
   btn.addEventListener("click", () => setSurfaceEditTool(btn.dataset.stool));
 }
@@ -505,14 +555,15 @@ $("btn-toggle-sidebar").addEventListener("click", () => {
 });
 
 // Keyboard shortcuts:
-// - When Surface is unlocked (Blender Edit): G=Move, R=Rotate 360°, S=Scale, C=Center, X/Z=Axis, Y=Orbit, Enter=Fix
-// - When Surface is fixed (Probe Mode): Q=Slide, W=Rotate, E=Tilt, R=Rock, T=Compress, Y=Orbit 3D, Space=Freeze
+// - When Surface is unlocked (Blender Edit): G=Move, R=Rotate 360°, S=Scale, C=Center, H=Hand Pan, X/Z=Axis, Y=Orbit, Enter=Fix
+// - When Surface is fixed (Probe Mode): Q=Slide, W=Rotate, E=Tilt, R=Rock, T=Compress, H=Hand Pan, Y=Orbit 3D, Space=Freeze
 const KEY_TO_GESTURE = {
   q: "slide",
   w: "rotate",
   e: "tilt",
   r: "rock",
   t: "compress",
+  h: "pan",
   y: "orbit",
 };
 window.addEventListener("keydown", (e) => {
@@ -525,6 +576,7 @@ window.addEventListener("keydown", (e) => {
     if (k === "g") { e.preventDefault(); setSurfaceEditTool("grab"); return; }
     if (k === "r") { e.preventDefault(); setSurfaceEditTool("rotate"); return; }
     if (k === "s") { e.preventDefault(); setSurfaceEditTool("scale"); return; }
+    if (k === "h") { e.preventDefault(); setSurfaceEditTool("pan"); return; }
     if (k === "y") { e.preventDefault(); setSurfaceEditTool("orbit"); return; }
     if (k === "c") { e.preventDefault(); centerSurface(); return; }
     if (k === "x") { e.preventDefault(); state.surfaceAxis = state.surfaceAxis === "x" ? "free" : "x"; updateGestureHud(); return; }
@@ -542,14 +594,18 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-// Multi-touch aware Pointer Events on 3D canvas
+// Multi-touch aware Pointer Events on 3D canvas (plus Shift+drag / Right-click Hand Pan!)
 const activePointers = new Map();
 let pinchStartDist = 0;
 let pinchStartCamDist = 20;
+let dragButton = 0;
 
 const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
 
+canvas3d.addEventListener("contextmenu", (e) => e.preventDefault());
+
 canvas3d.addEventListener("pointerdown", (e) => {
+  dragButton = e.button;
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas3d.setPointerCapture(e.pointerId);
   hideTooltip();
@@ -568,12 +624,25 @@ canvas3d.addEventListener("pointermove", (e) => {
     const dy = e.clientY - prev.y;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    // Two-finger touch pinch-to-zoom
+    // Two-finger touch pinch-to-zoom + 2-finger pan
     if (activePointers.size === 2) {
       const pts = [...activePointers.values()];
       const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
       const ratio = pinchStartDist / curDist;
-      state.camera.distance = clampNum(pinchStartCamDist * ratio, 9.5, 44);
+      state.camera.distance = clampNum(pinchStartCamDist * ratio, 8.0, 48);
+      return;
+    }
+
+    // Blender Hand / Pan: active via H / ✋ button, Shift+drag, or Right/Middle mouse button
+    const wantsPan =
+      e.shiftKey ||
+      dragButton === 1 ||
+      dragButton === 2 ||
+      (state.surfaceLocked ? state.gestureMode === "pan" : state.surfaceEditTool === "pan");
+
+    if (wantsPan) {
+      viewport3d.panCamera(state.camera, dx, dy);
+      hideTooltip();
       return;
     }
 
@@ -609,7 +678,7 @@ canvas3d.addEventListener("pointermove", (e) => {
     const mode = state.gestureMode;
     if (mode === "orbit" || state.probeFixed || (!state.surfaceLocked && state.surfaceEditTool === "orbit")) {
       state.camera.yaw -= dx * 0.008;
-      state.camera.pitch = clampNum(state.camera.pitch + dy * 0.008, -1.35, 1.35);
+      state.camera.pitch = clampNum(state.camera.pitch + dy * 0.008, -1.48, 1.48);
     } else if (!state.locks[mode]) {
       state.activeDemo = null;
       if (mode === "slide") {
@@ -794,6 +863,7 @@ function syncUiFromState() {
 
   // Layer 1 Surface & Blender 360° / XYZ / Scale transform
   setActiveButtons(["surf-phantom", "surf-neck", "surf-thorax"], `surf-${state.surfaceType}`);
+  $("chk-auto-align").checked = state.autoAlignToSurface;
   $("chk-layer-surface").checked = state.showSurface;
   $("btn-lock-surface").classList.toggle("is-active", state.surfaceLocked);
   $("btn-lock-surface").classList.toggle("is-amber", !state.surfaceLocked);
@@ -1035,6 +1105,10 @@ for (const type of ["phantom", "neck", "thorax"]) {
     syncUiFromState();
   });
 }
+$("chk-auto-align").addEventListener("change", (e) => {
+  state.autoAlignToSurface = e.target.checked;
+  syncUiFromState();
+});
 $("chk-layer-surface").addEventListener("change", (e) => {
   state.showSurface = e.target.checked;
   state.isolatedLayer = "all";
@@ -1220,50 +1294,93 @@ function applyRigidTransformInPlace(mesh, tf, pivot) {
   mesh.bounds = computeBounds(pos);
 }
 
+function transformPointByRigid(pt, tf, pivot) {
+  const rx = ((tf.rx || 0) * Math.PI) / 180;
+  const ry = ((tf.ry || 0) * Math.PI) / 180;
+  const rz = ((tf.rz || 0) * Math.PI) / 180;
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const cy = Math.cos(ry), sy = Math.sin(ry);
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+  const [px, py, pz] = pivot;
+  const sc = tf.scale ?? 1;
+
+  let x = (pt[0] - px) * sc;
+  let y = (pt[1] - py) * sc;
+  let z = (pt[2] - pz) * sc;
+
+  let y1 = y * cx - z * sx;
+  let z1 = y * sx + z * cx;
+  y = y1; z = z1;
+  let x2 = x * cy + z * sy;
+  let z2 = -x * sy + z * cy;
+  x = x2; z = z2;
+  let x3 = x * cz - y * sz;
+  let y3 = x * sz + y * cz;
+
+  return [x3 + px + (tf.tx || 0), y3 + py + (tf.ty || 0), z + pz + (tf.tz || 0)];
+}
+
+function rotateDirByRigid(dir, tf) {
+  const rx = ((tf.rx || 0) * Math.PI) / 180;
+  const ry = ((tf.ry || 0) * Math.PI) / 180;
+  const rz = ((tf.rz || 0) * Math.PI) / 180;
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const cy = Math.cos(ry), sy = Math.sin(ry);
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+
+  let [x, y, z] = dir;
+  let y1 = y * cx - z * sx;
+  let z1 = y * sx + z * cx;
+  y = y1; z = z1;
+  let x2 = x * cy + z * sy;
+  let z2 = -x * sy + z * cy;
+  x = x2; z = z2;
+  let x3 = x * cz - y * sz;
+  let y3 = x * sz + y * cz;
+
+  const len = Math.hypot(x3, y3, z) || 1;
+  return [x3 / len, y3 / len, z / len];
+}
+
+function transformPoseByRigid(pose, tf, pivot) {
+  if (!hasRigidTransform(tf)) return pose;
+  return {
+    origin: transformPointByRigid(pose.origin, tf, pivot),
+    beamDir: rotateDirByRigid(pose.beamDir, tf),
+    markDir: rotateDirByRigid(pose.markDir, tf),
+    planeNormal: rotateDirByRigid(pose.planeNormal, tf),
+  };
+}
+
 // =============================================================================
 // MAIN REAL-TIME SIMULATION LOOP
 // =============================================================================
 let lastTs = performance.now();
 
 function renderOnce(forceMonitor = false) {
-  const pose = getActiveProbePose();
+  const localPose = getActiveProbePose();
   const probeSpec = PROBE_SPECS[state.probeType];
   const kin = evaluateCardiacCycle(state.cyclePhase, state.bpm);
   const arterialPulse = Math.max(0, Math.min(1, (kin.pAoMmHg - 80) / 42));
   const comp01 = state.moves.compress / 100;
 
-  // Gather active Layer 1 (Surface)
+  // Gather active Layer 1 (Surface) in canonical local frame
   const activeSurface = surfaceSets[state.surfaceType] || [];
   for (const s of activeSurface) {
     s.mesh.positions.set(s.restPositions);
     if (s.id === "skin" || s.id === "phantom") s.opacity3D = state.surfaceOpacity;
   }
 
-  // Reset Layer 2 vessels from restPositions before compression/pulse & rigid transform
+  // Reset Layer 2 vessels from restPositions before compression/pulse
   if (state.anatomyPack === "vessels") {
     for (const s of vesselStructures) s.mesh.positions.set(s.restPositions);
   }
 
-  // Apply physical compression & arterial pulsation to surface + vessels
+  // Apply physical compression & arterial pulsation in canonical frame (invariant under 360° surface transforms!)
   const deformTargets = [...activeSurface, ...(state.anatomyPack === "vessels" ? vesselStructures : [])];
-  applyCompressionAndPulse(deformTargets, pose, comp01, arterialPulse);
+  applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse);
 
-  // Apply independent Layer 1 (Surface) degree rotation & shift
-  const surfPivot = state.surfaceType === "thorax" ? [0, 0, 1.5] : [0, 0, 5.2];
-  if (hasRigidTransform(state.surfaceTransform)) {
-    for (const s of activeSurface) {
-      applyRigidTransformInPlace(s.mesh, state.surfaceTransform, surfPivot);
-    }
-  } else {
-    for (const s of activeSurface) {
-      if (!s.compressible) {
-        s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
-        s.mesh.bounds = computeBounds(s.mesh.positions);
-      }
-    }
-  }
-
-  // Update Layer 2 (Structures): NIH heart kinematics or vessel rest + independent degree transform
+  // Update Layer 2 (Structures): NIH heart kinematics + independent Layer 2 degree transform
   const structPivot = state.anatomyPack === "heart" ? [0.8, -0.5, 0.5] : [0.2, 0, 2.7];
   if (state.anatomyPack === "heart") {
     for (const s of nihHeartStructures) {
@@ -1273,25 +1390,17 @@ function renderOnce(forceMonitor = false) {
     if (nihHeartStructures.length > 0) updateNihHeartKinematics(kin);
     for (const s of extraHeartStructures) s.mesh.positions.set(s.restPositions);
     if (hasRigidTransform(state.structTransform)) {
-      for (const s of nihHeartStructures) {
-        applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
-      }
-      for (const s of extraHeartStructures) {
-        applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
-      }
+      for (const s of nihHeartStructures) applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
+      for (const s of extraHeartStructures) applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
     } else {
-      for (const s of nihHeartStructures) {
-        s.mesh.bounds = computeBounds(s.mesh.positions);
-      }
+      for (const s of nihHeartStructures) s.mesh.bounds = computeBounds(s.mesh.positions);
       for (const s of extraHeartStructures) {
         s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
         s.mesh.bounds = computeBounds(s.mesh.positions);
       }
     }
   } else if (hasRigidTransform(state.structTransform)) {
-    for (const s of vesselStructures) {
-      applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
-    }
+    for (const s of vesselStructures) applyRigidTransformInPlace(s.mesh, state.structTransform, structPivot);
   } else {
     for (const s of vesselStructures) {
       if (s.id === "trachea") {
@@ -1301,13 +1410,25 @@ function renderOnce(forceMonitor = false) {
     }
   }
 
-  // Build unified 3D drawList & 2D sliceable list
-  // Note: when isolating a single layer in 3D, keep slicing active anatomy/surface in the 2D monitor
-  // so you always see the resulting ultrasound image in real time while adjusting degrees!
-  const drawList = [];
-  const sliceList = [];
+  const surfPivot = state.surfaceType === "thorax" ? [0, 0, 1.5] : [0, 0, 5.2];
+  const hasSurfTf = hasRigidTransform(state.surfaceTransform);
 
-  // Layer 1: Surface
+  // When Auto-Align is OFF, transform ONLY Layer 1 before slicing so 2D monitor reflects the independent surface shift
+  if (!state.autoAlignToSurface) {
+    if (hasSurfTf) {
+      for (const s of activeSurface) applyRigidTransformInPlace(s.mesh, state.surfaceTransform, surfPivot);
+    } else {
+      for (const s of activeSurface) {
+        if (!s.compressible) {
+          s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
+          s.mesh.bounds = computeBounds(s.mesh.positions);
+        }
+      }
+    }
+  }
+
+  // Build 2D sliceable list in true anatomical centimeters BEFORE applying coupled 3D rig transform
+  const sliceList = [];
   for (const s of activeSurface) {
     const subVis =
       s.id === "ribs" ? state.showRibs
@@ -1315,7 +1436,77 @@ function renderOnce(forceMonitor = false) {
       : s.id === "skin" ? state.showSkin
       : true;
     if (!subVis) continue;
-    if (state.showSurface) {
+    if (state.showSurface || state.isolatedLayer !== "all") sliceList.push({ ...s, visible: true });
+  }
+  const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
+  if (includeStructInSlice) {
+    if (state.anatomyPack === "vessels") {
+      for (const s of vesselStructures) {
+        const subVis = s.id === "ijv" ? state.showIjv : s.id === "cca" ? state.showCca : state.showTrachea;
+        if (subVis) sliceList.push({ ...s, visible: true });
+      }
+    } else {
+      if (state.showHeartNih) {
+        for (const s of nihHeartStructures) sliceList.push({ ...s, visible: true });
+      }
+      for (const s of extraHeartStructures) {
+        const subVis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
+        if (subVis) sliceList.push({ ...s, visible: true });
+      }
+    }
+  }
+
+  // Render live 2D ultrasound monitor cleanly in true anatomical scale (cm)
+  if (!state.isFrozen || forceMonitor) {
+    monitor2d.render({
+      structures: sliceList,
+      pose: localPose,
+      probeSpec,
+      depthCm: state.depthCm,
+      gain: state.gain,
+      markerSide: state.markerSide,
+      showLabels: state.showLabels2D,
+      isFrozen: state.isFrozen,
+      compression01: comp01,
+      hoveredId: state.hoveredId,
+    });
+  }
+
+  // When Auto-Align Under Surface is ON, transform Layer 1 + Layer 2 + Layer 3 Probe together in 3D!
+  // Structures ALWAYS stay neatly underneath the surface and the Probe stays flush on top at any 360° angle or scale!
+  let worldPose = localPose;
+  let rigScale = 1.0;
+  if (state.autoAlignToSurface && hasSurfTf) {
+    rigScale = state.surfaceTransform.scale ?? 1.0;
+    for (const s of activeSurface) applyRigidTransformInPlace(s.mesh, state.surfaceTransform, surfPivot);
+    if (state.anatomyPack === "vessels") {
+      for (const s of vesselStructures) applyRigidTransformInPlace(s.mesh, state.surfaceTransform, surfPivot);
+    } else {
+      for (const s of nihHeartStructures) applyRigidTransformInPlace(s.mesh, state.surfaceTransform, surfPivot);
+      for (const s of extraHeartStructures) applyRigidTransformInPlace(s.mesh, state.surfaceTransform, surfPivot);
+    }
+    worldPose = transformPoseByRigid(localPose, state.surfaceTransform, surfPivot);
+  } else if (state.autoAlignToSurface) {
+    for (const s of activeSurface) {
+      if (!s.compressible) {
+        s.mesh.normals = computeVertexNormals(s.mesh.positions, s.mesh.indices);
+        s.mesh.bounds = computeBounds(s.mesh.positions);
+      }
+    }
+  }
+
+  // Build 3D drawList
+  const drawList = [];
+
+  // Layer 1: Surface
+  if (state.showSurface) {
+    for (const s of activeSurface) {
+      const subVis =
+        s.id === "ribs" ? state.showRibs
+        : s.id === "sternum" ? state.showSternum
+        : s.id === "skin" ? state.showSkin
+        : true;
+      if (!subVis) continue;
       drawList.push({
         pickId: s.id,
         tooltipKey: `struct_${s.id}`,
@@ -1326,21 +1517,14 @@ function renderOnce(forceMonitor = false) {
         priority: s.acousticShadow ? 0.5 : -0.5,
       });
     }
-    if (state.showSurface || state.isolatedLayer !== "all") {
-      sliceList.push({ ...s, visible: true });
-    }
   }
 
   // Layer 2: Structures
-  const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
-  if (state.anatomyPack === "vessels") {
-    for (const s of vesselStructures) {
-      const subVis =
-        s.id === "ijv" ? state.showIjv
-        : s.id === "cca" ? state.showCca
-        : state.showTrachea;
-      if (!subVis) continue;
-      if (state.showStructures) {
+  if (state.showStructures) {
+    if (state.anatomyPack === "vessels") {
+      for (const s of vesselStructures) {
+        const subVis = s.id === "ijv" ? state.showIjv : s.id === "cca" ? state.showCca : state.showTrachea;
+        if (!subVis) continue;
         drawList.push({
           pickId: s.id,
           tooltipKey: `struct_${s.id === "thyroid" ? "trachea" : s.id}`,
@@ -1351,12 +1535,9 @@ function renderOnce(forceMonitor = false) {
           priority: 1,
         });
       }
-      if (includeStructInSlice) sliceList.push({ ...s, visible: true });
-    }
-  } else {
-    if (state.showHeartNih) {
-      for (const s of nihHeartStructures) {
-        if (state.showStructures) {
+    } else {
+      if (state.showHeartNih) {
+        for (const s of nihHeartStructures) {
           drawList.push({
             pickId: s.id,
             mesh: s.mesh,
@@ -1366,13 +1547,10 @@ function renderOnce(forceMonitor = false) {
             priority: 1,
           });
         }
-        if (includeStructInSlice) sliceList.push({ ...s, visible: true });
       }
-    }
-    for (const s of extraHeartStructures) {
-      const subVis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
-      if (!subVis) continue;
-      if (state.showStructures) {
+      for (const s of extraHeartStructures) {
+        const subVis = s.id === "pericardium" ? state.showPericardium : state.showLiver;
+        if (!subVis) continue;
         drawList.push({
           pickId: s.id,
           tooltipKey: `struct_${s.id}`,
@@ -1383,7 +1561,6 @@ function renderOnce(forceMonitor = false) {
           priority: s.id === "pericardium" ? 0.2 : 0.8,
         });
       }
-      if (includeStructInSlice) sliceList.push({ ...s, visible: true });
     }
   }
 
@@ -1391,10 +1568,10 @@ function renderOnce(forceMonitor = false) {
   let notchWorldCenter = null;
   if (state.showProbe) {
     const pm = probeModels[state.probeType];
-    const bodyW = transformLocalToWorldMesh(pm.body, pose, 1.0);
-    const lensW = transformLocalToWorldMesh(pm.lens, pose, 1.0);
-    const notchW = transformLocalToWorldMesh(pm.notch, pose, 1.0);
-    const cableW = transformLocalToWorldMesh(pm.cable, pose, 1.0);
+    const bodyW = transformLocalToWorldMesh(pm.body, worldPose, rigScale);
+    const lensW = transformLocalToWorldMesh(pm.lens, worldPose, rigScale);
+    const notchW = transformLocalToWorldMesh(pm.notch, worldPose, rigScale);
+    const cableW = transformLocalToWorldMesh(pm.cable, worldPose, rigScale);
     notchWorldCenter = notchW.bounds.center;
 
     drawList.push(
@@ -1441,16 +1618,23 @@ function renderOnce(forceMonitor = false) {
     );
   }
 
-  // Render 3D scene
+  // Render 3D scene (scale beam footprint proportionally with coupled rigScale)
+  const scaledBeamSpec = rigScale !== 1
+    ? { ...probeSpec, footprintWidthCm: probeSpec.footprintWidthCm * rigScale }
+    : probeSpec;
+
   viewport3d.render({
     camera: state.camera,
     drawList,
-    beamPose: pose,
-    probeSpec,
-    depthCm: state.depthCm,
+    beamPose: worldPose,
+    probeSpec: scaledBeamSpec,
+    depthCm: state.depthCm * rigScale,
     showBeam: state.showProbe && state.showBeam,
     hoveredId: state.hoveredId,
   });
+
+  // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation
+  axisGizmo.render(viewport3d.lastCamBasis);
 
   // Update 3D Notch floating badge pin position
   const pinEl = $("notch-pin");
@@ -1465,22 +1649,6 @@ function renderOnce(forceMonitor = false) {
     }
   } else {
     pinEl.style.display = "none";
-  }
-
-  // Render live 2D ultrasound monitor (skip updating image when Frozen unless forced)
-  if (!state.isFrozen || forceMonitor) {
-    monitor2d.render({
-      structures: sliceList,
-      pose,
-      probeSpec,
-      depthCm: state.depthCm,
-      gain: state.gain,
-      markerSide: state.markerSide,
-      showLabels: state.showLabels2D,
-      isFrozen: state.isFrozen,
-      compression01: comp01,
-      hoveredId: state.hoveredId,
-    });
   }
 }
 

@@ -69,8 +69,26 @@ export const TOOLTIPS = {
   layer_transform_deg: {
     term: "Adjust Layer (° / cm) & Fix",
     badge: "Independent Layer Transform",
-    summary: "Desbloquea esta capa para rotarla en grados (Rot X / Y / Z) o desplazarla sin mover el transductor, y luego pulsa Fix para dejarla anclada.",
-    screenEffect: "La rotación y desplazamiento en grados se reflejan en tiempo real tanto en el 3D como en el corte del monitor.",
+    summary: "Desbloquea esta capa para rotarla 360° (Rot X / Y / Z), moverla (X / Y / Z) o escalarla, y luego pulsa Fix Surface para dejarla anclada.",
+    screenEffect: "Con Auto-Align activo, las estructuras se mantienen automáticamente debajo de la superficie y el transductor apoyado encima.",
+  },
+  auto_align_surface: {
+    term: "Auto-Align Under Surface",
+    badge: "Layer Coupling · Recommended",
+    summary: "Mantiene automáticamente las estructuras anatómicas (Layer 2) por debajo de la superficie y el transductor (Layer 3) apoyado encima cuando giras 360°, mueves o escalas la superficie.",
+    screenEffect: "Evita que la superficie atraviese los vasos o el corazón; desactívalo solo si quieres desfasar la piel de forma independiente.",
+  },
+  blender_hand: {
+    term: "Hand / Pan (Tecla H · Shift+Arrastrar)",
+    badge: "Blender Viewport Move",
+    summary: "Herramienta Mano estilo Blender: mueve libremente toda la vista 3D arriba, abajo, izquierda y derecha para centrar tu encuadre.",
+    screenEffect: "Solo mueve tu encuadre visual 3D sin alterar el corte del ecógrafo ni la posición del transductor.",
+  },
+  blender_gizmo: {
+    term: "3D Axis Gizmo (±X · ±Y · ±Z)",
+    badge: "Blender World Axes",
+    summary: "Muestra los 3 ejes del espacio 3D en tiempo real (X rojo, Y verde, Z azul). Haz clic o toca cualquier eje para alinear la cámara al instante.",
+    screenEffect: "Facilita comprobar desde frente, perfil o arriba que tu superficie y estructuras estén perfectamente centradas.",
   },
 
   // === PROBE ANATOMY & TYPES ===

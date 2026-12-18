@@ -605,6 +605,59 @@ input[type="range"].range-amber {
   z-index: 10;
 }
 
+#canvas-3d.is-pan-mode {
+  cursor: move;
+}
+
+.blender-nav-cluster {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 24;
+  touch-action: manipulation;
+}
+
+#axis-gizmo {
+  width: 96px;
+  height: 96px;
+  display: block;
+  touch-action: manipulation;
+}
+
+.blender-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(13, 20, 28, 0.88);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  backdrop-filter: blur(8px);
+}
+
+.blender-nav-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 7px;
+  background: rgba(24, 34, 46, 0.92);
+}
+
+.blender-nav-btn.is-active {
+  background: var(--teal-soft);
+  border-color: rgba(45, 212, 191, 0.72);
+  color: #ccfbf1;
+}
+
 .notch-callout-pin {
   position: absolute;
   pointer-events: auto;

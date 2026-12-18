@@ -176,6 +176,13 @@
           <button id="surf-thorax" type="button" data-tooltip="struct_ribs">Thorax + Ribs</button>
         </div>
 
+        <div class="toggle-row" data-tooltip="auto_align_surface">
+          <label class="check-pill" style="color:var(--teal);font-weight:600;">
+            <input id="chk-auto-align" type="checkbox" checked />
+            <span>Auto-Align Under Surface (Structures + Probe)</span>
+          </label>
+        </div>
+
         <div class="sub-slider">
           <div class="sub-slider-head"><span>Surface Opacity</span><span id="val-surf-opacity">32%</span></div>
           <input id="sl-surf-opacity" type="range" min="10" max="90" step="2" value="32" />
@@ -366,6 +373,9 @@
           <kbd>T</kbd><span>Compress</span>
         </button>
         <div class="touch-dock-sep" aria-hidden="true"></div>
+        <button id="gmode-pan" type="button" class="touch-key-btn" data-gesture="pan" data-tooltip="blender_hand">
+          <kbd>H</kbd><span>✋ Pan</span>
+        </button>
         <button id="gmode-orbit" type="button" class="touch-key-btn is-active" data-gesture="orbit" title="Orbit 3D camera freely">
           <kbd>Y</kbd><span>Orbit 3D</span>
         </button>
@@ -385,6 +395,9 @@
           <kbd>C</kbd><span>Center</span>
         </button>
         <div class="touch-dock-sep" aria-hidden="true"></div>
+        <button id="sdock-pan" type="button" class="touch-key-btn" data-stool="pan" data-tooltip="blender_hand">
+          <kbd>H</kbd><span>✋ Pan</span>
+        </button>
         <button id="sdock-orbit" type="button" class="touch-key-btn" data-stool="orbit">
           <kbd>Y</kbd><span>Orbit</span>
         </button>
@@ -393,8 +406,20 @@
         </button>
       </div>
 
+      <!-- BLENDER-STYLE 3D VIEWPORT NAVIGATION CLUSTER (XYZ GIZMO + HAND PAN + ZOOM + CENTER) -->
+      <div class="blender-nav-cluster" aria-label="Blender 3D Viewport Navigation">
+        <canvas id="axis-gizmo" width="96" height="96" data-tooltip="blender_gizmo"></canvas>
+        <div class="blender-nav-btns">
+          <button id="nav-pan" type="button" class="blender-nav-btn" data-tooltip="blender_hand" title="Hand / Pan (H or Shift+Drag)">✋</button>
+          <button id="nav-orbit" type="button" class="blender-nav-btn is-active" title="Orbit 3D (Y)">↻</button>
+          <button id="nav-zoom-in" type="button" class="blender-nav-btn" title="Zoom In">+</button>
+          <button id="nav-zoom-out" type="button" class="blender-nav-btn" title="Zoom Out">−</button>
+          <button id="nav-center-cam" type="button" class="blender-nav-btn" title="Center View">⌖</button>
+        </div>
+      </div>
+
       <div class="stage-hud-bottom">
-        <span id="hover-readout" style="color:var(--teal);">Keys Q/W/E/R/T/Y or tap buttons · Drag on 3D view</span>
+        <span id="hover-readout" style="color:var(--teal);">Keys Q/W/E/R/T · H=✋ Pan · Y=Orbit · Shift+Drag=Pan</span>
       </div>
     </section>
   </main>
