@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218d";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218d";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218d";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,13 +21,13 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js";
-import { Viewport3D } from "./webgl3d.js";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js";
-import { initFloatingMonitor } from "./monitor-window.js";
-import { AxisGizmo } from "./axis-gizmo.js";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js";
+} from "./mesh-builders.js?v=20261218d";
+import { Viewport3D } from "./webgl3d.js?v=20261218d";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218d";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218d";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218d";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218d";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218d";
 
 const $ = (id) => document.getElementById(id);
 
@@ -564,7 +564,15 @@ async function loadNihHeartAtlas() {
           acousticImpedance: meta.acousticImpedance,
           acousticShadow: false,
           hollowLumen: false,
-          outlineScale: m.id === "coronaries" || m.id === "cardiac_veins" ? 0.45 : 0.85,
+          noOutline:
+            m.id === "coronaries" ||
+            m.id === "cardiac_veins" ||
+            m.id === "papillary" ||
+            m.id === "mitral" ||
+            m.id === "tricuspid" ||
+            m.id === "aortic_valve" ||
+            m.id === "pulmonary_valve",
+          outlineScale: 0.85,
           restPositions: new Float32Array(m.positions),
           workPositions: new Float32Array(m.positions),
           mesh: m,
@@ -1507,6 +1515,9 @@ function applyLabPreset(labId) {
   state.activeLab = labId;
   state.isolatedLayer = "all";
   state.activeDemo = null;
+  state.hoveredId = null;
+  hideTooltip(true);
+  hoverReadoutEl.textContent = "Keys Q/W/E/R/T · H=✋ Pan · Y=Orbit · Shift+Drag=Pan";
   state.isFrozen = false;
   state.probeFixed = false;
   state.soloAxis = null;
@@ -2074,8 +2085,9 @@ let last2dRenderTs = 0;
 let last2dSig = "";
 const ANIMATED_HEART_IDS = new Set(["lv", "rv", "septum", "papillary", "coronaries", "la", "ra"]);
 const SKIP_2D_SLICE_IDS = new Set(["coronaries", "cardiac_veins"]); // <2mm epicardial vessels: saves 52k tris/frame in 2D slice!
+const SKIP_3D_HIDDEN_IDS = new Set(["mitral", "tricuspid", "aortic_valve", "pulmonary_valve", "papillary"]); // Enclosed inside opaque chambers in 3D (kept in 2D ultrasound slice!)
 
-function renderOnce(forceMonitor = false) {
+function renderOnce(forceMonitor = false, pulseTick = false) {
   const localPose = getActiveProbePose();
   const probeSpec = PROBE_SPECS[state.probeType];
   const kin = evaluateCardiacCycle(state.cyclePhase, state.bpm);
@@ -2124,7 +2136,7 @@ function renderOnce(forceMonitor = false) {
           restoreRigidRestIfNeeded(s);
         }
       }
-      if (state.playPulse || forceMonitor || hasStructTf || (state.autoAlignToSurface && hasSurfTf)) {
+      if (pulseTick || forceMonitor || hasStructTf || (state.autoAlignToSurface && hasSurfTf)) {
         updateNihHeartKinematics(kin);
       }
     }
@@ -2201,7 +2213,13 @@ function renderOnce(forceMonitor = false) {
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
     `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${Math.round(comp01 * 100)},${state.hoveredId || ""}`;
   const controlsChanged = poseSig !== last2dSig;
-  if ((!state.isFrozen && (forceMonitor || controlsChanged || now2d - last2dRenderTs >= 33)) || forceMonitor) {
+  const min2dInterval = state.anatomyPack === "heart" && activePointers.size > 0 ? 42 : 33;
+  const shouldRender2d =
+    forceMonitor ||
+    (!state.isFrozen &&
+      ((controlsChanged && (activePointers.size === 0 || now2d - last2dRenderTs >= min2dInterval)) ||
+        now2d - last2dRenderTs >= min2dInterval));
+  if (shouldRender2d) {
     last2dSig = poseSig;
     last2dRenderTs = now2d;
     monitor2d.render({
@@ -2293,12 +2311,14 @@ function renderOnce(forceMonitor = false) {
     } else {
       if (state.showHeartNih) {
         for (const s of nihHeartStructures) {
+          if (SKIP_3D_HIDDEN_IDS.has(s.id)) continue;
           drawList.push({
             pickId: s.id,
             mesh: s.mesh,
             color3D: s.color3D,
             opacity: s.opacity3D,
             visible: true,
+            noOutline: Boolean(s.noOutline),
             outlineScale: s.outlineScale ?? 0.85,
             priority: 1,
           });
@@ -2430,6 +2450,7 @@ function renderOnce(forceMonitor = false) {
     visualStyle: state.visualStyle,
     showInk: state.showInk,
     inkWidthScale: state.inkWidthScale,
+    fastOutlineMode: activePointers.size > 0 || emaGpuFrameMs > 65,
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation
@@ -2482,22 +2503,51 @@ function lerpAngleDeg(cur, tgt, alpha) {
   return next;
 }
 
+let lastSceneSig = "";
+let lastPulseRenderTs = 0;
+let emaGpuFrameMs = 18;
+let renderedPrevFrame = false;
+let lastRenderRafTs = 0;
+
+function computeSceneSignature() {
+  const c = state.camera;
+  const m = state.moves;
+  const st = state.surfaceTransform;
+  const lt = state.structTransform;
+  const bp = currentHeartBasePose.origin;
+  return (
+    `${c.yaw.toFixed(4)},${c.pitch.toFixed(4)},${c.distance.toFixed(3)},${c.target[0].toFixed(3)},${c.target[1].toFixed(3)},${c.target[2].toFixed(3)}|` +
+    `${m.slideX.toFixed(3)},${m.slideY.toFixed(3)},${m.rotate.toFixed(3)},${m.tilt.toFixed(3)},${m.rock.toFixed(3)},${m.compress.toFixed(2)}|` +
+    `${bp[0].toFixed(3)},${bp[1].toFixed(3)},${bp[2].toFixed(3)}|` +
+    `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
+    `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
+    `${state.visualStyle},${state.showInk},${state.inkWidthScale},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
+    `${state.gestureMode},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.isolatedLayer}|` +
+    `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
+    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver}|` +
+    `${state.showProbe},${state.showBeam},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
+    `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
+  );
+}
+
 function tick(now) {
+  if (renderedPrevFrame && lastRenderRafTs > 0) {
+    const actualGpuMs = Math.min(1200, Math.max(8, now - lastRenderRafTs));
+    emaGpuFrameMs = emaGpuFrameMs * 0.65 + actualGpuMs * 0.35;
+    renderedPrevFrame = false;
+  }
+
   const dt = Math.min(0.05, (now - lastTs) / 1000);
   lastTs = now;
 
-  if (state.playPulse && !state.isFrozen) {
-    const beatsPerSec = state.bpm / 60;
-    state.cyclePhase = (state.cyclePhase + dt * beatsPerSec) % 1;
-  }
-
-  // Smooth exponential damping for probe movements (silky 60 FPS fluid motion!)
-  const kMove = 1 - Math.exp(-24 * dt);
+  // Smooth exponential damping on fast GPUs; direct zero-lag snap on slow/software GPUs!
+  const isSlowGpu = viewport3d.isSoftwareGpu || emaGpuFrameMs > 60;
+  const kMove = isSlowGpu ? 1.0 : 1 - Math.exp(-24 * dt);
   let moved = false;
   for (const key of ["slideX", "slideY", "tilt", "rock", "compress"]) {
     const diff = state.targetMoves[key] - state.moves[key];
     if (Math.abs(diff) > 0.004) {
-      state.moves[key] += diff * kMove;
+      state.moves[key] = kMove >= 1 ? state.targetMoves[key] : state.moves[key] + diff * kMove;
       moved = true;
     } else if (diff !== 0) {
       state.moves[key] = state.targetMoves[key];
@@ -2507,15 +2557,16 @@ function tick(now) {
   while (rotDiff > 180) rotDiff -= 360;
   while (rotDiff < -180) rotDiff += 360;
   if (Math.abs(rotDiff) > 0.01) {
-    state.moves.rotate = lerpAngleDeg(state.moves.rotate, state.targetMoves.rotate, kMove);
+    state.moves.rotate = kMove >= 1 ? state.targetMoves.rotate : lerpAngleDeg(state.moves.rotate, state.targetMoves.rotate, kMove);
     moved = true;
   } else if (rotDiff !== 0) {
     state.moves.rotate = state.targetMoves.rotate;
   }
 
-  // Smooth glide when switching between the 5 Cardiac Windows (PLAX -> PSAX -> A4C -> A5C -> Subx)
+  // Smooth glide when switching between the Cardiac Windows (PLAX -> PSAX -> A4C -> A5C -> Subx)
+  let gliding = false;
   if (currentHeartBasePose !== targetHeartBasePose) {
-    const kPose = 1 - Math.exp(-8.5 * dt);
+    const kPose = isSlowGpu ? 0.55 : 1 - Math.exp(-8.5 * dt);
     const dOrig = Math.hypot(
       targetHeartBasePose.origin[0] - currentHeartBasePose.origin[0],
       targetHeartBasePose.origin[1] - currentHeartBasePose.origin[1],
@@ -2528,6 +2579,7 @@ function tick(now) {
     );
     if (dOrig > 0.01 || dMark > 0.004) {
       currentHeartBasePose = lerpPose(currentHeartBasePose, targetHeartBasePose, kPose);
+      gliding = true;
     } else {
       currentHeartBasePose = targetHeartBasePose;
     }
@@ -2535,7 +2587,7 @@ function tick(now) {
 
   // Smooth camera glide when clicking an Acoustic Window preset
   if (targetCamera) {
-    const kCam = 1 - Math.exp(-7.0 * dt);
+    const kCam = isSlowGpu ? 0.55 : 1 - Math.exp(-7.0 * dt);
     state.camera.yaw += (targetCamera.yaw - state.camera.yaw) * kCam;
     state.camera.pitch += (targetCamera.pitch - state.camera.pitch) * kCam;
     state.camera.distance += (targetCamera.distance - state.camera.distance) * kCam;
@@ -2547,6 +2599,7 @@ function tick(now) {
       Math.abs(targetCamera.pitch - state.camera.pitch) +
       Math.abs(targetCamera.distance - state.camera.distance) * 0.05;
     if (rem < 0.005) targetCamera = null;
+    else gliding = true;
   }
 
   // Live animated movement demos
@@ -2574,7 +2627,32 @@ function tick(now) {
     syncUiFromState();
   }
 
-  renderOnce(false);
+  // True GPU-aware demand-driven rendering:
+  // - Immediate render whenever user interacts (drag, orbit, slider, window glide, palette/gizmo change)
+  // - Passive cardiac beat paces to actual end-to-end rAF/GPU duration so compositor never starves!
+  // - 0% GPU work when paused & idle!
+  const sig = computeSceneSignature();
+  const sceneChanged = sig !== lastSceneSig || moved || gliding || Boolean(state.activeDemo);
+  const basePulseMs = state.anatomyPack === "heart" ? (viewport3d.isSoftwareGpu ? 260 : 55) : 33;
+  const minPulseMs = Math.max(basePulseMs, Math.min(600, emaGpuFrameMs * 3.5));
+  const wantsPulseTick =
+    state.playPulse &&
+    !state.isFrozen &&
+    activePointers.size === 0 &&
+    now - lastPulseRenderTs >= minPulseMs;
+
+  if (sceneChanged || wantsPulseTick) {
+    if (wantsPulseTick) {
+      const pulseDt = Math.min(0.4, (now - lastPulseRenderTs) / 1000);
+      state.cyclePhase = (state.cyclePhase + pulseDt * (state.bpm / 60)) % 1;
+      lastPulseRenderTs = now;
+    }
+    lastSceneSig = sig;
+    lastRenderRafTs = now;
+    renderedPrevFrame = true;
+    renderOnce(false, wantsPulseTick);
+  }
+
   requestAnimationFrame(tick);
 }
 
@@ -2584,12 +2662,15 @@ function tick(now) {
 loadUserPrefs();
 isBooted = true;
 applyLabPreset("orientation");
+lastSceneSig = computeSceneSignature();
+lastPulseRenderTs = performance.now();
 renderOnce(true);
 Promise.all([loadAcousticWindows(), loadNihHeartAtlas(), loadRealThoraxAtlas()]).then(() => {
   if (state.anatomyPack === "heart" && cardiacWindowPoses.has(state.activeWindowId)) {
     currentHeartBasePose = cardiacWindowPoses.get(state.activeWindowId);
     targetHeartBasePose = currentHeartBasePose;
   }
+  lastSceneSig = "";
   renderOnce(true);
 });
 requestAnimationFrame(tick);

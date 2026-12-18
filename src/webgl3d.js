@@ -341,7 +341,12 @@ const STYLE_CONFIG = {
 export class Viewport3D {
   constructor(canvas) {
     this.canvas = canvas;
-    const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, preserveDrawingBuffer: true });
+    const gl = canvas.getContext("webgl2", {
+      antialias: true,
+      alpha: false,
+      preserveDrawingBuffer: false,
+      powerPreference: "high-performance",
+    });
     if (!gl) throw new Error("WebGL2 is required for 3D rendering");
     this.gl = gl;
 
@@ -385,6 +390,17 @@ export class Viewport3D {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.idxBuf);
     gl.bindVertexArray(null);
 
+    this.isSoftwareGpu = false;
+    try {
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      if (dbg) {
+        const rend = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "");
+        this.isSoftwareGpu = /SwiftShader|llvmpipe|Software|Basic Render/i.test(rend);
+      }
+    } catch (_) {
+      // Ignore if debug renderer info is unavailable
+    }
+
     this.lastViewProj = new Float32Array(16);
     this.lastCamPos = [0, 0, 22];
     this.lastCamBasis = null;
@@ -392,7 +408,8 @@ export class Viewport3D {
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = this.isSoftwareGpu ? 1.0 : 1.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -610,6 +627,7 @@ export class Viewport3D {
     visualStyle = "hyrule",
     showInk = true,
     inkWidthScale = 0.95,
+    fastOutlineMode = false,
   }) {
     this.resize();
     const gl = this.gl;
@@ -639,6 +657,7 @@ export class Viewport3D {
 
     // 1. Inverted-Hull Ink Outline Pass (back-face extruded silhouettes for solid meshes)
     const baseOutlineW = style.outlineWidth * inkWidthScale;
+    const skipDenseOutline = fastOutlineMode || this.isSoftwareGpu;
     if (useInk && baseOutlineW > 0.002) {
       gl.disable(gl.BLEND);
       gl.depthMask(true);
@@ -651,6 +670,7 @@ export class Viewport3D {
 
       for (const item of opaque) {
         if (item.noOutline) continue;
+        if (skipDenseOutline && item.mesh.indices.length > 12000) continue;
         const scale = item.outlineScale ?? 1.0;
         this.drawOutlineMesh(item.mesh, baseOutlineW * scale);
       }
