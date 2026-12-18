@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218f";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218f";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218f";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218g";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218g";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218g";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,13 +21,13 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218f";
-import { Viewport3D } from "./webgl3d.js?v=20261218f";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218f";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218f";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218f";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218f";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218f";
+} from "./mesh-builders.js?v=20261218g";
+import { Viewport3D } from "./webgl3d.js?v=20261218g";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218g";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218g";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218g";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218g";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218g";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1092,6 +1092,18 @@ function syncTouchPadUi() {
   const layout = state.touchPadLayout || "bottom";
   if (probeDock) probeDock.dataset.padLayout = layout;
   if (surfDock) surfDock.dataset.padLayout = layout;
+
+  // Keep floating monitor clear of Right Thumb Pad (for left-handed tablet/S-Pen users)
+  const monEl = $("monitor-window");
+  if (monEl && state.touchPadVisible && layout === "right") {
+    const mRect = monEl.getBoundingClientRect();
+    const rightReserve = window.innerWidth - 166;
+    if (mRect.right > rightReserve && mRect.bottom > 130) {
+      const safeLeft = Math.max(12, rightReserve - mRect.width);
+      monEl.style.left = `${Math.round(safeLeft)}px`;
+      monEl.style.right = "auto";
+    }
+  }
 
   const layoutIcon = layout === "bottom" ? "◧" : layout === "left" ? "◨" : "⬓";
   const layoutTitle =

@@ -6,7 +6,7 @@
  * shows real-time venous collapse under Compress, and respects Screen Marker (LEFT vs RIGHT), Gain, and Depth.
  */
 
-import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218f";
+import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218g";
 
 function hash2(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -518,7 +518,10 @@ export class UltrasoundMonitor2D {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const drawn = new Set();
-      const placedBoxes = [];
+      const notchBox = markerSide === "right"
+        ? { x0: cssW - 88, y0: topY, x1: cssW - 6, y1: topY + 26 }
+        : { x0: 6, y0: topY, x1: 88, y1: topY + 26 };
+      const placedBoxes = [notchBox];
       const tier0 = new Set([
         "brachial_a", "radial_a", "ulnar_a",
         "median_cubital_v", "cephalic_v", "basilic_v",
@@ -533,7 +536,7 @@ export class UltrasoundMonitor2D {
         const s = item.structure;
         if (s.id === "skin" || s.id === "phantom" || s.id === "fascia" || s.id === "interosseous_mem" || drawn.has(s.shortLabel)) continue;
         const [lx, ly] = toPx(item.centroid[0], item.centroid[1]);
-        if (ly < topY + 20 || ly > topY + depthCm * scale - 14) continue;
+        if (ly < topY + 24 || ly > topY + depthCm * scale - 14) continue;
         const label =
           s.compressibleVein && compression01 > 0.72
             ? `${s.shortLabel} (Colapsada)`
