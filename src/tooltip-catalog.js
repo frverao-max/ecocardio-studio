@@ -216,6 +216,12 @@ export const TOOLTIPS = {
     summary: "Muestra u oculta el pad de teclas virtuales (Q/W/E/R/T/H/Y). Puedes tocar para fijar, mantener con un dedo mientras arrastras con otro/S-Pen, o deslizar directo desde cada letra.",
     screenEffect: "Reemplaza teclado y mouse en tablets Samsung: 2 dedos hacen Zoom + Pan simultáneo y el botón del S-Pen activa Pan.",
   },
+  spen_layer: {
+    term: "✎ Capa Lápiz S-Pen (Simulado y Físico)",
+    badge: "Capa Opcional · Reutilizable",
+    summary: "Enciende o apaga la capa modular de física S-Pen: silueta de mano diestra/zurda, ventanas emergentes arriba-izquierda (sin taparse con tu mano), rechazo de palma y presión → Compress.",
+    screenEffect: "Te permite ver y mover el S-Pen simulado en vivo o usar tu S-Pen real de Samsung Galaxy Tab con máxima precisión.",
+  },
 
   // === 3D & 2D ANATOMICAL STRUCTURES ===
   struct_skin: {

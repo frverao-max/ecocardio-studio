@@ -6,7 +6,8 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261218h" />
+  <link rel="stylesheet" href="./styles.css?v=20261218i" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261218i" />
 </head>
 <body>
   <header class="topbar">
@@ -23,6 +24,7 @@
     </nav>
 
     <div class="topbar-actions">
+      <button id="btn-spen-layer" type="button" data-tooltip="spen_layer" title="Activar/Ocultar capa Lápiz S-Pen simulado y física táctil">✎ S-Pen</button>
       <button id="btn-touch-pad" type="button" class="is-active" data-tooltip="touch_keypad" title="Mostrar/Ocultar teclado táctil en pantalla">⌨ Teclas</button>
       <button id="btn-customize" type="button" class="is-amber customize-trigger" data-tooltip="visual_style">
         <span class="customize-dot" aria-hidden="true"></span><span class="btn-label-full">✦ Personalizar</span><span class="btn-label-short">✦ Estilo</span>
@@ -751,6 +753,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261218h"></script>
+  <script type="module" src="./src/main.js?v=20261218i"></script>
 </body>
 </html>

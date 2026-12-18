@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218h";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218h";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218h";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218i";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218i";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218i";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,13 +21,14 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218h";
-import { Viewport3D } from "./webgl3d.js?v=20261218h";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218h";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218h";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218h";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218h";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218h";
+} from "./mesh-builders.js?v=20261218i";
+import { Viewport3D } from "./webgl3d.js?v=20261218i";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218i";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218i";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218i";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218i";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218i";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218i";
 
 const $ = (id) => document.getElementById(id);
 
@@ -857,7 +858,9 @@ function shouldSuppressTooltip(source = "ui") {
   return false;
 }
 
-function showTooltip(keyOrObj, clientX, clientY, source = "ui") {
+let spenLayer = null;
+
+function showTooltip(keyOrObj, clientX, clientY, source = "ui", pointerType = "mouse") {
   if (shouldSuppressTooltip(source)) {
     hideTooltip(false);
     return;
@@ -906,12 +909,19 @@ function showTooltip(keyOrObj, clientX, clientY, source = "ui") {
   if (!tooltipEl.classList.contains("is-fading")) {
     const pad = 14;
     const rect = tooltipEl.getBoundingClientRect();
-    let x = clientX + 16;
-    let y = clientY + 16;
-    if (x + rect.width > window.innerWidth - pad) x = Math.max(pad, clientX - rect.width - 16);
-    if (y + rect.height > window.innerHeight - pad) y = Math.max(pad, clientY - rect.height - 16);
-    tooltipEl.style.left = `${x}px`;
-    tooltipEl.style.top = `${y}px`;
+    if (spenLayer && spenLayer.shouldUseHandSafePopups(pointerType)) {
+      // Hand-safe placement: UP-LEFT for right-handed S-Pen users, UP-RIGHT for left-handed!
+      const safe = spenLayer.computeSafePopupPosition(clientX, clientY, rect.width || 290, rect.height || 140, { gap: 22, pad });
+      tooltipEl.style.left = `${safe.x}px`;
+      tooltipEl.style.top = `${safe.y}px`;
+    } else {
+      let x = clientX + 16;
+      let y = clientY + 16;
+      if (x + rect.width > window.innerWidth - pad) x = Math.max(pad, clientX - rect.width - 16);
+      if (y + rect.height > window.innerHeight - pad) y = Math.max(pad, clientY - rect.height - 16);
+      tooltipEl.style.left = `${x}px`;
+      tooltipEl.style.top = `${y}px`;
+    }
   }
 }
 
@@ -930,14 +940,14 @@ document.addEventListener("pointermove", (e) => {
   const c2d = $("canvas-2d");
   if (e.target === c3d || e.target === c2d) return;
 
-  // Don't pop tooltips while adjusting a range slider or interacting inside the Customize panel
+  // Don't pop tooltips while adjusting a range slider or interacting inside the Customize / S-Pen console
   if (e.target.tagName === "INPUT" && e.target.type === "range") {
     if (state.tooltipQuietDuringProbe) {
       hideTooltip(false);
       return;
     }
   }
-  if (e.target.closest("#customize-panel")) {
+  if (e.target.closest("#customize-panel") || e.target.closest("#spen-console")) {
     if (activeTooltipKey) hideTooltip(true);
     return;
   }
@@ -945,14 +955,14 @@ document.addEventListener("pointermove", (e) => {
   const target = e.target.closest("[data-tooltip]");
   if (target) {
     const key = target.getAttribute("data-tooltip");
-    showTooltip(key, e.clientX, e.clientY, "ui");
+    showTooltip(key, e.clientX, e.clientY, "ui", e.pointerType);
   } else if (activeTooltipKey || dismissedTooltipId) {
     hideTooltip(true);
   }
 });
 
 // =============================================================================
-// RENDERERS & FLOATING MONITOR INIT
+// RENDERERS, FLOATING MONITOR & OPTIONAL PORTABLE S-PEN LAYER INIT
 // =============================================================================
 const canvas3d = $("canvas-3d");
 const canvas2d = $("canvas-2d");
@@ -967,6 +977,19 @@ initFloatingMonitor({
   collapseBtn: $("btn-monitor-collapse"),
   sizeBtns: document.querySelectorAll(".monitor-size-btn"),
   onResize: () => { if (isBooted) renderOnce(true); },
+});
+
+spenLayer = new StylusOverlayLayer({
+  stageEl: document.querySelector(".stage-wrap"),
+  toggleBtn: $("btn-spen-layer"),
+  popupSelector: "#edu-tooltip",
+  handedness: "right",
+  onPressureChange: (pct) => {
+    if (state.probeFixed || state.locks.compress) return;
+    state.activeDemo = null;
+    state.targetMoves.compress = clampNum(pct, 0, 100);
+    state.uiDirty = true;
+  },
 });
 
 const axisGizmo = new AxisGizmo($("axis-gizmo"), (axis) => {
@@ -1344,11 +1367,16 @@ function bindVirtualKeycaps(selector, isSurfaceDock) {
         } else if (mode === "orbit") {
           state.camera.yaw -= dx * 0.0075;
           state.camera.pitch = clampNum(state.camera.pitch + dy * 0.0075, -1.48, 1.48);
+        } else if (mode === "compress") {
+          // Near the bottom bezel of a tablet, dragging UP (-dy) gives 500+ px of open screen to reach 100%!
+          const btnRect = btn.getBoundingClientRect();
+          const nearBottom = btnRect.bottom > window.innerHeight - 140;
+          applyProbeDelta("compress", dx, nearBottom ? -dy : dy, heldVirtualKey.pointerType);
         } else {
           applyProbeDelta(mode, dx, dy, heldVirtualKey.pointerType);
         }
         const meta = GESTURE_META[mode] || GESTURE_META.orbit;
-        showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, e.clientY, mode === "compress");
+        showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, Math.min(e.clientY - 38, window.innerHeight - 104), mode === "compress");
       }
     });
 
@@ -1543,6 +1571,18 @@ let pointerDragged = false;
 let lastPickTs = 0;
 
 canvas3d.addEventListener("pointerdown", (e) => {
+  // Real Palm Rejection: ignore resting palm touch events when S-Pen is active or contact area >= 26px!
+  if (e.pointerType === "touch" && spenLayer && spenLayer.shouldRejectCanvasTouch(e).reject) {
+    return;
+  }
+  // Pen priority: if a pen touches down while a stray resting palm touch was already in activePointers, evict the palm!
+  if (e.pointerType === "pen") {
+    for (const [pid, info] of [...activePointers.entries()]) {
+      if (info.type === "touch") activePointers.delete(pid);
+    }
+    suppressSingleAfterPinch = false;
+  }
+
   dragButton = e.button;
   pointerDownPos = { x: e.clientX, y: e.clientY };
   pointerDragged = false;
@@ -1594,10 +1634,8 @@ canvas3d.addEventListener("pointermove", (e) => {
       heldVirtualKey.usedWithCanvas = true;
     }
 
-    // Blender Hand / Pan: H / ✋ button, Shift+drag, Right/Middle click, or Samsung S-Pen side button
-    const isPenBarrelPan =
-      e.pointerType === "pen" &&
-      (Boolean(e.buttons & 2) || Boolean(e.buttons & 32) || dragButton === 2 || dragButton === 5);
+    // Blender Hand / Pan: H / ✋ button, Shift+drag, Right/Middle click, or Samsung S-Pen side button (real or simulated)
+    const isPenBarrelPan = spenLayer ? spenLayer.isBarrelPanActive(e, dragButton) : false;
     const wantsPan =
       e.shiftKey ||
       isPenBarrelPan ||
@@ -1626,7 +1664,7 @@ canvas3d.addEventListener("pointermove", (e) => {
     } else if (applyProbeDelta(mode, dx, dy, e.pointerType)) {
       if (e.pointerType !== "mouse" || heldVirtualKey) {
         const meta = GESTURE_META[mode] || GESTURE_META.orbit;
-        showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, e.clientY, mode === "compress");
+        showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, e.clientY - 24, mode === "compress");
       }
     }
     hideTooltip();
@@ -1645,7 +1683,7 @@ canvas3d.addEventListener("pointermove", (e) => {
     const tt = hit.tooltipKey ? TOOLTIPS[hit.tooltipKey] : lookupStructureTooltip(hit.pickId);
     if (tt) {
       hoverReadoutEl.textContent = `3D Hover: ${tt.term}`;
-      showTooltip(tt, e.clientX, e.clientY, "3d");
+      showTooltip(tt, e.clientX, e.clientY, "3d", e.pointerType);
     }
   } else {
     state.hoveredId = null;
@@ -1687,7 +1725,7 @@ canvas3d.addEventListener("wheel", (e) => {
   state.camera.distance = clampNum(state.camera.distance + e.deltaY * 0.015, 8.0, 48.0);
 }, { passive: false });
 
-// 2D Monitor hover picking (Mouse + S-Pen hover only — prevents sticky touch tooltips!)
+// 2D Monitor hover picking (Mouse + S-Pen hover only — hand-safe positioning!)
 canvas2d.addEventListener("pointermove", (e) => {
   if (e.pointerType === "touch") return;
   const rect = canvas2d.getBoundingClientRect();
@@ -1697,7 +1735,7 @@ canvas2d.addEventListener("pointermove", (e) => {
     const tt = lookupStructureTooltip(hitStruct.id);
     if (tt) {
       hoverReadoutEl.textContent = `2D Monitor Hover: ${tt.term}`;
-      showTooltip(tt, e.clientX, e.clientY);
+      showTooltip(tt, e.clientX, e.clientY, "ui", e.pointerType);
     }
   } else {
     state.hoveredId = null;
