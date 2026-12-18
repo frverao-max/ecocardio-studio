@@ -81,6 +81,7 @@ const state = {
   },
   activeDemo: null, // null | slide | rotate | tilt | rock | compress
   demoTime: 0,
+  gestureMode: "orbit", // orbit | slide | rotate | tilt | rock | compress
 
   // Ultrasound Monitor
   markerSide: "left", // left | right
@@ -356,32 +357,159 @@ initFloatingMonitor({
 });
 
 // =============================================================================
-// 3D ORBIT / ZOOM & LIVE 3D / 2D HOVER PICKING
+// 3D GESTURE ENGINE (TOUCH + MOUSE + KEYBOARD Q/W/E/R/T/Y) & HOVER PICKING
 // =============================================================================
-let orbiting = false;
-let lastMouseX = 0;
-let lastMouseY = 0;
+const GESTURE_META = {
+  slide: { key: "Q", label: "Slide", hint: "Drag ↔ / ↕ to slide probe on surface" },
+  rotate: { key: "W", label: "Rotate", hint: "Drag ↔ to rotate axial angle" },
+  tilt: { key: "E", label: "Tilt", hint: "Drag ↕ or ↔ to fan beam out-of-plane" },
+  rock: { key: "R", label: "Rock", hint: "Drag ↔ to heel-toe rock in-plane" },
+  compress: { key: "T", label: "Compress", hint: "Drag ↓ to apply compression (↑ to release)" },
+  orbit: { key: "Y", label: "Orbit 3D", hint: "Drag finger/mouse to rotate 3D camera" },
+};
+
+function updateGestureHud() {
+  const mode = state.gestureMode;
+  const meta = GESTURE_META[mode] || GESTURE_META.orbit;
+  const hud = $("gesture-hud");
+  const keyEl = $("gesture-hud-key");
+  const textEl = $("gesture-hud-text");
+  keyEl.textContent = meta.key;
+
+  let valuePart = "";
+  if (mode === "slide") valuePart = ` (${state.moves.slideX.toFixed(1)}, ${state.moves.slideY.toFixed(1)} cm)`;
+  else if (mode === "rotate") valuePart = ` (${Math.round(state.moves.rotate)}°)`;
+  else if (mode === "tilt") valuePart = ` (${Math.round(state.moves.tilt)}°)`;
+  else if (mode === "rock") valuePart = ` (${Math.round(state.moves.rock)}°)`;
+  else if (mode === "compress") valuePart = ` (${Math.round(state.moves.compress)}%)`;
+
+  const locked = mode !== "orbit" && state.locks[mode];
+  textEl.textContent = locked
+    ? `${meta.label} is LOCKED · unlock in sidebar or pick another key`
+    : `${meta.label}${valuePart} · ${meta.hint}`;
+
+  hud.classList.toggle("is-compress", mode === "compress");
+  canvas3d.classList.toggle("is-probe-gesture", mode !== "orbit");
+
+  for (const m of Object.keys(GESTURE_META)) {
+    const btn = $(`gmode-${m}`);
+    if (btn) btn.classList.toggle("is-active", m === mode);
+  }
+}
+
+function setGestureMode(mode) {
+  if (!GESTURE_META[mode]) return;
+  state.gestureMode = mode;
+  if (mode !== "orbit") state.activeDemo = null;
+  updateGestureHud();
+}
+
+// On-screen touch buttons (Q/W/E/R/T/Y)
+for (const btn of document.querySelectorAll(".touch-key-btn")) {
+  btn.addEventListener("click", () => {
+    setGestureMode(btn.dataset.gesture);
+  });
+}
+
+// Sidebar collapse toggle for touchscreens / tablets
+$("btn-toggle-sidebar").addEventListener("click", () => {
+  const ws = document.querySelector(".workspace");
+  const hidden = ws.classList.toggle("is-sidebar-hidden");
+  $("btn-toggle-sidebar").classList.toggle("is-active", hidden);
+  $("btn-toggle-sidebar").textContent = hidden ? "Show Panel" : "Panel";
+  setTimeout(() => renderOnce(true), 20);
+});
+
+// Keyboard shortcuts: Q=Slide, W=Rotate, E=Tilt, R=Rock, T=Compress, Y=Orbit 3D, Space=Freeze
+const KEY_TO_GESTURE = {
+  q: "slide",
+  w: "rotate",
+  e: "tilt",
+  r: "rock",
+  t: "compress",
+  y: "orbit",
+};
+window.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if (KEY_TO_GESTURE[k]) {
+    e.preventDefault();
+    setGestureMode(KEY_TO_GESTURE[k]);
+  } else if (e.code === "Space") {
+    e.preventDefault();
+    state.isFrozen = !state.isFrozen;
+    syncUiFromState();
+  }
+});
+
+// Multi-touch aware Pointer Events on 3D canvas
+const activePointers = new Map();
+let pinchStartDist = 0;
+let pinchStartCamDist = 20;
+
+const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
 
 canvas3d.addEventListener("pointerdown", (e) => {
-  orbiting = true;
-  lastMouseX = e.clientX;
-  lastMouseY = e.clientY;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas3d.setPointerCapture(e.pointerId);
+  hideTooltip();
+
+  if (activePointers.size === 2) {
+    const pts = [...activePointers.values()];
+    pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+    pinchStartCamDist = state.camera.distance;
+  }
 });
 
 canvas3d.addEventListener("pointermove", (e) => {
-  if (orbiting) {
-    const dx = e.clientX - lastMouseX;
-    const dy = e.clientY - lastMouseY;
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
-    state.camera.yaw -= dx * 0.008;
-    state.camera.pitch = Math.max(-1.35, Math.min(1.35, state.camera.pitch + dy * 0.008));
+  if (activePointers.has(e.pointerId)) {
+    const prev = activePointers.get(e.pointerId);
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger touch pinch-to-zoom
+    if (activePointers.size === 2) {
+      const pts = [...activePointers.values()];
+      const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      const ratio = pinchStartDist / curDist;
+      state.camera.distance = clampNum(pinchStartCamDist * ratio, 9.5, 44);
+      return;
+    }
+
+    // Single-finger / mouse drag applies active gestureMode directly
+    const mode = state.gestureMode;
+    if (mode === "orbit") {
+      state.camera.yaw -= dx * 0.008;
+      state.camera.pitch = clampNum(state.camera.pitch + dy * 0.008, -1.35, 1.35);
+    } else if (!state.locks[mode]) {
+      state.activeDemo = null;
+      if (mode === "slide") {
+        state.moves.slideX = clampNum(state.moves.slideX + dx * 0.022, -4.5, 4.5);
+        state.moves.slideY = clampNum(state.moves.slideY - dy * 0.022, -4.5, 4.5);
+      } else if (mode === "rotate") {
+        let next = state.moves.rotate + dx * 0.65;
+        if (next > 180) next -= 360;
+        if (next < -180) next += 360;
+        state.moves.rotate = next;
+      } else if (mode === "tilt") {
+        state.moves.tilt = clampNum(state.moves.tilt + (dy * 0.35 + dx * 0.15), -45, 45);
+      } else if (mode === "rock") {
+        state.moves.rock = clampNum(state.moves.rock + dx * 0.35, -35, 35);
+      } else if (mode === "compress") {
+        state.moves.compress = clampNum(state.moves.compress + dy * 0.55, 0, 100);
+      }
+      syncUiFromState();
+      updateGestureHud();
+    }
     hideTooltip();
     return;
   }
 
-  // Live 3D ray-picking for hover tooltips
+  // Hover 3D ray-picking (mouse pointer without button held)
+  if (e.pointerType === "touch") return;
   const rect = canvas3d.getBoundingClientRect();
   const hit = viewport3d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
   if (hit) {
@@ -393,14 +521,16 @@ canvas3d.addEventListener("pointermove", (e) => {
     }
   } else {
     state.hoveredId = null;
-    hoverReadoutEl.textContent = "Hover any 3D part or control for explanation";
+    hoverReadoutEl.textContent = "Keys Q/W/E/R/T/Y or tap buttons · Drag on 3D view";
     hideTooltip();
   }
 });
 
-const stopOrbit = () => { orbiting = false; };
-canvas3d.addEventListener("pointerup", stopOrbit);
-canvas3d.addEventListener("pointercancel", stopOrbit);
+const releasePointer = (e) => {
+  activePointers.delete(e.pointerId);
+};
+canvas3d.addEventListener("pointerup", releasePointer);
+canvas3d.addEventListener("pointercancel", releasePointer);
 canvas3d.addEventListener("pointerleave", () => {
   state.hoveredId = null;
   hideTooltip();
@@ -408,7 +538,7 @@ canvas3d.addEventListener("pointerleave", () => {
 
 canvas3d.addEventListener("wheel", (e) => {
   e.preventDefault();
-  state.camera.distance = Math.max(9.5, Math.min(44, state.camera.distance + e.deltaY * 0.015));
+  state.camera.distance = clampNum(state.camera.distance + e.deltaY * 0.015, 9.5, 44);
 }, { passive: false });
 
 // 2D Monitor hover picking
@@ -513,6 +643,7 @@ function syncUiFromState() {
   $("sl-depth").value = state.depthCm;
   $("val-depth").textContent = `${state.depthCm.toFixed(1)} cm`;
   $("chk-labels-2d").checked = state.showLabels2D;
+  updateGestureHud();
 }
 
 function applyLabPreset(labId) {

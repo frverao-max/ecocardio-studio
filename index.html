@@ -22,6 +22,7 @@
     </nav>
 
     <div class="topbar-actions">
+      <button id="btn-toggle-sidebar" type="button" title="Show/Hide side panel">Panel</button>
       <button id="btn-basics" type="button" data-tooltip="probe_phased">Ultrasound Basics</button>
       <button id="btn-reset-all" type="button">Reset Pose</button>
     </div>
@@ -227,14 +228,37 @@
         <button id="isolate-probe" type="button" class="btn-sm" data-tooltip="layer_probe">Isolate Probe Only</button>
       </div>
 
+      <div id="gesture-hud" class="gesture-hud">
+        <span id="gesture-hud-key" class="gesture-hud-key">Y</span>
+        <span id="gesture-hud-text">Orbit 3D · Drag finger/mouse to rotate camera</span>
+      </div>
+
       <div id="notch-pin" class="notch-callout-pin" data-tooltip="probe_notch">NOTCH (Marker)</div>
 
+      <div class="touch-dock" role="toolbar" aria-label="Touch & Keyboard Probe Controls">
+        <button id="gmode-slide" type="button" class="touch-key-btn" data-gesture="slide" data-tooltip="move_slide">
+          <kbd>Q</kbd><span>Slide</span>
+        </button>
+        <button id="gmode-rotate" type="button" class="touch-key-btn" data-gesture="rotate" data-tooltip="move_rotate">
+          <kbd>W</kbd><span>Rotate</span>
+        </button>
+        <button id="gmode-tilt" type="button" class="touch-key-btn" data-gesture="tilt" data-tooltip="move_tilt">
+          <kbd>E</kbd><span>Tilt</span>
+        </button>
+        <button id="gmode-rock" type="button" class="touch-key-btn" data-gesture="rock" data-tooltip="move_rock">
+          <kbd>R</kbd><span>Rock</span>
+        </button>
+        <button id="gmode-compress" type="button" class="touch-key-btn is-compress" data-gesture="compress" data-tooltip="move_compress">
+          <kbd>T</kbd><span>Compress</span>
+        </button>
+        <div class="touch-dock-sep" aria-hidden="true"></div>
+        <button id="gmode-orbit" type="button" class="touch-key-btn is-active" data-gesture="orbit" title="Orbit 3D camera freely">
+          <kbd>Y</kbd><span>Orbit 3D</span>
+        </button>
+      </div>
+
       <div class="stage-hud-bottom">
-        <span>Drag: Orbit 3D</span>
-        <span>·</span>
-        <span>Wheel: Zoom</span>
-        <span>·</span>
-        <span id="hover-readout" style="color:var(--teal);">Hover any 3D part or control for explanation</span>
+        <span id="hover-readout" style="color:var(--teal);">Keys Q/W/E/R/T/Y or tap buttons · Drag on 3D view</span>
       </div>
     </section>
   </main>
