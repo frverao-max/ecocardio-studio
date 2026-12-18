@@ -445,11 +445,20 @@ input[type="range"].range-amber {
   top: 12px;
   left: 14px;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   z-index: 10;
+  max-width: calc(100% - 490px);
+  pointer-events: none;
+}
+
+.stage-hud-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-wrap: wrap;
-  max-width: calc(100% - 500px);
+  pointer-events: auto;
 }
 
 .iso-bar,
@@ -465,9 +474,6 @@ input[type="range"].range-amber {
 }
 
 .gesture-hud {
-  position: absolute;
-  top: 56px;
-  left: 14px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -478,7 +484,6 @@ input[type="range"].range-amber {
   font-size: 11.5px;
   color: var(--text);
   backdrop-filter: blur(8px);
-  z-index: 10;
   pointer-events: none;
 }
 

@@ -294,23 +294,24 @@
       <canvas id="canvas-3d"></canvas>
 
       <div class="stage-hud-top">
-        <div class="iso-bar" role="group" aria-label="Isolate 3 Layers" data-tooltip="isolate_layers">
-          <button id="iso-all" type="button" class="btn-sm is-active">All 3 Layers</button>
-          <button id="iso-l1" type="button" class="btn-sm">Only L1 · Surface</button>
-          <button id="iso-l2" type="button" class="btn-sm">Only L2 · Structures</button>
-          <button id="iso-l3" type="button" class="btn-sm">Only L3 · Probe</button>
+        <div class="stage-hud-row">
+          <div class="iso-bar" role="group" aria-label="Isolate 3 Layers" data-tooltip="isolate_layers">
+            <button id="iso-all" type="button" class="btn-sm is-active">All 3 Layers</button>
+            <button id="iso-l1" type="button" class="btn-sm">Only L1 · Surface</button>
+            <button id="iso-l2" type="button" class="btn-sm">Only L2 · Structures</button>
+            <button id="iso-l3" type="button" class="btn-sm">Only L3 · Probe</button>
+          </div>
+          <div class="cam-bar">
+            <button id="cam-front" type="button" class="btn-sm is-active">Front</button>
+            <button id="cam-oblique" type="button" class="btn-sm">Oblique</button>
+            <button id="cam-side" type="button" class="btn-sm">Side</button>
+            <button id="cam-slice" type="button" class="btn-sm">Align Beam</button>
+          </div>
         </div>
-        <div class="cam-bar">
-          <button id="cam-front" type="button" class="btn-sm is-active">Front</button>
-          <button id="cam-oblique" type="button" class="btn-sm">Oblique</button>
-          <button id="cam-side" type="button" class="btn-sm">Side</button>
-          <button id="cam-slice" type="button" class="btn-sm">Align Beam</button>
+        <div id="gesture-hud" class="gesture-hud">
+          <span id="gesture-hud-key" class="gesture-hud-key">Y</span>
+          <span id="gesture-hud-text">Orbit 3D · Drag finger/mouse to rotate camera</span>
         </div>
-      </div>
-
-      <div id="gesture-hud" class="gesture-hud">
-        <span id="gesture-hud-key" class="gesture-hud-key">Y</span>
-        <span id="gesture-hud-text">Orbit 3D · Drag finger/mouse to rotate camera</span>
       </div>
 
       <div id="notch-pin" class="notch-callout-pin" data-tooltip="probe_notch">NOTCH (Marker)</div>
