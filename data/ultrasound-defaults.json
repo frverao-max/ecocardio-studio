@@ -1,0 +1,62 @@
+{
+  "physics": {
+    "speedOfSoundMs": 1540,
+    "speedOfSoundCmPerUs": 0.154,
+    "roundTripUsPerCm": 12.987,
+    "attenuationCoeffPerCm": 0.028,
+    "specularExponent": 2.2,
+    "axialResMmThiOn": 0.45,
+    "axialResMmThiOff": 0.62,
+    "fpsClamp": [
+      18,
+      120
+    ]
+  },
+  "defaultProbe": {
+    "rotationDeg": 0,
+    "tiltDeg": 0,
+    "rockDeg": 0,
+    "slideMarkCm": 0,
+    "slideElevCm": 0,
+    "slideDepthCm": 0,
+    "depthCm": 18,
+    "apertureDeg": 82,
+    "probeScale": 1.2
+  },
+  "defaultKnobs": {
+    "gain": 1,
+    "tgcNear": 1,
+    "tgcMid": 1.05,
+    "tgcFar": 1.15,
+    "focusCm": 8,
+    "dynamicRangeDb": 55,
+    "zoom": 1,
+    "thiEnabled": true
+  },
+  "cameraPresetsRad": {
+    "anterior": {
+      "yaw": 0.22,
+      "pitch": 0.12
+    },
+    "posterior": {
+      "yaw": 2.96159,
+      "pitch": 0.1
+    },
+    "left": {
+      "yaw": 1.5708,
+      "pitch": 0.08
+    },
+    "right": {
+      "yaw": -1.5708,
+      "pitch": 0.08
+    },
+    "superior": {
+      "yaw": 0,
+      "pitch": 1.38
+    },
+    "inferior": {
+      "yaw": 0,
+      "pitch": -1.38
+    }
+  }
+}

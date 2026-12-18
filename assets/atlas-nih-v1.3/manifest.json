@@ -1,0 +1,429 @@
+{
+  "source": "NIH HuBMAP Human Reference Atlas v1.3 (Visible Human Male Heart & Blood Vasculature)",
+  "authors": "Kristen Browne et al. (NIH / HuBMAP)",
+  "license": "CC BY 4.0",
+  "coordinate_system": {
+    "units": "cm",
+    "axes": {
+      "+X": "patient_left",
+      "+Y": "superior_head",
+      "+Z": "anterior_chest"
+    }
+  },
+  "files": {
+    "glb": {
+      "path": "hra-cardiac-atlas.glb",
+      "bytes": 6605388,
+      "sha256": "f5df5e96de6c6e186ec9ba9c59dd30913aad3cef6db3e319ed542714231afb9a"
+    },
+    "bin_gz": {
+      "path": "hra-cardiac-atlas.bin.gz",
+      "bytes": 1214837,
+      "decompressed_bytes": 4113456,
+      "sha256": "3facfd2541d2a61afcc35a2abe47514b3d989ed119715bf1b38d1cb166bee58c"
+    }
+  },
+  "totals": {
+    "meshes": 18,
+    "vertices": 137684,
+    "triangles": 273918
+  },
+  "meshes": [
+    {
+      "id": "desc_aorta",
+      "vertices": 2546,
+      "triangles": 4984,
+      "bounds_cm": {
+        "min": [
+          -1.115,
+          -7.435,
+          -7.455
+        ],
+        "max": [
+          0.71,
+          6.915,
+          -5.0
+        ],
+        "center": [
+          -0.2025,
+          -0.26,
+          -6.2275
+        ]
+      }
+    },
+    {
+      "id": "la",
+      "vertices": 16967,
+      "triangles": 33946,
+      "bounds_cm": {
+        "min": [
+          -4.71,
+          -1.945,
+          -5.105
+        ],
+        "max": [
+          2.585,
+          5.27,
+          -0.405
+        ],
+        "center": [
+          -1.0625,
+          1.6625,
+          -2.755
+        ]
+      }
+    },
+    {
+      "id": "ra",
+      "vertices": 24068,
+      "triangles": 48186,
+      "bounds_cm": {
+        "min": [
+          -5.845,
+          -4.3,
+          -3.305
+        ],
+        "max": [
+          -0.63,
+          5.28,
+          2.98
+        ],
+        "center": [
+          -3.2375,
+          0.49,
+          -0.1625
+        ]
+      }
+    },
+    {
+      "id": "pulmonary_veins",
+      "vertices": 4895,
+      "triangles": 9806,
+      "bounds_cm": {
+        "min": [
+          -5.37,
+          0.015,
+          -6.035
+        ],
+        "max": [
+          3.22,
+          5.795,
+          -2.105
+        ],
+        "center": [
+          -1.075,
+          2.905,
+          -4.07
+        ]
+      }
+    },
+    {
+      "id": "svc",
+      "vertices": 5636,
+      "triangles": 11222,
+      "bounds_cm": {
+        "min": [
+          -5.435,
+          2.325,
+          -3.135
+        ],
+        "max": [
+          -2.645,
+          9.005,
+          -0.075
+        ],
+        "center": [
+          -4.04,
+          5.665,
+          -1.605
+        ]
+      }
+    },
+    {
+      "id": "ivc",
+      "vertices": 6344,
+      "triangles": 12438,
+      "bounds_cm": {
+        "min": [
+          -12.69,
+          -15.155,
+          -5.645
+        ],
+        "max": [
+          -1.73,
+          -1.875,
+          5.53
+        ],
+        "center": [
+          -7.21,
+          -8.515,
+          -0.0575
+        ]
+      }
+    },
+    {
+      "id": "pulmonary",
+      "vertices": 6204,
+      "triangles": 12436,
+      "bounds_cm": {
+        "min": [
+          -4.035,
+          2.895,
+          -6.37
+        ],
+        "max": [
+          4.23,
+          6.75,
+          1.27
+        ],
+        "center": [
+          0.0975,
+          4.8225,
+          -2.55
+        ]
+      }
+    },
+    {
+      "id": "aorta",
+      "vertices": 3336,
+      "triangles": 6341,
+      "bounds_cm": {
+        "min": [
+          -3.04,
+          2.405,
+          -6.145
+        ],
+        "max": [
+          0.875,
+          10.905,
+          0.37
+        ],
+        "center": [
+          -1.0825,
+          6.655,
+          -2.8875
+        ]
+      }
+    },
+    {
+      "id": "lv",
+      "vertices": 4677,
+      "triangles": 9350,
+      "bounds_cm": {
+        "min": [
+          -1.045,
+          -5.01,
+          -4.085
+        ],
+        "max": [
+          6.59,
+          2.67,
+          5.175
+        ],
+        "center": [
+          2.7725,
+          -1.17,
+          0.545
+        ]
+      }
+    },
+    {
+      "id": "rv",
+      "vertices": 13761,
+      "triangles": 27622,
+      "bounds_cm": {
+        "min": [
+          -3.89,
+          -5.265,
+          -1.115
+        ],
+        "max": [
+          4.42,
+          4.505,
+          5.42
+        ],
+        "center": [
+          0.265,
+          -0.38,
+          2.1525
+        ]
+      }
+    },
+    {
+      "id": "septum",
+      "vertices": 4039,
+      "triangles": 8074,
+      "bounds_cm": {
+        "min": [
+          -0.835,
+          -4.9,
+          -1.925
+        ],
+        "max": [
+          4.35,
+          2.35,
+          4.75
+        ],
+        "center": [
+          1.7575,
+          -1.275,
+          1.4125
+        ]
+      }
+    },
+    {
+      "id": "papillary",
+      "vertices": 1059,
+      "triangles": 2015,
+      "bounds_cm": {
+        "min": [
+          -0.765,
+          -4.46,
+          -1.255
+        ],
+        "max": [
+          4.51,
+          0.76,
+          4.935
+        ],
+        "center": [
+          1.8725,
+          -1.85,
+          1.84
+        ]
+      }
+    },
+    {
+      "id": "coronaries",
+      "vertices": 23898,
+      "triangles": 47163,
+      "bounds_cm": {
+        "min": [
+          -4.28,
+          -5.105,
+          -4.105
+        ],
+        "max": [
+          4.95,
+          3.4,
+          5.12
+        ],
+        "center": [
+          0.335,
+          -0.8525,
+          0.5075
+        ]
+      }
+    },
+    {
+      "id": "cardiac_veins",
+      "vertices": 2759,
+      "triangles": 5409,
+      "bounds_cm": {
+        "min": [
+          -4.15,
+          -5.23,
+          -4.34
+        ],
+        "max": [
+          6.415,
+          3.96,
+          5.105
+        ],
+        "center": [
+          1.1325,
+          -0.635,
+          0.3825
+        ]
+      }
+    },
+    {
+      "id": "tricuspid",
+      "vertices": 6245,
+      "triangles": 12490,
+      "bounds_cm": {
+        "min": [
+          -3.935,
+          -3.915,
+          -0.91
+        ],
+        "max": [
+          -0.165,
+          0.705,
+          2.85
+        ],
+        "center": [
+          -2.05,
+          -1.605,
+          0.97
+        ]
+      }
+    },
+    {
+      "id": "pulmonary_valve",
+      "vertices": 6644,
+      "triangles": 13288,
+      "bounds_cm": {
+        "min": [
+          -1.065,
+          2.04,
+          -0.525
+        ],
+        "max": [
+          1.51,
+          4.46,
+          1.78
+        ],
+        "center": [
+          0.2225,
+          3.25,
+          0.6275
+        ]
+      }
+    },
+    {
+      "id": "mitral",
+      "vertices": 3234,
+      "triangles": 6468,
+      "bounds_cm": {
+        "min": [
+          -1.065,
+          -1.945,
+          -3.955
+        ],
+        "max": [
+          2.595,
+          2.16,
+          -0.91
+        ],
+        "center": [
+          0.765,
+          0.1075,
+          -2.4325
+        ]
+      }
+    },
+    {
+      "id": "aortic_valve",
+      "vertices": 1372,
+      "triangles": 2680,
+      "bounds_cm": {
+        "min": [
+          -2.05,
+          1.05,
+          -1.81
+        ],
+        "max": [
+          0.415,
+          3.595,
+          0.335
+        ],
+        "center": [
+          -0.8175,
+          2.3225,
+          -0.7375
+        ]
+      }
+    }
+  ]
+}

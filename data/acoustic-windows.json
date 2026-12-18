@@ -1,0 +1,532 @@
+{
+  "windows": [
+    {
+      "id": "plax",
+      "name": "Paraesternal · eje largo",
+      "shortName": "PLAX",
+      "groupLabel": "Paraesternal",
+      "placementGuide": "3.er–4.º espacio intercostal izquierdo, borde esternal. Índice hacia el hombro derecho (10–11 h).",
+      "clinicalNotes": "Plano exacto por ápex VI, válvula mitral y válvula aórtica de la anatomía real. VD en campo cercano; septo continuo con aorta; AI y aorta descendente atrás.",
+      "indexClockLabel": "Hombro derecho (10–11 h)",
+      "defaultDepthCm": 17,
+      "defaultApertureDeg": 84,
+      "showLiverByDefault": false,
+      "torsoMarker": {
+        "x": 0.56,
+        "y": 0.42,
+        "angleDeg": -38
+      },
+      "basePose": {
+        "origin": [
+          0.29358,
+          2.40963,
+          6.89883
+        ],
+        "beamDir": [
+          0.16061,
+          -0.38328,
+          -0.90956
+        ],
+        "markDir": [
+          -0.64122,
+          0.66005,
+          -0.39137
+        ],
+        "planeNormal": [
+          0.75036,
+          0.64609,
+          -0.13976
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 16,
+        "depthCm": 7.3
+      },
+      "defaultColorBox": {
+        "angleDeg": 10,
+        "depthCm": 7.5,
+        "widthDeg": 36,
+        "heightCm": 5.8
+      },
+      "quickTilts": [
+        {
+          "label": "Hacia el ápex",
+          "tiltDeg": 0,
+          "rockDeg": -14
+        },
+        {
+          "label": "Apoyo inicial",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Hacia la aorta",
+          "tiltDeg": 0,
+          "rockDeg": 14
+        }
+      ]
+    },
+    {
+      "id": "psax_ao",
+      "name": "Paraesternal · eje corto (válvula aórtica)",
+      "shortName": "PSAX · Ao",
+      "groupLabel": "Paraesternal",
+      "placementGuide": "3.er–4.º espacio intercostal izquierdo, rotando 90° horario desde eje largo. Índice hacia hombro izquierdo (1–2 h).",
+      "clinicalNotes": "Corte transversal basal centrado en la válvula aórtica (3 velos), rodeada por AI posterior, AD, tricúspide, TSVD, válvula pulmonar y arteria pulmonar.",
+      "indexClockLabel": "Hombro izquierdo (1–2 h)",
+      "defaultDepthCm": 16,
+      "defaultApertureDeg": 84,
+      "showLiverByDefault": false,
+      "torsoMarker": {
+        "x": 0.56,
+        "y": 0.4,
+        "angleDeg": 45
+      },
+      "basePose": {
+        "origin": [
+          -2.07811,
+          7.27405,
+          4.88446
+        ],
+        "beamDir": [
+          0.16554,
+          -0.65185,
+          -0.74006
+        ],
+        "markDir": [
+          0.79746,
+          0.52997,
+          -0.28842
+        ],
+        "planeNormal": [
+          0.58021,
+          -0.54243,
+          0.60756
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 0,
+        "depthCm": 8.5
+      },
+      "defaultColorBox": {
+        "angleDeg": 0,
+        "depthCm": 8.5,
+        "widthDeg": 34,
+        "heightCm": 5.8
+      },
+      "quickTilts": [
+        {
+          "label": "Más basal (pulmonar)",
+          "tiltDeg": -10,
+          "rockDeg": 0
+        },
+        {
+          "label": "Nivel aórtico",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Hacia mitral",
+          "tiltDeg": 14,
+          "rockDeg": 0
+        }
+      ]
+    },
+    {
+      "id": "psax_mv",
+      "name": "Paraesternal · eje corto (válvula mitral)",
+      "shortName": "PSAX · Mitral",
+      "groupLabel": "Paraesternal",
+      "placementGuide": "Misma ventana paraesternal en eje corto, inclinando el haz ligeramente hacia el ápex hasta ver ambos velos mitrales.",
+      "clinicalNotes": "Anillo ventricular izquierdo circular rodeando los velos mitrales («boca de pez» en diástole) con el VD semilunar en campo cercano.",
+      "indexClockLabel": "Hombro izquierdo (1–2 h)",
+      "defaultDepthCm": 16,
+      "defaultApertureDeg": 84,
+      "showLiverByDefault": false,
+      "torsoMarker": {
+        "x": 0.57,
+        "y": 0.43,
+        "angleDeg": 48
+      },
+      "basePose": {
+        "origin": [
+          -0.075,
+          4.47368,
+          4.82645
+        ],
+        "beamDir": [
+          0.16554,
+          -0.65185,
+          -0.74006
+        ],
+        "markDir": [
+          0.79746,
+          0.52997,
+          -0.28842
+        ],
+        "planeNormal": [
+          0.58021,
+          -0.54243,
+          0.60756
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 0,
+        "depthCm": 8.5
+      },
+      "defaultColorBox": {
+        "angleDeg": 0,
+        "depthCm": 8.5,
+        "widthDeg": 34,
+        "heightCm": 5.8
+      },
+      "quickTilts": [
+        {
+          "label": "Hacia aórtica",
+          "tiltDeg": -14,
+          "rockDeg": 0
+        },
+        {
+          "label": "Nivel mitral",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Hacia papilares",
+          "tiltDeg": 14,
+          "rockDeg": 0
+        }
+      ]
+    },
+    {
+      "id": "psax_pm",
+      "name": "Paraesternal · eje corto (músculos papilares)",
+      "shortName": "PSAX · Papilares",
+      "groupLabel": "Paraesternal",
+      "placementGuide": "Desde eje corto mitral, continuar basculando suavemente hacia el ápex hasta visualizar el tercio medio del VI.",
+      "clinicalNotes": "Evalúa engrosamiento miocárdico concéntrico del VI y los músculos papilares reales junto al septo interventricular y el VD.",
+      "indexClockLabel": "Hombro izquierdo (1–2 h)",
+      "defaultDepthCm": 15,
+      "defaultApertureDeg": 82,
+      "showLiverByDefault": false,
+      "torsoMarker": {
+        "x": 0.58,
+        "y": 0.46,
+        "angleDeg": 50
+      },
+      "basePose": {
+        "origin": [
+          0.72121,
+          2.71294,
+          7.02042
+        ],
+        "beamDir": [
+          0.16554,
+          -0.65185,
+          -0.74006
+        ],
+        "markDir": [
+          0.79746,
+          0.52997,
+          -0.28842
+        ],
+        "planeNormal": [
+          0.58021,
+          -0.54243,
+          0.60756
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 0,
+        "depthCm": 8.5
+      },
+      "defaultColorBox": {
+        "angleDeg": 0,
+        "depthCm": 8.5,
+        "widthDeg": 34,
+        "heightCm": 5.8
+      },
+      "quickTilts": [
+        {
+          "label": "Hacia mitral",
+          "tiltDeg": -15,
+          "rockDeg": 0
+        },
+        {
+          "label": "Nivel papilar",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Hacia ápex",
+          "tiltDeg": 15,
+          "rockDeg": 0
+        }
+      ]
+    },
+    {
+      "id": "a4c",
+      "name": "Apical · cuatro cámaras",
+      "shortName": "A4C",
+      "groupLabel": "Apical",
+      "placementGuide": "5.º espacio intercostal en línea medioclavicular izquierda (punto de impulso máximo). Índice hacia la izquierda del paciente (3 h).",
+      "clinicalNotes": "Plano por ápex VI, válvula mitral y válvula tricúspide: muestra simultáneamente VI, VD, AI, AD, septo vertical y ambas válvulas AV.",
+      "indexClockLabel": "Izquierda / camilla (3 h)",
+      "defaultDepthCm": 18,
+      "defaultApertureDeg": 84,
+      "showLiverByDefault": false,
+      "torsoMarker": {
+        "x": 0.72,
+        "y": 0.57,
+        "angleDeg": 90
+      },
+      "basePose": {
+        "origin": [
+          6.32617,
+          -4.23027,
+          5.23564
+        ],
+        "beamDir": [
+          -0.66775,
+          0.40685,
+          -0.62337
+        ],
+        "markDir": [
+          0.74136,
+          0.28804,
+          -0.60615
+        ],
+        "planeNormal": [
+          -0.06705,
+          -0.86689,
+          -0.49396
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 10,
+        "depthCm": 10.4
+      },
+      "defaultColorBox": {
+        "angleDeg": 4,
+        "depthCm": 10,
+        "widthDeg": 38,
+        "heightCm": 6.4
+      },
+      "quickTilts": [
+        {
+          "label": "Hacia posterior",
+          "tiltDeg": -12,
+          "rockDeg": 0
+        },
+        {
+          "label": "4 cámaras",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Abrir 5.ª cámara",
+          "tiltDeg": 14,
+          "rockDeg": 0
+        }
+      ]
+    },
+    {
+      "id": "a5c",
+      "name": "Apical · cinco cámaras",
+      "shortName": "A5C",
+      "groupLabel": "Apical",
+      "placementGuide": "Desde apical 4 cámaras, inclinar la cola de la sonda hacia abajo para dirigir el haz anteriormente hacia el TSVI y válvula aórtica.",
+      "clinicalNotes": "Incorpora el TSVI y la válvula/raíz aórtica («quinta cámara») alineados con el haz: ventana clave para Doppler PW de VTI del TSVI.",
+      "indexClockLabel": "Izquierda / camilla (3 h)",
+      "defaultDepthCm": 17,
+      "defaultApertureDeg": 84,
+      "showLiverByDefault": false,
+      "torsoMarker": {
+        "x": 0.72,
+        "y": 0.58,
+        "angleDeg": 84
+      },
+      "basePose": {
+        "origin": [
+          7.50021,
+          -5.74847,
+          4.946
+        ],
+        "beamDir": [
+          -0.66021,
+          0.57752,
+          -0.48019
+        ],
+        "markDir": [
+          0.72922,
+          0.646,
+          -0.22567
+        ],
+        "planeNormal": [
+          0.17987,
+          -0.49916,
+          -0.84764
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 2,
+        "depthCm": 11.4
+      },
+      "defaultColorBox": {
+        "angleDeg": 2,
+        "depthCm": 11.2,
+        "widthDeg": 30,
+        "heightCm": 6.2
+      },
+      "quickTilts": [
+        {
+          "label": "Volver a 4C",
+          "tiltDeg": -14,
+          "rockDeg": 0
+        },
+        {
+          "label": "5 cámaras",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Más anterior",
+          "tiltDeg": 10,
+          "rockDeg": 0
+        }
+      ]
+    },
+    {
+      "id": "subx_4c",
+      "name": "Subxifoidea · cuatro cámaras",
+      "shortName": "Subx · 4C",
+      "groupLabel": "Subxifoidea",
+      "placementGuide": "Región subcostal/epigástrica bajo apófisis xifoides, apuntando hacia el hombro izquierdo. Índice hacia la izquierda (3 h).",
+      "clinicalNotes": "Utiliza el lóbulo izquierdo hepático como ventana acústica. El VD y la AD quedan adyacentes al hígado; excelente para valorar septo interauricular.",
+      "indexClockLabel": "Izquierda del paciente (3 h)",
+      "defaultDepthCm": 21,
+      "defaultApertureDeg": 86,
+      "showLiverByDefault": true,
+      "torsoMarker": {
+        "x": 0.5,
+        "y": 0.69,
+        "angleDeg": 88
+      },
+      "basePose": {
+        "origin": [
+          -2.2,
+          -11.4,
+          5.2
+        ],
+        "beamDir": [
+          0.2092,
+          0.89102,
+          -0.4029
+        ],
+        "markDir": [
+          0.97443,
+          -0.22451,
+          0.00945
+        ],
+        "planeNormal": [
+          -0.08203,
+          -0.39457,
+          -0.9152
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 0,
+        "depthCm": 8.5
+      },
+      "defaultColorBox": {
+        "angleDeg": 0,
+        "depthCm": 8.5,
+        "widthDeg": 34,
+        "heightCm": 5.8
+      },
+      "quickTilts": [
+        {
+          "label": "Más hepática",
+          "tiltDeg": -10,
+          "rockDeg": 0
+        },
+        {
+          "label": "4 cámaras subx.",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Más anterior",
+          "tiltDeg": 12,
+          "rockDeg": 0
+        }
+      ]
+    },
+    {
+      "id": "subx_ivc",
+      "name": "Subxifoidea · vena cava inferior (VCI)",
+      "shortName": "Subx · VCI",
+      "groupLabel": "Subxifoidea",
+      "placementGuide": "Desde subxifoidea 4 cámaras, rotar 90° antihorario con el índice apuntando hacia la cabeza del paciente (12 h).",
+      "clinicalNotes": "Plano sagital longitudinal que atraviesa el hígado y sigue la desembocadura de la VCI y venas suprahepáticas reales en la aurícula derecha.",
+      "indexClockLabel": "Cabeza del paciente (12 h)",
+      "defaultDepthCm": 21,
+      "defaultApertureDeg": 82,
+      "showLiverByDefault": true,
+      "torsoMarker": {
+        "x": 0.48,
+        "y": 0.69,
+        "angleDeg": 0
+      },
+      "basePose": {
+        "origin": [
+          -4.8,
+          -12.6,
+          5.6
+        ],
+        "beamDir": [
+          0.01446,
+          0.83403,
+          -0.55152
+        ],
+        "markDir": [
+          0.09792,
+          0.54775,
+          0.83089
+        ],
+        "planeNormal": [
+          0.99509,
+          -0.06602,
+          -0.07375
+        ]
+      },
+      "defaultPwGate": {
+        "angleDeg": 0,
+        "depthCm": 8.5
+      },
+      "defaultColorBox": {
+        "angleDeg": 0,
+        "depthCm": 8.5,
+        "widthDeg": 34,
+        "heightCm": 5.8
+      },
+      "quickTilts": [
+        {
+          "label": "Hacia aorta abd.",
+          "tiltDeg": 14,
+          "rockDeg": 0
+        },
+        {
+          "label": "Eje largo VCI",
+          "tiltDeg": 0,
+          "rockDeg": 0
+        },
+        {
+          "label": "Hacia derecha",
+          "tiltDeg": -12,
+          "rockDeg": 0
+        }
+      ]
+    }
+  ]
+}

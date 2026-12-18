@@ -1,0 +1,143 @@
+{
+  "coordinateSystem": {
+    "units": "cm",
+    "axes": {
+      "+X": "patient_left",
+      "+Y": "superior_head",
+      "+Z": "anterior_chest"
+    }
+  },
+  "anatomicalLandmarksCm": {
+    "lvApex": [
+      5.81,
+      -4.24,
+      4.53
+    ],
+    "lvCenter": [
+      2.77,
+      -1.17,
+      0.55
+    ],
+    "rvCenter": [
+      0.26,
+      -0.39,
+      2.15
+    ],
+    "laCenter": [
+      -1.06,
+      1.63,
+      -2.76
+    ],
+    "raCenter": [
+      -3.24,
+      0.48,
+      -0.17
+    ],
+    "mitral": [
+      0.77,
+      0.11,
+      -2.42
+    ],
+    "tricuspid": [
+      -2.04,
+      -1.61,
+      0.98
+    ],
+    "aorticValve": [
+      -0.82,
+      2.32,
+      -0.74
+    ],
+    "papillary": [
+      1.88,
+      -1.85,
+      1.84
+    ],
+    "ivcJunction": [
+      -4.65,
+      -3.95,
+      -0.12
+    ],
+    "baseCenter": [
+      -0.025,
+      1.215,
+      -1.58
+    ],
+    "longAxisUnit": [
+      0.58021,
+      -0.54243,
+      0.60756
+    ]
+  },
+  "dopplerFlowRegions": {
+    "lvot": {
+      "centerCm": [
+        0.3288,
+        1.2032,
+        -0.3272
+      ],
+      "flowDirUnit": [
+        -0.69435,
+        0.67501,
+        -0.2495
+      ],
+      "detectionRadiusCm": 3.4,
+      "outerLvCavityRadiusCm": 5.2,
+      "optimalDistFromAorticValveCm": [
+        1.1,
+        2.6
+      ]
+    },
+    "aortic_jet": {
+      "valveCenterCm": [
+        -0.82,
+        2.32,
+        -0.74
+      ],
+      "downstreamJetCenterCm": [
+        -1.75737,
+        3.23126,
+        -1.07683
+      ],
+      "flowDirUnit": [
+        -0.69435,
+        0.67501,
+        -0.2495
+      ],
+      "valveRadiusCm": 1.15,
+      "downstreamRadiusCm": 1.1
+    },
+    "mitral": {
+      "annulusCenterCm": [
+        0.77,
+        0.11,
+        -2.42
+      ],
+      "tipsCenterCm": [
+        1.30255,
+        -0.34503,
+        -1.8549
+      ],
+      "flowDirUnit": [
+        0.59172,
+        -0.50559,
+        0.62789
+      ],
+      "detectionRadiusCm": 2.4
+    },
+    "tricuspid": {
+      "annulusCenterCm": [
+        -2.04,
+        -1.61,
+        0.98
+      ],
+      "flowDirUnit": [
+        0.81618,
+        -0.20288,
+        0.54101
+      ],
+      "detectionRadiusCm": 2.7,
+      "relativeVelocityScale": 0.72
+    }
+  }
+}

@@ -1,0 +1,230 @@
+{
+  "perWindowGuides": {
+    "plax": {
+      "windowId": "plax",
+      "title": "PLAX · Eje largo paraesternal",
+      "whatYouSee": "VD arriba (anterior), VI a la izquierda, Raíz aórtica a la derecha y AI abajo (posterior), con válvulas mitral y aórtica.",
+      "whatToMeasure": "Diámetro del TSVI (D_TSVI), diámetros del VI (LVIDd/LVIDs), grosor SIV/PP y excursión mitral (EPSS).",
+      "modeAndOptions": "Modo B + Zoom HD (1.6×) + Foco en TSVI + regla Distancia (y Modo M a nivel de puntas mitrales). ¡NO usar Doppler PW aquí (θ ≈ 80°)!",
+      "exactPhase": "D_TSVI en Mesosístole (válvula aórtica abierta al máximo); LVIDd/SIV en Telediástole (inicio QRS).",
+      "normalValues": "D_TSVI 1.8–2.3 cm (típico 2.0 cm) · LVIDd 4.2–5.8 cm · SIV 0.6–1.0 cm.",
+      "quickAction": {
+        "label": "Configurar PLAX para medir D_TSVI",
+        "renderMode2D": "bmode",
+        "tool2D": "caliper",
+        "consoleTab": "pw_vti",
+        "colorEnabled": false,
+        "cyclePhase": 0.22,
+        "zoom": 1.6
+      }
+    },
+    "psax_ao": {
+      "windowId": "psax_ao",
+      "title": "PSAX · Nivel válvula aórtica",
+      "whatYouSee": "Válvula aórtica tricúspide al centro (\"signo Mercedes-Benz\"), AD/VT a la izquierda, TSVD y arteria pulmonar rodeando hacia la derecha.",
+      "whatToMeasure": "Morfología tricúspide/bicúspide aórtica, apertura valvular y flujo en TSVD/arteria pulmonar.",
+      "modeAndOptions": "Modo B + Doppler Color (BART) sobre válvula aórtica y arteria pulmonar.",
+      "exactPhase": "Mesosístole (apertura en triángulo equilátero) y Diástole (coaptación en Y).",
+      "normalValues": "3 velos simétricos, apertura libre sin mosaico turbulento.",
+      "quickAction": {
+        "label": "Activar Modo B + Color en PSAX Ao",
+        "renderMode2D": "bmode",
+        "tool2D": "color_roi",
+        "consoleTab": "pw_vti",
+        "colorEnabled": true,
+        "cyclePhase": 0.22,
+        "zoom": 1.2
+      }
+    },
+    "psax_mv": {
+      "windowId": "psax_mv",
+      "title": "PSAX · Nivel válvula mitral",
+      "whatYouSee": "Orificio mitral en \"boca de pez\" (velo anterior arriba, posterior abajo) dentro del VI circular y VD en semiluna.",
+      "whatToMeasure": "Apertura mitral en diástole y movimiento del septo interventricular (signo D por sobrecarga de VD).",
+      "modeAndOptions": "Modo B + regla Distancia (planimetría de apertura) y cine lento 0.25×.",
+      "exactPhase": "Llenado rápido (Onda E) para máxima apertura en \"boca de pez\".",
+      "normalValues": "Área mitral > 4.0 cm² · VI circular en sístole y diástole.",
+      "quickAction": {
+        "label": "Ir a Onda E (boca de pez mitral)",
+        "renderMode2D": "bmode",
+        "tool2D": "caliper",
+        "consoleTab": "knobology",
+        "colorEnabled": false,
+        "cyclePhase": 0.55,
+        "zoom": 1.2
+      }
+    },
+    "psax_pm": {
+      "windowId": "psax_pm",
+      "title": "PSAX · Nivel músculos papilares",
+      "whatYouSee": "Sección circular (\"dona\") del VI con los 2 músculos papilares (anterolateral y posteromedial) y VD en media luna.",
+      "whatToMeasure": "Contractilidad global y segmentaria del VI (engrosamiento concéntrico) y aplanamiento septal.",
+      "modeAndOptions": "Modo B + Rango dinámico 50–55 dB + cine continuo para comparar telediástole vs. telesístole.",
+      "exactPhase": "Comparar Telediástole (máximo diámetro) vs. Telesístole (máximo engrosamiento).",
+      "normalValues": "Acortamiento fraccional > 28% · Engrosamiento radial simétrico.",
+      "quickAction": {
+        "label": "Ver contracción concéntrica en Modo B",
+        "renderMode2D": "bmode",
+        "tool2D": "explore",
+        "consoleTab": "knobology",
+        "colorEnabled": false,
+        "cyclePhase": 0.22,
+        "zoom": 1
+      }
+    },
+    "a4c": {
+      "windowId": "a4c",
+      "title": "A4C · Apical cuatro cámaras",
+      "whatYouSee": "Ápex arriba, VI y AI a la derecha de la pantalla, VD y AD a la izquierda, separados por el septo vertical.",
+      "whatToMeasure": "Función sistólica del VD (TAPSE en Modo M), flujo transmitral E/A (Doppler PW), relación VD/VI y FEVI.",
+      "modeAndOptions": "Modo M alineado al anillo tricuspídeo (TAPSE) · Doppler Color (rojo hacia la sonda en diástole) + PW en puntas mitrales.",
+      "exactPhase": "Onda E / Onda A para flujo mitral; ciclo completo en Modo M para TAPSE.",
+      "normalValues": "TAPSE ≥ 17 mm (1.7 cm) · Relación VD/VI < 0.6 · Onda E > Onda A (adulto sano).",
+      "quickAction": {
+        "label": "Configurar A4C para medir TAPSE (Modo M)",
+        "renderMode2D": "bmode",
+        "tool2D": "mmode",
+        "consoleTab": "mmode",
+        "colorEnabled": false,
+        "cyclePhase": 0.22,
+        "mmodeAngleDeg": -14
+      }
+    },
+    "a5c": {
+      "windowId": "a5c",
+      "title": "A5C · Apical cinco cámaras (VENTANA CLAVE VTI)",
+      "whatYouSee": "Igual que A4C pero inclinando la sonda hacia anterior aparece la \"5.ª cámara\": el TSVI y la válvula aórtica al centro.",
+      "whatToMeasure": "VTI del TSVI (Doppler PW → VS, GC, Distancia Minuto y respuesta a líquidos PLR) + Vmax/ΔP aórtico (CW en estenosis).",
+      "modeAndOptions": "Modo B + Doppler Color (chorro AZUL alejándose) + Doppler Pulsado PW (~1 cm antes de la válvula, θ < 20°). En jets > 2 m/s usar CW.",
+      "exactPhase": "Sístole ventricular (curva negativa bajo la línea base con centro hueco y clic de cierre aórtico).",
+      "normalValues": "VTI TSVI 18–22 cm · Vmax 0.9–1.3 m/s · VS 60–100 mL · GC 4.0–8.0 L/min · PLR ΔVTI > 12% = respondedor.",
+      "quickAction": {
+        "label": "Configurar A5C · Color + PW TSVI",
+        "renderMode2D": "bmode",
+        "tool2D": "pw_doppler",
+        "consoleTab": "pw_vti",
+        "colorEnabled": true,
+        "pwMode": "pw",
+        "cyclePhase": 0.22,
+        "zoom": 1
+      }
+    },
+    "subx_4c": {
+      "windowId": "subx_4c",
+      "title": "Subx · Subxifoidea cuatro cámaras",
+      "whatYouSee": "Hígado como ventana acústica arriba, pared libre del VD pegada al hígado, AD, VI y AI en plano horizontal.",
+      "whatToMeasure": "Derrame pericárdico / taponamiento (colapso de AD/VD), contractilidad en RCP y comunicación interauricular.",
+      "modeAndOptions": "Modo B con Profundidad 20–22 cm + TGC lejano alto + regla Distancia si hay derrame.",
+      "exactPhase": "Telesístole/Diástole para evaluar colapso de cavidades derechas.",
+      "normalValues": "Espacio pericárdico libre (sin banda negra anecoica > 5 mm rodeando el corazón).",
+      "quickAction": {
+        "label": "Optimizar Modo B Subxifoideo (profundo)",
+        "renderMode2D": "bmode",
+        "tool2D": "explore",
+        "consoleTab": "knobology",
+        "colorEnabled": false,
+        "cyclePhase": 0.22,
+        "zoom": 1
+      }
+    },
+    "subx_ivc": {
+      "windowId": "subx_ivc",
+      "title": "Subx · Vena cava inferior (VCI)",
+      "whatYouSee": "Hígado arriba y la VCI tubular negra desembocando en la AD (con vena suprahepática).",
+      "whatToMeasure": "Diámetro máximo de VCI y colapso inspiratorio (estimación de PVC — ¡no usar sola para respuesta a líquidos: confirmar con VTI + PLR!).",
+      "modeAndOptions": "Modo B + Modo M perpendicular a la VCI a 2 cm de la entrada a la AD + cáliper vertical.",
+      "exactPhase": "Espirometría/ciclo completo en Modo M (máximo espiratorio vs. mínimo inspiratorio).",
+      "normalValues": "VCI ≤ 2.1 cm y colapso > 50% → PVC normal (~3 mmHg). Para fluidos preferir ΔVTI con PLR.",
+      "quickAction": {
+        "label": "Activar Modo M perpendicular a la VCI",
+        "renderMode2D": "bmode",
+        "tool2D": "mmode",
+        "consoleTab": "mmode",
+        "colorEnabled": false,
+        "cyclePhase": 0.22,
+        "mmodeAngleDeg": 0
+      }
+    }
+  },
+  "workflowPresets": {
+    "plax_lvot_diameter": {
+      "windowId": "plax",
+      "cyclePhase": 0.22,
+      "renderMode2D": "bmode",
+      "colorEnabled": false,
+      "activeTool2D": "caliper",
+      "zoom": 1.6,
+      "focusCm": 7.1,
+      "referenceCaliperCm": {
+        "a": [
+          1.88,
+          6.22
+        ],
+        "b": [
+          2.16,
+          8.1
+        ],
+        "distanceCm": 1.9
+      }
+    },
+    "a5c_lvot_vti_pw": {
+      "windowId": "a5c",
+      "cyclePhase": 0.22,
+      "renderMode2D": "bmode",
+      "colorEnabled": true,
+      "colorNyquistCms": 65,
+      "dopplerMode": "pw",
+      "scenario": "normal",
+      "gateAngleDeg": 2,
+      "gateDepthCm": 11.4,
+      "pwNyquistScaleCms": 110,
+      "baselineShift": 0.35
+    },
+    "a5c_aortic_stenosis_cw": {
+      "windowId": "a5c",
+      "cyclePhase": 0.22,
+      "renderMode2D": "bmode",
+      "colorEnabled": true,
+      "colorNyquistCms": 55,
+      "dopplerMode": "cw",
+      "scenario": "aortic_stenosis",
+      "gateAngleDeg": 2,
+      "gateDepthCm": 12.9,
+      "baselineShift": 0.45
+    },
+    "plr_hypovolemia_demo": {
+      "windowId": "a5c",
+      "cyclePhase": 0.22,
+      "renderMode2D": "bmode",
+      "colorEnabled": true,
+      "colorNyquistCms": 65,
+      "dopplerMode": "pw",
+      "scenario": "low_output",
+      "gateAngleDeg": 2,
+      "gateDepthCm": 11.4,
+      "pwNyquistScaleCms": 110,
+      "baselineShift": 0.35
+    }
+  },
+  "mModePresets": {
+    "plax_lv_mitral": {
+      "windowId": "plax",
+      "cursorAngleDeg": -6
+    },
+    "a4c_tapse": {
+      "windowId": "a4c",
+      "cursorAngleDeg": -14
+    },
+    "subx_ivc": {
+      "windowId": "subx_ivc",
+      "cursorAngleDeg": 0
+    }
+  },
+  "modeReferenceSummaries": {
+    "bmode": "Muestra anatomía en escala de grises según la fuerza del eco: sangre negra (anecoica), miocardio gris con speckle y válvulas/pericardio blancos. Sirve para medir diámetros (D_TSVI).",
+    "color_doppler": "Superpone un mapa 2D de dirección de sangre dentro de la caja ROI: Rojo se acerca a la sonda, Azul se aleja (BART) y Mosaico verde-amarillo indica turbulencia o aliasing.",
+    "pw_doppler": "Mide velocidad exacta en un solo punto (caja [ ]). Produce envolvente hueca laminar + clic valvular: es el estándar para medir VTI del TSVI, pero sufre aliasing en jets rápidos.",
+    "cw_doppler": "Escucha toda la línea del haz sin límite de Nyquist: no sufre aliasing y muestra envolvente rellena. Ideal para jets de alta velocidad como estenosis aórtica (ΔP = 4v²).",
+    "mmode": "Toma una sola línea de ultrasonido y grafica Profundidad (cm) vs. Tiempo (>1000 Hz) para medir excursión valvular, LVIDd/LVIDs, TAPSE y colapso de VCI."
+  }
+}

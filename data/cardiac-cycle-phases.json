@@ -1,0 +1,69 @@
+{
+  "referenceVolumesMl": {
+    "lvEdv": 120,
+    "lvEsv": 45,
+    "strokeVolume": 75,
+    "laMin": 32,
+    "laMax": 54
+  },
+  "bpmClampRange": [
+    40,
+    140
+  ],
+  "landmarks": [
+    {
+      "id": "ed",
+      "label": "Telediástole (ED)",
+      "shortLabel": "Telediástole",
+      "description": "Inicio del QRS · Máximo llenado VI (120 mL) · Medir LVIDd, IVSd, LVPWd, VTD y raíz aórtica."
+    },
+    {
+      "id": "ivct",
+      "label": "CIV (R1)",
+      "shortLabel": "CIV · R1",
+      "description": "Contracción isovolumétrica · 4 válvulas cerradas · Presión VI sube de 10 a 80 mmHg sin cambiar volumen."
+    },
+    {
+      "id": "proto",
+      "label": "Protosístole",
+      "shortLabel": "Protosístole",
+      "description": "Eyección rápida inicial · Apertura aórtica y pulmonar · ~70% del volumen sistólico sale rápidamente."
+    },
+    {
+      "id": "mid_sys",
+      "label": "Mesosístole (D_TSVI)",
+      "shortLabel": "Mesosístole",
+      "description": "Máxima apertura aórtica y pico de eyección (~120 mmHg) · Momento exacto para medir Diámetro TSVI en PLAX."
+    },
+    {
+      "id": "end_sys",
+      "label": "Telesístole (ES)",
+      "shortLabel": "Telesístole",
+      "description": "Fin de onda T · VI mínimo (45 mL) y AI máxima (onda v) · Medir LVIDs, VTS (FEVI Simpson), TAPSE máximo y LAVi."
+    },
+    {
+      "id": "ivrt",
+      "label": "TRIV (R2)",
+      "shortLabel": "TRIV · R2",
+      "description": "Relajación isovolumétrica (normal 70–90 ms) · Cierre aórtico/pulmonar (incisura dícrota) · 4 válvulas cerradas."
+    },
+    {
+      "id": "e_wave",
+      "label": "Llenado rápido (Onda E)",
+      "shortLabel": "Onda E",
+      "description": "Protodiástole · Apertura amplia mitral y tricúspide (~75% del llenado) · Medir onda E (PW) y e' (TDI)."
+    },
+    {
+      "id": "diastasis",
+      "label": "Diástasis",
+      "shortLabel": "Diástasis",
+      "description": "Mesodiástole · Llenado lento pasivo · Velos AV en posición intermedia; se acorta con taquicardia."
+    },
+    {
+      "id": "atrial",
+      "label": "Sístole auricular (P / A)",
+      "shortLabel": "Sístole aur.",
+      "description": "Onda P del ECG · Contracción activa de AI y AD (~20% final de llenado hasta 120 mL) · Onda A mitral (E/A)."
+    }
+  ]
+}

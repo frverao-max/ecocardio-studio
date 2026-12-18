@@ -1,0 +1,511 @@
+{
+  "version": "1.0.0",
+  "sourceAtlas": "NIH HuBMAP Human Reference Atlas v1.3 (Visible Human Male · CC BY 4.0)",
+  "groups": [
+    {
+      "id": "left_heart",
+      "label": "Corazón izquierdo (VI · AI)",
+      "defaultVisible": true,
+      "swatchColor": "#c9545e"
+    },
+    {
+      "id": "septum",
+      "label": "Septo y músculos papilares",
+      "defaultVisible": true,
+      "swatchColor": "#d4746a"
+    },
+    {
+      "id": "right_heart",
+      "label": "Corazón derecho (VD · AD)",
+      "defaultVisible": true,
+      "swatchColor": "#567494"
+    },
+    {
+      "id": "valves",
+      "label": "4 Válvulas (Mi · Tr · Ao · Pu)",
+      "defaultVisible": true,
+      "swatchColor": "#f0f4f7"
+    },
+    {
+      "id": "aorta",
+      "label": "Aorta y arco aórtico",
+      "defaultVisible": true,
+      "swatchColor": "#d9845b"
+    },
+    {
+      "id": "pulmonary",
+      "label": "Arteria pulmonar",
+      "defaultVisible": true,
+      "swatchColor": "#6999b5"
+    },
+    {
+      "id": "venae_cavae",
+      "label": "Venas cavas (VCS · VCI)",
+      "defaultVisible": true,
+      "swatchColor": "#4c7b9e"
+    },
+    {
+      "id": "coronaries",
+      "label": "Arterias coronarias",
+      "defaultVisible": true,
+      "swatchColor": "#e86f5c"
+    },
+    {
+      "id": "liver",
+      "label": "Hígado (ventana subxifoidea)",
+      "defaultVisible": false,
+      "swatchColor": "#7c5347"
+    }
+  ],
+  "structures": [
+    {
+      "id": "lv",
+      "name": "Ventrículo izquierdo",
+      "shortLabel": "VI",
+      "group": "left_heart",
+      "description": "Miocardio ventricular izquierdo real (Human Reference Atlas) con contracción radial, torsión helicoidal y descenso anular.",
+      "color3D": [
+        0.76,
+        0.28,
+        0.33
+      ],
+      "fill2D": "rgba(196, 74, 86, 0.74)",
+      "stroke2D": "#f2a2aa",
+      "echogenicity": 0.56,
+      "acousticImpedance": 0.54,
+      "explodeDir": [
+        0.75,
+        -0.35,
+        0.55
+      ],
+      "zOrder2D": 7,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "rv",
+      "name": "Ventrículo derecho",
+      "shortLabel": "VD",
+      "group": "right_heart",
+      "description": "Cámara anterior semilunar (Human Reference Atlas) con marcado descenso sistólico tricuspídeo (TAPSE).",
+      "color3D": [
+        0.33,
+        0.45,
+        0.59
+      ],
+      "fill2D": "rgba(84, 118, 156, 0.72)",
+      "stroke2D": "#a6c8e8",
+      "echogenicity": 0.48,
+      "acousticImpedance": 0.46,
+      "explodeDir": [
+        -0.35,
+        -0.15,
+        0.92
+      ],
+      "zOrder2D": 7,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "septum",
+      "name": "Septo interventricular",
+      "shortLabel": "Septo",
+      "group": "septum",
+      "description": "Tabique muscular entre VI y VD en continuidad con la pared anterior aórtica.",
+      "color3D": [
+        0.83,
+        0.41,
+        0.39
+      ],
+      "fill2D": "rgba(214, 108, 100, 0.78)",
+      "stroke2D": "#f7beb9",
+      "echogenicity": 0.62,
+      "acousticImpedance": 0.58,
+      "explodeDir": [
+        0.25,
+        -0.25,
+        0.65
+      ],
+      "zOrder2D": 8,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "la",
+      "name": "Aurícula izquierda",
+      "shortLabel": "AI",
+      "group": "left_heart",
+      "description": "Reservorio posterior detrás de la raíz aórtica (máximo en Telesístole; contracción activa en onda P).",
+      "color3D": [
+        0.69,
+        0.29,
+        0.35
+      ],
+      "fill2D": "rgba(180, 74, 90, 0.66)",
+      "stroke2D": "#eb9ba6",
+      "echogenicity": 0.44,
+      "acousticImpedance": 0.42,
+      "explodeDir": [
+        -0.15,
+        0.4,
+        -0.9
+      ],
+      "zOrder2D": 3,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "ra",
+      "name": "Aurícula derecha",
+      "shortLabel": "AD",
+      "group": "right_heart",
+      "description": "Cámara receptora de VCS y VCI; se expande en sístole ventricular y se contrae activamente en la onda P.",
+      "color3D": [
+        0.3,
+        0.42,
+        0.56
+      ],
+      "fill2D": "rgba(78, 110, 148, 0.66)",
+      "stroke2D": "#9ec0e6",
+      "echogenicity": 0.42,
+      "acousticImpedance": 0.4,
+      "explodeDir": [
+        -0.88,
+        0.2,
+        -0.35
+      ],
+      "zOrder2D": 3,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "papillary",
+      "name": "Músculos papilares",
+      "shortLabel": "Papilares",
+      "group": "septum",
+      "description": "Complejo de músculos papilares reales (anterolateral, posteromedial y derechos) anclando el aparato subvalvular.",
+      "color3D": [
+        0.74,
+        0.36,
+        0.38
+      ],
+      "fill2D": "rgba(196, 102, 107, 0.82)",
+      "stroke2D": "#f2b8bc",
+      "echogenicity": 0.58,
+      "acousticImpedance": 0.52,
+      "explodeDir": [
+        0.55,
+        -0.45,
+        0.55
+      ],
+      "zOrder2D": 9,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "mitral",
+      "name": "Válvula mitral",
+      "shortLabel": "Mitral",
+      "group": "valves",
+      "description": "Velos mitrales anatómicos reales; cierran en CIV (R1), abren ampliamente en onda E y reabren en sístole auricular.",
+      "color3D": [
+        0.95,
+        0.96,
+        0.98
+      ],
+      "fill2D": "rgba(244, 248, 252, 0.95)",
+      "stroke2D": "#ffffff",
+      "echogenicity": 0.94,
+      "acousticImpedance": 0.88,
+      "explodeDir": [
+        0.25,
+        0.05,
+        -0.45
+      ],
+      "zOrder2D": 12,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "tricuspid",
+      "name": "Válvula tricúspide",
+      "shortLabel": "Tricúspide",
+      "group": "valves",
+      "description": "Válvula AV derecha anatómica con inserción más apical y excursión sistólica marcada (TAPSE).",
+      "color3D": [
+        0.91,
+        0.94,
+        0.97
+      ],
+      "fill2D": "rgba(235, 242, 248, 0.92)",
+      "stroke2D": "#ffffff",
+      "echogenicity": 0.9,
+      "acousticImpedance": 0.84,
+      "explodeDir": [
+        -0.55,
+        -0.25,
+        0.25
+      ],
+      "zOrder2D": 11,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "aortic_valve",
+      "name": "Válvula aórtica",
+      "shortLabel": "Aórtica",
+      "group": "valves",
+      "description": "Tres sigmoideas aórticas reales; máxima apertura en Mesosístole (referencia para D_TSVI) y cierre en R2.",
+      "color3D": [
+        0.98,
+        0.96,
+        0.9
+      ],
+      "fill2D": "rgba(252, 249, 240, 0.96)",
+      "stroke2D": "#fff4cc",
+      "echogenicity": 0.96,
+      "acousticImpedance": 0.92,
+      "explodeDir": [
+        -0.15,
+        0.55,
+        -0.15
+      ],
+      "zOrder2D": 13,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "pulmonary_valve",
+      "name": "Válvula pulmonar",
+      "shortLabel": "Pulmonar",
+      "group": "valves",
+      "description": "Válvula semilunar pulmonar anatómica en la salida del VD; abre en eyección derecha y cierra en R2.",
+      "color3D": [
+        0.89,
+        0.95,
+        0.99
+      ],
+      "fill2D": "rgba(226, 244, 255, 0.94)",
+      "stroke2D": "#d9f2ff",
+      "echogenicity": 0.9,
+      "acousticImpedance": 0.85,
+      "explodeDir": [
+        0.1,
+        0.72,
+        0.35
+      ],
+      "zOrder2D": 11,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "aorta",
+      "name": "Aorta ascendente y cayado",
+      "shortLabel": "Raíz aórtica",
+      "group": "aorta",
+      "description": "Aorta ascendente, arco aórtico y troncos supraaórticos reales con pulsatilidad sistólica fisiológica.",
+      "color3D": [
+        0.86,
+        0.49,
+        0.35
+      ],
+      "fill2D": "rgba(227, 134, 94, 0.68)",
+      "stroke2D": "#f7bda3",
+      "echogenicity": 0.68,
+      "acousticImpedance": 0.64,
+      "explodeDir": [
+        -0.15,
+        0.95,
+        -0.3
+      ],
+      "zOrder2D": 6,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "desc_aorta",
+      "name": "Aorta descendente",
+      "shortLabel": "Aorta desc.",
+      "group": "aorta",
+      "description": "Aorta torácica descendente posterior a la aurícula izquierda (hito clásico del eje largo paraesternal).",
+      "color3D": [
+        0.82,
+        0.45,
+        0.33
+      ],
+      "fill2D": "rgba(214, 122, 89, 0.64)",
+      "stroke2D": "#efb096",
+      "echogenicity": 0.58,
+      "acousticImpedance": 0.52,
+      "explodeDir": [
+        -0.05,
+        -0.15,
+        -0.98
+      ],
+      "zOrder2D": 2,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "pulmonary",
+      "name": "Arteria pulmonar",
+      "shortLabel": "Art. pulmonar",
+      "group": "pulmonary",
+      "description": "Tronco pulmonar y bifurcación izquierda/derecha rodeando la aorta ascendente.",
+      "color3D": [
+        0.44,
+        0.65,
+        0.77
+      ],
+      "fill2D": "rgba(105, 158, 188, 0.64)",
+      "stroke2D": "#b8e0f5",
+      "echogenicity": 0.5,
+      "acousticImpedance": 0.46,
+      "explodeDir": [
+        0.25,
+        0.85,
+        0.25
+      ],
+      "zOrder2D": 5,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "pulmonary_veins",
+      "name": "Venas pulmonares",
+      "shortLabel": "V. pulmonares",
+      "group": "left_heart",
+      "description": "Cuatro venas pulmonares desembocando en la pared posterior de la aurícula izquierda.",
+      "color3D": [
+        0.76,
+        0.37,
+        0.4
+      ],
+      "fill2D": "rgba(192, 92, 102, 0.62)",
+      "stroke2D": "#f0acb4",
+      "echogenicity": 0.44,
+      "acousticImpedance": 0.4,
+      "explodeDir": [
+        -0.15,
+        0.35,
+        -0.92
+      ],
+      "zOrder2D": 4,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "svc",
+      "name": "Vena cava superior",
+      "shortLabel": "VCS",
+      "group": "venae_cavae",
+      "description": "Desemboca en el techo de la aurícula derecha.",
+      "color3D": [
+        0.33,
+        0.55,
+        0.71
+      ],
+      "fill2D": "rgba(79, 134, 174, 0.62)",
+      "stroke2D": "#a1d0f2",
+      "echogenicity": 0.4,
+      "acousticImpedance": 0.38,
+      "explodeDir": [
+        -0.75,
+        0.7,
+        -0.15
+      ],
+      "zOrder2D": 4,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "ivc",
+      "name": "Vena cava inferior y suprahepáticas",
+      "shortLabel": "VCI",
+      "group": "venae_cavae",
+      "description": "VCI y venas suprahepáticas reales desembocando en AD (referencia para estimación de PAD en plano subxifoideo).",
+      "color3D": [
+        0.3,
+        0.51,
+        0.67
+      ],
+      "fill2D": "rgba(74, 128, 168, 0.64)",
+      "stroke2D": "#9bcdf0",
+      "echogenicity": 0.44,
+      "acousticImpedance": 0.42,
+      "explodeDir": [
+        -0.65,
+        -0.78,
+        -0.05
+      ],
+      "zOrder2D": 4,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "coronaries",
+      "name": "Arterias coronarias",
+      "shortLabel": "Coronarias",
+      "group": "coronaries",
+      "description": "Árbol arterial coronario real (DA, diagonales, circunfleja/marginal y CD) adherido al epicardio.",
+      "color3D": [
+        0.92,
+        0.42,
+        0.34
+      ],
+      "fill2D": "rgba(242, 114, 92, 0.88)",
+      "stroke2D": "#ffd0c7",
+      "echogenicity": 0.5,
+      "acousticImpedance": 0.44,
+      "explodeDir": [
+        0.25,
+        -0.15,
+        0.85
+      ],
+      "zOrder2D": 10,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "cardiac_veins",
+      "name": "Seno coronario y venas cardíacas",
+      "shortLabel": "Seno coronario",
+      "group": "coronaries",
+      "description": "Seno coronario posterior al surco AV (hito clave en PLAX) y venas cardíacas magna, media y menor.",
+      "color3D": [
+        0.39,
+        0.61,
+        0.78
+      ],
+      "fill2D": "rgba(92, 152, 198, 0.82)",
+      "stroke2D": "#bce0fa",
+      "echogenicity": 0.46,
+      "acousticImpedance": 0.42,
+      "explodeDir": [
+        0.15,
+        -0.25,
+        -0.65
+      ],
+      "zOrder2D": 10,
+      "source": "nih_hra_v1.3"
+    },
+    {
+      "id": "liver",
+      "name": "Hígado (lóbulo izquierdo)",
+      "shortLabel": "Hígado",
+      "group": "liver",
+      "source": "procedural_ellipsoid",
+      "proceduralParams": {
+        "center_cm": [
+          -5.8,
+          -7.8,
+          1.4
+        ],
+        "radii_cm": [
+          5.6,
+          2.7,
+          4
+        ]
+      },
+      "description": "Ventana acústica hepática utilizada en planos subxifoideos para visualizar corazón derecho y VCI.",
+      "color3D": [
+        0.52,
+        0.33,
+        0.28
+      ],
+      "fill2D": "rgba(128, 84, 72, 0.62)",
+      "stroke2D": "#b58476",
+      "echogenicity": 0.42,
+      "acousticImpedance": 0.38,
+      "explodeDir": [
+        -0.2,
+        -1,
+        0.25
+      ],
+      "zOrder2D": 1
+    }
+  ]
+}

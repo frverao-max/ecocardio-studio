@@ -1,0 +1,87 @@
+{
+  "scenarios": [
+    {
+      "id": "normal",
+      "label": "Fisiología normal",
+      "shortDesc": "TSVI laminar (~1.15 m/s, VTI ~20 cm), válvula aórtica sin estenosis.",
+      "lvotScale": 1,
+      "aoJetScale": 1.24,
+      "mitralScale": 1,
+      "aoTurbulence": 0.08,
+      "plrResponsePct": 7,
+      "beatVariation": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "low_output",
+      "label": "Bajo gasto / Hipovolemia (Respondedor PLR)",
+      "shortDesc": "Flujo reducido en TSVI (VTI ~12.4 cm). Con PLR (+500 mL reversible) sube ~+18% → Respondedor a líquidos.",
+      "lvotScale": 0.64,
+      "aoJetScale": 0.8,
+      "mitralScale": 0.72,
+      "aoTurbulence": 0.05,
+      "plrResponsePct": 18,
+      "beatVariation": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "aortic_stenosis",
+      "label": "Estenosis aórtica (jet rápido · No respondedor)",
+      "shortDesc": "TSVI laminar (~1.05 m/s) pero jet aórtico acelerado (~3.6 m/s, ΔP ~52 mmHg): mosaico en Color, aliasing en PW y captura limpia en CW.",
+      "lvotScale": 0.92,
+      "aoJetScale": 3.15,
+      "mitralScale": 0.95,
+      "aoTurbulence": 0.88,
+      "plrResponsePct": 4,
+      "beatVariation": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "afib",
+      "label": "Fibrilación auricular (Arritmia · promediar 3–5 latidos)",
+      "shortDesc": "Llenado irregular latido a latido (sin onda A auricular): cada onda VTI cambia de tamaño → requiere promediar 3–5 latidos.",
+      "lvotScale": 0.9,
+      "aoJetScale": 1.12,
+      "mitralScale": 0.82,
+      "aoTurbulence": 0.1,
+      "plrResponsePct": 14,
+      "beatVariation": [
+        0.82,
+        1.15
+      ]
+    }
+  ],
+  "hemodynamicThresholds": {
+    "lvotDiamNormalCm": [
+      1.8,
+      2.3
+    ],
+    "lvotVtiNormalCm": [
+      18,
+      22
+    ],
+    "lvotVtiLowFlowCm": 14,
+    "lvotVtiBorderlineCm": 18,
+    "lvotVtiHighFlowCm": 23,
+    "strokeVolumeLowMl": 50,
+    "strokeVolumeBorderlineMl": 60,
+    "strokeVolumeHighMl": 105,
+    "dopplerAngleIdealMaxDeg": 20,
+    "dopplerAngleErrorDeg": 25,
+    "plrResponderDeltaPct": 12,
+    "plrGrayZoneDeltaPct": [
+      10,
+      12
+    ],
+    "afibRecommendedBeatsToAverage": [
+      3,
+      5
+    ]
+  }
+}
