@@ -9,7 +9,7 @@
  * - Layer 3 (Probes): Phased Array, Linear, Curvilinear — each with prominent 3D Notch indicator
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218i";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218j";
 
 function makeMesh(positions, indices) {
   const pos = positions instanceof Float32Array ? positions : new Float32Array(positions);

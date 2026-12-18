@@ -1738,7 +1738,7 @@ input[type="range"].range-amber {
   }
 
   .stage-hud-top {
-    max-width: calc(100% - 372px);
+    max-width: calc(100% - 386px);
   }
 
   .stage-hud-top button.btn-sm {

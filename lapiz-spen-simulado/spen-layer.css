@@ -94,14 +94,20 @@
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-end;
+  justify-content: flex-end;
   gap: 3px;
-  padding: 10px;
-  text-align: center;
+  padding: 10px 11px;
+  text-align: right;
   backdrop-filter: blur(1.5px);
   -webkit-backdrop-filter: blur(1.5px);
   will-change: transform;
+}
+
+.spen-hand-shadow.is-left-hand {
+  align-items: flex-start;
+  text-align: left;
+  border-radius: 44px 28px 52px 36px;
 }
 
 .spen-hand-shadow.is-occluding {
@@ -110,12 +116,12 @@
 }
 
 .spen-hand-shadow span {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--amber-text, #6e4b08);
-  background: rgba(255, 252, 244, 0.82);
+  background: rgba(255, 252, 244, 0.90);
   padding: 2px 7px;
   border-radius: 999px;
 }
@@ -124,7 +130,7 @@
   font-size: 9.5px;
   font-weight: 600;
   color: var(--text-muted, #4b5d56);
-  background: rgba(255, 252, 244, 0.72);
+  background: rgba(255, 252, 244, 0.84);
   padding: 1px 6px;
   border-radius: 999px;
 }
@@ -158,7 +164,7 @@
   position: fixed;
   top: 152px;
   left: 12px;
-  width: 248px;
+  width: 244px;
   max-width: calc(100vw - 24px);
   background: var(--hud-bg, rgba(248, 245, 234, 0.95));
   backdrop-filter: blur(12px);
@@ -169,7 +175,7 @@
   color: var(--text, #1c2924);
   z-index: 78;
   font-family: var(--font-sans, system-ui, sans-serif);
-  font-size: 11.5px;
+  font-size: 11px;
   overflow: hidden;
   touch-action: manipulation;
 }
@@ -182,12 +188,16 @@
   display: none;
 }
 
+.spen-console.is-real-mode .spen-sim-only {
+  display: none;
+}
+
 .spen-console-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 7px 10px;
+  padding: 6px 9px;
   background: var(--surface-card, rgba(252, 249, 240, 0.92));
   border-bottom: 1px solid var(--border, rgba(74, 92, 78, 0.2));
   cursor: move;
@@ -218,10 +228,10 @@
 }
 
 .spen-console-body {
-  padding: 8px 10px 10px;
+  padding: 7px 9px 9px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .spen-seg {

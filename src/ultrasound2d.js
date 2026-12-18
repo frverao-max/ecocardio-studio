@@ -6,7 +6,7 @@
  * shows real-time venous collapse under Compress, and respects Screen Marker (LEFT vs RIGHT), Gain, and Depth.
  */
 
-import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218i";
+import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218j";
 
 function hash2(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -593,7 +593,7 @@ export class UltrasoundMonitor2D {
 
     // 8. Top clinical HUD bar (responsive for compact tablet monitor widths)
     const timing = computeAcousticTiming(depthCm, probeSpec.apertureDeg || 60, true);
-    const isNarrowHud = cssW < 360;
+    const isNarrowHud = cssW < 395;
     ctx.font = isNarrowHud
       ? '600 9.5px ui-monospace, "JetBrains Mono", monospace'
       : '600 10.5px ui-monospace, "JetBrains Mono", monospace';

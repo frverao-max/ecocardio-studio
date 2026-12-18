@@ -13,7 +13,7 @@
  * - Draggable, collapsible telemetry console showing X/Y, Pressure, Tilt, Phase, and Palm Rejection count.
  */
 
-import { StylusPhysicsEngine, isStylusBarrelPressed } from "./spen-physics-engine.mjs?v=20261218i";
+import { StylusPhysicsEngine, isStylusBarrelPressed } from "./spen-physics-engine.mjs?v=20261218j";
 
 const STORAGE_KEY = "spen_layer_prefs_v1";
 
@@ -149,7 +149,7 @@ export class StylusOverlayLayer {
         </div>
 
         <div class="spen-row">
-          <label class="check-pill">
+          <label class="check-pill spen-sim-only">
             <input id="spen-chk-shadow" type="checkbox" checked />
             <span>Sombra de mano</span>
           </label>
@@ -166,7 +166,7 @@ export class StylusOverlayLayer {
           </label>
         </div>
 
-        <div class="spen-slider-box">
+        <div class="spen-slider-box spen-sim-only">
           <div class="spen-slider-head">
             <span>Presión simulada (4096 niv.)</span>
             <strong id="spen-val-press">0%</strong>
@@ -174,12 +174,12 @@ export class StylusOverlayLayer {
           <input id="spen-sl-press" type="range" class="range-amber" min="0" max="100" step="1" value="0" />
         </div>
 
-        <div class="spen-demo-row">
+        <div class="spen-demo-row spen-sim-only">
           <button id="spen-btn-barrel" type="button" class="spen-btn">Botón Pan: OFF</button>
           <button id="spen-btn-palm" type="button" class="spen-btn">Test Palma</button>
         </div>
 
-        <button id="spen-btn-demo" type="button" class="spen-btn is-primary">▶ Simular recorrido S-Pen diestro</button>
+        <button id="spen-btn-demo" type="button" class="spen-btn is-primary spen-sim-only">▶ Simular recorrido S-Pen diestro</button>
 
         <div class="spen-telemetry">
           <span>Punta: <b id="spen-tel-xy">0, 0</b></span>
@@ -424,9 +424,16 @@ export class StylusOverlayLayer {
     }
 
     if (this.engine.enabled) {
-      // Position initial simulated pen cleanly at center of stage so user sees it immediately!
+      // Position console cleanly inside the free stage area (never burying an open sidebar!)
       const rect = this.stageEl.getBoundingClientRect();
-      const cx = Math.round(rect.left + rect.width * 0.44);
+      const hudTop = this.stageEl.querySelector(".stage-hud-top");
+      const safeTop = hudTop ? Math.ceil(hudTop.getBoundingClientRect().bottom) + 8 : Math.round(rect.top + 104);
+      const safeLeft = Math.round(rect.left + 12);
+      this.els.consoleEl.style.left = `${safeLeft}px`;
+      this.els.consoleEl.style.top = `${Math.min(safeTop, Math.max(52, window.innerHeight - 406))}px`;
+
+      // Position initial simulated pen cleanly at center of stage so user sees it immediately
+      const cx = Math.round(rect.left + rect.width * 0.50);
       const cy = Math.round(rect.top + rect.height * 0.48);
       const tel = this.engine.ingestPenSample({
         pointerId: 900,
@@ -493,6 +500,7 @@ export class StylusOverlayLayer {
 
   _syncConsoleUi() {
     const hand = this.engine.handedness;
+    this.els.consoleEl.classList.toggle("is-real-mode", this.mode === "real");
     this.els.modeSim.classList.toggle("is-active", this.mode === "sim");
     this.els.modeReal.classList.toggle("is-active", this.mode === "real");
     this.els.handRight.classList.toggle("is-active", hand === "right");
@@ -510,9 +518,11 @@ export class StylusOverlayLayer {
 
     if (!this.demoRunning) {
       this.els.statusPill.innerHTML =
-        hand === "right"
-          ? "Mano diestra: ventanas emergentes salen <strong>arriba-izquierda</strong> (fuera de tu mano)."
-          : "Mano zurda: ventanas emergentes salen <strong>arriba-derecha</strong> (fuera de tu mano).";
+        this.mode === "real"
+          ? `Modo S-Pen Físico (${hand === "right" ? "Diestro" : "Zurdo"}): acerca tu S-Pen a la pantalla.`
+          : hand === "right"
+            ? "Mano diestra: ventanas emergentes salen <strong>arriba-izquierda</strong> (fuera de tu mano)."
+            : "Mano zurda: ventanas emergentes salen <strong>arriba-derecha</strong> (fuera de tu mano).";
     }
   }
 
@@ -525,11 +535,15 @@ export class StylusOverlayLayer {
     const showBody = this.mode === "sim";
     const hand = this.engine.occlusion.resolveHand(tel.tiltX);
 
-    // 1. Air View Reticle (scaled subtly by pressure)
-    const pScale = 1 + (tel.pressurePct / 100) * 0.42;
-    this.els.reticle.style.transform = `translate3d(${Math.round(tel.x)}px, ${Math.round(tel.y)}px, 0) scale(${pScale.toFixed(2)})`;
-    this.els.reticle.classList.toggle("is-contact", tel.phase === "contact");
-    this.els.reticle.classList.toggle("is-barrel", tel.phase === "barrel-pan" || this.simBarrelPan);
+    // 1. Air View Reticle: in physical S-Pen mode, only show when a real hardware pen is actively sensed!
+    const showReticle = showBody || (tel.source === "real" && tel.active);
+    this.els.reticle.style.display = showReticle ? "block" : "none";
+    if (showReticle) {
+      const pScale = 1 + (tel.pressurePct / 100) * 0.42;
+      this.els.reticle.style.transform = `translate3d(${Math.round(tel.x)}px, ${Math.round(tel.y)}px, 0) scale(${pScale.toFixed(2)})`;
+      this.els.reticle.classList.toggle("is-contact", tel.phase === "contact");
+      this.els.reticle.classList.toggle("is-barrel", tel.phase === "barrel-pan" || this.simBarrelPan);
+    }
 
     // 2. Visual S-Pen body (mirrors cleanly for Left vs Right hand!)
     this.els.rig.style.display = showBody ? "block" : "none";
@@ -549,6 +563,7 @@ export class StylusOverlayLayer {
       this.els.handShadow.style.width = `${hr.width}px`;
       this.els.handShadow.style.height = `${hr.height}px`;
       this.els.handShadow.style.transform = `translate3d(${Math.round(hr.left)}px, ${Math.round(hr.top)}px, 0)`;
+      this.els.handShadow.classList.toggle("is-left-hand", hand === "left");
       this.els.handTag.textContent = hand === "right" ? "MANO DIESTRA" : "MANO ZURDA";
 
       // Real-time collision check against any visible popup/tooltip!
@@ -562,7 +577,7 @@ export class StylusOverlayLayer {
       this.els.handShadow.classList.toggle("is-occluding", isOccluding);
       this.els.handSub.textContent = isOccluding
         ? "⚠ ¡TAPANDO VENTANA!"
-        : "Zona libre de ventanas ✓";
+        : "Zona libre ✓";
     }
 
     // 4. Telemetry readouts
@@ -657,7 +672,7 @@ export class StylusOverlayLayer {
       if (t < 2.4) {
         // Phase 1: Glide S-Pen in Air View over center of 3D stage (triggers anti-hand tooltip!)
         const u = Math.min(1, t / 1.4);
-        const x = rect.left + rect.width * (0.28 + 0.16 * u);
+        const x = rect.left + rect.width * (0.34 + 0.16 * u);
         const y = rect.top + rect.height * (0.56 - 0.06 * Math.sin(u * Math.PI));
         const tel = this.engine.ingestPenSample({
           pointerId: 901,
@@ -683,12 +698,12 @@ export class StylusOverlayLayer {
             tiltY: 24,
           })
         );
-        this.els.statusPill.innerHTML = "<strong>Demo 1/3 · Air View:</strong> ventana emergente aparece <strong>arriba-izquierda</strong>, sin taparse con tu mano.";
+        this.els.statusPill.innerHTML = "<strong>Demo 1/3 · Air View:</strong> ventana emergente aparece lejos de tu mano.";
       } else if (t < 5.0) {
         // Phase 2: Press S-Pen smoothly 0% -> 88% -> 0% to demonstrate Pressure -> Compress!
         const u = (t - 2.4) / 2.6;
         const rawP = Math.sin(u * Math.PI) * 0.92;
-        const x = rect.left + rect.width * 0.44;
+        const x = rect.left + rect.width * 0.50;
         const y = rect.top + rect.height * 0.50;
         const tel = this.engine.ingestPenSample({
           pointerId: 901,
@@ -708,7 +723,7 @@ export class StylusOverlayLayer {
           this.onPressureChange(tel.pressurePct);
         }
         this._renderVisual(tel);
-        this.els.statusPill.innerHTML = `<strong>Demo 2/3 · Presión S-Pen:</strong> ${tel.pressurePct}% → compresión directa sin chocar con el borde.`;
+        this.els.statusPill.innerHTML = `<strong>Demo 2/3 · Presión S-Pen:</strong> ${tel.pressurePct}% → compresión directa.`;
       } else if (t < 6.6) {
         // Phase 3: Palm Rejection live test while S-Pen holds steady!
         if (!palmTested) {
@@ -722,9 +737,21 @@ export class StylusOverlayLayer {
         if (this.engine.pressureToCompress && this.onPressureChange) {
           this.onPressureChange(0);
         }
+        const endTel = this.engine.ingestPenSample({
+          pointerId: 901,
+          phase: "air-view",
+          x: this.engine.telemetry.x,
+          y: this.engine.telemetry.y,
+          pressure: 0,
+          tiltX: 28 * handSign,
+          tiltY: 24,
+          source: "simulated",
+          now,
+        });
         this.demoRunning = false;
         this._syncConsoleUi();
-        this.els.statusPill.innerHTML = "<strong>Demo completa ✓</strong> Mueve tu cursor/S-Pen libremente para probar mano diestra o zurda.";
+        this._renderVisual(endTel);
+        this.els.statusPill.innerHTML = "<strong>Demo completa ✓</strong> Mueve tu S-Pen o cursor para probar.";
         return;
       }
 

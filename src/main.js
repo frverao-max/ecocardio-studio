@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218i";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218i";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218i";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218j";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218j";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218j";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,14 +21,14 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218i";
-import { Viewport3D } from "./webgl3d.js?v=20261218i";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218i";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218i";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218i";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218i";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218i";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218i";
+} from "./mesh-builders.js?v=20261218j";
+import { Viewport3D } from "./webgl3d.js?v=20261218j";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218j";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218j";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218j";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218j";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218j";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218j";
 
 const $ = (id) => document.getElementById(id);
 
