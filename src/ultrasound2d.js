@@ -6,7 +6,7 @@
  * shows real-time venous collapse under Compress, and respects Screen Marker (LEFT vs RIGHT), Gain, and Depth.
  */
 
-import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218g";
+import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218h";
 
 function hash2(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -619,17 +619,16 @@ export class UltrasoundMonitor2D {
       ctx.fillText(isNarrowHud ? "LIVE" : "LIVE B-MODE", cssW - 10, 17);
     }
 
-    // 9. Bottom orientation bar confirming Marker <-> Notch convention
-    ctx.font = '500 10px "Inter", system-ui, sans-serif';
+    // 9. Bottom orientation bar confirming Marker <-> Notch convention (responsive for compact tablets)
+    ctx.font = isNarrowHud ? '500 9.5px "Inter", system-ui, sans-serif' : '500 10px "Inter", system-ui, sans-serif';
     ctx.fillStyle = "rgba(148, 163, 184, 0.8)";
     ctx.textAlign = "center";
-    ctx.fillText(
-      markerSide === "right"
-        ? "Marker: RIGHT (Cardiology) · Notch side shown on right"
-        : "Marker: LEFT (Vascular / General) · Notch side shown on left",
-      cssW * 0.5,
-      cssH - 8
-    );
+    const footerText = isNarrowHud
+      ? (markerSide === "right" ? "Marker: RIGHT · Notch a la derecha" : "Marker: LEFT · Notch a la izquierda")
+      : (markerSide === "right"
+          ? "Marker: RIGHT (Cardiology) · Notch side shown on right"
+          : "Marker: LEFT (Vascular / General) · Notch side shown on left");
+    ctx.fillText(footerText, cssW * 0.5, cssH - 8);
 
     ctx.restore();
     return { shadowedPct: Math.round((shadowedRayCount / totalShadowRays) * 100), sliceCount: sliced.length };

@@ -68,19 +68,18 @@ export function initFloatingMonitor({
     let w, h, left, top;
 
     if (vw <= 900) {
-      // Tablet Portrait / narrow split: dock cleanly top-right BELOW stage-hud-top so HUD & 3D center stay unobstructed
+      // Tablet Portrait / narrow split: dock cleanly top-right BELOW stage-hud-top with generous B-mode sector height
       const hudTop = document.querySelector(".stage-hud-top");
       const hudBottom = hudTop ? Math.ceil(hudTop.getBoundingClientRect().bottom) + 8 : topSafe + 82;
-      w = Math.min(340, Math.max(256, Math.round(vw * 0.44)));
-      h = Math.min(310, Math.max(236, Math.round(availH * 0.30)));
+      w = Math.min(368, Math.max(300, Math.round(vw * 0.48)));
+      h = Math.min(360, Math.max(312, Math.round(availH * 0.34)));
       left = Math.max(10, vw - w - 12);
       top = Math.min(Math.max(topSafe, hudBottom), Math.max(topSafe, vh - h - 148));
     } else if (vw <= 1220 || vh <= 700) {
-      // Samsung Galaxy Tab Landscape (e.g. 1138x640, 1024x600, 1280x720)
-      // Reserve bottom ~158px for Blender nav cluster & touch keypad so ZERO overlap ever happens!
-      const maxSafeH = Math.max(232, vh - topSafe - 164);
-      w = Math.min(352, Math.max(276, Math.round(vw * 0.30)));
-      h = Math.min(324, Math.min(maxSafeH, Math.round(vh * 0.48)));
+      // Samsung Galaxy Tab Landscape (e.g. 1138x640, 1024x600, 960x600, 1280x720)
+      const maxSafeH = Math.max(248, vh - topSafe - 156);
+      w = Math.min(364, Math.max(310, Math.round(vw * 0.33)));
+      h = Math.min(342, Math.min(maxSafeH, Math.round(vh * 0.54)));
       left = Math.max(12, vw - w - 14);
       top = topSafe;
     } else {

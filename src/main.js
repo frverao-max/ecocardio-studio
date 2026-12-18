@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218g";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218g";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218g";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218h";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218h";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218h";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,13 +21,13 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218g";
-import { Viewport3D } from "./webgl3d.js?v=20261218g";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218g";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218g";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218g";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218g";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218g";
+} from "./mesh-builders.js?v=20261218h";
+import { Viewport3D } from "./webgl3d.js?v=20261218h";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218h";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218h";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218h";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218h";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218h";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1238,12 +1238,13 @@ function centerSurface() {
 
 function centerCameraView() {
   const tf = state.surfaceTransform;
+  const isNarrow = window.innerWidth <= 900;
   if (state.anatomyPack === "heart") {
-    state.camera.target = [0.5 + tf.tx, -0.5 + tf.ty, 1.5 + tf.tz];
-    state.camera.distance = 28.0;
+    state.camera.target = [0.8 + tf.tx, -1.0 + tf.ty, 1.0 + tf.tz];
+    state.camera.distance = isNarrow ? 34.0 : 32.0;
   } else {
-    state.camera.target = [0.2 + tf.tx, 0 + tf.ty, 2.2 + tf.tz];
-    state.camera.distance = 20.0;
+    state.camera.target = [(isNarrow ? 0.0 : 1.6) + tf.tx, -0.2 + tf.ty, 2.2 + tf.tz];
+    state.camera.distance = isNarrow ? 27.5 : 26.5;
   }
 }
 
@@ -1968,7 +1969,13 @@ function applyLabPreset(labId) {
     state.markerSide = "left";
     state.depthCm = 5.5;
     state.gain = 1.0;
-    state.camera = { yaw: 0.36, pitch: 0.34, distance: 20.0, target: [0, 0, 2.6] };
+    const isNarrow = window.innerWidth <= 900;
+    state.camera = {
+      yaw: 0.34,
+      pitch: 0.32,
+      distance: isNarrow ? 27.5 : 26.5,
+      target: isNarrow ? [0.0, 0.4, 2.2] : [1.8, -0.3, 2.2],
+    };
     $("lab-status").innerHTML =
       "<strong>Lab 1 · Antebrazo Derecho (Netter):</strong> Notch apunta a <strong>Lateral/Radial</strong> (pulgar → izq. del monitor). Cambia entre <strong>Fosa Cubital · Medio · Muñeca</strong> o usa <strong>W/E/R</strong>.";
   } else if (labId === "compression") {
@@ -1981,7 +1988,13 @@ function applyLabPreset(labId) {
     state.gain = 1.05;
     state.moves.slideY = 3.8;
     state.targetMoves.slideY = 3.8;
-    state.camera = { yaw: 0.28, pitch: 0.26, distance: 18.2, target: [0.0, 2.2, 2.8] };
+    const isNarrow = window.innerWidth <= 900;
+    state.camera = {
+      yaw: 0.26,
+      pitch: 0.24,
+      distance: isNarrow ? 26.0 : 25.0,
+      target: isNarrow ? [0.0, 2.2, 2.4] : [1.6, 1.8, 2.4],
+    };
     $("lab-status").innerHTML =
       "<strong>Lab 2 · Compression Test (Antebrazo Der.):</strong> Pulsa <strong>[T] Compress</strong> y arrastra ↓ para colapsar la <strong>V. Mediana Cubital / Cefálica / Comitantes</strong> mientras la <strong>A. Braquial/Radial</strong> pulsa y el <strong>N. Mediano</strong> no colapsa.";
   } else if (labId === "thorax") {

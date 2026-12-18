@@ -430,9 +430,12 @@ export class Viewport3D {
       target[2] + distance * cp * cy,
     ];
     const up = [0, 1, 0];
-    const aspect = Math.max(0.2, this.canvas.width / Math.max(1, this.canvas.height));
-    const fov = (40 * Math.PI) / 180;
-    const proj = mat4Perspective(fov, aspect, 0.25, 160);
+    const aspect = Math.max(0.25, this.canvas.width / Math.max(1, this.canvas.height));
+    const baseFov = (42 * Math.PI) / 180;
+    const fov = aspect < 1.15
+      ? Math.min((64 * Math.PI) / 180, 2 * Math.atan(Math.tan(baseFov * 0.5) / Math.max(0.55, aspect / 1.15)))
+      : baseFov;
+    const proj = mat4Perspective(fov, aspect, 0.25, 180);
     const view = mat4LookAt(eye, target, up);
     const viewProj = mat4Mul(proj, view);
 

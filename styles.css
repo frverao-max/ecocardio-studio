@@ -1699,11 +1699,15 @@ input[type="range"].range-amber {
    RESPONSIVE SAMSUNG GALAXY TAB & TOUCH / S-PEN OPTIMIZATIONS
    ============================================================================ */
 
-/* 1. Compact Laptop & Large Tablet Landscape (<= 1260px, e.g. Galaxy Tab S9/S8 Landscape 1138x640, 1280x720) */
-@media (max-width: 1260px) {
+/* 0. Hide long brand subtitle before it truncates (<= 1380px) */
+@media (max-width: 1380px) {
   .brand-sub {
     display: none;
   }
+}
+
+/* 1. Compact Laptop & Large Tablet Landscape (<= 1260px, e.g. Galaxy Tab S9/S8 Landscape 1138x640, 1280x720) */
+@media (max-width: 1260px) {
 
   .topbar {
     padding: 5px 10px;
