@@ -41,7 +41,9 @@ const state = {
   surfaceType: "phantom", // phantom | neck | thorax
   surfaceLocked: true,
   surfaceOpacity: 0.32,
-  surfaceTransform: { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 },
+  surfaceTransform: { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0, tz: 0, scale: 1.0 },
+  surfaceEditTool: "grab", // grab | rotate | scale | orbit
+  surfaceAxis: "free", // free | x | y | z
   showRibs: true,
   showSternum: true,
   showSkin: true,
@@ -373,12 +375,59 @@ const GESTURE_META = {
   orbit: { key: "Y", label: "Orbit 3D", hint: "Drag finger/mouse to rotate 3D camera" },
 };
 
+function wrapDeg360(deg) {
+  let v = ((deg + 180) % 360 + 360) % 360 - 180;
+  return Math.round(v);
+}
+
 function updateGestureHud() {
-  const mode = state.gestureMode;
-  const meta = GESTURE_META[mode] || GESTURE_META.orbit;
   const hud = $("gesture-hud");
   const keyEl = $("gesture-hud-key");
   const textEl = $("gesture-hud-text");
+  const probeDock = $("touch-dock-probe");
+  const surfDock = $("touch-dock-surface");
+
+  // When Layer 1 Surface is unlocked (Blender Surface Edit Mode), switch dock & HUD seamlessly
+  if (!state.surfaceLocked) {
+    probeDock.style.display = "none";
+    surfDock.style.display = "flex";
+    const t = state.surfaceEditTool;
+    const ax = state.surfaceAxis.toUpperCase();
+    const tf = state.surfaceTransform;
+    if (t === "grab") {
+      keyEl.textContent = "G";
+      textEl.textContent = `Surface MOVE [${ax}] (${tf.tx.toFixed(1)}, ${tf.ty.toFixed(1)}, ${tf.tz.toFixed(1)} cm) · Drag ↔/↕`;
+    } else if (t === "rotate") {
+      keyEl.textContent = "R";
+      textEl.textContent = `Surface ROTATE 360° [${ax}] (${tf.rx}°, ${tf.ry}°, ${tf.rz}°) · Drag to spin`;
+    } else if (t === "scale") {
+      keyEl.textContent = "S";
+      textEl.textContent = `Surface SCALE (${tf.scale.toFixed(2)}×) · Drag →/↑ Enlarge · ←/↓ Shrink`;
+    } else {
+      keyEl.textContent = "Y";
+      textEl.textContent = `Orbit 3D Camera · Tap G/R/S to edit Surface`;
+    }
+    hud.classList.toggle("is-compress", t === "scale");
+    canvas3d.classList.toggle("is-probe-gesture", t !== "orbit");
+
+    for (const tool of ["grab", "rotate", "scale", "orbit"]) {
+      const dockBtn = $(`sdock-${tool}`);
+      if (dockBtn) dockBtn.classList.toggle("is-active", t === tool);
+      const sideBtn = $(`stool-${tool}`);
+      if (sideBtn) sideBtn.classList.toggle("is-active", t === tool);
+    }
+    for (const a of ["free", "x", "y", "z"]) {
+      const ab = $(`saxis-${a}`);
+      if (ab) ab.classList.toggle("is-active", state.surfaceAxis === a);
+    }
+    return;
+  }
+
+  probeDock.style.display = "flex";
+  surfDock.style.display = "none";
+
+  const mode = state.gestureMode;
+  const meta = GESTURE_META[mode] || GESTURE_META.orbit;
   keyEl.textContent = meta.key;
 
   let valuePart = "";
@@ -411,12 +460,40 @@ function setGestureMode(mode) {
   updateGestureHud();
 }
 
-// On-screen touch buttons (Q/W/E/R/T/Y)
-for (const btn of document.querySelectorAll(".touch-key-btn")) {
+function setSurfaceEditTool(tool) {
+  state.surfaceEditTool = tool;
+  updateGestureHud();
+}
+
+function centerSurface() {
+  state.surfaceTransform.tx = 0;
+  state.surfaceTransform.ty = 0;
+  state.surfaceTransform.tz = 0;
+  syncUiFromState();
+}
+
+function fixSurfaceAndReturn() {
+  state.surfaceLocked = true;
+  if (state.isolatedLayer === "l1") {
+    setIsolatedLayer("all");
+  } else {
+    syncUiFromState();
+  }
+}
+
+// On-screen Probe touch buttons (Q/W/E/R/T/Y)
+for (const btn of document.querySelectorAll("#touch-dock-probe .touch-key-btn")) {
   btn.addEventListener("click", () => {
     setGestureMode(btn.dataset.gesture);
   });
 }
+
+// On-screen Surface Blender touch buttons (G/R/S/C/Y/Fix)
+for (const btn of document.querySelectorAll("#touch-dock-surface [data-stool]")) {
+  btn.addEventListener("click", () => setSurfaceEditTool(btn.dataset.stool));
+}
+$("sdock-center").addEventListener("click", centerSurface);
+$("sdock-fix").addEventListener("click", fixSurfaceAndReturn);
 
 // Sidebar collapse toggle for touchscreens / tablets
 $("btn-toggle-sidebar").addEventListener("click", () => {
@@ -427,7 +504,9 @@ $("btn-toggle-sidebar").addEventListener("click", () => {
   setTimeout(() => renderOnce(true), 20);
 });
 
-// Keyboard shortcuts: Q=Slide, W=Rotate, E=Tilt, R=Rock, T=Compress, Y=Orbit 3D, Space=Freeze
+// Keyboard shortcuts:
+// - When Surface is unlocked (Blender Edit): G=Move, R=Rotate 360°, S=Scale, C=Center, X/Z=Axis, Y=Orbit, Enter=Fix
+// - When Surface is fixed (Probe Mode): Q=Slide, W=Rotate, E=Tilt, R=Rock, T=Compress, Y=Orbit 3D, Space=Freeze
 const KEY_TO_GESTURE = {
   q: "slide",
   w: "rotate",
@@ -441,6 +520,18 @@ window.addEventListener("keydown", (e) => {
   const tag = (e.target && e.target.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
   const k = e.key.toLowerCase();
+
+  if (!state.surfaceLocked) {
+    if (k === "g") { e.preventDefault(); setSurfaceEditTool("grab"); return; }
+    if (k === "r") { e.preventDefault(); setSurfaceEditTool("rotate"); return; }
+    if (k === "s") { e.preventDefault(); setSurfaceEditTool("scale"); return; }
+    if (k === "y") { e.preventDefault(); setSurfaceEditTool("orbit"); return; }
+    if (k === "c") { e.preventDefault(); centerSurface(); return; }
+    if (k === "x") { e.preventDefault(); state.surfaceAxis = state.surfaceAxis === "x" ? "free" : "x"; updateGestureHud(); return; }
+    if (k === "z") { e.preventDefault(); state.surfaceAxis = state.surfaceAxis === "z" ? "free" : "z"; updateGestureHud(); return; }
+    if (e.key === "Enter") { e.preventDefault(); fixSurfaceAndReturn(); return; }
+  }
+
   if (KEY_TO_GESTURE[k]) {
     e.preventDefault();
     setGestureMode(KEY_TO_GESTURE[k]);
@@ -486,9 +577,37 @@ canvas3d.addEventListener("pointermove", (e) => {
       return;
     }
 
+    // BLENDER SURFACE EDIT MODE (when Layer 1 Surface is unlocked)
+    if (!state.surfaceLocked && state.surfaceEditTool !== "orbit") {
+      const tf = state.surfaceTransform;
+      const ax = state.surfaceAxis;
+      if (state.surfaceEditTool === "grab") {
+        if (ax === "x") tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
+        else if (ax === "y") tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
+        else if (ax === "z") tf.tz = clampNum(tf.tz + (dx - dy) * 0.03, -10, 10);
+        else {
+          tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
+          tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
+        }
+      } else if (state.surfaceEditTool === "rotate") {
+        if (ax === "x") tf.rx = wrapDeg360(tf.rx + (dy + dx) * 0.7);
+        else if (ax === "y") tf.ry = wrapDeg360(tf.ry + dx * 0.75);
+        else if (ax === "z") tf.rz = wrapDeg360(tf.rz - dx * 0.75);
+        else {
+          tf.ry = wrapDeg360(tf.ry + dx * 0.7);
+          tf.rx = wrapDeg360(tf.rx + dy * 0.7);
+        }
+      } else if (state.surfaceEditTool === "scale") {
+        tf.scale = Number(clampNum(tf.scale + (dx - dy) * 0.005, 0.3, 2.5).toFixed(2));
+      }
+      syncUiFromState();
+      hideTooltip();
+      return;
+    }
+
     // Single-finger / mouse drag applies active gestureMode directly (if Probe is Fixed, drag safely orbits 360°)
     const mode = state.gestureMode;
-    if (mode === "orbit" || state.probeFixed) {
+    if (mode === "orbit" || state.probeFixed || (!state.surfaceLocked && state.surfaceEditTool === "orbit")) {
       state.camera.yaw -= dx * 0.008;
       state.camera.pitch = clampNum(state.camera.pitch + dy * 0.008, -1.35, 1.35);
     } else if (!state.locks[mode]) {
@@ -588,15 +707,18 @@ function setIsolatedLayer(mode) {
     state.showSurface = true;
     state.showStructures = false;
     state.showProbe = false;
+    state.surfaceLocked = false; // Immediately open Blender Surface Edit tools!
   } else if (mode === "l2") {
     state.showSurface = false;
     state.showStructures = true;
     state.showProbe = false;
+    state.surfaceLocked = true;
   } else if (mode === "l3") {
     state.showSurface = false;
     state.showStructures = false;
     state.showProbe = true;
     state.showBeam = true;
+    state.surfaceLocked = true;
   }
   syncUiFromState();
 }
@@ -670,7 +792,7 @@ function syncUiFromState() {
   $("sl-rock").disabled = state.probeFixed || state.locks.rock;
   $("sl-compress").disabled = state.probeFixed || state.locks.compress;
 
-  // Layer 1 Surface & Degree transform
+  // Layer 1 Surface & Blender 360° / XYZ / Scale transform
   setActiveButtons(["surf-phantom", "surf-neck", "surf-thorax"], `surf-${state.surfaceType}`);
   $("chk-layer-surface").checked = state.showSurface;
   $("btn-lock-surface").classList.toggle("is-active", state.surfaceLocked);
@@ -687,9 +809,13 @@ function syncUiFromState() {
   $("sl-surf-rz").value = state.surfaceTransform.rz;
   $("val-surf-rz").textContent = `${state.surfaceTransform.rz}°`;
   $("sl-surf-x").value = state.surfaceTransform.tx;
-  $("val-surf-x").textContent = `${state.surfaceTransform.tx.toFixed(1)} cm`;
+  $("val-surf-x").textContent = `${state.surfaceTransform.tx.toFixed(1)}`;
   $("sl-surf-y").value = state.surfaceTransform.ty;
-  $("val-surf-y").textContent = `${state.surfaceTransform.ty.toFixed(1)} cm`;
+  $("val-surf-y").textContent = `${state.surfaceTransform.ty.toFixed(1)}`;
+  $("sl-surf-z").value = state.surfaceTransform.tz;
+  $("val-surf-z").textContent = `${state.surfaceTransform.tz.toFixed(1)}`;
+  $("sl-surf-scale").value = state.surfaceTransform.scale;
+  $("val-surf-scale").textContent = `${state.surfaceTransform.scale.toFixed(2)}×`;
 
   // Layer 2 Structures & Degree transform
   setActiveButtons(["anat-vessels", "anat-heart"], `anat-${state.anatomyPack}`);
@@ -741,7 +867,9 @@ function applyLabPreset(labId) {
   state.locks = { slide: false, rotate: false, tilt: false, rock: false, compress: false };
   state.surfaceLocked = true;
   state.structLocked = true;
-  state.surfaceTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
+  state.surfaceTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0, tz: 0, scale: 1.0 };
+  state.surfaceEditTool = "grab";
+  state.surfaceAxis = "free";
   state.structTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
   state.showSurface = true;
   state.showStructures = true;
@@ -900,7 +1028,7 @@ for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
   });
 }
 
-// Layer 1 Surface controls & degree transform
+// Layer 1 Surface controls & Blender 360° / Move XYZ / Scale / Center
 for (const type of ["phantom", "neck", "thorax"]) {
   $(`surf-${type}`).addEventListener("click", () => {
     state.surfaceType = type;
@@ -912,17 +1040,49 @@ $("chk-layer-surface").addEventListener("change", (e) => {
   state.isolatedLayer = "all";
   syncUiFromState();
 });
-$("btn-lock-surface").addEventListener("click", () => { state.surfaceLocked = !state.surfaceLocked; syncUiFromState(); });
-$("btn-reset-surf-tf").addEventListener("click", () => {
-  state.surfaceTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
+$("btn-lock-surface").addEventListener("click", () => {
+  state.surfaceLocked = !state.surfaceLocked;
   syncUiFromState();
 });
+$("btn-fix-surface-done").addEventListener("click", fixSurfaceAndReturn);
+$("btn-center-surf").addEventListener("click", centerSurface);
+$("btn-reset-surf-tf").addEventListener("click", () => {
+  state.surfaceTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0, tz: 0, scale: 1.0 };
+  syncUiFromState();
+});
+for (const tool of ["grab", "rotate", "scale"]) {
+  $(`stool-${tool}`).addEventListener("click", () => setSurfaceEditTool(tool));
+}
+for (const axis of ["free", "x", "y", "z"]) {
+  $(`saxis-${axis}`).addEventListener("click", () => {
+    state.surfaceAxis = axis;
+    updateGestureHud();
+  });
+}
+const ORTHO_VIEWS = {
+  "+z": { yaw: 0, pitch: 0 },
+  "-z": { yaw: Math.PI, pitch: 0 },
+  "+x": { yaw: Math.PI * 0.5, pitch: 0 },
+  "-x": { yaw: -Math.PI * 0.5, pitch: 0 },
+  "+y": { yaw: 0, pitch: 1.32 },
+  "-y": { yaw: 0, pitch: -1.32 },
+};
+for (const btn of document.querySelectorAll(".surf-ortho-btn")) {
+  btn.addEventListener("click", () => {
+    const v = ORTHO_VIEWS[btn.dataset.view];
+    if (!v) return;
+    state.camera.yaw = v.yaw;
+    state.camera.pitch = v.pitch;
+  });
+}
 $("sl-surf-opacity").addEventListener("input", (e) => { state.surfaceOpacity = Number(e.target.value) / 100; syncUiFromState(); });
 $("sl-surf-rx").addEventListener("input", (e) => { state.surfaceTransform.rx = Number(e.target.value); syncUiFromState(); });
 $("sl-surf-ry").addEventListener("input", (e) => { state.surfaceTransform.ry = Number(e.target.value); syncUiFromState(); });
 $("sl-surf-rz").addEventListener("input", (e) => { state.surfaceTransform.rz = Number(e.target.value); syncUiFromState(); });
 $("sl-surf-x").addEventListener("input", (e) => { state.surfaceTransform.tx = Number(e.target.value); syncUiFromState(); });
 $("sl-surf-y").addEventListener("input", (e) => { state.surfaceTransform.ty = Number(e.target.value); syncUiFromState(); });
+$("sl-surf-z").addEventListener("input", (e) => { state.surfaceTransform.tz = Number(e.target.value); syncUiFromState(); });
+$("sl-surf-scale").addEventListener("input", (e) => { state.surfaceTransform.scale = Number(e.target.value); syncUiFromState(); });
 $("chk-ribs").addEventListener("change", (e) => { state.showRibs = e.target.checked; });
 $("chk-sternum").addEventListener("change", (e) => { state.showSternum = e.target.checked; });
 $("chk-skin").addEventListener("change", (e) => { state.showSkin = e.target.checked; });
@@ -1005,34 +1165,40 @@ $("cam-slice").addEventListener("click", () => {
 });
 
 // =============================================================================
-// INDEPENDENT LAYER RIGID DEGREE TRANSFORM (ROT X/Y/Z + SHIFT X/Y)
+// INDEPENDENT LAYER TRANSFORM (SCALE + 360° ROT X/Y/Z + MOVE X/Y/Z)
 // =============================================================================
 function hasRigidTransform(tf) {
+  const sc = tf.scale ?? 1;
   return (
-    Math.abs(tf.rx) > 0.01 ||
-    Math.abs(tf.ry) > 0.01 ||
-    Math.abs(tf.rz) > 0.01 ||
-    Math.abs(tf.tx) > 0.01 ||
-    Math.abs(tf.ty) > 0.01
+    Math.abs(tf.rx || 0) > 0.01 ||
+    Math.abs(tf.ry || 0) > 0.01 ||
+    Math.abs(tf.rz || 0) > 0.01 ||
+    Math.abs(tf.tx || 0) > 0.01 ||
+    Math.abs(tf.ty || 0) > 0.01 ||
+    Math.abs(tf.tz || 0) > 0.01 ||
+    Math.abs(sc - 1) > 0.005
   );
 }
 
 function applyRigidTransformInPlace(mesh, tf, pivot) {
   if (!hasRigidTransform(tf)) return;
-  const rx = (tf.rx * Math.PI) / 180;
-  const ry = (tf.ry * Math.PI) / 180;
-  const rz = (tf.rz * Math.PI) / 180;
+  const rx = ((tf.rx || 0) * Math.PI) / 180;
+  const ry = ((tf.ry || 0) * Math.PI) / 180;
+  const rz = ((tf.rz || 0) * Math.PI) / 180;
   const cx = Math.cos(rx), sx = Math.sin(rx);
   const cy = Math.cos(ry), sy = Math.sin(ry);
   const cz = Math.cos(rz), sz = Math.sin(rz);
   const [px, py, pz] = pivot;
-  const { tx, ty } = tf;
+  const tx = tf.tx || 0;
+  const ty = tf.ty || 0;
+  const tz = tf.tz || 0;
+  const sc = tf.scale ?? 1;
   const pos = mesh.positions;
 
   for (let i = 0; i < pos.length; i += 3) {
-    let x = pos[i] - px;
-    let y = pos[i + 1] - py;
-    let z = pos[i + 2] - pz;
+    let x = (pos[i] - px) * sc;
+    let y = (pos[i + 1] - py) * sc;
+    let z = (pos[i + 2] - pz) * sc;
 
     // Rotate X
     let y1 = y * cx - z * sx;
@@ -1048,7 +1214,7 @@ function applyRigidTransformInPlace(mesh, tf, pivot) {
 
     pos[i] = x3 + px + tx;
     pos[i + 1] = y3 + py + ty;
-    pos[i + 2] = z + pz;
+    pos[i + 2] = z + pz + tz;
   }
   mesh.normals = computeVertexNormals(pos, mesh.indices);
   mesh.bounds = computeBounds(pos);

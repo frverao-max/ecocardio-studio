@@ -183,33 +183,66 @@
 
         <div id="surface-move-wrap" class="transform-box" style="display:none;" data-tooltip="layer_transform_deg">
           <div class="transform-head">
-            <span>Adjust Surface (° / cm)</span>
-            <button id="btn-reset-surf-tf" type="button" class="btn-sm">Reset</button>
+            <span>Blender Surface Edit (360° · XYZ · Scale)</span>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-center-surf" type="button" class="btn-sm is-active" title="Center surface position (X=0, Y=0, Z=0)">Center</button>
+              <button id="btn-reset-surf-tf" type="button" class="btn-sm" title="Reset rotation, position &amp; scale">Reset</button>
+            </div>
+          </div>
+          <div class="segmented" role="group" aria-label="Surface Blender Tool">
+            <button id="stool-grab" type="button" class="is-active">G · Move</button>
+            <button id="stool-rotate" type="button">R · Rotate 360°</button>
+            <button id="stool-scale" type="button">S · Scale</button>
+          </div>
+          <div class="ortho-row">
+            <span style="font-size:10.5px;color:var(--text-muted);">Axis:</span>
+            <button id="saxis-free" type="button" class="btn-icon is-active">Free</button>
+            <button id="saxis-x" type="button" class="btn-icon">X</button>
+            <button id="saxis-y" type="button" class="btn-icon">Y</button>
+            <button id="saxis-z" type="button" class="btn-icon">Z</button>
           </div>
           <div class="tri-sliders">
             <div class="sub-slider">
               <div class="sub-slider-head"><span>Rot X</span><span id="val-surf-rx">0°</span></div>
-              <input id="sl-surf-rx" type="range" min="-45" max="45" step="1" value="0" />
+              <input id="sl-surf-rx" type="range" min="-180" max="180" step="1" value="0" />
             </div>
             <div class="sub-slider">
               <div class="sub-slider-head"><span>Rot Y</span><span id="val-surf-ry">0°</span></div>
-              <input id="sl-surf-ry" type="range" min="-45" max="45" step="1" value="0" />
+              <input id="sl-surf-ry" type="range" min="-180" max="180" step="1" value="0" />
             </div>
             <div class="sub-slider">
               <div class="sub-slider-head"><span>Rot Z</span><span id="val-surf-rz">0°</span></div>
-              <input id="sl-surf-rz" type="range" min="-45" max="45" step="1" value="0" />
+              <input id="sl-surf-rz" type="range" min="-180" max="180" step="1" value="0" />
             </div>
           </div>
-          <div class="dual-sliders">
+          <div class="tri-sliders">
             <div class="sub-slider">
-              <div class="sub-slider-head"><span>Shift X</span><span id="val-surf-x">0.0 cm</span></div>
-              <input id="sl-surf-x" type="range" min="-3" max="3" step="0.1" value="0" />
+              <div class="sub-slider-head"><span>L / R (X)</span><span id="val-surf-x">0.0</span></div>
+              <input id="sl-surf-x" type="range" min="-10" max="10" step="0.1" value="0" />
             </div>
             <div class="sub-slider">
-              <div class="sub-slider-head"><span>Shift Y</span><span id="val-surf-y">0.0 cm</span></div>
-              <input id="sl-surf-y" type="range" min="-3" max="3" step="0.1" value="0" />
+              <div class="sub-slider-head"><span>Dn / Up (Y)</span><span id="val-surf-y">0.0</span></div>
+              <input id="sl-surf-y" type="range" min="-10" max="10" step="0.1" value="0" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Bk / Fr (Z)</span><span id="val-surf-z">0.0</span></div>
+              <input id="sl-surf-z" type="range" min="-10" max="10" step="0.1" value="0" />
             </div>
           </div>
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Scale (Shrink / Enlarge)</span><span id="val-surf-scale">1.00×</span></div>
+            <input id="sl-surf-scale" type="range" class="range-amber" min="0.3" max="2.5" step="0.02" value="1" />
+          </div>
+          <div class="ortho-row">
+            <span style="font-size:10.5px;color:var(--text-muted);">Views:</span>
+            <button type="button" class="btn-icon surf-ortho-btn" data-view="+z">+Z</button>
+            <button type="button" class="btn-icon surf-ortho-btn" data-view="-z">−Z</button>
+            <button type="button" class="btn-icon surf-ortho-btn" data-view="+x">+X</button>
+            <button type="button" class="btn-icon surf-ortho-btn" data-view="-x">−X</button>
+            <button type="button" class="btn-icon surf-ortho-btn" data-view="+y">+Y</button>
+            <button type="button" class="btn-icon surf-ortho-btn" data-view="-y">−Y</button>
+          </div>
+          <button id="btn-fix-surface-done" type="button" class="is-amber" style="width:100%;font-weight:700;">✓ Fix Surface &amp; Use Probe</button>
         </div>
 
         <div id="thorax-toggles" class="chip-grid" style="display:none;">
@@ -316,7 +349,7 @@
 
       <div id="notch-pin" class="notch-callout-pin" data-tooltip="probe_notch">NOTCH (Marker)</div>
 
-      <div class="touch-dock" role="toolbar" aria-label="Touch & Keyboard Probe Controls">
+      <div id="touch-dock-probe" class="touch-dock" role="toolbar" aria-label="Touch & Keyboard Probe Controls">
         <button id="gmode-slide" type="button" class="touch-key-btn" data-gesture="slide" data-tooltip="move_slide">
           <kbd>Q</kbd><span>Slide</span>
         </button>
@@ -335,6 +368,28 @@
         <div class="touch-dock-sep" aria-hidden="true"></div>
         <button id="gmode-orbit" type="button" class="touch-key-btn is-active" data-gesture="orbit" title="Orbit 3D camera freely">
           <kbd>Y</kbd><span>Orbit 3D</span>
+        </button>
+      </div>
+
+      <div id="touch-dock-surface" class="touch-dock" role="toolbar" aria-label="Blender Surface Touch Controls" style="display:none;">
+        <button id="sdock-grab" type="button" class="touch-key-btn is-active" data-stool="grab">
+          <kbd>G</kbd><span>Move</span>
+        </button>
+        <button id="sdock-rotate" type="button" class="touch-key-btn" data-stool="rotate">
+          <kbd>R</kbd><span>Rotate 360°</span>
+        </button>
+        <button id="sdock-scale" type="button" class="touch-key-btn" data-stool="scale">
+          <kbd>S</kbd><span>Scale</span>
+        </button>
+        <button id="sdock-center" type="button" class="touch-key-btn">
+          <kbd>C</kbd><span>Center</span>
+        </button>
+        <div class="touch-dock-sep" aria-hidden="true"></div>
+        <button id="sdock-orbit" type="button" class="touch-key-btn" data-stool="orbit">
+          <kbd>Y</kbd><span>Orbit</span>
+        </button>
+        <button id="sdock-fix" type="button" class="touch-key-btn is-compress is-active">
+          <span>✓ Fix Surface</span>
         </button>
       </div>
 

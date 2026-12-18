@@ -435,6 +435,13 @@ input[type="range"].range-amber {
   gap: 6px;
 }
 
+.ortho-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
 .move-row.is-solo {
   border-color: rgba(45, 212, 191, 0.65);
   background: rgba(18, 36, 42, 0.72);
