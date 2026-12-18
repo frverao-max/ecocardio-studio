@@ -237,10 +237,10 @@ export const TOOLTIPS = {
     screenEffect: "Atenúan parcialmente el haz (menos opacos que el hueso calcificado); sirven de referencia anatómica para encontrar la ventana paraesternal.",
   },
   visual_style: {
-    term: "Visual Style (Anime Cel · Atlas Papel · Studio Soft)",
-    badge: "Personalización Visual",
-    summary: "Cambia en vivo el acabado 3D y la paleta orgánica: Anime Cel (sombreo por bandas toon + tinta), Atlas Papel (lámina anatómica clara sobre papel marfil) o Studio Soft.",
-    screenEffect: "No altera el monitor ecógrafo 2D ni las mecánicas físicas; solo transforma la ilustración 3D y la estética del entorno.",
+    term: "✦ Personalizar (Paletas Zelda · Tooltips · Gizmos)",
+    badge: "Panel de Personalización",
+    summary: "Abre el panel superior para cambiar la paleta de colores (Hyrule Día estilo Zelda BotW/TotK, Zonai Noche, Atlas Papel, Anime Cel, Soft), ajustar el grosor de tinta, el auto-desvanecimiento de tooltips y el tamaño/aislamiento de los gizmos 3D.",
+    screenEffect: "Guarda tus preferencias automáticamente sin alterar la física del ecógrafo.",
   },
   struct_phantom: {
     term: "Acoustic Gel Phantom",

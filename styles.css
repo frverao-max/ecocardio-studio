@@ -1,42 +1,73 @@
 /* ============================================================================
-   ECO CORAZÓN · ORGANIC EDITORIAL & ANIME CEL-SHADING THEME SYSTEM
-   3 live visual styles via html[data-theme="anime" | "paper" | "soft"]
+   ECO CORAZÓN · CUSTOMIZABLE COLOR PALETTE SYSTEM
+   5 live visual themes via html[data-theme="hyrule" | "zonai" | "paper" | "anime" | "soft"]
+   Default: Zelda: Breath of the Wild / Tears of the Kingdom ("hyrule")
    ============================================================================ */
 
 :root,
-html[data-theme="anime"] {
-  color-scheme: dark;
-  --bg: #15141b;
-  --surface: #1e1c26;
-  --surface-card: rgba(34, 31, 44, 0.82);
-  --surface-elev: #282433;
-  --surface-hover: #332e42;
-  --surface-inset: rgba(17, 16, 23, 0.62);
-  --hud-bg: rgba(24, 22, 32, 0.90);
-  --border: rgba(236, 224, 210, 0.14);
-  --border-strong: rgba(236, 224, 210, 0.28);
-  --text: #f3ede4;
-  --text-muted: #b5aab8;
-  --text-dim: #83788b;
-  --teal: #62c4a6;
-  --teal-text: #d7f7ec;
-  --teal-soft: rgba(98, 196, 166, 0.18);
-  --teal-border: rgba(98, 196, 166, 0.56);
-  --amber: #f2a93b;
-  --amber-text: #ffebc2;
-  --amber-soft: rgba(242, 169, 59, 0.18);
-  --amber-border: rgba(242, 169, 59, 0.62);
-  --coral: #e56d57;
-  --danger: #eb7366;
-  --stage-bg: radial-gradient(circle at 42% 38%, #221f2b 0%, #15141b 74%);
-  --kbd-bg: rgba(17, 15, 22, 0.9);
-  --kbd-active-text: #141219;
+html[data-theme="hyrule"] {
+  color-scheme: light;
+  --bg: #e7e3d3;
+  --surface: #f4f0e2;
+  --surface-card: rgba(252, 249, 240, 0.92);
+  --surface-elev: #fffdf7;
+  --surface-hover: #eae4d2;
+  --surface-inset: rgba(226, 222, 206, 0.62);
+  --hud-bg: rgba(248, 245, 234, 0.93);
+  --border: rgba(74, 92, 78, 0.20);
+  --border-strong: rgba(168, 129, 44, 0.44);
+  --text: #1c2924;
+  --text-muted: #4b5d56;
+  --text-dim: #798a82;
+  --teal: #158774;
+  --teal-text: #0c4d42;
+  --teal-soft: rgba(21, 135, 116, 0.14);
+  --teal-border: rgba(21, 135, 116, 0.54);
+  --amber: #c28d22;
+  --amber-text: #6e4b08;
+  --amber-soft: rgba(194, 141, 34, 0.16);
+  --amber-border: rgba(194, 141, 34, 0.58);
+  --coral: #cf5741;
+  --danger: #c94e3b;
+  --stage-bg: radial-gradient(circle at 46% 32%, #e8f1eb 0%, #d5e4de 78%);
+  --kbd-bg: rgba(226, 222, 207, 0.95);
+  --kbd-active-text: #fdfaf0;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --shadow-float: 0 22px 52px rgba(8, 6, 14, 0.68), 0 0 0 1px rgba(236, 224, 210, 0.18);
+  --shadow-float: 0 20px 48px rgba(24, 38, 32, 0.22), 0 0 0 1px rgba(168, 129, 44, 0.30);
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html[data-theme="zonai"] {
+  color-scheme: dark;
+  --bg: #121b1a;
+  --surface: #192523;
+  --surface-card: rgba(28, 42, 39, 0.86);
+  --surface-elev: #223330;
+  --surface-hover: #2c413d;
+  --surface-inset: rgba(15, 24, 22, 0.68);
+  --hud-bg: rgba(21, 32, 30, 0.92);
+  --border: rgba(216, 182, 98, 0.20);
+  --border-strong: rgba(216, 182, 98, 0.42);
+  --text: #f3eee0;
+  --text-muted: #a6bab3;
+  --text-dim: #738a82;
+  --teal: #49d8be;
+  --teal-text: #d9fbf4;
+  --teal-soft: rgba(73, 216, 190, 0.16);
+  --teal-border: rgba(73, 216, 190, 0.56);
+  --amber: #e2b54d;
+  --amber-text: #fff0c6;
+  --amber-soft: rgba(226, 181, 77, 0.18);
+  --amber-border: rgba(226, 181, 77, 0.62);
+  --coral: #e36f54;
+  --danger: #e4715d;
+  --stage-bg: radial-gradient(circle at 44% 36%, #1f302d 0%, #131d1c 76%);
+  --kbd-bg: rgba(15, 24, 22, 0.92);
+  --kbd-active-text: #0f1917;
+  --shadow-float: 0 22px 52px rgba(4, 12, 10, 0.68), 0 0 0 1px rgba(216, 182, 98, 0.26);
 }
 
 html[data-theme="paper"] {
@@ -67,6 +98,36 @@ html[data-theme="paper"] {
   --kbd-bg: rgba(235, 226, 212, 0.95);
   --kbd-active-text: #fffdf8;
   --shadow-float: 0 20px 48px rgba(40, 28, 18, 0.24), 0 0 0 1px rgba(54, 40, 31, 0.22);
+}
+
+html[data-theme="anime"] {
+  color-scheme: dark;
+  --bg: #15141b;
+  --surface: #1e1c26;
+  --surface-card: rgba(34, 31, 44, 0.82);
+  --surface-elev: #282433;
+  --surface-hover: #332e42;
+  --surface-inset: rgba(17, 16, 23, 0.62);
+  --hud-bg: rgba(24, 22, 32, 0.90);
+  --border: rgba(236, 224, 210, 0.14);
+  --border-strong: rgba(236, 224, 210, 0.28);
+  --text: #f3ede4;
+  --text-muted: #b5aab8;
+  --text-dim: #83788b;
+  --teal: #62c4a6;
+  --teal-text: #d7f7ec;
+  --teal-soft: rgba(98, 196, 166, 0.18);
+  --teal-border: rgba(98, 196, 166, 0.56);
+  --amber: #f2a93b;
+  --amber-text: #ffebc2;
+  --amber-soft: rgba(242, 169, 59, 0.18);
+  --amber-border: rgba(242, 169, 59, 0.62);
+  --coral: #e56d57;
+  --danger: #eb7366;
+  --stage-bg: radial-gradient(circle at 42% 38%, #221f2b 0%, #15141b 74%);
+  --kbd-bg: rgba(17, 15, 22, 0.9);
+  --kbd-active-text: #141219;
+  --shadow-float: 0 22px 52px rgba(8, 6, 14, 0.68), 0 0 0 1px rgba(236, 224, 210, 0.18);
 }
 
 html[data-theme="soft"] {
@@ -1198,4 +1259,185 @@ input[type="range"].range-amber {
   background: rgba(34, 22, 10, 0.92);
   border-color: var(--amber);
   color: #ffebc2;
+}
+
+/* === FLOATING TOP CUSTOMIZATION STUDIO PANEL === */
+.customize-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.customize-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 2px var(--amber-soft);
+}
+
+.customize-panel {
+  position: fixed;
+  top: 58px;
+  right: 14px;
+  width: min(410px, calc(100vw - 28px));
+  max-height: calc(100vh - 74px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  z-index: 65;
+  overflow: hidden;
+  animation: custDropIn 160ms ease-out;
+}
+
+.customize-panel[hidden] {
+  display: none;
+}
+
+@keyframes custDropIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.customize-head {
+  padding: 10px 13px;
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.customize-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.customize-title strong {
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.customize-title small {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.customize-body {
+  padding: 12px 13px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cust-section {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cust-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--teal);
+}
+
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.pal-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 8px;
+  background: var(--surface-inset);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.pal-card strong {
+  font-size: 11px;
+  color: var(--text);
+}
+
+.pal-card small {
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.pal-card.is-active {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+}
+
+.pal-swatches {
+  display: inline-flex;
+  gap: 4px;
+  margin-bottom: 1px;
+}
+
+.pal-swatches i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  display: inline-block;
+}
+
+.cust-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cust-inline-slider {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cust-inline-slider input[type="range"] {
+  width: 86px;
+}
+
+.customize-foot {
+  padding: 8px 13px;
+  background: var(--surface-card);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Smooth slow-fade behavior for educational hover tooltips */
+.edu-tooltip {
+  transition: opacity 220ms ease, transform 180ms ease;
+}
+
+.edu-tooltip.is-fading {
+  opacity: 0 !important;
+  transition: opacity 850ms ease, transform 400ms ease;
 }

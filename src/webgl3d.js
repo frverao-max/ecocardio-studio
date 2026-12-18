@@ -84,19 +84,50 @@ void main() {
   vec3 base = uColor.rgb;
   vec3 lit;
 
-  if (uStyleMode == 0 || uStyleMode == 1) {
-    // === ANIME CEL-SHADING & ATLAS PAPEL ===
-    // Half-Lambert wrap for clean organic form transition across curved ribs & chambers
+  if (uStyleMode == 3) {
+    // === ZELDA: HYRULE PAINTERLY CEL-SHADING (BotW / TotK) ===
+    // Warm sunlit golden key + cool cerulean/sage sky-bounce shadows + soft golden rim
+    float wrap = ndotl1 * 0.5 + 0.5;
+    float fill = max(dot(N, L2), 0.0) * 0.18;
+    float tone = clamp(wrap + fill, 0.0, 1.0);
+
+    float b1 = smoothstep(0.27, 0.34, tone);
+    float b2 = smoothstep(0.55, 0.62, tone);
+    float b3 = smoothstep(0.83, 0.90, tone);
+
+    vec3 deepShadow = base * vec3(0.46, 0.55, 0.63) + vec3(0.025, 0.04, 0.05);
+    vec3 midShadow  = base * vec3(0.76, 0.80, 0.82);
+    vec3 midLit     = base * vec3(0.99, 0.98, 0.94);
+    vec3 keyLit     = mix(base * vec3(1.11, 1.08, 0.97), vec3(1.0, 0.97, 0.86), 0.15);
+
+    lit = mix(deepShadow, midShadow, b1);
+    lit = mix(lit, midLit, b2);
+    lit = mix(lit, keyLit, b3);
+
+    vec3 H1 = normalize(L1 + V);
+    float specRaw = pow(max(dot(N, H1), 0.0), max(14.0, uShininess * 0.9));
+    float specBand = smoothstep(0.48, 0.58, specRaw) * 0.22;
+    lit += vec3(1.0, 0.96, 0.85) * specBand;
+
+    // Warm Hyrule sunlight rim on lit edge
+    float rim = smoothstep(0.68, 0.78, 1.0 - ndotv) * b2;
+    lit += vec3(1.0, 0.95, 0.80) * rim * 0.20;
+
+    // Refined charcoal-olive ink crease line
+    if (uInkStrength > 0.01 && uColor.a >= 0.65) {
+      float edgeInk = smoothstep(0.29, 0.14, ndotv) * uInkStrength;
+      lit = mix(lit, uInkColor, edgeInk * 0.58);
+    }
+  } else if (uStyleMode == 0 || uStyleMode == 1) {
+    // === ZONAI / ANIME CEL-SHADING & ATLAS PAPEL ===
     float wrap = ndotl1 * 0.5 + 0.5;
     float fill = max(dot(N, L2), 0.0) * 0.16;
     float tone = clamp(wrap + fill, 0.0, 1.0);
 
-    // 4 smooth-stepped cel bands (crisp anti-aliased transitions)
     float b1 = smoothstep(0.28, 0.33, tone);
     float b2 = smoothstep(0.56, 0.61, tone);
     float b3 = smoothstep(0.84, 0.89, tone);
 
-    // Tinted shadows instead of dead grey/black
     vec3 deepShadow = (uStyleMode == 0)
       ? base * vec3(0.42, 0.37, 0.54) + vec3(0.03, 0.02, 0.05)
       : base * vec3(0.56, 0.49, 0.46) + vec3(0.02, 0.015, 0.01);
@@ -114,18 +145,15 @@ void main() {
     lit = mix(lit, midLit, b2);
     lit = mix(lit, keyLit, b3);
 
-    // Crisp quantized anime specular highlight
     vec3 H1 = normalize(L1 + V);
     float specRaw = pow(max(dot(N, H1), 0.0), max(12.0, uShininess * 0.85));
     float specBand = smoothstep(0.46, 0.56, specRaw) * (uStyleMode == 0 ? 0.28 : 0.22);
     lit += vec3(1.0, 0.97, 0.92) * specBand;
 
-    // Warm rim highlight on the lit edge
     float rim = smoothstep(0.68, 0.78, 1.0 - ndotv) * b2;
     vec3 rimCol = (uStyleMode == 0) ? vec3(1.0, 0.92, 0.82) : vec3(1.0, 0.98, 0.93);
     lit += rimCol * rim * (uStyleMode == 0 ? 0.22 : 0.14);
 
-    // Silhouette & anatomical crease ink line (for opaque / semi-opaque organic pieces)
     if (uInkStrength > 0.01 && uColor.a >= 0.65) {
       float edgeInk = smoothstep(0.32, 0.16, ndotv) * uInkStrength;
       lit = mix(lit, uInkColor, edgeInk * (uStyleMode == 1 ? 0.68 : 0.55));
@@ -263,23 +291,41 @@ function rayHitsTriangle(ro, rd, a, b, c) {
 }
 
 const STYLE_CONFIG = {
-  anime: {
+  hyrule: {
+    mode: 3,
+    clear: [0.842, 0.896, 0.872, 1.0],      // Sunlit Hyrule celadon-sky mist (BotW/TotK daylight)
+    ink: [0.145, 0.185, 0.165],             // Deep forest-charcoal ink
+    outlineWidth: 0.084,
+    beamFan: [0.10, 0.64, 0.56, 0.18],      // Luminous Zonai jade-teal scan plane
+    beamNotch: [0.86, 0.60, 0.14, 0.96],    // Hylian antique gold Notch edge
+    beamFar: [0.10, 0.64, 0.56, 0.58],
+  },
+  zonai: {
     mode: 0,
-    clear: [0.102, 0.096, 0.124, 1.0],      // Warm studio graphite-plum
-    ink: [0.065, 0.052, 0.095],             // Rich indigo-charcoal manga ink
-    outlineWidth: 0.088,
-    beamFan: [0.36, 0.78, 0.68, 0.17],      // Soft sage-jade scan plane
-    beamNotch: [0.95, 0.61, 0.18, 0.94],    // Warm marigold Notch edge
-    beamFar: [0.36, 0.78, 0.68, 0.56],
+    clear: [0.094, 0.132, 0.128, 1.0],      // Ancient Zonai obsidian-jade twilight (TotK Temple)
+    ink: [0.042, 0.068, 0.064],             // Deep obsidian-jade ink
+    outlineWidth: 0.086,
+    beamFan: [0.24, 0.86, 0.74, 0.18],      // Glowing Zonai turquoise scan plane
+    beamNotch: [0.94, 0.74, 0.24, 0.96],    // Zonai antique gold Notch edge
+    beamFar: [0.24, 0.86, 0.74, 0.58],
   },
   paper: {
     mode: 1,
     clear: [0.949, 0.925, 0.878, 1.0],      // Warm anatomical-plate ivory paper
     ink: [0.135, 0.105, 0.088],             // Classic espresso-sepia ink
-    outlineWidth: 0.095,
-    beamFan: [0.16, 0.52, 0.46, 0.18],      // Deep botanical teal on paper
-    beamNotch: [0.86, 0.43, 0.08, 0.95],    // Burnt tangerine Notch edge
+    outlineWidth: 0.092,
+    beamFan: [0.16, 0.52, 0.46, 0.18],
+    beamNotch: [0.86, 0.43, 0.08, 0.95],
     beamFar: [0.16, 0.52, 0.46, 0.62],
+  },
+  anime: {
+    mode: 0,
+    clear: [0.102, 0.096, 0.124, 1.0],      // Warm studio graphite-plum
+    ink: [0.065, 0.052, 0.095],             // Rich indigo-charcoal manga ink
+    outlineWidth: 0.088,
+    beamFan: [0.36, 0.78, 0.68, 0.17],
+    beamNotch: [0.95, 0.61, 0.18, 0.94],
+    beamFar: [0.36, 0.78, 0.68, 0.56],
   },
   soft: {
     mode: 2,
@@ -561,12 +607,13 @@ export class Viewport3D {
     depthCm,
     showBeam,
     hoveredId,
-    visualStyle = "anime",
+    visualStyle = "hyrule",
     showInk = true,
+    inkWidthScale = 0.95,
   }) {
     this.resize();
     const gl = this.gl;
-    const style = STYLE_CONFIG[visualStyle] || STYLE_CONFIG.anime;
+    const style = STYLE_CONFIG[visualStyle] || STYLE_CONFIG.hyrule;
     const useInk = showInk && style.mode !== 2;
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -590,8 +637,9 @@ export class Viewport3D {
       else transparent.push(item);
     }
 
-    // 1. Inverted-Hull Anime Ink Outline Pass (back-face extruded silhouettes for solid meshes)
-    if (useInk && style.outlineWidth > 0) {
+    // 1. Inverted-Hull Ink Outline Pass (back-face extruded silhouettes for solid meshes)
+    const baseOutlineW = style.outlineWidth * inkWidthScale;
+    if (useInk && baseOutlineW > 0.002) {
       gl.disable(gl.BLEND);
       gl.depthMask(true);
       gl.enable(gl.CULL_FACE);
@@ -604,7 +652,7 @@ export class Viewport3D {
       for (const item of opaque) {
         if (item.noOutline) continue;
         const scale = item.outlineScale ?? 1.0;
-        this.drawOutlineMesh(item.mesh, style.outlineWidth * scale);
+        this.drawOutlineMesh(item.mesh, baseOutlineW * scale);
       }
       gl.disable(gl.CULL_FACE);
     }

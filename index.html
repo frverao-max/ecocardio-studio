@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="anime">
+<html lang="es" data-theme="hyrule">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b1822'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%235dc4a6' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23f2a93b'/%3E%3C/svg%3E" />
-  <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC, Estructuras con compresión y Transductor con Notch), estilo Anime Cel-Shading y monitor ecógrafo en tiempo real." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
+  <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC, Estructuras con compresión y Transductor con Notch), 5 ventanas cardíacas, gizmos Blender y paletas personalizables estilo Zelda Hyrule." />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -22,17 +22,124 @@
     </nav>
 
     <div class="topbar-actions">
-      <div class="style-bar" role="group" aria-label="Visual Style" data-tooltip="visual_style">
-        <button id="style-anime" type="button" class="btn-sm is-active">Anime Cel</button>
-        <button id="style-paper" type="button" class="btn-sm">Atlas Papel</button>
-        <button id="style-soft" type="button" class="btn-sm">Soft</button>
-        <button id="btn-toggle-ink" type="button" class="btn-sm is-amber" title="Toggle Ink Outlines">Ink</button>
-      </div>
+      <button id="btn-customize" type="button" class="is-amber customize-trigger" data-tooltip="visual_style">
+        <span class="customize-dot" aria-hidden="true"></span>✦ Personalizar
+      </button>
       <button id="btn-toggle-sidebar" type="button" title="Show/Hide side panel">Panel</button>
       <button id="btn-basics" type="button" data-tooltip="probe_phased">Basics</button>
       <button id="btn-reset-all" type="button">Reset</button>
     </div>
   </header>
+
+  <!-- FLOATING TOP CUSTOMIZATION STUDIO PANEL (PALETTES, INK, TOOLTIPS, BLENDER GIZMOS) -->
+  <section id="customize-panel" class="customize-panel" aria-label="Panel de Personalización" hidden>
+    <div class="customize-head">
+      <div class="customize-title">
+        <strong>✦ Personalización Visual e Interacción</strong>
+        <small>Cambios en tiempo real · Guardado automático</small>
+      </div>
+      <button id="btn-customize-close" type="button" class="btn-icon" title="Cerrar panel">✕</button>
+    </div>
+
+    <div class="customize-body">
+      <!-- 1. COLOR PALETTES & INK -->
+      <div class="cust-section">
+        <div class="cust-label">1. Paleta de Colores &amp; Estilo Cel-Shading</div>
+        <div class="palette-grid" role="group" aria-label="Paletas de colores">
+          <button id="pal-hyrule" type="button" class="pal-card is-active" data-palette="hyrule">
+            <span class="pal-swatches"><i style="background:#e7e3d3"></i><i style="background:#158774"></i><i style="background:#c28d22"></i></span>
+            <strong>Hyrule Día</strong>
+            <small>Zelda BotW / TotK</small>
+          </button>
+          <button id="pal-zonai" type="button" class="pal-card" data-palette="zonai">
+            <span class="pal-swatches"><i style="background:#192523"></i><i style="background:#49d8be"></i><i style="background:#e2b54d"></i></span>
+            <strong>Zonai Noche</strong>
+            <small>Zelda TotK Templo</small>
+          </button>
+          <button id="pal-paper" type="button" class="pal-card" data-palette="paper">
+            <span class="pal-swatches"><i style="background:#f7f2e8"></i><i style="background:#1e7a67"></i><i style="background:#c96a14"></i></span>
+            <strong>Atlas Papel</strong>
+            <small>Lámina Marfil</small>
+          </button>
+          <button id="pal-anime" type="button" class="pal-card" data-palette="anime">
+            <span class="pal-swatches"><i style="background:#1e1c26"></i><i style="background:#62c4a6"></i><i style="background:#f2a93b"></i></span>
+            <strong>Anime Cel</strong>
+            <small>Grafito Estudio</small>
+          </button>
+          <button id="pal-soft" type="button" class="pal-card" data-palette="soft">
+            <span class="pal-swatches"><i style="background:#1e2128"></i><i style="background:#65bba5"></i><i style="background:#e8a445"></i></span>
+            <strong>Studio Soft</strong>
+            <small>Mate Orgánico</small>
+          </button>
+        </div>
+
+        <div class="cust-row">
+          <label class="check-pill">
+            <input id="cust-ink" type="checkbox" checked />
+            <span>Contornos de tinta (Ink)</span>
+          </label>
+          <div class="cust-inline-slider">
+            <span>Grosor <strong id="val-ink-width">0.95×</strong></span>
+            <input id="sl-ink-width" type="range" min="0.4" max="1.6" step="0.05" value="0.95" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. HOVER TOOLTIPS (AUTO-FADE & NON-INVASIVE MODE) -->
+      <div class="cust-section">
+        <div class="cust-label">2. Ventanas Emergentes (Tooltips)</div>
+        <div class="segmented" role="group" aria-label="Modo de Tooltips">
+          <button id="ttmode-autofade" type="button" class="is-active" data-ttmode="autofade">Auto-desvanecer</button>
+          <button id="ttmode-always" type="button" data-ttmode="always">Permanente</button>
+          <button id="ttmode-off" type="button" data-ttmode="off">Ocultar</button>
+        </div>
+        <div class="cust-row">
+          <div class="sub-slider" style="flex:1;">
+            <div class="sub-slider-head"><span>Permanencia antes de desvanecer</span><strong id="val-tt-hold">2.2 s</strong></div>
+            <input id="sl-tt-hold" type="range" min="0.8" max="6.0" step="0.2" value="2.2" />
+          </div>
+        </div>
+        <label class="check-pill">
+          <input id="cust-tt-quiet-probe" type="checkbox" checked />
+          <span>Silenciar tooltips al manipular el transductor (no estorbar)</span>
+        </label>
+      </div>
+
+      <!-- 3. BLENDER 3D GIZMOS (ISOLATED VS FREE & SIZE) -->
+      <div class="cust-section">
+        <div class="cust-label">3. Gizmos 3D del Transductor (Estilo Blender)</div>
+        <div class="segmented" role="group" aria-label="Modo de Gizmos 3D">
+          <button id="gizmode-isolated" type="button" class="is-active" data-gizmode="isolated">Aislado (1 aro por eje)</button>
+          <button id="gizmode-free" type="button" data-gizmode="free">Esfera 3 ejes (Free)</button>
+        </div>
+        <div class="dual-sliders">
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Tamaño</span><strong id="val-gizmo-scale">78%</strong></div>
+            <input id="sl-gizmo-scale" type="range" min="55" max="130" step="5" value="78" />
+          </div>
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Opacidad</span><strong id="val-gizmo-opacity">85%</strong></div>
+            <input id="sl-gizmo-opacity" type="range" min="35" max="100" step="5" value="85" />
+          </div>
+        </div>
+        <div class="cust-row">
+          <label class="check-pill">
+            <input id="cust-show-gizmo" type="checkbox" checked />
+            <span>Mostrar Gizmos 3D</span>
+          </label>
+          <label class="check-pill">
+            <input id="cust-show-spots" type="checkbox" checked />
+            <span>Guías de Ventanas 3D</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="customize-foot">
+      <button id="btn-customize-reset" type="button" class="btn-sm">Restaurar personalización</button>
+      <button id="btn-customize-done" type="button" class="btn-sm is-active">Listo</button>
+    </div>
+  </section>
 
   <main class="workspace">
     <!-- LEFT CONTROL SIDEBAR -->

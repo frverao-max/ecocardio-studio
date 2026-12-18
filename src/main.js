@@ -39,9 +39,16 @@ const state = {
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
   isolatedLayer: "all", // all | l1 | l2 | l3
 
-  // Visual Style & Finish (Anime Cel / Atlas Papel / Studio Soft)
-  visualStyle: "anime", // anime | paper | soft
+  // Visual Style & Personalization (Zelda Hyrule default + 4 more palettes, saved in localStorage)
+  visualStyle: "hyrule", // hyrule | zonai | paper | anime | soft
   showInk: true,
+  inkWidthScale: 0.95,
+  tooltipMode: "autofade", // autofade | always | off
+  tooltipHoldSec: 2.2,
+  tooltipQuietDuringProbe: true,
+  gizmoMode: "isolated", // isolated (1 ring per axis) | free (all 3 rings)
+  gizmoScale: 0.78,
+  gizmoOpacity: 0.85,
   showProbeGizmo: true,
   showWindowSpots: true,
   hoverAxisGizmo: null, // temporarily previews Blender gizmo when hovering a movement slider
@@ -665,7 +672,66 @@ function updateNihHeartKinematics(kin) {
 }
 
 // =============================================================================
-// EDUCATIONAL HOVER TOOLTIP ENGINE
+// USER PREFERENCES PERSISTENCE (localStorage)
+// =============================================================================
+const PREFS_STORAGE_KEY = "ecocorazon_prefs_v1";
+const DEFAULT_PREFS = {
+  visualStyle: "hyrule",
+  showInk: true,
+  inkWidthScale: 0.95,
+  tooltipMode: "autofade",
+  tooltipHoldSec: 2.2,
+  tooltipQuietDuringProbe: true,
+  gizmoMode: "isolated",
+  gizmoScale: 0.78,
+  gizmoOpacity: 0.85,
+  showProbeGizmo: true,
+  showWindowSpots: true,
+};
+
+function loadUserPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) return;
+    const p = JSON.parse(raw);
+    if (["hyrule", "zonai", "paper", "anime", "soft"].includes(p.visualStyle)) state.visualStyle = p.visualStyle;
+    if (typeof p.showInk === "boolean") state.showInk = p.showInk;
+    if (typeof p.inkWidthScale === "number") state.inkWidthScale = Math.max(0.4, Math.min(1.6, p.inkWidthScale));
+    if (["autofade", "always", "off"].includes(p.tooltipMode)) state.tooltipMode = p.tooltipMode;
+    if (typeof p.tooltipHoldSec === "number") state.tooltipHoldSec = Math.max(0.8, Math.min(6.0, p.tooltipHoldSec));
+    if (typeof p.tooltipQuietDuringProbe === "boolean") state.tooltipQuietDuringProbe = p.tooltipQuietDuringProbe;
+    if (["isolated", "free"].includes(p.gizmoMode)) state.gizmoMode = p.gizmoMode;
+    if (typeof p.gizmoScale === "number") state.gizmoScale = Math.max(0.55, Math.min(1.3, p.gizmoScale));
+    if (typeof p.gizmoOpacity === "number") state.gizmoOpacity = Math.max(0.35, Math.min(1.0, p.gizmoOpacity));
+    if (typeof p.showProbeGizmo === "boolean") state.showProbeGizmo = p.showProbeGizmo;
+    if (typeof p.showWindowSpots === "boolean") state.showWindowSpots = p.showWindowSpots;
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function saveUserPrefs() {
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({
+      visualStyle: state.visualStyle,
+      showInk: state.showInk,
+      inkWidthScale: state.inkWidthScale,
+      tooltipMode: state.tooltipMode,
+      tooltipHoldSec: state.tooltipHoldSec,
+      tooltipQuietDuringProbe: state.tooltipQuietDuringProbe,
+      gizmoMode: state.gizmoMode,
+      gizmoScale: state.gizmoScale,
+      gizmoOpacity: state.gizmoOpacity,
+      showProbeGizmo: state.showProbeGizmo,
+      showWindowSpots: state.showWindowSpots,
+    }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+// =============================================================================
+// EDUCATIONAL HOVER TOOLTIP ENGINE (SMART SLOW AUTO-FADE + QUIET PROBE MODE)
 // =============================================================================
 const tooltipEl = $("edu-tooltip");
 const ttTermEl = $("tt-term");
@@ -675,48 +741,116 @@ const ttScreenEl = $("tt-screen");
 const hoverReadoutEl = $("hover-readout");
 
 let activeTooltipKey = null;
+let lastTooltipId = null;
+let dismissedTooltipId = null;
+let tooltipHoldTimer = null;
+let tooltipFadeTimer = null;
 
-function showTooltip(keyOrObj, clientX, clientY) {
-  const data = typeof keyOrObj === "string" ? TOOLTIPS[keyOrObj] : keyOrObj;
-  if (!data) {
-    hideTooltip();
+function clearTooltipTimers() {
+  if (tooltipHoldTimer) { clearTimeout(tooltipHoldTimer); tooltipHoldTimer = null; }
+  if (tooltipFadeTimer) { clearTimeout(tooltipFadeTimer); tooltipFadeTimer = null; }
+}
+
+function shouldSuppressTooltip(source = "ui") {
+  if (state.tooltipMode === "off") return true;
+  if (!state.tooltipQuietDuringProbe) return false;
+  // Suppress tooltips while actively using any probe movement mode on 3D canvas or dragging sliders
+  const inProbeMove = state.gestureMode !== "orbit" && state.gestureMode !== "pan";
+  if (source === "3d" && inProbeMove) return true;
+  if (source === "slider") return true;
+  return false;
+}
+
+function showTooltip(keyOrObj, clientX, clientY, source = "ui") {
+  if (shouldSuppressTooltip(source)) {
+    hideTooltip(false);
     return;
   }
-  ttTermEl.textContent = data.term;
-  ttBadgeEl.textContent = data.badge || "";
-  ttSummaryEl.textContent = data.summary;
-  ttScreenEl.textContent = data.screenEffect ? `En el monitor: ${data.screenEffect}` : "";
-  ttScreenEl.style.display = data.screenEffect ? "block" : "none";
+  const data = typeof keyOrObj === "string" ? TOOLTIPS[keyOrObj] : keyOrObj;
+  if (!data) {
+    hideTooltip(true);
+    return;
+  }
+  const id = typeof keyOrObj === "string" ? keyOrObj : data.term;
 
-  tooltipEl.classList.add("is-visible");
-  const pad = 14;
-  const rect = tooltipEl.getBoundingClientRect();
-  let x = clientX + 16;
-  let y = clientY + 16;
-  if (x + rect.width > window.innerWidth - pad) x = Math.max(pad, clientX - rect.width - 16);
-  if (y + rect.height > window.innerHeight - pad) y = Math.max(pad, clientY - rect.height - 16);
-  tooltipEl.style.left = `${x}px`;
-  tooltipEl.style.top = `${y}px`;
+  // If this tooltip already slowly faded away while pointer stayed on the same element, don't re-pop it!
+  if (state.tooltipMode === "autofade" && dismissedTooltipId === id) {
+    return;
+  }
+
+  const isNewTarget = id !== lastTooltipId;
+  lastTooltipId = id;
+  activeTooltipKey = id;
+
+  if (isNewTarget) {
+    dismissedTooltipId = null;
+    clearTooltipTimers();
+    ttTermEl.textContent = data.term;
+    ttBadgeEl.textContent = data.badge || "";
+    ttSummaryEl.textContent = data.summary;
+    ttScreenEl.textContent = data.screenEffect ? `En el monitor: ${data.screenEffect}` : "";
+    ttScreenEl.style.display = data.screenEffect ? "block" : "none";
+    tooltipEl.classList.remove("is-fading");
+    tooltipEl.classList.add("is-visible");
+
+    // Start slow auto-fade countdown so tooltips inform briefly and gently disappear!
+    if (state.tooltipMode === "autofade") {
+      const holdMs = Math.round(state.tooltipHoldSec * 1000);
+      tooltipHoldTimer = setTimeout(() => {
+        tooltipEl.classList.add("is-fading");
+        tooltipFadeTimer = setTimeout(() => {
+          tooltipEl.classList.remove("is-visible", "is-fading");
+          dismissedTooltipId = id;
+        }, 860);
+      }, holdMs);
+    }
+  }
+
+  // Only reposition while visible and not mid-fade
+  if (!tooltipEl.classList.contains("is-fading")) {
+    const pad = 14;
+    const rect = tooltipEl.getBoundingClientRect();
+    let x = clientX + 16;
+    let y = clientY + 16;
+    if (x + rect.width > window.innerWidth - pad) x = Math.max(pad, clientX - rect.width - 16);
+    if (y + rect.height > window.innerHeight - pad) y = Math.max(pad, clientY - rect.height - 16);
+    tooltipEl.style.left = `${x}px`;
+    tooltipEl.style.top = `${y}px`;
+  }
 }
 
-function hideTooltip() {
+function hideTooltip(resetDismissed = true) {
+  clearTooltipTimers();
   activeTooltipKey = null;
-  tooltipEl.classList.remove("is-visible");
+  lastTooltipId = null;
+  if (resetDismissed) dismissedTooltipId = null;
+  tooltipEl.classList.remove("is-visible", "is-fading");
 }
 
-// Bind declarative UI hover tooltips
+// Bind declarative UI hover tooltips (respecting quiet-during-probe & Customize panel)
 document.addEventListener("pointermove", (e) => {
-  const canvas3d = $("canvas-3d");
-  const canvas2d = $("canvas-2d");
-  if (e.target === canvas3d || e.target === canvas2d) return;
+  const c3d = $("canvas-3d");
+  const c2d = $("canvas-2d");
+  if (e.target === c3d || e.target === c2d) return;
+
+  // Don't pop tooltips while adjusting a range slider or interacting inside the Customize panel
+  if (e.target.tagName === "INPUT" && e.target.type === "range") {
+    if (state.tooltipQuietDuringProbe) {
+      hideTooltip(false);
+      return;
+    }
+  }
+  if (e.target.closest("#customize-panel")) {
+    if (activeTooltipKey) hideTooltip(true);
+    return;
+  }
 
   const target = e.target.closest("[data-tooltip]");
   if (target) {
     const key = target.getAttribute("data-tooltip");
-    activeTooltipKey = key;
-    showTooltip(key, e.clientX, e.clientY);
-  } else if (activeTooltipKey) {
-    hideTooltip();
+    showTooltip(key, e.clientX, e.clientY, "ui");
+  } else if (activeTooltipKey || dismissedTooltipId) {
+    hideTooltip(true);
   }
 });
 
@@ -1097,7 +1231,7 @@ canvas3d.addEventListener("pointermove", (e) => {
     const tt = hit.tooltipKey ? TOOLTIPS[hit.tooltipKey] : lookupStructureTooltip(hit.pickId);
     if (tt) {
       hoverReadoutEl.textContent = `3D Hover: ${tt.term}`;
-      showTooltip(tt, e.clientX, e.clientY);
+      showTooltip(tt, e.clientX, e.clientY, "3d");
     }
   } else {
     state.hoveredId = null;
@@ -1202,11 +1336,30 @@ function toggleSoloAxis(axis) {
 }
 
 function syncUiFromState() {
-  // Visual Style & Ink Outlines
+  // Visual Palette, Ink, Tooltips & Blender Gizmo Personalization Studio
   document.documentElement.dataset.theme = state.visualStyle;
-  setActiveButtons(["style-anime", "style-paper", "style-soft"], `style-${state.visualStyle}`);
-  $("btn-toggle-ink").classList.toggle("is-amber", state.showInk && state.visualStyle !== "soft");
-  $("btn-toggle-ink").disabled = state.visualStyle === "soft";
+  for (const btn of document.querySelectorAll(".pal-card")) {
+    btn.classList.toggle("is-active", btn.dataset.palette === state.visualStyle);
+  }
+  $("cust-ink").checked = state.showInk;
+  $("cust-ink").disabled = state.visualStyle === "soft";
+  $("sl-ink-width").value = state.inkWidthScale;
+  $("sl-ink-width").disabled = !state.showInk || state.visualStyle === "soft";
+  $("val-ink-width").textContent = `${state.inkWidthScale.toFixed(2)}×`;
+
+  setActiveButtons(["ttmode-autofade", "ttmode-always", "ttmode-off"], `ttmode-${state.tooltipMode}`);
+  $("sl-tt-hold").value = state.tooltipHoldSec;
+  $("sl-tt-hold").disabled = state.tooltipMode !== "autofade";
+  $("val-tt-hold").textContent = `${state.tooltipHoldSec.toFixed(1)} s`;
+  $("cust-tt-quiet-probe").checked = state.tooltipQuietDuringProbe;
+
+  setActiveButtons(["gizmode-isolated", "gizmode-free"], `gizmode-${state.gizmoMode}`);
+  $("sl-gizmo-scale").value = Math.round(state.gizmoScale * 100);
+  $("val-gizmo-scale").textContent = `${Math.round(state.gizmoScale * 100)}%`;
+  $("sl-gizmo-opacity").value = Math.round(state.gizmoOpacity * 100);
+  $("val-gizmo-opacity").textContent = `${Math.round(state.gizmoOpacity * 100)}%`;
+  $("cust-show-gizmo").checked = state.showProbeGizmo;
+  $("cust-show-spots").checked = state.showWindowSpots;
 
   // Labs & Interactive 5 Cardiac Windows Card
   setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax"], `lab-${state.activeLab}`);
@@ -1613,15 +1766,96 @@ $("chk-cartilage").addEventListener("change", (e) => { state.showCartilage = e.t
 $("chk-sternum").addEventListener("change", (e) => { state.showSternum = e.target.checked; });
 $("chk-skin").addEventListener("change", (e) => { state.showSkin = e.target.checked; });
 
-// Visual Style Selector (Anime Cel / Atlas Papel / Studio Soft) & Ink Outlines
-for (const styleId of ["anime", "paper", "soft"]) {
-  $(`style-${styleId}`).addEventListener("click", () => {
-    state.visualStyle = styleId;
+// Topbar Floating Customization Studio Panel (Palettes, Ink, Tooltips, Blender Gizmos)
+const custPanel = $("customize-panel");
+const setCustomizeOpen = (open) => {
+  custPanel.hidden = !open;
+  $("btn-customize").classList.toggle("is-active", open);
+  if (open) hideTooltip(true);
+};
+$("btn-customize").addEventListener("click", (e) => {
+  e.stopPropagation();
+  setCustomizeOpen(custPanel.hidden);
+});
+$("btn-customize-close").addEventListener("click", () => setCustomizeOpen(false));
+$("btn-customize-done").addEventListener("click", () => setCustomizeOpen(false));
+document.addEventListener("pointerdown", (e) => {
+  if (!custPanel.hidden && !custPanel.contains(e.target) && !e.target.closest("#btn-customize")) {
+    setCustomizeOpen(false);
+  }
+});
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !custPanel.hidden) setCustomizeOpen(false);
+});
+
+for (const btn of document.querySelectorAll(".pal-card")) {
+  btn.addEventListener("click", () => {
+    state.visualStyle = btn.dataset.palette;
+    saveUserPrefs();
     syncUiFromState();
   });
 }
-$("btn-toggle-ink").addEventListener("click", () => {
-  state.showInk = !state.showInk;
+$("cust-ink").addEventListener("change", (e) => {
+  state.showInk = e.target.checked;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("sl-ink-width").addEventListener("input", (e) => {
+  state.inkWidthScale = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+
+for (const btn of document.querySelectorAll("[data-ttmode]")) {
+  btn.addEventListener("click", () => {
+    state.tooltipMode = btn.dataset.ttmode;
+    hideTooltip(true);
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("sl-tt-hold").addEventListener("input", (e) => {
+  state.tooltipHoldSec = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("cust-tt-quiet-probe").addEventListener("change", (e) => {
+  state.tooltipQuietDuringProbe = e.target.checked;
+  hideTooltip(true);
+  saveUserPrefs();
+  syncUiFromState();
+});
+
+for (const btn of document.querySelectorAll("[data-gizmode]")) {
+  btn.addEventListener("click", () => {
+    state.gizmoMode = btn.dataset.gizmode;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("sl-gizmo-scale").addEventListener("input", (e) => {
+  state.gizmoScale = Number(e.target.value) / 100;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("sl-gizmo-opacity").addEventListener("input", (e) => {
+  state.gizmoOpacity = Number(e.target.value) / 100;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("cust-show-gizmo").addEventListener("change", (e) => {
+  state.showProbeGizmo = e.target.checked;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("cust-show-spots").addEventListener("change", (e) => {
+  state.showWindowSpots = e.target.checked;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("btn-customize-reset").addEventListener("click", () => {
+  Object.assign(state, DEFAULT_PREFS);
+  saveUserPrefs();
   syncUiFromState();
 });
 
@@ -2162,14 +2396,20 @@ function renderOnce(forceMonitor = false) {
       }
     );
 
-    // Blender-style 3D Transform Gizmo (3 circles for Rotate/Tilt/Rock, 3D arrows for Slide/Compress)
+    // Blender-style 3D Transform Gizmo (isolated 1 ring per axis by default; 3-axis sphere only in Free mode!)
     if (state.showProbeGizmo && !state.probeFixed) {
       const gizmoAxis =
         state.hoverAxisGizmo ||
         state.activeDemo ||
         (state.gestureMode !== "orbit" && state.gestureMode !== "pan" ? state.gestureMode : null);
       if (gizmoAxis) {
-        drawList.push(...buildProbeGizmoItems(worldPose, gizmoAxis, state.moves, rigScale));
+        drawList.push(
+          ...buildProbeGizmoItems(worldPose, gizmoAxis, state.moves, rigScale, {
+            gizmoMode: state.gizmoMode,
+            gizmoScale: state.gizmoScale,
+            gizmoOpacity: state.gizmoOpacity,
+          })
+        );
       }
     }
   }
@@ -2189,6 +2429,7 @@ function renderOnce(forceMonitor = false) {
     hoveredId: state.hoveredId,
     visualStyle: state.visualStyle,
     showInk: state.showInk,
+    inkWidthScale: state.inkWidthScale,
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation
@@ -2340,6 +2581,7 @@ function tick(now) {
 // =============================================================================
 // BOOT
 // =============================================================================
+loadUserPrefs();
 isBooted = true;
 applyLabPreset("orientation");
 renderOnce(true);
