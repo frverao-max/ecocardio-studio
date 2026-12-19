@@ -266,6 +266,12 @@ export const TOOLTIPS = {
   },
 
   // === 3D & 2D ANATOMICAL STRUCTURES ===
+  resp_coupling: {
+    term: "Respiración Acoplada (Tórax · Diafragma · Pulmón · VCI)",
+    badge: "Ciclo Respiratorio · 4 Fases",
+    summary: "Activa el acoplamiento cardiopulmonar real: expansión costal en bomba de agua/asa de balde con cartílagos costales, descenso del diafragma e hígado, desplazamiento caudal cardíaco, avance de língula pulmonar y colapso inspiratorio del 38 % de la VCI.",
+    screenEffect: "En Subx VCI verás el colapso inspiratorio real de la Vena Cava Inferior y el descenso hepático/diafragmático sincronizados con el latido cero-vacíos.",
+  },
   struct_skin: {
     term: "Skin & Subcutaneous Tissue",
     badge: "Layer 1 · Surface",
