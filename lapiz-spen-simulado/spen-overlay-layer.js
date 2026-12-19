@@ -13,7 +13,7 @@
  * - Draggable, collapsible telemetry console showing X/Y, Pressure, Tilt, Phase, and Palm Rejection count.
  */
 
-import { StylusPhysicsEngine, isStylusBarrelPressed } from "./spen-physics-engine.mjs?v=20261218m";
+import { StylusPhysicsEngine, isStylusBarrelPressed } from "./spen-physics-engine.mjs?v=20261219a";
 
 const STORAGE_KEY = "spen_layer_prefs_v1";
 

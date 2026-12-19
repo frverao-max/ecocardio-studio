@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218m";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218m";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218m";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219a";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219a";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219a";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,15 +22,15 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218m";
-import { Viewport3D } from "./webgl3d.js?v=20261218m";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218m";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218m";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218m";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218m";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218m";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218m";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261218m";
+} from "./mesh-builders.js?v=20261219a";
+import { Viewport3D } from "./webgl3d.js?v=20261219a";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219a";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219a";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219a";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219a";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219a";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219a";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -129,12 +129,19 @@ const state = {
   gestureMode: "orbit", // orbit | slide | rotate | tilt | rock | compress
   uiDirty: false,
 
-  // Ultrasound Monitor
+  // Ultrasound Monitor (Real B-Mode & Color Doppler Console)
   markerSide: "left", // left | right
   gain: 1.0,
-  depthCm: 6.5,
+  depthCm: 5.5,
   isFrozen: false,
   showLabels2D: true,
+  tgcNear: 1.0,
+  tgcMid: 1.0,
+  tgcFar: 1.0,
+  dynamicRangeDb: 55,
+  focusCm: 2.4,
+  chroma: "gray", // gray | amber | ice | gold
+  colorDoppler: false,
 
   // Camera
   camera: {
@@ -394,6 +401,7 @@ function selectCardiacWindow(winId, animate = true) {
 
   const meta = WINDOW_GUIDE_META[winId];
   state.depthCm = meta.depthCm;
+  state.focusCm = Number((meta.depthCm * 0.52).toFixed(1));
   if (meta.showLiver) state.showLiver = true;
 
   if (cardiacWindowPoses.has(winId)) {
@@ -458,6 +466,7 @@ function selectForearmLevel(levelId, animate = true) {
   state.forearmLevel = levelId;
   state.activeDemo = null;
   state.depthCm = meta.depthCm;
+  state.focusCm = Number((meta.depthCm * 0.44).toFixed(1));
   state.targetMoves.slideX = 0;
   state.targetMoves.slideY = meta.slideY;
   if (!animate) {
@@ -1011,8 +1020,45 @@ document.addEventListener("pointermove", (e) => {
 const canvas3d = $("canvas-3d");
 const canvas2d = $("canvas-2d");
 const viewport3d = new Viewport3D(canvas3d);
-const monitor2d = new UltrasoundMonitor2D(canvas2d);
 let isBooted = false;
+
+const monitorConsole = new UltrasoundMonitorConsole({
+  canvas: canvas2d,
+  controlsHost: $("monitor-controls"),
+  initialSettings: {
+    markerSide: state.markerSide,
+    gain: state.gain,
+    depthCm: state.depthCm,
+    isFrozen: state.isFrozen,
+    showLabels: state.showLabels2D,
+    tgcNear: state.tgcNear,
+    tgcMid: state.tgcMid,
+    tgcFar: state.tgcFar,
+    dynamicRangeDb: state.dynamicRangeDb,
+    focusCm: state.focusCm,
+    chroma: state.chroma,
+    colorDoppler: state.colorDoppler,
+  },
+  onChange: (cfg) => {
+    state.markerSide = cfg.markerSide;
+    state.gain = cfg.gain;
+    state.depthCm = cfg.depthCm;
+    state.isFrozen = cfg.isFrozen;
+    state.showLabels2D = cfg.showLabels;
+    state.tgcNear = cfg.tgcNear;
+    state.tgcMid = cfg.tgcMid;
+    state.tgcFar = cfg.tgcFar;
+    state.dynamicRangeDb = cfg.dynamicRangeDb;
+    state.focusCm = cfg.focusCm;
+    state.chroma = cfg.chroma;
+    state.colorDoppler = cfg.colorDoppler;
+    if (isBooted) syncUiFromState();
+  },
+  onRequestRender: () => {
+    if (isBooted) renderOnce(true);
+  },
+});
+const monitor2d = monitorConsole;
 
 initFloatingMonitor({
   windowEl: $("monitor-window"),
@@ -2050,20 +2096,27 @@ function syncUiFromState() {
   $("btn-play-pulse").classList.toggle("is-active", state.playPulse);
   $("val-bpm").textContent = state.bpm;
 
-  // Monitor controls
-  $("btn-marker-left").classList.toggle("is-amber", state.markerSide === "left");
-  $("btn-marker-right").classList.toggle("is-amber", state.markerSide === "right");
-  $("btn-freeze").classList.toggle("is-active", state.isFrozen);
-  $("btn-freeze").textContent = state.isFrozen ? "Unfreeze" : "Freeze";
+  // Monitor controls (delegated to portable monitor-ecografia-real/ UltrasoundMonitorConsole)
   $("monitor-live-dot").classList.toggle("is-frozen", state.isFrozen);
-  $("sl-gain").value = Math.round(state.gain * 100);
-  $("val-gain").textContent = `${Math.round(state.gain * 100)}%`;
   const spec = PROBE_SPECS[state.probeType];
-  $("sl-depth").min = spec.minDepthCm;
-  $("sl-depth").max = spec.maxDepthCm;
-  $("sl-depth").value = state.depthCm;
-  $("val-depth").textContent = `${state.depthCm.toFixed(1)} cm`;
-  $("chk-labels-2d").checked = state.showLabels2D;
+  monitorConsole.syncProbeSpec(spec);
+  monitorConsole.setSettings(
+    {
+      markerSide: state.markerSide,
+      gain: state.gain,
+      depthCm: state.depthCm,
+      isFrozen: state.isFrozen,
+      showLabels: state.showLabels2D,
+      tgcNear: state.tgcNear,
+      tgcMid: state.tgcMid,
+      tgcFar: state.tgcFar,
+      dynamicRangeDb: state.dynamicRangeDb,
+      focusCm: state.focusCm,
+      chroma: state.chroma,
+      colorDoppler: state.colorDoppler,
+    },
+    true
+  );
   updateGestureHud();
 }
 
@@ -2099,6 +2152,7 @@ function applyLabPreset(labId) {
     state.probeType = "linear";
     state.markerSide = "left";
     state.depthCm = 5.5;
+    state.focusCm = 2.4;
     state.gain = 1.0;
     state.moves.slideY = -2.0;
     state.targetMoves.slideY = -2.0;
@@ -2118,6 +2172,7 @@ function applyLabPreset(labId) {
     state.probeType = "linear";
     state.markerSide = "left";
     state.depthCm = 5.5;
+    state.focusCm = 2.3;
     state.gain = 1.05;
     state.moves.slideY = 5.6;
     state.targetMoves.slideY = 5.6;
@@ -2191,6 +2246,7 @@ for (const type of ["linear", "phased", "curvilinear"]) {
     state.probeType = type;
     const spec = PROBE_SPECS[type];
     state.depthCm = spec.defaultDepthCm;
+    state.focusCm = Number((spec.defaultDepthCm * (type === "linear" ? 0.44 : 0.52)).toFixed(1));
     state.markerSide = spec.defaultMarkerSide;
     syncUiFromState();
   });
@@ -2499,13 +2555,7 @@ $("chk-lungs").addEventListener("change", (e) => { state.showLungs = e.target.ch
 $("btn-play-pulse").addEventListener("click", () => { state.playPulse = !state.playPulse; syncUiFromState(); });
 $("sl-bpm").addEventListener("input", (e) => { state.bpm = Number(e.target.value); syncUiFromState(); });
 
-// Monitor controls
-$("btn-marker-left").addEventListener("click", () => { state.markerSide = "left"; syncUiFromState(); });
-$("btn-marker-right").addEventListener("click", () => { state.markerSide = "right"; syncUiFromState(); });
-$("btn-freeze").addEventListener("click", () => { state.isFrozen = !state.isFrozen; syncUiFromState(); });
-$("chk-labels-2d").addEventListener("change", (e) => { state.showLabels2D = e.target.checked; });
-$("sl-gain").addEventListener("input", (e) => { state.gain = Number(e.target.value) / 100; syncUiFromState(); });
-$("sl-depth").addEventListener("input", (e) => { state.depthCm = Number(e.target.value); syncUiFromState(); });
+// Monitor controls are wired by portable monitor-ecografia-real/ UltrasoundMonitorConsole.
 
 // Camera quick buttons
 $("cam-front").addEventListener("click", () => {
@@ -2815,7 +2865,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const poseSig =
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
-    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${Math.round(comp01 * 100)},${state.hoveredId || ""}`;
+    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
+    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler}`;
   const controlsChanged = poseSig !== last2dSig;
   const min2dInterval = state.anatomyPack === "heart" && activePointers.size > 0 ? 42 : 33;
   const shouldRender2d =
@@ -2837,6 +2888,18 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       isFrozen: state.isFrozen,
       compression01: comp01,
       hoveredId: state.hoveredId,
+      tgcNear: state.tgcNear,
+      tgcMid: state.tgcMid,
+      tgcFar: state.tgcFar,
+      dynamicRangeDb: state.dynamicRangeDb,
+      focusCm: state.focusCm,
+      chroma: state.chroma,
+      colorDoppler: state.colorDoppler,
+      cyclePhase: state.cyclePhase,
+      pulse01: arterialPulse,
+      tiltDeg: state.moves.tilt,
+      rockDeg: state.moves.rock,
+      rotateDeg: state.moves.rotate,
     });
   }
 
@@ -3134,6 +3197,7 @@ function computeSceneSignature() {
     `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs}|` +
     `${state.showProbe},${state.showBeam},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
+    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );
 }

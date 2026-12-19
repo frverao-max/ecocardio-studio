@@ -1,0 +1,233 @@
+/* =============================================================================
+   monitor-ecografia-real/monitor-real.css
+   Encapsulated styles (.usm-*) for the portable Clinical B-Mode & Color Doppler Console.
+   Designed for both Desktop & Samsung Galaxy Tab (Portrait/Landscape + S-Pen).
+   ============================================================================= */
+
+.usm-console {
+  position: relative;
+}
+
+.usm-main-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.usm-marker-seg {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.usm-marker-seg button {
+  min-width: 26px;
+  padding: 3px 7px !important;
+  font-weight: 700;
+  font-size: 10.5px;
+}
+
+.usm-doppler-btn {
+  position: relative;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.usm-doppler-btn.is-doppler-on {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.34), rgba(37, 99, 235, 0.38)) !important;
+  border-color: rgba(249, 115, 22, 0.88) !important;
+  color: #fef3c7 !important;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.25);
+}
+
+.usm-tint-cycle {
+  font-size: 10px !important;
+  padding: 3px 6px !important;
+}
+
+.usm-labels-pill {
+  font-size: 10.5px;
+  gap: 4px;
+}
+
+.usm-pro-toggle {
+  font-weight: 700;
+  padding: 3px 7px !important;
+}
+
+/* Collapsible Pro Clinical Drawer (TGC 3-band, Dynamic Range dB, Focus, Chroma/Tint) */
+.usm-pro-drawer {
+  background: #101117;
+  border: 1px solid rgba(98, 196, 166, 0.26);
+  border-radius: 8px;
+  padding: 7px 8px 6px;
+  margin-bottom: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+.usm-pro-drawer[hidden] {
+  display: none !important;
+}
+
+.usm-pro-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.usm-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10px;
+  color: #e2e8f0;
+  margin-bottom: 3px;
+}
+
+.usm-mini-btn {
+  padding: 1px 6px !important;
+  font-size: 9.5px !important;
+  border-radius: 4px;
+  line-height: 1.3;
+}
+
+.usm-tgc-box {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(236, 224, 210, 0.11);
+  border-radius: 6px;
+  padding: 5px 6px;
+}
+
+.usm-tgc-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.usm-tgc-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 34px;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  color: #b5aab8;
+}
+
+.usm-tgc-row input[type="range"] {
+  width: 100%;
+  margin: 0;
+  height: 14px;
+}
+
+.usm-tgc-row em {
+  font-style: normal;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 9px;
+  color: #62c4a6;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.usm-dr-focus-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.usm-knob-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.usm-knob-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.usm-knob-head strong {
+  color: #f3ede4;
+  font-weight: 600;
+}
+
+.usm-knob-head span {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  color: #fbbf24;
+  font-size: 9.5px;
+}
+
+.usm-knob-compact input[type="range"] {
+  width: 100%;
+  margin: 0;
+  height: 14px;
+}
+
+.usm-chroma-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.usm-chroma-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.usm-chroma-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 3px !important;
+  font-size: 9px !important;
+  font-weight: 600;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.usm-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+.usm-sw-gray { background: linear-gradient(135deg, #272b31, #e2e8f0); }
+.usm-sw-amber { background: linear-gradient(135deg, #69411f, #f5c378); }
+.usm-sw-ice { background: linear-gradient(135deg, #1b4d82, #a8e2fa); }
+.usm-sw-gold { background: linear-gradient(135deg, #6b5212, #f7df79); }
+
+.usm-telemetry-bar {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 9px;
+  color: #94a3b8;
+  text-align: center;
+  padding-top: 3px;
+  border-top: 1px solid rgba(236, 224, 210, 0.1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  .usm-pro-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .usm-main-row {
+    gap: 3px;
+  }
+  .usm-pro-toggle,
+  .usm-doppler-btn,
+  .usm-tint-cycle {
+    padding: 3px 5px !important;
+    font-size: 9.5px !important;
+  }
+}

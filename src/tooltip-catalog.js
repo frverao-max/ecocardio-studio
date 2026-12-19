@@ -184,6 +184,36 @@ export const TOOLTIPS = {
     summary: "Monitor desplegable, movible y redimensionable. Muestra en tiempo real el corte 2D exacto que está intersectando el haz.",
     screenEffect: "Arrastra la barra superior para moverlo, la esquina inferior derecha para cambiar tamaño, o usa S / M / L / Minimizar.",
   },
+  ctrl_tgc: {
+    term: "TGC · Time Gain Compensation (3 Bandas)",
+    badge: "Física Real",
+    summary: "Compensa la atenuación exponencial del sonido con la profundidad ajustando por separado campo cercano (Near), medio (Mid) y profundo (Far).",
+    screenEffect: "Permite igualar el brillo de tejidos profundos (dB/cm·MHz) sin saturar la piel ni el tejido subcutáneo superficial.",
+  },
+  ctrl_dr: {
+    term: "Dynamic Range (Compresión Logarítmica dB)",
+    badge: "Procesado RF",
+    summary: "Controla el rango en decibelios de la compresión logarítmica sobre la envolvente RF (35–80 dB).",
+    screenEffect: "Menor dB (35–45) = imagen de alto contraste (blancos y negros más duros, ideal para bordes endocardio/vasos). Mayor dB (65–80) = gama de grises más suave para parénquima y músculo.",
+  },
+  ctrl_focus: {
+    term: "Focus (Zona Focal del Haz ◁)",
+    badge: "Resolución Lateral PSF",
+    summary: "Posiciona el estrechamiento electrónico del haz ultrasónico en la profundidad objetivo (puedes arrastrar el triángulo ◁ directo en la regla).",
+    screenEffect: "Aumenta la nitidez lateral (PSF más estrecho) exactamente a esa profundidad; fuera de foco el haz diverge gradualmente.",
+  },
+  ctrl_chroma: {
+    term: "Chroma / Tint (Mapas de Color Clínicos)",
+    badge: "Post-procesado LUT",
+    summary: "Aplica tablas de color clínicas (Gray clásico, Ámbar/Sepia, Ice Blue, Vascular Gold) sobre la escala logarítmica B-Mode.",
+    screenEffect: "El ojo humano distingue más tonos en sepia/ámbar o azul hielo que en gris puro, facilitando ver nervios, tendones y bordes endocárdicos.",
+  },
+  ctrl_doppler: {
+    term: "Color Doppler · Escala BART",
+    badge: "Hemodinámica en Vivo",
+    summary: "Mapa de flujo en tiempo real (Blue Away, Red Toward). Las arterias pulsan en rojo/amarillo con aliasing sistólico; las venas muestran flujo azul continuo.",
+    screenEffect: "Al presionar con [T] Compress, las venas colapsan y apagan por completo su señal Doppler azul mientras la arteria continúa pulsando en rojo.",
+  },
 
   // === 3 INDEPENDENT LAYERS ===
   layer_surface: {
