@@ -226,12 +226,26 @@
   min-width: 146px;
 }
 
-.usm-qual-btn {
+.usm-tourniquet-pills {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  min-width: 146px;
+}
+
+.usm-qual-btn,
+.usm-tourn-btn {
   padding: 2px 6px !important;
   font-size: 9px !important;
   font-weight: 700;
   border-radius: 5px;
   text-align: center;
+}
+
+.usm-tourn-btn.is-tourn-on {
+  background: rgba(59, 130, 246, 0.24) !important;
+  border-color: rgba(96, 165, 250, 0.72) !important;
+  color: #93c5fd !important;
 }
 
 .usm-telemetry-bar {

@@ -159,6 +159,7 @@ const state = {
   focusCm: 2.4,
   chroma: "gray", // gray | amber | ice | gold
   colorDoppler: false,
+  tourniquet: false,
   monitorQuality: "hd", // standard | hd | ultra
 
   // Camera
@@ -581,7 +582,7 @@ function getBaseProbePose() {
 
 function getActiveProbePose() {
   const base = getBaseProbePose();
-  const indentCm = (state.moves.compress / 100) * 1.05;
+  const indentCm = (state.moves.compress / 100) * 0.58;
   return applyProbeControls(base, {
     slideMarkCm: -state.moves.slideX,
     slideElevCm: state.moves.slideY,
@@ -1054,6 +1055,7 @@ function applyConsoleConfigToState(cfg) {
   if (cfg.focusCm != null) state.focusCm = cfg.focusCm;
   if (cfg.chroma != null) state.chroma = cfg.chroma;
   if (cfg.colorDoppler != null) state.colorDoppler = cfg.colorDoppler;
+  if (cfg.tourniquet != null) state.tourniquet = Boolean(cfg.tourniquet);
   if (cfg.quality != null) state.monitorQuality = cfg.quality;
 }
 
@@ -1074,6 +1076,7 @@ const monitorConsole = new UltrasoundMonitorConsole({
     focusCm: state.focusCm,
     chroma: state.chroma,
     colorDoppler: state.colorDoppler,
+    tourniquet: state.tourniquet,
     quality: state.monitorQuality,
   },
   onChange: (cfg) => {
@@ -2609,6 +2612,7 @@ function syncUiFromState() {
     focusCm: state.focusCm,
     chroma: state.chroma,
     colorDoppler: state.colorDoppler,
+    tourniquet: state.tourniquet,
     quality: state.monitorQuality,
   };
   monitorConsole.syncProbeSpec(spec);
@@ -3340,9 +3344,9 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     }
   }
 
-  // Physical compression & arterial pulsation in canonical frame
+  // Physical compression, venous tourniquet engorgement & arterial pulsation in canonical frame
   const deformTargets = [...activeSurface, ...(state.anatomyPack === "vessels" ? vesselStructures : [])];
-  applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse);
+  applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse, { tourniquet: state.tourniquet });
 
   // Layer 2 (Structures): NIH heart kinematics + independent Layer 2 degree transform
   const structPivot = state.anatomyPack === "heart" ? [0.8, -0.5, 0.5] : [0.2, 0, 2.7];
@@ -3401,7 +3405,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
     `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
-    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0}`;
+    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0}`;
   const controlsChanged = poseSig !== last2dSig;
   const isPureCameraMove = isUserInteracting && !controlsChanged && !pulseTick;
   const min2dInterval = isUserInteracting ? (state.anatomyPack === "heart" ? 45 : 34) : 33;
@@ -3468,6 +3472,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       focusCm: state.focusCm,
       chroma: state.chroma,
       colorDoppler: state.colorDoppler,
+      tourniquet: state.tourniquet,
       quality: state.monitorQuality,
       cyclePhase: state.cyclePhase,
       pulse01: arterialPulse,
@@ -3827,7 +3832,7 @@ function computeSceneSignature() {
     `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.sliceCut3D},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
-    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0}|` +
+    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );
 }

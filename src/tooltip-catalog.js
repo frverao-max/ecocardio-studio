@@ -232,6 +232,12 @@ export const TOOLTIPS = {
     summary: "Permite elegir entre máxima fluidez en tablets (Estándar), alta definición equilibrada (HD) o máxima nitidez para pantallas XL y 2.ª pantalla (Ultra HD).",
     screenEffect: "Ultra HD amplía el buffer de conversión de escaneo hasta 640×480 para máxima definición en monitores grandes.",
   },
+  ctrl_tourniquet: {
+    term: "Torniquete Venoso (Acceso IV Eco-Guiado)",
+    badge: "Fisiología Vascular Real",
+    summary: "Simula un torniquete venoso proximal (~45 mmHg): eleva la presión intraluminal venosa sin ocluir las arterias.",
+    screenEffect: "Sin torniquete: las venas superficiales (V. Cefálica, Basílica, Mediana Cubital) se aplanan y colapsan con presión suave (20–55%). Con torniquete Activo: se dilatan +25–35%, se ven más redondas y resisten mayor presión antes de colapsar (~80%).",
+  },
 
   // === 3 INDEPENDENT LAYERS ===
   layer_surface: {

@@ -759,8 +759,9 @@ export function buildPericardiumAndLiverStructures() {
  * Apply physical probe compression + arterial pulsatility to Surface & Forearm Vessel structures.
  * Supports arbitrarily curved veins (via per-vertex ringCenters) and curved pulsatile arteries!
  */
-export function applyCompressionAndPulse(structures, pose, compression01, pulse01) {
+export function applyCompressionAndPulse(structures, pose, compression01, pulse01, options = {}) {
   const c = Math.max(0, Math.min(1, compression01));
+  const tourniquet = Boolean(options?.tourniquet);
   const [ox, oy, oz] = pose.origin;
   const [bx, by, bz] = pose.beamDir;
 
@@ -770,8 +771,9 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
     const out = s.mesh.positions;
 
     if (s.compressibleVein) {
-      // Realistic venous collapse along true curved vessel centerline!
-      if (c < 0.004) {
+      const isSuperficial = s.group === "superficial_veins";
+      // Realistic venous collapse & tourniquet engorgement along true curved vessel centerline!
+      if (c < 0.004 && !tourniquet) {
         if (s._wasDeformed) {
           out.set(rest);
           s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
@@ -782,6 +784,19 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
         }
         continue;
       }
+
+      // Venous tourniquet (PMC11586153): dilates superficial veins +24% width / +34% AP (rounder & turgid)
+      // and raises venous pressure (~45 mmHg) so they resist light probe pressure before collapsing!
+      const dilX = tourniquet ? (isSuperficial ? 1.24 : 1.10) : 1.0;
+      const dilZ = tourniquet ? (isSuperficial ? 1.34 : 1.14) : 1.0;
+      // Differential compressibility:
+      // - Superficial veins without tourniquet: ultra-low pressure (~8 mmHg) -> flatten under light pressure (15-35%) & coapt by ~55%!
+      // - Superficial veins WITH tourniquet: firmer resistance -> coapt by ~80%!
+      // - Deep venae comitantes: cushioned under deep fascia -> coapt by ~78% (or ~88% with tourniquet).
+      const collapseRate = isSuperficial
+        ? (tourniquet ? 1.15 : 1.68)
+        : (tourniquet ? 1.02 : 1.20);
+
       const rc = s.mesh.ringCenters;
       for (let i = 0; i < rest.length; i += 3) {
         const cx = rc ? rc[i] : s.vesselCenter[0];
@@ -791,20 +806,33 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
         const dy = rest[i + 1] - cy;
         const dz = rest[i + 2] - cz;
 
-        // Strongest compression right beneath the linear probe footprint (width ~5.4 cm, elevation ~2.5 cm)
+        // Strongest compression right beneath the linear probe footprint
         const latDist = Math.abs(cx - ox);
         const axDist = Math.abs(cy - oy);
         const focus =
           Math.exp(-(latDist * latDist) / 10.5) *
           Math.exp(-(axDist * axDist) / 14.0);
-        const effC = Math.min(1, c * (0.28 + 0.92 * focus));
-        const sz = Math.max(0.05, 1 - 0.95 * Math.pow(effC, 0.82));
-        const sx = 1 + 0.36 * effC;
-        const pushDown = effC * (s.group === "superficial_veins" ? 0.52 : 0.30);
+        const effC = Math.min(1, c * (0.30 + 0.96 * focus));
+        const collapseProg = Math.min(1, effC * collapseRate);
 
-        out[i] = cx + dx * sx;
+        // Smooth wall coaptation ("kissing walls") with authentic constant-perimeter lateral spreading
+        const sz = Math.max(0.05, 1 - 0.95 * Math.pow(collapseProg, 0.88));
+        const sx = 1 + 0.44 * (1 - sz);
+
+        // Compute probe-axis tissue displacement so vein ALWAYS stays strictly beneath indented skin
+        const rx = cx - ox;
+        const ry = cy - oy;
+        const rz = cz - oz;
+        const along = rx * bx + ry * by + rz * bz;
+        const perpSq = Math.max(0, rx * rx + ry * ry + rz * rz - along * along);
+        const wSkin = Math.exp(-perpSq / 8.5);
+        const pushDown = isSuperficial
+          ? c * 0.44 * wSkin + collapseProg * 0.05
+          : c * 0.24 * wSkin;
+
+        out[i] = cx + dx * dilX * sx;
         out[i + 1] = cy + dy;
-        out[i + 2] = cz + dz * sz - pushDown;
+        out[i + 2] = cz + dz * dilZ * sz - pushDown;
       }
       s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
       s.mesh.bounds = computeBounds(out);
@@ -812,11 +840,13 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
       s.mesh._normalsDirty = true;
       s._wasDeformed = true;
     } else if (s.pulsatileArtery) {
-      // Arteries resist compression (<8% flattening at extreme pressure) and visibly expand radially with systole!
+      // Arteries resist compression (<7% flattening at max pressure) and visibly amplify radial
+      // pulsation at moderate probe pressure (25–60%, approaching diastolic BP · PMC11586153)!
       const rc = s.mesh.ringCenters;
-      const pulseScale = 1 + 0.11 * pulse01;
-      const tinySquish = 1 - 0.08 * c * c;
-      const pushDown = c * 0.12;
+      const pulseBoost = 1 + 0.45 * Math.exp(-Math.pow((c - 0.42) / 0.24, 2));
+      const pulseScale = 1 + 0.11 * pulse01 * pulseBoost;
+      const tinySquish = 1 - 0.07 * c * c;
+      const pushDown = c * 0.20;
       for (let i = 0; i < rest.length; i += 3) {
         const cx = rc ? rc[i] : s.vesselCenter[0];
         const cy = rc ? rc[i + 1] : rest[i + 1];
@@ -825,7 +855,7 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
         const dy = rest[i + 1] - cy;
         const dz = rest[i + 2] - cz;
         const axDist = Math.abs(cy - oy);
-        const localPush = pushDown * Math.exp(-(axDist * axDist) / 16.0);
+        const localPush = pushDown * Math.exp(-(axDist * axDist) / 14.0);
         out[i] = cx + dx * pulseScale * (1 + 0.03 * c);
         out[i + 1] = cy + dy;
         out[i + 2] = cz + dz * pulseScale * tinySquish - localPush;
@@ -835,8 +865,13 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
       s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
       s.mesh._normalsDirty = true;
     } else if (s.compressible) {
-      // Smooth Gaussian indentation on volar skin / fascia / phantom directly under the probe footprint
-      const indentCm = c * (s.layer === "surface" ? 1.05 : 0.42);
+      // Smooth Gaussian indentation on volar skin (max 5.8 mm) -> deep fascia (3.6 mm) -> muscles (2.4 mm)
+      // Synchronized with probe slideDepthCm so superficial veins flatten cleanly inside the subcutis!
+      const maxIndent =
+        s.layer === "surface" && s.id !== "fascia" ? 0.58
+        : s.id === "fascia" ? 0.36
+        : 0.24;
+      const indentCm = c * maxIndent;
       if (indentCm < 0.002) {
         if (s._wasIndented) {
           out.set(rest);

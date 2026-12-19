@@ -33,6 +33,7 @@ export const DEFAULT_CONSOLE_SETTINGS = {
   focusCm: 2.4,
   chroma: "gray",
   colorDoppler: false,
+  tourniquet: false,
   quality: "hd", // "standard" | "hd" | "ultra"
   proOpen: false,
 };
@@ -128,6 +129,13 @@ export class UltrasoundMonitorConsole {
             <button type="button" class="usm-qual-btn" data-quality="ultra" title="Ultra HD para monitor XL y 2.ª Pantalla">Ultra</button>
           </div>
         </div>
+        <div class="usm-quality-row" data-tooltip="ctrl_tourniquet">
+          <span class="usm-quality-label">Torniquete Venoso</span>
+          <div class="usm-tourniquet-pills" role="group" aria-label="Torniquete venoso para acceso IV">
+            <button type="button" class="usm-tourn-btn is-active" data-tourniquet="off" title="Presión venosa basal (~8 mmHg): venas superficiales colapsan con presión suave">Sin</button>
+            <button type="button" class="usm-tourn-btn" data-tourniquet="on" title="Torniquete venoso (~45 mmHg): dilata venas superficiales +25–35% y aumenta resistencia al colapso">Activo</button>
+          </div>
+        </div>
         <div class="usm-telemetry-bar" id="usm-telemetry-bar">
           Linear 11.0 MHz · PSF 0.18×0.52 mm · PRF 14.0 kHz · MI 0.72
         </div>
@@ -142,7 +150,7 @@ export class UltrasoundMonitorConsole {
         <button id="btn-usm-chroma" type="button" class="btn-sm usm-tint-cycle" data-tooltip="ctrl_chroma" title="Cambiar mapa Chroma/Tint (Gray · Ámbar · Ice · Gold)">Gray</button>
         <button id="btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Freeze</button>
         <button id="btn-usm-labels" type="button" class="btn-sm is-active" data-tooltip="ctrl_labels_mode" title="Cambiar etiquetas 2D: Márgenes (fuera de imagen) → Puntero (solo al señalar/tocar) → Sin Etiq.">Márgenes</button>
-        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (TGC 3 bandas · Dynamic Range · Focus · Chroma · Calidad)">⚙ Pro</button>
+        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (TGC 3 bandas · Dynamic Range · Focus · Chroma · Calidad · Torniquete)">⚙ Pro</button>
       </div>
 
       <div class="knob-pair usm-knob-pair">
@@ -184,6 +192,7 @@ export class UltrasoundMonitorConsole {
       focusVal: q("#val-usm-focus"),
       chromaBtns: Array.from(this.controlsHost.querySelectorAll("[data-chroma]")),
       qualityBtns: Array.from(this.controlsHost.querySelectorAll("[data-quality]")),
+      tourniquetBtns: Array.from(this.controlsHost.querySelectorAll("[data-tourniquet]")),
       telemetryBar: q("#usm-telemetry-bar"),
     };
   }
@@ -283,6 +292,12 @@ export class UltrasoundMonitorConsole {
       btn.addEventListener("click", () => {
         this.settings.quality = btn.dataset.quality || "hd";
         this._emitChange("quality");
+      });
+    }
+    for (const btn of e.tourniquetBtns || []) {
+      btn.addEventListener("click", () => {
+        this.settings.tourniquet = btn.dataset.tourniquet === "on";
+        this._emitChange("tourniquet");
       });
     }
   }
@@ -449,6 +464,12 @@ export class UltrasoundMonitorConsole {
     for (const btn of e.qualityBtns || []) {
       btn.classList.toggle("is-active", btn.dataset.quality === (s.quality || "hd"));
     }
+    for (const btn of e.tourniquetBtns || []) {
+      const isOnBtn = btn.dataset.tourniquet === "on";
+      const match = isOnBtn === Boolean(s.tourniquet);
+      btn.classList.toggle("is-active", match && !isOnBtn);
+      btn.classList.toggle("is-tourn-on", match && isOnBtn);
+    }
   }
 
   /** Render live frame merging console settings with anatomical frame state. */
@@ -470,6 +491,7 @@ export class UltrasoundMonitorConsole {
       focusCm: frameParams.focusCm ?? s.focusCm,
       chroma: frameParams.chroma ?? s.chroma,
       colorDoppler: frameParams.colorDoppler ?? s.colorDoppler,
+      tourniquet: frameParams.tourniquet ?? s.tourniquet,
       quality: frameParams.quality ?? s.quality ?? "hd",
     });
 

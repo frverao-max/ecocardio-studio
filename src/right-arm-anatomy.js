@@ -536,20 +536,21 @@ function buildDeepFasciaAndAponeurosis() {
     const u = vx * 2 - 1; // -1..+1
     const halfX = cs.halfX * 0.86;
     const x = u * halfX;
-    // Sits ~0.82 cm below anterior volar skin in arm/cubital, ~0.58 cm at wrist
-    const subqThick = 0.58 + 0.28 * smoothstep(-12.0, 12.0, y);
+    // Authentic adult subcutaneous fat thickness (PMC12064190 / PMC9406830):
+    // ~6.2 mm at wrist -> ~7.6 mm mid-forearm -> ~8.5 mm cubital -> ~9.2 mm mid-arm
+    const subqThick = 0.62 + 0.30 * smoothstep(-12.0, 12.0, y);
     const z = rightArmVolarSurfaceZ(y, x) - subqThick;
     return [x, y, z];
   });
 
   // Bicipital Aponeurosis (Lacertus Fibrosus): dense fibrous diagonal band in cubital fossa
-  // bridging from Biceps Tendon (-X) medially over Brachial Artery & Median Nerve (+X)
+  // bridging from Biceps Tendon (-X) medially over Brachial Artery & Median Nerve (+X), deep to Median Cubital Vein
   const aponeurosis = buildSheet(8, 10, (vx, vy) => {
     const u = vx; // 0 = lateral (biceps tendon), 1 = medial (flexor fascia)
     const v = vy; // 0 = distal, 1 = proximal
     const x = -0.95 + u * 3.45;
     const y = 3.7 + v * 2.6 + u * 0.55;
-    const z = 4.38 - 0.14 * u * u + 0.08 * Math.sin(u * Math.PI);
+    const z = rightArmVolarSurfaceZ(y, x) - (0.86 + 0.08 * u);
     return [x, y, z];
   });
 
@@ -558,7 +559,7 @@ function buildDeepFasciaAndAponeurosis() {
     const u = vx * 2 - 1;
     const y = -12.9 + vy * 2.1; // -12.9 .. -10.8
     const x = u * 1.95;
-    const z = 4.54 - 0.22 * u * u;
+    const z = rightArmVolarSurfaceZ(y, x) - 0.64;
     return [x, y, z];
   });
 
@@ -862,18 +863,18 @@ function buildMuscleAndTendonStructures() {
 
   // --- 4. BRACHIORADIALIS (lateral cubital wall & roof over Radial Artery + Superficial Radial Nerve · Lám. 423, 434, 437) ---
   const brachioradPts = sampleSpline([
-    [-2.42, 11.2, 2.65],
-    [-2.82, 7.6, 3.25],
-    [-2.86, 4.8, 3.56],
-    [-2.62, 1.0, 3.74],
-    [-2.42, -2.5, 3.76],
-    [-2.28, -7.2, 3.86],
-    [-2.15, -11.4, 3.92],
+    [-2.42, 11.2, 2.52],
+    [-2.82, 7.6, 2.98],
+    [-2.86, 4.8, 3.18],
+    [-2.62, 1.0, 3.34],
+    [-2.42, -2.5, 3.38],
+    [-2.28, -7.2, 3.54],
+    [-2.15, -11.4, 3.68],
   ], 5);
   const brachioradMesh = buildTubeWithCenters(
     brachioradPts,
     (u) => 0.55 + 0.78 * Math.sin(Math.pow(u, 0.72) * Math.PI) * (1 - 0.58 * u) - 0.16 * smoothstep(0.75, 1.0, u),
-    (u) => 0.44 + 0.62 * Math.sin(Math.pow(u, 0.72) * Math.PI) * (1 - 0.55 * u) - 0.15 * smoothstep(0.75, 1.0, u),
+    (u) => 0.40 + 0.56 * Math.sin(Math.pow(u, 0.72) * Math.PI) * (1 - 0.55 * u) - 0.14 * smoothstep(0.75, 1.0, u),
     16,
     true
   );
@@ -1128,52 +1129,75 @@ function buildMuscleAndTendonStructures() {
 }
 
 function buildNeurovascularStructures() {
-  // --- 1. SUPERFICIAL VENOUS NETWORK (Subcutaneous -> HIGHLY COMPRESSIBLE! · Netter Lám. 403, 404, 423, 437) ---
-  const cephalicPts = sampleSpline([
-    [-2.22, -13.0, 4.38],
-    [-2.30, -8.5, 4.52],
-    [-2.42, -2.0, 4.64],
-    [-2.74, 4.0, 4.60],
-    [-2.82, 7.2, 4.56],
-    [-3.20, 11.5, 4.18],
-    [-3.12, 15.5, 4.35],
-    [-2.78, 18.4, 4.58],
-  ], 7);
-  const cephalicMesh = buildTubeWithCenters(cephalicPts, (u) => 0.28 + 0.09 * u, (u) => 0.21 + 0.06 * u, 18, true);
+  // Helper: sample [x, y, centerDepthBelowSkinCm] spline and convert EVERY sampled vertex
+  // against the true curved anterior skin surface rightArmVolarSurfaceZ(y, x).
+  // Guarantees superficial veins ALWAYS sit cleanly inside subcutaneous fat (below dermis, above deep fascia)!
+  const sampleSubqSpline = (ctrlXYDepth, samplesPerSeg = 7) =>
+    sampleSpline(ctrlXYDepth, samplesPerSeg).map(([x, y, depthCm]) => [
+      x,
+      y,
+      rightArmVolarSurfaceZ(y, x) - depthCm,
+    ]);
 
-  // Basilic Vein: subcutaneous medial forearm -> PIERCES deep brachial fascia at mid-arm (y ~ +11..+14 cm)
-  // right alongside the medial brachial bundle (authentic PICC ultrasound window · Netter Lám. 403, 423!)
-  const basilicPts = sampleSpline([
-    [2.08, -12.8, 4.36],
-    [2.12, -8.0, 4.48],
-    [2.16, -2.0, 4.56],
-    [2.28, 4.5, 4.52],
-    [2.25, 7.6, 4.46],
-    [1.92, 11.5, 4.18], // Piercing brachial fascia inside linear probe window (PICC view · Lám. 423!)
-    [1.86, 15.0, 3.82], // Deep medial alongside brachial veins/artery
-    [1.82, 18.4, 3.65],
+  // --- 1. SUPERFICIAL VENOUS NETWORK (Subcutaneous "Egyptian eye" compartment -> ULTRA-COMPRESSIBLE! · PMC12064190 / Netter Lám. 403, 404, 423, 437) ---
+  // Cephalic Vein: lateral subcutaneous compartment (~2.3–3.8 mm anterior wall depth, 3.3–4.2 mm adult width)
+  const cephalicPts = sampleSubqSpline([
+    [-2.04, -13.0, 0.36], // Distal wrist lateral (anterior wall ~2.3 mm below skin, above 6.2 mm fascia)
+    [-2.14, -8.5,  0.41], // Distal-mid forearm
+    [-2.24, -2.0,  0.46], // Mid-forearm (~3.1 mm anterior wall, cleanly inside subcutis over Brachioradialis fascia)
+    [-2.48,  4.0,  0.48], // Lateral cubital fossa (joins Median Cubital V.)
+    [-2.56,  7.2,  0.50], // Elbow lateral
+    [-2.74, 11.5,  0.53], // Distal-mid arm lateral (~3.7 mm anterior wall)
+    [-2.68, 15.5,  0.55], // Mid-arm lateral to biceps
+    [-2.42, 18.4,  0.56], // Proximal arm heading toward deltopectoral groove
   ], 7);
-  const basilicMesh = buildTubeWithCenters(basilicPts, (u) => 0.29 + 0.14 * u, (u) => 0.22 + 0.10 * u, 18, true);
+  const cephalicMesh = buildTubeWithCenters(
+    cephalicPts,
+    (u) => 0.165 + 0.045 * u, // 3.3 mm -> 4.2 mm resting width
+    (u) => 0.125 + 0.038 * u, // 2.5 mm -> 3.3 mm resting AP height (natural gentle oval)
+    18,
+    true
+  );
+
+  // Basilic Vein: subcutaneous medial forearm (~2.4–3.5 mm anterior wall) -> PIERCES deep brachial fascia at mid-arm (y ~ +11..+14 cm)
+  // descending alongside the medial brachial neurovascular bundle (authentic PICC ultrasound window · Netter Lám. 403, 423!)
+  const basilicPts = sampleSubqSpline([
+    [1.92, -12.8, 0.37], // Distal wrist medial
+    [1.98,  -8.0, 0.42], // Distal-mid forearm medial
+    [2.04,  -2.0, 0.47], // Mid-forearm medial (~3.2 mm anterior wall)
+    [2.14,   4.5, 0.50], // Medial cubital
+    [2.12,   7.6, 0.54], // Proximal cubital (about to pierce fascia)
+    [1.86,  11.5, 0.96], // Piercing brachial fascia inside linear probe window (PICC view · ~7.8 mm deep!)
+    [1.82,  15.0, 1.18], // Deep medial alongside brachial veins/artery (~10 mm deep)
+    [1.78,  18.4, 1.28],
+  ], 7);
+  const basilicMesh = buildTubeWithCenters(
+    basilicPts,
+    (u) => 0.175 + 0.065 * u, // 3.5 mm -> 4.8 mm in arm PICC zone
+    (u) => 0.135 + 0.055 * u, // 2.7 mm -> 3.8 mm AP
+    18,
+    true
+  );
 
   // Classic Netter Oblique Median Cubital Vein bridging Cephalic (-X) -> Basilic (+X) over Bicipital Aponeurosis
-  const medCubitalPts = sampleSpline([
-    [-2.74, 4.0, 4.62],
-    [-1.45, 4.8, 4.86],
-    [0.02, 5.6, 4.90],
-    [1.25, 6.4, 4.80],
-    [2.25, 7.3, 4.50],
+  const medCubitalPts = sampleSubqSpline([
+    [-2.48, 4.0, 0.48],
+    [-1.32, 4.8, 0.46],
+    [ 0.02, 5.6, 0.45], // Center of cubital fossa (~3.0 mm anterior wall, cleanly above bicipital aponeurosis at 8.6 mm!)
+    [ 1.18, 6.4, 0.48],
+    [ 2.12, 7.3, 0.52],
   ], 7);
-  const medianCubitalMesh = buildTubeWithCenters(medCubitalPts, 0.36, 0.26, 18, true);
+  const medianCubitalMesh = buildTubeWithCenters(medCubitalPts, 0.21, 0.155, 18, true);
 
   // Separate Median Antebrachial Vein ascending volar forearm midline into Median Cubital Vein (Netter Lám. 404)
-  const medAntebrachialPts = sampleSpline([
-    [-0.18, -12.0, 4.62],
-    [-0.25, -7.0, 4.74],
-    [-0.32, -2.0, 4.80],
-    [-0.45, 2.5, 4.84],
-    [-0.65, 5.1, 4.88],
+  const medAntebrachialPts = sampleSubqSpline([
+    [-0.18, -12.0, 0.36],
+    [-0.25,  -7.0, 0.40],
+    [-0.32,  -2.0, 0.43],
+    [-0.45,   2.5, 0.45],
+    [-0.65,   5.1, 0.46],
   ], 6);
-  const medianAntebrachialMesh = buildTubeWithCenters(medAntebrachialPts, 0.24, 0.18, 16, true);
+  const medianAntebrachialMesh = buildTubeWithCenters(medAntebrachialPts, 0.145, 0.115, 16, true);
 
   // --- 2. DEEP ARTERIAL TREE (PULSATILE, RESISTANT TO COMPRESSION · Netter Lám. 421, 423, 435–437) ---
   // Brachial Artery: medial bicipital groove in arm -> cubital fossa (medial to biceps tendon) -> bifurcates at y = +4.4 cm!
@@ -1185,7 +1209,7 @@ function buildNeurovascularStructures() {
     [0.24, 5.8, 3.74], // Cubital fossa (exact "A" of TAN!)
     [0.10, 4.4, 3.58], // Bifurcation ~1.5 cm distal to elbow joint (neck of radius)
   ], 7);
-  const brachialMesh = buildTubeWithCenters(brachialPts, (u) => 0.36 - 0.05 * u, (u) => 0.36 - 0.05 * u, 20, true);
+  const brachialMesh = buildTubeWithCenters(brachialPts, (u) => 0.24 - 0.03 * u, (u) => 0.24 - 0.03 * u, 20, true);
 
   // Radial Artery: lateral under Brachioradialis -> very superficial over Pronator Quadratus & Radius at wrist!
   const radialPts = sampleSpline([
@@ -1197,7 +1221,7 @@ function buildNeurovascularStructures() {
     [-1.52, -11.4, 4.24], // Classic radial pulse / arterial line site!
     [-1.48, -13.0, 4.26],
   ], 7);
-  const radialMesh = buildTubeWithCenters(radialPts, (u) => 0.26 - 0.05 * u, (u) => 0.26 - 0.05 * u, 18, true);
+  const radialMesh = buildTubeWithCenters(radialPts, (u) => 0.19 - 0.035 * u, (u) => 0.19 - 0.035 * u, 18, true);
 
   // Ulnar Artery: dives obliquely deep under Pronator Teres & FDS -> joins Ulnar Nerve under FCU -> Guyon's Canal
   const ulnarPts = sampleSpline([
@@ -1209,7 +1233,7 @@ function buildNeurovascularStructures() {
     [1.28, -11.4, 4.16], // Guyon's canal lateral to Ulnar Nerve
     [1.24, -13.0, 4.18],
   ], 7);
-  const ulnarMesh = buildTubeWithCenters(ulnarPts, (u) => 0.27 - 0.06 * u, (u) => 0.27 - 0.06 * u, 18, true);
+  const ulnarMesh = buildTubeWithCenters(ulnarPts, (u) => 0.195 - 0.038 * u, (u) => 0.195 - 0.038 * u, 18, true);
 
   // Common & Anterior Interosseous Artery (branch off proximal Ulnar Artery running on Interosseous Membrane · Lám. 436, 437)
   const interosseousAPts = sampleSpline([
@@ -1221,18 +1245,18 @@ function buildNeurovascularStructures() {
   ], 6);
   const ulnarWithIoMesh = mergeMeshesWithCenters([
     ulnarMesh,
-    buildTubeWithCenters(interosseousAPts, 0.14, 0.14, 12, true),
+    buildTubeWithCenters(interosseousAPts, 0.11, 0.11, 12, true),
   ]);
 
   // --- 3. PAIRED VENAE COMITANTES (Brachial, Radial & Ulnar satellite veins — COLLAPSIBLE!) ---
   const offsetCurve = (pts, dx, dz) => pts.map(([x, y, z]) => [x + dx, y, z + dz]);
   const deepVeinsMesh = mergeMeshesWithCenters([
-    buildTubeWithCenters(offsetCurve(brachialPts, -0.45, 0.06), 0.22, 0.18, 14, true),
-    buildTubeWithCenters(offsetCurve(brachialPts, 0.45, 0.04), 0.22, 0.18, 14, true),
-    buildTubeWithCenters(offsetCurve(radialPts, -0.34, 0.06), 0.15, 0.13, 14, true),
-    buildTubeWithCenters(offsetCurve(radialPts, 0.34, 0.05), 0.15, 0.13, 14, true),
-    buildTubeWithCenters(offsetCurve(ulnarPts, -0.34, 0.05), 0.16, 0.13, 14, true),
-    buildTubeWithCenters(offsetCurve(ulnarPts, 0.34, 0.06), 0.15, 0.13, 14, true),
+    buildTubeWithCenters(offsetCurve(brachialPts, -0.36, 0.05), 0.17, 0.14, 14, true),
+    buildTubeWithCenters(offsetCurve(brachialPts,  0.36, 0.04), 0.17, 0.14, 14, true),
+    buildTubeWithCenters(offsetCurve(radialPts,   -0.27, 0.05), 0.13, 0.11, 14, true),
+    buildTubeWithCenters(offsetCurve(radialPts,    0.27, 0.04), 0.13, 0.11, 14, true),
+    buildTubeWithCenters(offsetCurve(ulnarPts,    -0.27, 0.04), 0.135, 0.11, 14, true),
+    buildTubeWithCenters(offsetCurve(ulnarPts,     0.27, 0.05), 0.13, 0.11, 14, true),
   ]);
 
   // --- 4. PERIPHERAL NERVES (Bright "honeycomb" fascicular echotexture in 2D, NON-compressible · Lám. 421, 423, 435–437) ---

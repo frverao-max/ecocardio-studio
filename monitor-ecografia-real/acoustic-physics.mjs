@@ -595,6 +595,8 @@ export function evaluateColorDoppler({
   tiltDeg = 0,
   nyquistCms = 38,
   structureId = "",
+  isSuperficialVein = false,
+  tourniquet = false,
 }) {
   // Parabolic Poiseuille laminar velocity profile: peak at lumen center, zero at wall
   const profile = Math.max(0, 1 - rNorm * rNorm);
@@ -617,13 +619,19 @@ export function evaluateColorDoppler({
     // Peak arterial velocity ~58 cm/s (exceeds 38 cm/s Nyquist at center during peak systole -> realistic aliasing!)
     velCms = 56 * wave * profile * (0.65 + 0.55 * dopplerCos) * dirFlip;
   } else if (flowType === "vein") {
-    // Venous flow collapses and SHUTS OFF under probe compression!
-    const patency = clamp(1 - Math.pow(compression01 / 0.68, 1.45), 0, 1);
+    // Differential venous compression cutoff:
+    // - Superficial veins without tourniquet collapse & lose flow under light-moderate pressure (~0.54)
+    // - With tourniquet: venous engorgement slows passive flow slightly (~14 cm/s) but keeps lumen patent up to ~0.82!
+    const cutoff = isSuperficialVein
+      ? (tourniquet ? 0.82 : 0.54)
+      : (tourniquet ? 0.88 : 0.76);
+    const patency = clamp(1 - Math.pow(compression01 / cutoff, 1.55), 0, 1);
     if (patency <= 0.04) return null;
     // Steady low-velocity continuous venous return with subtle respiratory/cardiac phasicity
     const phasic = 0.82 + 0.18 * Math.sin(cyclePhase * Math.PI * 2);
+    const baseVenousVel = tourniquet ? -14.5 : -22.0;
     // Negative sign = Blue Away (opposite to arterial red on BART scale)
-    velCms = -22 * phasic * patency * profile * (0.65 + 0.55 * dopplerCos) * dirFlip;
+    velCms = baseVenousVel * phasic * patency * profile * (0.65 + 0.55 * dopplerCos) * dirFlip;
   } else if (flowType === "cardiac") {
     const p = ((cyclePhase % 1) + 1) % 1;
     const isSystole = p < 0.38;

@@ -587,8 +587,11 @@ export class BModeUltrasoundEngine {
         amp = baseWall * (0.28 + 0.72 * Math.pow(cosInc, 1.5)) * 0.78;
       } else if (isVesselWall) {
         // Authentic arterial/venous wall: crisp bright anterior & posterior walls, drops out laterally!
-        const wallStrength = structure.pulsatileArtery ? 0.96 : 0.64;
-        amp = cosInc > 0.36 ? wallStrength * Math.pow((cosInc - 0.32) / 0.68, 1.35) : 0.04;
+        // Superficial veins (cephalic, basilic, median cubital) sit inside the thin echogenic
+        // superficial fascia ("Egyptian eye" / compartimento fascial superficial · PMC9406830).
+        const isSuperficialVein = structure.group === "superficial_veins";
+        const wallStrength = structure.pulsatileArtery ? 0.96 : isSuperficialVein ? 0.74 : 0.64;
+        amp = cosInc > 0.34 ? wallStrength * Math.pow((cosInc - 0.30) / 0.70, 1.32) : 0.04;
       } else if (structure.isNerve) {
         // Bright continuous hyperechoic epineural rim
         amp = 0.52 * (0.45 + 0.55 * Math.pow(cosInc, 1.2)) * aniso;
@@ -601,6 +604,7 @@ export class BModeUltrasoundEngine {
       const graze = isVesselWall && cosInc < 0.34 ? (0.34 - cosInc) / 0.34 : 0;
       if (amp <= 0.01 && graze <= 0.01 && !isBoneOrAir) continue;
 
+      const isSuperficialVein = structure.group === "superficial_veins";
       const steps = Math.max(1, Math.ceil(Math.hypot(gx1 - gx0, gy1 - gy0) * 1.45));
       for (let st = 0; st <= steps; st++) {
         const f = st / steps;
@@ -622,6 +626,20 @@ export class BModeUltrasoundEngine {
           if (amp2 > ampGrid[idx2]) {
             ampGrid[idx2] = amp2;
             idGrid[idx2] = structIndex;
+          }
+        }
+        // Subtle "Egyptian eye" perivenous superficial fascia wings extending 2-3 px laterally off vein equator
+        if (isSuperficialVein && graze > 0.42) {
+          const wingDir = seg.nx >= 0 ? 1 : -1;
+          for (let w = 1; w <= 3; w++) {
+            const wgx = gx + wingDir * w;
+            if (wgx < 0 || wgx >= gw) break;
+            const wIdx = gy * gw + wgx;
+            const wAmp = 0.32 * (1 - w * 0.24) * graze;
+            if (wAmp > ampGrid[wIdx]) {
+              ampGrid[wIdx] = wAmp;
+              idGrid[wIdx] = structIndex;
+            }
           }
         }
       }
@@ -737,6 +755,7 @@ export class BModeUltrasoundEngine {
     rotateDeg = 0,
     interactive = false,
     quality = "hd",
+    tourniquet = false,
   }) {
     const canvas = this.canvas;
     const ownerWin = canvas.ownerDocument?.defaultView || window;
@@ -1152,6 +1171,8 @@ export class BModeUltrasoundEngine {
               tiltDeg,
               nyquistCms: sectorType === "linear" ? 38 : 54,
               structureId: curItem.structure.id,
+              isSuperficialVein: curItem.structure.group === "superficial_veins",
+              tourniquet,
             });
             if (dop) {
               dopR[k] = dop.r;
@@ -1342,6 +1363,7 @@ export class BModeUltrasoundEngine {
         halfAngRad: (((probeSpec.apertureDeg || 72) * 0.5) * Math.PI) / 180,
         markerSide,
         compression01,
+        tourniquet,
         hoveredId,
         pinnedIds,
         labelMode: activeLabelMode,
@@ -1409,6 +1431,9 @@ export class BModeUltrasoundEngine {
     } else if (colorDoppler) {
       statusText = cssW < 450 ? "CFM LIVE" : "COLOR DOPPLER";
       statusColor = "#f97316";
+    } else if (tourniquet && sectorType === "linear") {
+      statusText = isNarrowHud ? "TORN. ON" : "TORNIQUETE";
+      statusColor = "#60a5fa";
     }
 
     const rightPad = 14; // Generous right padding so last letter ("W") NEVER clips!
@@ -1634,7 +1659,7 @@ export class BModeUltrasoundEngine {
     const {
       cssW, cx, topY, fieldH, scaleX, depthCm,
       sectorType, halfFootprint, halfAngRad,
-      markerSide, compression01, hoveredId, pinnedIds, labelMode, colorDoppler,
+      markerSide, compression01, tourniquet = false, hoveredId, pinnedIds, labelMode, colorDoppler,
     } = layout;
 
     const hasPins = Boolean(pinnedIds && pinnedIds.size > 0);
@@ -1754,8 +1779,12 @@ export class BModeUltrasoundEngine {
       const rightEdgeLimit = cssW - 35;
       for (const c of col) {
         const { s, ax, ay, ly, isHov, isPin } = c;
+        const colapThresh =
+          s.group === "superficial_veins"
+            ? (tourniquet ? 0.78 : 0.52)
+            : (tourniquet ? 0.84 : 0.74);
         const label =
-          s.compressibleVein && compression01 > 0.70
+          s.compressibleVein && compression01 > colapThresh
             ? `${s.shortLabel} (Colap.)`
             : s.shortLabel;
         const textW = ctx.measureText(label).width;
