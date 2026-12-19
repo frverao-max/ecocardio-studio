@@ -6,7 +6,7 @@
  * shows real-time venous collapse under Compress, and respects Screen Marker (LEFT vs RIGHT), Gain, and Depth.
  */
 
-import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218l";
+import { computeAcousticTiming } from "../lib/hemodynamics.mjs?v=20261218m";
 
 function hash2(x, y) {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263);
@@ -192,6 +192,48 @@ export class UltrasoundMonitor2D {
     this.lastSlices = [];
     this.lastTransform = null;
     this.specklePatternCanvas = this.createSpeckleTile();
+    this.musclePatternCanvas = this.createMuscleTile();
+  }
+
+  /** Pre-rendered "starry night" skeletal muscle ultrasound tile (hypoechoic myofibers + hyperechoic perimysial flecks). */
+  createMuscleTile() {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    const img = ctx.createImageData(c.width, c.height);
+    for (let y = 0; y < c.height; y++) {
+      for (let x = 0; x < c.width; x++) {
+        // Hypoechoic muscle fiber base + fine granular speckle
+        const coarse = valueNoise(x * 0.09 + 3.1, y * 0.11 + 8.4);
+        const fine = valueNoise(x * 0.36 + 19.2, y * 0.42 - 4.7);
+        let luma = 30 + coarse * 26 + fine * 18;
+        // Occasional crisp hyperechoic perimysial fibroadipose flecks ("starry night" in transverse ultrasound!)
+        const fleck = hash2(x >> 1, y >> 1);
+        if (fleck > 0.935) luma += 82 * ((fleck - 0.935) / 0.065);
+        const v = Math.floor(Math.max(12, Math.min(225, luma)));
+        const idx = (y * c.width + x) * 4;
+        img.data[idx] = v;
+        img.data[idx + 1] = v;
+        img.data[idx + 2] = Math.min(255, v + 3);
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    // Fine bright curved fibroadipose perimysial septa lines
+    ctx.strokeStyle = "rgba(215, 224, 232, 0.30)";
+    ctx.lineWidth = 1.0;
+    for (let i = 0; i < 16; i++) {
+      const sx = hash2(i, 71) * 128;
+      const sy = hash2(i, 193) * 128;
+      const len = 8 + hash2(i, 317) * 14;
+      const ang = (hash2(i, 509) - 0.5) * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+    return c;
   }
 
   createSpeckleTile() {
@@ -345,15 +387,19 @@ export class UltrasoundMonitor2D {
     ctx.restore();
 
     // 2. Render sliced anatomical structures (tissue fill + specular wall interfaces)
-    // Order: parenchyma/surface first -> myocardium/valves -> hollow vessels -> bones/shadow casters last
+    // Order: surface -> muscles -> parenchyma/myocardium -> tendons -> nerves -> hollow vessels -> pericardium -> bones
     const orderRank = (s) => {
-      if (s.acousticShadow) return 5;
-      if (s.id === "pericardium") return 4;
-      if (s.hollowLumen) return 3;
+      if (s.acousticShadow) return 6;
+      if (s.id === "pericardium") return 5;
+      if (s.hollowLumen) return 4;
+      if (s.isNerve) return 3.4;
+      if (s.isTendon) return 3.0;
+      if (s.isMuscle) return 1.5;
       if (s.layer === "surface") return 1;
       return 2;
     };
     sliced.sort((a, b) => orderRank(a.structure) - orderRank(b.structure));
+    const musclePat = ctx.createPattern(this.musclePatternCanvas, "repeat");
 
     const shadowCasters = [];
 
@@ -377,6 +423,35 @@ export class UltrasoundMonitor2D {
           const noiseFill = Math.round(Math.max(0, (g - 1.05) * 42));
           ctx.fillStyle = `rgb(${noiseFill}, ${noiseFill}, ${noiseFill + 2})`;
           ctx.fill();
+        } else if (s.isMuscle) {
+          // Authentic skeletal muscle: hypoechoic belly + starry-night perimysial fibroadipose pattern!
+          const mBase = Math.round(Math.min(92, 34 * g));
+          ctx.fillStyle = `rgba(${mBase}, ${mBase}, ${mBase + 3}, 0.86)`;
+          ctx.fill();
+          if (musclePat) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(0.72, 0.48 * g);
+            ctx.fillStyle = musclePat;
+            ctx.fill();
+            ctx.restore();
+          }
+        } else if (s.isTendon) {
+          // Tendon: dense hyperechoic fibrillar echotexture (brighter & more uniform than muscle/nerve)
+          const tBright = Math.round(Math.min(248, 206 * g));
+          ctx.fillStyle = `rgba(${tBright}, ${tBright}, ${Math.min(255, tBright + 4)}, 0.92)`;
+          ctx.fill();
+          ctx.save();
+          ctx.clip();
+          const [tcx, tcy] = toPx(item.centroid[0], item.centroid[1]);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+          ctx.lineWidth = 0.9;
+          for (let f = -5; f <= 5; f += 2.5) {
+            ctx.beginPath();
+            ctx.moveTo(tcx - 10, tcy + f);
+            ctx.lineTo(tcx + 10, tcy + f);
+            ctx.stroke();
+          }
+          ctx.restore();
         } else if (s.isNerve) {
           // Peripheral nerve: bright hyperechoic epineurium + "honeycomb" fascicular echotexture!
           const bright = Math.round(Math.min(242, 178 * g));
@@ -418,12 +493,14 @@ export class UltrasoundMonitor2D {
 
         ctx.strokeStyle = isHovered
           ? "rgba(45, 212, 191, 0.98)"
-          : `rgba(${luma}, ${luma}, ${Math.min(255, luma + 6)}, ${s.id === "pericardium" || s.id === "diaphragm" ? 0.96 : 0.92})`;
+          : `rgba(${luma}, ${luma}, ${Math.min(255, luma + 6)}, ${s.id === "pericardium" || s.id === "diaphragm" ? 0.96 : s.isMuscle ? 0.62 : 0.92})`;
         ctx.lineWidth =
           s.acousticShadow ? 3.2
           : s.id === "pericardium" || s.id === "diaphragm" ? 2.4
+          : s.isTendon ? 2.2
           : s.isNerve ? 2.1
           : s.hollowLumen ? 2.0
+          : s.isMuscle ? 1.25
           : 1.5;
         ctx.beginPath();
         ctx.moveTo(x1, y1);
@@ -525,18 +602,22 @@ export class UltrasoundMonitor2D {
       const tier0 = new Set([
         "brachial_a", "radial_a", "ulnar_a",
         "median_cubital_v", "cephalic_v", "basilic_v",
-        "median_n", "radius", "ulna",
+        "median_n", "biceps_tendon", "humerus", "radius", "ulna",
         "lv", "rv", "septum", "la", "ra", "mitral", "aortic_valve", "tricuspid", "coronary_sinus", "moderator_band",
       ]);
-      const tier1 = new Set(["ulnar_n", "radial_n", "diaphragm", "pericardium", "liver", "ribs", "sternum", "lungs"]);
+      const tier1 = new Set([
+        "median_antebrachial_v", "ulnar_n", "radial_n", "biceps_m", "brachialis_m", "brachioradialis_m",
+        "pronator_teres_m", "flexor_sup_m", "flexor_deep_m", "fcu_m", "flexor_tendons",
+        "diaphragm", "pericardium", "liver", "ribs", "sternum", "lungs",
+      ]);
       const rankLabel = (id) => (tier0.has(id) ? 0 : tier1.has(id) ? 1 : 2);
       const orderedLabels = [...sliced].sort((a, b) => rankLabel(a.structure.id) - rankLabel(b.structure.id));
 
       for (const item of orderedLabels) {
         const s = item.structure;
-        if (s.id === "skin" || s.id === "phantom" || s.id === "fascia" || s.id === "interosseous_mem" || drawn.has(s.shortLabel)) continue;
-        const [lx, ly] = toPx(item.centroid[0], item.centroid[1]);
-        if (ly < topY + 24 || ly > topY + depthCm * scale - 14) continue;
+        if (s.id === "skin" || s.id === "right_hand" || s.id === "phantom" || s.id === "fascia" || s.id === "interosseous_mem" || drawn.has(s.shortLabel)) continue;
+        const [lx, ly0] = toPx(item.centroid[0], item.centroid[1]);
+        if (ly0 < topY + 18 || ly0 > topY + depthCm * scale - 12) continue;
         const label =
           s.compressibleVein && compression01 > 0.72
             ? `${s.shortLabel} (Colapsada)`
@@ -544,10 +625,23 @@ export class UltrasoundMonitor2D {
         const tw = ctx.measureText(label).width + 10;
         const th = 16;
         const clampedX = Math.max(tw * 0.5 + 10, Math.min(cssW - tw * 0.5 - 26, lx));
-        const box = { x0: clampedX - tw * 0.5 - 2, y0: ly - th * 0.5 - 2, x1: clampedX + tw * 0.5 + 2, y1: ly + th * 0.5 + 2 };
-        const collides = placedBoxes.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1));
-        if (collides) continue;
-        placedBoxes.push(box);
+        // Critical tier0 vessels/nerves/bones retry small vertical offsets so A. Radial / A. Braquial never drop!
+        const yOffsets = tier0.has(s.id) ? [0, -15, 15, -28, 28] : [0];
+        let ly = null;
+        let placedBox = null;
+        for (const dy of yOffsets) {
+          const candY = ly0 + dy;
+          if (candY < topY + 20 || candY > topY + depthCm * scale - 14) continue;
+          const box = { x0: clampedX - tw * 0.5 - 2, y0: candY - th * 0.5 - 2, x1: clampedX + tw * 0.5 + 2, y1: candY + th * 0.5 + 2 };
+          const collides = placedBoxes.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1));
+          if (!collides) {
+            ly = candY;
+            placedBox = box;
+            break;
+          }
+        }
+        if (ly === null) continue;
+        placedBoxes.push(placedBox);
         drawn.add(s.shortLabel);
 
         ctx.fillStyle = "rgba(10, 12, 16, 0.86)";
@@ -609,7 +703,7 @@ export class UltrasoundMonitor2D {
       ctx.textAlign = "right";
       ctx.fillText("FROZEN", cssW - 10, 17);
     } else if (shadowedRayCount > 24) {
-      const hasForearmBone = shadowCasters.some((sc) => sc.structure.id === "radius" || sc.structure.id === "ulna");
+      const hasForearmBone = shadowCasters.some((sc) => sc.structure.id === "humerus" || sc.structure.id === "radius" || sc.structure.id === "ulna");
       ctx.fillStyle = "#fbbf24";
       ctx.textAlign = "right";
       ctx.fillText(hasForearmBone ? "BONE SHADOW" : "RIB SHADOW", cssW - 10, 17);
@@ -645,7 +739,7 @@ export class UltrasoundMonitor2D {
     let bestDist = 1.6;
     for (const item of this.lastSlices) {
       const s = item.structure;
-      if (s.id === "skin" || s.id === "phantom") continue;
+      if (s.id === "skin" || s.id === "right_hand" || s.id === "phantom") continue;
       const d = Math.hypot(item.centroid[0] - latCm, item.centroid[1] - depCm);
       if (d < bestDist) {
         bestDist = d;
