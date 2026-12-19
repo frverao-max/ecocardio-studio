@@ -28,7 +28,13 @@ Transductor (Linear / Curvilinear / Phased)
 | `monitor-console.js` | **Consola clínica reutilizable** para controles reales de ecógrafo (`Gain`, `Depth`, `TGC Near/Mid/Far`, `Dynamic Range dB`, `Focus`, `Marker L/R`, `Chroma/Tint`, `Color Doppler`, `Freeze`, `Márgenes/Puntero/Sin Etiq.`, `Calidad Std/HD/Ultra`). |
 | `dual-screen-bridge.mjs` | **Puente de 2.ª Pantalla (Pop-out)** sin servidor: abre ventana externa a resolución nativa con sincronización bidireccional en tiempo real, modos de consola (`Abajo`, `Lateral`, `Cine`) y opción `Ocultar en P1`. |
 | `dual-screen-monitor.html` | **Estación clínica de 2.ª Pantalla** (lista para arrastrar a un monitor externo o a una Galaxy Tab en modo *Segunda Pantalla* y activar `⛶ Full`). |
+| `qr-svg.mjs` | Generador vectorial SVG puro de códigos QR sin dependencias externas para vinculación rápida de Smart TV / Tablet. |
+| `tv-cast-bridge.mjs` | **Puente Universal Smart TV Cast**: descubrimiento inalámbrico automático con popup de confirmación `[ ✓ Aceptar ] / [ ✕ Rechazar ]` y transmisión HD 1080p. |
+| `tv-receiver.html` | Receptor web optimizado para navegadores de Smart TV (Samsung Tizen, LG webOS, Android TV) en pantalla completa. |
 | `monitor-real.css` | Estilos encapsulados bajo prefijo `.usm-*` para la consola y controles clínicos. |
+| `docs/00-AUDITORIA-INFRAESTRUCTURA-MONITOR.md` | **Auditoría integral** de `ecocardio-studio`, inventario por carpetas, brecha técnica actual vs. Mindray TE7 y hoja de ruta en 4 fases. |
+| `docs/01-ESPECIFICACION-MINDRAY-TE7-COMPLETA.md` | **Especificación Maestra (8 Bloques):** estudio de mercado, hardware y sondas Mindray TE7/Crystal/ACE/Max, física matemática acústica/Doppler, GUI táctil, todos los modos, fórmulas clínicas, 8 Smart Tools, diccionario de estados, 28 reglas causa-efecto y 15 casos de prueba UCI. |
+| `docs/02-MOTOR-GPU-CORAZON-3D-SHADERS-TE7.md` | **Base de Conocimiento Motor GPU (7 Bloques):** corazón 3D deformable híbrido (Malla + SDF), ventanas ecocardiográficas continuas, shaders GLSL polares (speckle 3D Lagrangiano, raymarching, drop-out), Modo M/Free Xros M/Color M en Ring Buffer, campo vectorial 3D + Doppler Color (Kasai/PISA/varianza) y pipeline WebGL2 de 5 pases a 60 FPS. |
 
 ## Integración rápida en otro proyecto
 
