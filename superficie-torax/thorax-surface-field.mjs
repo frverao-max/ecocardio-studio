@@ -10,8 +10,8 @@
  * Units: cm. Coordinate frame: +X patient left, +Y superior (head), +Z anterior (chest).
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220e";
-import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220e";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220f";
+import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220f";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -415,8 +415,8 @@ export class ThoraxSurfaceField {
       }
     }
 
-    // Gentle 3-pass smoothing bridges micro-mesh noise without ironing out body reliefs
-    for (let pass = 0; pass < 3; pass++) {
+    // 5-pass smooth subcutaneous envelope bridges raw AngioTAC vertex steps into an organic chest wall
+    for (let pass = 0; pass < 5; pass++) {
       for (let iy = 0; iy < this.nY; iy++) {
         for (let it = 0; it < this.nTheta; it++) {
           const idx = this._idx(it, iy);
@@ -424,7 +424,8 @@ export class ThoraxSurfaceField {
           const r = it < this.nTheta - 1 ? this.skinOuterR[idx + 1] : this.skinOuterR[idx];
           const d = iy > 0 ? this.skinOuterR[idx - this.nTheta] : this.skinOuterR[idx];
           const u = iy < this.nY - 1 ? this.skinOuterR[idx + this.nTheta] : this.skinOuterR[idx];
-          const sm = 0.46 * this.skinOuterR[idx] + 0.135 * (l + r + d + u);
+          // Stronger horizontal smoothing along rib arcs removes segmented CT bumps
+          const sm = 0.42 * this.skinOuterR[idx] + 0.17 * (l + r) + 0.12 * (d + u);
           const minAllowed = this.skeletalR[idx] > 0.1 ? this.skeletalR[idx] + 0.54 : 4.8;
           tmp[idx] = Math.max(minAllowed, sm);
         }
@@ -450,26 +451,42 @@ export class ThoraxSurfaceField {
       }
     }
 
-    // Imprint subtle, clinically palpable rib ridges (+) vs intercostal space grooves (-)
+    // Smooth costal relief mask horizontally along the ribs so surface reliefs read as continuous anatomical arches
+    const smoothRibMask = new Float32Array(total);
+    for (let i = 0; i < total; i++) {
+      smoothRibMask[i] = Math.max(this.ribCov[i], this.cartilageCov[i] * 0.72);
+    }
+    for (let pass = 0; pass < 3; pass++) {
+      for (let iy = 0; iy < this.nY; iy++) {
+        for (let it = 0; it < this.nTheta; it++) {
+          const idx = this._idx(it, iy);
+          const l = it > 0 ? smoothRibMask[idx - 1] : smoothRibMask[idx];
+          const r = it < this.nTheta - 1 ? smoothRibMask[idx + 1] : smoothRibMask[idx];
+          const d = iy > 0 ? smoothRibMask[idx - this.nTheta] : smoothRibMask[idx];
+          const u = iy < this.nY - 1 ? smoothRibMask[idx + this.nTheta] : smoothRibMask[idx];
+          tmp[idx] = 0.44 * smoothRibMask[idx] + 0.18 * (l + r) + 0.10 * (d + u);
+        }
+      }
+      smoothRibMask.set(tmp);
+    }
+
+    // Imprint refined, smooth anatomical rib ridges (+) vs intercostal space grooves (-)
     // strictly above the skeletal safety envelope (>= 0.52 cm bone clearance)
     for (let iy = 0; iy < this.nY; iy++) {
       const y = this._yOf(iy);
       for (let it = 0; it < this.nTheta; it++) {
         const theta = this._thetaOf(it);
         const idx = this._idx(it, iy);
-        const ribC = this.ribCov[idx];
-        const cartC = this.cartilageCov[idx];
+        const boneRidge = smoothRibMask[idx];
         const sternC = this.sternumCov[idx];
         const inRibZone = y > -11.2 && y < 9.5 && Math.abs(theta) > 0.14;
         const isSubx = y < -5.2 && Math.abs(theta) < 0.42;
         let reliefDelta = 0;
         if (inRibZone && !isSubx) {
-          const boneRidge = Math.max(ribC, cartC * 0.78);
-          // Positive palpable crest over ribs/cartilage, subtle groove inside intercostal space
-          reliefDelta = boneRidge * 0.16 - (1 - Math.max(boneRidge, sternC)) * 0.13;
+          // Subtle anatomical costal relief (+0.085 cm) and intercostal groove (-0.075 cm)
+          reliefDelta = boneRidge * 0.085 - (1 - Math.max(boneRidge, sternC)) * 0.075;
         } else if (sternC > 0.45 && y > -4.8 && y < 10.2) {
-          // Subtle sternal plateau definition
-          reliefDelta = 0.05 * sternC;
+          reliefDelta = 0.04 * sternC;
         }
         const minAllowed = this.skeletalR[idx] > 0.1 ? this.skeletalR[idx] + 0.52 : 4.6;
         tmp[idx] = Math.max(minAllowed, this.skinOuterR[idx] + reliefDelta);
@@ -477,20 +494,22 @@ export class ThoraxSurfaceField {
     }
     this.skinOuterR.set(tmp);
 
-    // 1 final C1-smooth polish pass keeps costal ridges tactile yet organic
-    for (let iy = 0; iy < this.nY; iy++) {
-      for (let it = 0; it < this.nTheta; it++) {
-        const idx = this._idx(it, iy);
-        const l = it > 0 ? this.skinOuterR[idx - 1] : this.skinOuterR[idx];
-        const r = it < this.nTheta - 1 ? this.skinOuterR[idx + 1] : this.skinOuterR[idx];
-        const d = iy > 0 ? this.skinOuterR[idx - this.nTheta] : this.skinOuterR[idx];
-        const u = iy < this.nY - 1 ? this.skinOuterR[idx + this.nTheta] : this.skinOuterR[idx];
-        const sm = 0.56 * this.skinOuterR[idx] + 0.11 * (l + r + d + u);
-        const minAllowed = this.skeletalR[idx] > 0.1 ? this.skeletalR[idx] + 0.52 : 4.6;
-        tmp[idx] = Math.max(minAllowed, sm);
+    // 4 final C2 polish passes yield a smooth, mannequin-grade sculpted human chest with zero CT lumpiness
+    for (let pass = 0; pass < 4; pass++) {
+      for (let iy = 0; iy < this.nY; iy++) {
+        for (let it = 0; it < this.nTheta; it++) {
+          const idx = this._idx(it, iy);
+          const l = it > 0 ? this.skinOuterR[idx - 1] : this.skinOuterR[idx];
+          const r = it < this.nTheta - 1 ? this.skinOuterR[idx + 1] : this.skinOuterR[idx];
+          const d = iy > 0 ? this.skinOuterR[idx - this.nTheta] : this.skinOuterR[idx];
+          const u = iy < this.nY - 1 ? this.skinOuterR[idx + this.nTheta] : this.skinOuterR[idx];
+          const sm = 0.48 * this.skinOuterR[idx] + 0.15 * (l + r) + 0.11 * (d + u);
+          const minAllowed = this.skeletalR[idx] > 0.1 ? this.skeletalR[idx] + 0.52 : 4.6;
+          tmp[idx] = Math.max(minAllowed, sm);
+        }
       }
+      this.skinOuterR.set(tmp);
     }
-    this.skinOuterR.set(tmp);
 
     for (let iy = 0; iy < this.nY; iy++) {
       for (let it = 0; it < this.nTheta; it++) {
@@ -1015,6 +1034,7 @@ export class ThoraxSurfaceField {
 
     const stride = nx + 1;
     const layerVerts = (nx + 1) * (ny + 1);
+    // 1. Outer sculpted skin wall first (used directly in 3D via `renderIndexCount` -> zero double-wall striping!)
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
         const a = j * stride + i;
@@ -1022,6 +1042,16 @@ export class ThoraxSurfaceField {
         const c = (j + 1) * stride + i;
         const d = c + 1;
         indices.push(a, b, d, a, d, c);
+      }
+    }
+    const outerIndexCount = indices.length;
+    // 2. Inner subcutaneous lining wall (retained in full `indices` for 2D B-mode skin band slicing)
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = j * stride + i;
+        const b = a + 1;
+        const c = (j + 1) * stride + i;
+        const d = c + 1;
         indices.push(a + layerVerts, d + layerVerts, b + layerVerts, a + layerVerts, c + layerVerts, d + layerVerts);
       }
     }
@@ -1031,6 +1061,7 @@ export class ThoraxSurfaceField {
     return {
       positions: posArr,
       indices: idxArr,
+      renderIndexCount: outerIndexCount,
       normals: computeVertexNormals(posArr, idxArr),
       bounds: computeBounds(posArr),
     };

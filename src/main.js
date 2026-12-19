@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220e";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220e";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220e";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220f";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220f";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220f";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,31 +22,31 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261220e";
+} from "./mesh-builders.js?v=20261220f";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261220e";
-import { Viewport3D } from "./webgl3d.js?v=20261220e";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261220e";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261220e";
+} from "./cardiopulmonary-kinematics.js?v=20261220f";
+import { Viewport3D } from "./webgl3d.js?v=20261220f";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261220f";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261220f";
 import {
   buildProbeGizmoItems,
   buildWindowSpotItems,
   buildSurfaceBlenderGizmo,
   buildThoraxContactHaloItem,
-} from "./probe-gizmo.js?v=20261220e";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220e";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220e";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220e";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220e";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220e";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220e";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220e";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220e";
-import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220e";
+} from "./probe-gizmo.js?v=20261220f";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220f";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220f";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220f";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220f";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220f";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220f";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220f";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220f";
+import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220f";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -488,9 +488,9 @@ function seatAllCardiacWindowsToThoraxSurface() {
     if (!anchor) continue;
     const surf = thoraxSurfaceField.projectPoint(anchor, 0);
     sp.position = [
-      surf.point[0] + surf.normal[0] * 0.06,
-      surf.point[1] + surf.normal[1] * 0.06,
-      surf.point[2] + surf.normal[2] * 0.06,
+      surf.point[0] + surf.normal[0] * 0.14,
+      surf.point[1] + surf.normal[1] * 0.14,
+      surf.point[2] + surf.normal[2] * 0.14,
     ];
     sp.normal = surf.normal;
   }
@@ -516,7 +516,7 @@ function seatAllCardiacWindowsToThoraxSurface() {
       label: "Subxifoidea (4C/VCI)",
       hint: "T Compresión suave · E Tilt cefálico hacia corazón",
       position: CHEST_WINDOW_SPOTS[2].position,
-      radiusCm: 3.3,
+      radiusCm: 3.5,
     },
   ]);
 
@@ -660,13 +660,15 @@ function startThoraxFreeExplore(resetDiscovery = true) {
   // Put user directly into Slide (Q) mode so dragging anywhere on the thorax glides 1:1!
   setGestureMode("slide");
 
-  // Frame the entire anterior & anterolateral chest (clavicles to subxiphoid) comfortably
-  const dist = window.innerWidth <= 900 ? 35.5 : 33.5;
+  // Frame the ENTIRE chest (clavicles down through Subxiphoid & right-to-left flanks) cleanly ABOVE
+  // the bottom touch keypad (#touch-dock-probe) and clear of both the sidebar & right ECO 2D monitor!
+  const dist = window.innerWidth <= 900 ? 41.5 : 39.5;
+  const yaw = 0.14;
   targetCamera = {
-    yaw: 0.24,
-    pitch: 0.14,
+    yaw,
+    pitch: 0.08,
     distance: dist,
-    target: computeSmartFreeTarget([1.4, -1.6, 2.2], dist, 0.24),
+    target: computeSmartFreeTarget([-0.6, -3.8, 1.5], dist, yaw),
   };
   syncUiFromState();
 }
@@ -1369,7 +1371,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220e",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220f",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1421,7 +1423,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220e",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220f",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -4522,6 +4524,8 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         : true;
       if (!subVis) continue;
       const isThoraxCage = THORAX_BONE_IDS.has(s.id);
+      const isOuterSkin = s.id === "skin" || s.id === "phantom";
+      const cullBackFaces = Boolean(s.id === "skin" && s.thoraxPhysicsManaged);
       const effOpacity = isThoraxCage ? s.opacity3D * state.thoraxOpacity : s.opacity3D;
       drawList.push({
         pickId: s.id,
@@ -4532,9 +4536,11 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         visible: true,
         isAnatomy: true,
         isThoraxCage,
+        isOuterSkin,
+        cullBackFaces,
         materialId: resolveMaterialId(s),
         shininess: s.shininess ?? (s.id === "costal_cartilage" ? 58 : 30),
-        noOutline: Boolean(s.noOutline) || (isThoraxCage && effOpacity < 0.80),
+        noOutline: Boolean(s.noOutline) || isOuterSkin || (isThoraxCage && effOpacity < 0.80),
         outlineScale: s.outlineScale ?? (isThoraxCage ? 0.56 : 0.90),
         priority: s.acousticShadow ? 0.5 : -0.5,
       });
@@ -4851,6 +4857,10 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   }
 
   // Update clickable 3D Chest Acoustic Window pins (1. Paraesternal, 2. Apical, 3. Subxifoidea)
+  const pinsLayerEl = $("window-pins-layer");
+  if (pinsLayerEl) {
+    pinsLayerEl.classList.toggle("is-passthrough", Boolean(state.thoraxExploreMode && state.gestureMode === "slide"));
+  }
   for (const sp of CHEST_WINDOW_SPOTS) {
     const el = $(`wpin-${sp.id}`);
     if (!el) continue;

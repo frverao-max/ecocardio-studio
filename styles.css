@@ -1388,7 +1388,7 @@ input[type="range"].range-amber {
 
 .notch-callout-pin {
   position: absolute;
-  pointer-events: auto;
+  pointer-events: none;
   transform: translate(10px, -50%);
   background: rgba(29, 20, 12, 0.92);
   border: 1.5px solid rgba(242, 169, 59, 0.85);
@@ -1399,7 +1399,6 @@ input[type="range"].range-amber {
   padding: 2px 7px;
   border-radius: 4px;
   z-index: 9;
-  cursor: help;
   white-space: nowrap;
 }
 
@@ -1825,6 +1824,10 @@ input[type="range"].range-amber {
   inset: 0;
   pointer-events: none;
   z-index: 8;
+}
+
+.window-pins-layer.is-passthrough .win-pin {
+  pointer-events: none;
 }
 
 .win-pin {

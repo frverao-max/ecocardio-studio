@@ -13,7 +13,7 @@
  * - Draggable, collapsible telemetry console showing X/Y, Pressure, Tilt, Phase, and Palm Rejection count.
  */
 
-import { StylusPhysicsEngine, isStylusBarrelPressed } from "./spen-physics-engine.mjs?v=20261220e";
+import { StylusPhysicsEngine, isStylusBarrelPressed } from "./spen-physics-engine.mjs?v=20261220f";
 
 const STORAGE_KEY = "spen_layer_prefs_v1";
 
@@ -239,6 +239,19 @@ export class StylusOverlayLayer {
     this.els.btnMin.addEventListener("click", () => {
       const min = this.els.consoleEl.classList.toggle("is-minimized");
       this.els.btnMin.textContent = min ? "+" : "−";
+      if (min) {
+        // Tuck minimized pill cleanly below the 2D monitor (or bottom-right clear of #touch-dock-probe & XYZ gizmo)
+        const r = this.stageEl.getBoundingClientRect();
+        const w = this.els.consoleEl.offsetWidth || 210;
+        const monEl = document.getElementById("monitor-window");
+        const monRect = monEl && !monEl.classList.contains("is-collapsed") ? monEl.getBoundingClientRect() : null;
+        const safeLeft = Math.max(r.left + 12, Math.min(window.innerWidth - w - 14, r.right - w - 16));
+        const safeTop = monRect && monRect.bottom < window.innerHeight - 170
+          ? Math.round(monRect.bottom + 8)
+          : Math.max(58, window.innerHeight - 220);
+        this.els.consoleEl.style.left = `${Math.round(safeLeft)}px`;
+        this.els.consoleEl.style.top = `${Math.round(safeTop)}px`;
+      }
     });
     this.els.modeSim.addEventListener("click", () => {
       this.mode = "sim";

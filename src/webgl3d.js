@@ -10,8 +10,8 @@
  * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
-import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220e";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220e";
+import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220f";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220f";
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -233,24 +233,26 @@ void main() {
     effShininess = max(effShininess, 68.0);
   } else if (uMaterialId == 6) {
     // Skin & Fibrous Pericardium: Sculpted anatomical relief shell (rib ridges, intercostal grooves,
-    // sternum/Louis angle, costal arch, clavicles & live probe indentation) with clear heart visibility
-    float reliefShade = clamp(N.y * 0.36 + N.x * 0.14, -0.32, 0.32);
-    float microSkin = noise3(vWorldPos * 2.2) * 0.05;
-    base *= mix(1.0, 0.96 + reliefShade * 0.24 + microSkin, detail);
+    // sternum/Louis angle, costal arch, clavicles & live probe indentation) with soft organic borders
+    float reliefShade = clamp(N.y * 0.34 + N.x * 0.14, -0.28, 0.28);
+    float microSkin = noise3(vWorldPos * 2.2) * 0.04;
+    base *= mix(1.0, 0.96 + reliefShade * 0.22 + microSkin, detail);
+    float yFade = 1.0 - smoothstep(10.6, 12.75, abs(vWorldPos.y));
+    float latFade = 1.0 - smoothstep(13.0, 15.4, abs(vWorldPos.x + 0.65));
+    float edgeFade = clamp(yFade * latFade, 0.0, 1.0);
     if (alpha < 0.72) {
-      float yFade = 1.0 - smoothstep(10.8, 12.9, abs(vWorldPos.y));
-      float latFade = 1.0 - smoothstep(13.2, 15.6, abs(vWorldPos.x + 0.65));
-      float edgeFade = clamp(yFade * latFade, 0.0, 1.0);
-      // Relief ridges slightly catch translucent rim light so intercostal grooves read cleanly even at low opacity
-      float reliefRim = clamp(abs(N.y) * 0.55 + pow(1.0 - ndotv, 1.38), 0.0, 1.25);
-      float glassMod = mix(0.54, 1.62, clamp(reliefRim, 0.0, 1.0));
-      alpha = clamp(alpha * glassMod * mix(1.0, edgeFade, 0.80), 0.0, 0.88);
+      float reliefRim = clamp(abs(N.y) * 0.50 + pow(1.0 - ndotv, 1.38), 0.0, 1.2);
+      float glassMod = mix(0.54, 1.56, clamp(reliefRim, 0.0, 1.0));
+      alpha = clamp(alpha * glassMod * mix(1.0, edgeFade, 0.85), 0.0, 0.86);
+    } else {
+      // High-opacity / Sculpted Relief mode: stay rich & opaque across chest while feathering the outer cut boundary cleanly
+      alpha = clamp(alpha * mix(1.0, edgeFade, 0.92), 0.0, 0.98);
     }
-    base += vec3(0.11, 0.08, 0.06) * fresnel * detail;
+    base += vec3(0.09, 0.07, 0.05) * fresnel * detail;
     sssTint = vec3(0.84, 0.50, 0.38);
     sssAmt = 0.14 * detail;
-    specMul = 1.15;
-    effShininess = 38.0;
+    specMul = 1.05;
+    effShininess = 36.0;
   } else if (uMaterialId == 7) {
     // Liver (Glisson's capsule): moist mahogany specular + lobular micro-variation
     float lobule = noise3(vWorldPos * 2.4);
@@ -841,7 +843,7 @@ export class Viewport3D {
     gl.uniform1f(this.loc.uShininess, shininess);
     gl.uniform1f(this.loc.uInkStrength, inkStrength);
     gl.uniform1i(this.loc.uMaterialId, materialId | 0);
-    gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
+    gl.drawElements(gl.TRIANGLES, mesh.renderIndexCount || mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
 
   drawOutlineMesh(mesh, outlineWidth) {
@@ -1245,7 +1247,9 @@ export class Viewport3D {
     const opaqueDeep = [];
     const opaqueCage = [];
     const opaqueProbe = [];
-    const transparent = [];
+    const transparentInner = [];
+    const transparentSkin = [];
+    const surfaceOverlays = [];
     const overlay = [];
     this.pickables = [];
 
@@ -1253,18 +1257,22 @@ export class Viewport3D {
       if (!item.mesh || !item.visible) continue;
       if (item.pickId) this.pickables.push(item);
       if (item.alwaysOnTop) overlay.push(item);
+      else if (item.isSurfaceOverlay) surfaceOverlays.push(item);
+      else if (item.isOuterSkin) transparentSkin.push(item);
       else if ((item.opacity ?? 1) >= 0.92) {
         if (item.isThoraxCage) opaqueCage.push(item);
         else if (!item.isAnatomy) opaqueProbe.push(item);
         else opaqueDeep.push(item);
       } else {
-        transparent.push(item);
+        transparentInner.push(item);
       }
     }
 
     // Prepare real-time beam plane & optional 3D slice clipping parameters
     const hasBeam = Boolean((showBeam || sliceCut3D || showSliceContours3D) && beamPose && probeSpec);
-    const beam = hasBeam ? this.buildBeamMeshes(beamPose, probeSpec, depthCm) : null;
+    // Cap 3D visual beam length cleanly inside thorax envelope so distal tip never juts out as a floating shard
+    const visualBeamDepthCm = Math.min(depthCm || 6.0, 14.0);
+    const beam = hasBeam ? this.buildBeamMeshes(beamPose, probeSpec, visualBeamDepthCm) : null;
     const bOrig = beamPose ? beamPose.origin : [0, 0, 0];
     const bNorm = beamPose ? beamPose.planeNormal : [0, 1, 0];
     const bDir = beamPose ? beamPose.beamDir : [0, 0, -1];
@@ -1393,13 +1401,13 @@ export class Viewport3D {
       });
     }
 
-    // 4. Transparent Pass (sorted back-to-front by center distance to camera)
+    // 4. Internal Transparent Pass (cartilage, pericardium, lungs, etc.) — sorted back-to-front
     bindMainProgram();
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
 
-    transparent.sort((a, b) => {
+    transparentInner.sort((a, b) => {
       const ca = a.mesh.bounds?.center || [0, 0, 0];
       const cb = b.mesh.bounds?.center || [0, 0, 0];
       const da = Math.hypot(ca[0] - eye[0], ca[1] - eye[1], ca[2] - eye[2]);
@@ -1407,7 +1415,7 @@ export class Viewport3D {
       return db - da;
     });
 
-    for (const item of transparent) {
+    for (const item of transparentInner) {
       const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
       const inkS = useInk && !item.noOutline && item.opacity >= 0.68 ? 0.55 : 0.0;
       const allowGlow = hasBeam && item.isAnatomy && (!useVectorContours || sliceCut3D) ? 1.0 : 0.0;
@@ -1417,7 +1425,9 @@ export class Viewport3D {
       this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS, item.materialId || 0);
     }
 
-    // 5. Luminous Ultrasound Beam Fan + Depth Ticks + Bold Notch/Opposite/Distal Edges + 3D Centerline Axis
+    // 5. Luminous Ultrasound Beam Fan + Depth Ticks + Centerline Axis
+    //    Drawn BEFORE outer skin so it naturally stays inside the chest and NEVER creates cyan triangular
+    //    bleed-through tears on top of 70-100% opaque skin!
     gl.uniform1f(this.loc.uBeamSliceGlow, 0.0);
     gl.uniform1f(this.loc.uClipSide, 0.0);
     if (showBeam && beam) {
@@ -1434,8 +1444,8 @@ export class Viewport3D {
       this.drawMesh(beam.distalEdge, style.beamFar, 0.65, 0, 12, 0.0);
       this.pickables.push({ pickId: "beam", tooltipKey: "struct_beam", mesh: beam.fan, priority: -1 });
     }
-    if (showCenterLine && beamPose && depthCm > 0) {
-      const clMeshes = buildBeamCenterlineMeshes(beamPose, depthCm);
+    if (showCenterLine && beamPose && visualBeamDepthCm > 0) {
+      const clMeshes = buildBeamCenterlineMeshes(beamPose, visualBeamDepthCm);
       const axisCol = isLightBg ? CENTERLINE_STYLE.beamAxisPaper : CENTERLINE_STYLE.beamAxisDark;
       const tickCol = isLightBg ? CENTERLINE_STYLE.beamTicksPaper : CENTERLINE_STYLE.beamTicksDark;
       const hiCenter = hoveredId === "probe_centerline" ? 1.0 : 0.0;
@@ -1447,7 +1457,41 @@ export class Viewport3D {
       }
     }
 
-    // 6. Blender-style 3D Transform Gizmos Overlay Pass (renders cleanly above anatomy so rings & arrows never clip)
+    // 6. Outer Sculpted Skin Pass (single outer wall + back-face culling eliminates double-wall lateral striping
+    //    AND naturally occludes the internal cyan beam fan when skin opacity is high!)
+    if (transparentSkin.length > 0) {
+      gl.uniform1f(this.loc.uBeamSliceGlow, 0.0);
+      gl.uniform1f(this.loc.uClipSide, 0.0);
+      for (const item of transparentSkin) {
+        const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
+        if (item.cullBackFaces) {
+          gl.enable(gl.CULL_FACE);
+          gl.cullFace(gl.BACK);
+        } else {
+          gl.disable(gl.CULL_FACE);
+        }
+        gl.depthMask(false);
+        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, 0.0, item.materialId || 6);
+      }
+      gl.disable(gl.CULL_FACE);
+    }
+
+    // 7. Surface Overlays Pass (3D Acoustic Window Rings + Transducer Contact Footprint Halo)
+    //    Drawn AFTER outer skin with polygon offset so chest curvature never slices rings in half!
+    if (surfaceOverlays.length > 0) {
+      gl.uniform1f(this.loc.uBeamSliceGlow, 0.0);
+      gl.uniform1f(this.loc.uClipSide, 0.0);
+      gl.depthMask(false);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-1.5, -1.5);
+      for (const item of surfaceOverlays) {
+        const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
+        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0.45, hi, item.shininess || 20, 0.0);
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+    }
+
+    // 8. Blender-style 3D Transform Gizmos Overlay Pass (renders cleanly above anatomy so rings & arrows never clip)
     if (overlay.length > 0) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.BLEND);

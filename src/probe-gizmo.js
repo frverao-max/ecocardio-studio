@@ -8,7 +8,7 @@
  * - Compact radius & slender tube geometry scaled by user's `gizmoScale` and `gizmoOpacity` preferences
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220e";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220f";
 
 function makeGizmoMesh(positions, normals, indices) {
   const pos = new Float32Array(positions);
@@ -360,10 +360,11 @@ export function buildWindowSpotItems(spots, activeSpotId) {
       tooltipKey: spot.tooltipKey,
       mesh: ring,
       color3D: isActive ? [0.92, 0.68, 0.18] : [0.16, 0.74, 0.64],
-      opacity: isActive ? 0.94 : 0.66,
-      emissive: isActive ? 0.65 : 0.38,
+      opacity: isActive ? 0.94 : 0.74,
+      emissive: isActive ? 0.65 : 0.42,
       visible: true,
       noOutline: true,
+      isSurfaceOverlay: true,
       alwaysOnTop: isActive,
       priority: 3,
     });
@@ -469,7 +470,7 @@ export function buildThoraxContactHaloItem(contact, rigScale = 1.0) {
   const vz = n[0] * u[1] - n[1] * u[0];
   const vLen = Math.hypot(vx, vy, vz) || 1;
   const v = [vx / vLen, vy / vLen, vz / vLen];
-  const lift = 0.09 * rigScale;
+  const lift = 0.14 * rigScale;
   const center = [
     contact.surfacePoint[0] + n[0] * lift,
     contact.surfacePoint[1] + n[1] * lift,
@@ -493,10 +494,11 @@ export function buildThoraxContactHaloItem(contact, rigScale = 1.0) {
   return {
     mesh: ring,
     color3D,
-    opacity: contact.nearbyWindow?.inWindow ? 0.92 : 0.72,
-    emissive: contact.nearbyWindow?.inWindow ? 0.68 : 0.45,
+    opacity: contact.nearbyWindow?.inWindow ? 0.94 : 0.78,
+    emissive: contact.nearbyWindow?.inWindow ? 0.68 : 0.48,
     visible: true,
     noOutline: true,
+    isSurfaceOverlay: true,
     alwaysOnTop: false,
     shininess: 20,
   };
