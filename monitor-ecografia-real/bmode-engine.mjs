@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219d";
+} from "./acoustic-physics.mjs?v=20261219e";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -684,6 +684,8 @@ export class BModeUltrasoundEngine {
     gain = 1.0,
     markerSide = "left",
     showLabels = true,
+    labelMode = null, // "margin" | "hover" | "off" (falls back to showLabels)
+    pinnedIds = null,
     isFrozen = false,
     compression01 = 0,
     hoveredId = null,
@@ -1241,18 +1243,68 @@ export class BModeUltrasoundEngine {
     ctx.stroke();
     ctx.restore();
 
-    // 8. SMART NON-OCCLUDING ANATOMICAL LABELS WITH CLEAN LEADER LINES
-    if (showLabels) {
-      this._drawSmartLeaderLabels(ctx, sliced, toPx, {
+    // 7b. SUBTLE 2D ANATOMICAL CONTOUR SPOTLIGHT FOR HOVERED OR PINNED STRUCTURE(S)
+    const activeLabelMode = labelMode || (showLabels ? "margin" : "off");
+    const hasPins = Boolean(pinnedIds && pinnedIds.size > 0);
+    if (activeLabelMode !== "off" && (hoveredId || hasPins)) {
+      ctx.save();
+      this._traceSectorBorder(ctx, sectorType, cx, topY, halfSpanCm, halfFootprint, depthCm, probeSpec.apertureDeg || 0, scaleX, scaleY, fieldX0, fieldW, fieldH);
+      ctx.clip();
+      for (const item of sliced) {
+        const s = item.structure;
+        const isHov = hoveredId && hoveredId === s.id;
+        const isPin = hasPins && pinnedIds.has(s.id);
+        if (!isHov && !isPin) continue;
+        ctx.strokeStyle = isHov ? "rgba(45, 212, 191, 0.88)" : "rgba(251, 191, 36, 0.72)";
+        ctx.lineWidth = isHov ? 1.8 : 1.35;
+        ctx.beginPath();
+        for (const seg of item.segs) {
+          const [x1, y1] = toPx(seg.ax, seg.ay);
+          const [x2, y2] = toPx(seg.bx, seg.by);
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+        }
+        ctx.stroke();
+        if (isHov && item.loops.length) {
+          ctx.fillStyle = "rgba(45, 212, 191, 0.11)";
+          for (const poly of item.loops) {
+            if (poly.length < 3) continue;
+            ctx.beginPath();
+            for (let k = 0; k < poly.length; k++) {
+              const [px, py] = toPx(poly[k][0], poly[k][1]);
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // 8. INTELLIGENT NON-OCCLUDING OUTER-MARGIN / POINTER-SPOTTER LABELS
+    this._lastLabelHits = [];
+    if (activeLabelMode !== "off") {
+      this._drawSmartMarginLabels(ctx, sliced, toPx, {
         cssW,
         cssH,
+        cx,
         topY,
         fieldX0,
         fieldW,
         fieldH,
+        scaleX,
+        scaleY,
+        depthCm,
+        sectorType,
+        halfFootprint: sectorType === "linear" ? halfSpanCm : halfFootprint,
+        halfAngRad: (((probeSpec.apertureDeg || 72) * 0.5) * Math.PI) / 180,
         markerSide,
         compression01,
         hoveredId,
+        pinnedIds,
+        labelMode: activeLabelMode,
         colorDoppler,
       });
     }
@@ -1308,7 +1360,11 @@ export class BModeUltrasoundEngine {
     } else if (shadowedRays > numRays * 0.18) {
       const hasLimbBone = sliced.some((it) => it.structure.id === "humerus" || it.structure.id === "radius" || it.structure.id === "ulna");
       const hasAir = sliced.some((it) => it.material.isAir);
-      statusText = hasAir ? "A-LINES" : hasLimbBone ? "BONE SHADOW" : "RIB SHADOW";
+      statusText = hasAir
+        ? "A-LINES"
+        : isNarrowHud
+          ? "SHADOW"
+          : hasLimbBone ? "BONE SHADOW" : "RIB SHADOW";
       statusColor = "#fbbf24";
     } else if (colorDoppler) {
       statusText = cssW < 450 ? "CFM LIVE" : "COLOR DOPPLER";
@@ -1526,186 +1582,242 @@ export class BModeUltrasoundEngine {
   }
 
   /**
-   * Clean, crisp, non-occluding clinical labels with short leader lines:
-   * NEVER overlaps arteries, veins, nerves, or tendons!
+   * Intelligent non-occluding anatomical callouts:
+   * - Places ALL text strictly OUTSIDE the active ultrasound beam in left/right black margin columns!
+   * - Filters out structures outside the acoustic fan (zero floating labels in empty black air).
+   * - Sorts each margin column top-to-bottom so leader lines NEVER cross each other.
+   * - Supports two smart modes:
+   *     * "margin": clean outer-margin callouts with ultra-thin elbow lines + hover/pin spotlight
+   *     * "hover":  100% untouched clinical B-mode; reveals callout + contour ONLY on hover or click-pin!
    */
-  _drawSmartLeaderLabels(ctx, sliced, toPx, layout) {
-    const { cssW, topY, fieldX0, fieldW, fieldH, markerSide, compression01, hoveredId, colorDoppler } = layout;
+  _drawSmartMarginLabels(ctx, sliced, toPx, layout) {
+    const {
+      cssW, cx, topY, fieldH, scaleX, depthCm,
+      sectorType, halfFootprint, halfAngRad,
+      markerSide, compression01, hoveredId, pinnedIds, labelMode, colorDoppler,
+    } = layout;
 
-    ctx.font = '600 9.5px "Inter", system-ui, sans-serif';
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    const hasPins = Boolean(pinnedIds && pinnedIds.size > 0);
+    const hasSpotlight = Boolean(hoveredId || hasPins);
 
-    // Build protected exclusion zones around arteries, veins, nerves, and tendons
-    const protectedZones = [];
-    for (const item of sliced) {
-      const s = item.structure;
-      if (s.pulsatileArtery || s.compressibleVein || s.isNerve || s.isTendon) {
-        const [x0, y0] = toPx(item.bounds2D.minLat, item.bounds2D.minDep);
-        const [x1, y1] = toPx(item.bounds2D.maxLat, item.bounds2D.maxDep);
-        const pad = 5;
-        protectedZones.push({
-          id: s.id,
-          x0: Math.min(x0, x1) - pad,
-          y0: Math.min(y0, y1) - pad,
-          x1: Math.max(x0, x1) + pad,
-          y1: Math.max(y0, y1) + pad,
-        });
-      }
-    }
-
-    const placedBoxes = [
-      markerSide === "right"
-        ? { x0: fieldX0 + fieldW - 76, y0: topY, x1: fieldX0 + fieldW, y1: topY + 24 }
-        : { x0: fieldX0, y0: topY, x1: fieldX0 + 76, y1: topY + 24 },
-    ];
-    if (colorDoppler) {
-      placedBoxes.push({ x0: 0, y0: topY + 14, x1: 26, y1: topY + fieldH });
-    }
+    // Helper: acoustic fan half-width in cm at a given depth
+    const fanHalfLatCm = (depCm) => {
+      if (sectorType === "linear") return halfFootprint;
+      if (sectorType === "curvilinear") return halfFootprint + Math.tan(halfAngRad) * depCm * 0.72;
+      return Math.tan(halfAngRad) * Math.max(0.2, depCm);
+    };
 
     const rankLabel = (id) => (CRITICAL_LABEL_IDS.has(id) ? 0 : SECONDARY_LABEL_IDS.has(id) ? 1 : 2);
-    const ordered = [...sliced].sort((a, b) => rankLabel(a.structure.id) - rankLabel(b.structure.id));
+    const WALL_CLUTTER_IDS = new Set(["ribs", "costal_cartilage", "sternum"]);
 
-    const minX = Math.max(6, fieldX0 + 2);
-    const maxX = Math.min(cssW - 32, fieldX0 + fieldW - 2);
-    const minY = topY + 10;
-    const maxY = topY + fieldH - 10;
+    // 1. Collect eligible structures genuinely INSIDE the active acoustic beam
+    const candidates = [];
+    const seen = new Set();
+    const sortedSlices = [...sliced].sort((a, b) => rankLabel(a.structure.id) - rankLabel(b.structure.id));
 
-    const boxesOverlap = (a, b) => !(a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 > b.y1);
-
-    const drawn = new Set();
-    // Prefer tight, short adjacent offsets so leader lines stay crisp and never sprawl across the image!
-    const candidates = [
-      [0, -21], [0, 21],
-      [-32, -16], [32, -16],
-      [-32, 16], [32, 16],
-      [-46, 0], [46, 0],
-      [0, -34], [0, 34],
-      [-48, -26], [48, -26],
-      [-48, 26], [48, 26],
-      [-64, 0], [64, 0],
-    ];
-
-    for (const item of ordered) {
+    for (const item of sortedSlices) {
       const s = item.structure;
-      if (SKIP_LABEL_IDS.has(s.id) || drawn.has(s.shortLabel)) continue;
+      if (SKIP_LABEL_IDS.has(s.id) || seen.has(s.shortLabel)) continue;
 
-      const [ax, ay] = toPx(item.centroid[0], item.centroid[1]);
-      if (ax < fieldX0 - 4 || ax > fieldX0 + fieldW + 4 || ay < topY + 6 || ay > topY + fieldH - 4) continue;
+      const isHov = hoveredId && hoveredId === s.id;
+      const isPin = hasPins && pinnedIds.has(s.id);
 
-      const label =
-        s.compressibleVein && compression01 > 0.70
-          ? `${s.shortLabel} (Colap.)`
-          : s.shortLabel;
-      const tw = ctx.measureText(label).width + 11;
-      const th = 15;
-      const isProtectedSelf = Boolean(s.pulsatileArtery || s.compressibleVein || s.isNerve || s.isTendon);
-      const isCritical = CRITICAL_LABEL_IDS.has(s.id);
+      // In "hover" (Puntero) mode, ONLY show hovered or user-pinned structures!
+      if (labelMode === "hover" && !isHov && !isPin) continue;
 
-      const offsetsToTry = isProtectedSelf
-        ? candidates
-        : [[0, 0], [0, -16], [0, 16], [-28, 0], [28, 0]];
-
-      let bestPos = null;
-      let bestScore = Infinity;
-
-      for (let c = 0; c < offsetsToTry.length; c++) {
-        const [ox, oy] = offsetsToTry[c];
-        const cxLbl = clamp(ax + ox, minX + tw * 0.5, maxX - tw * 0.5);
-        const cyLbl = clamp(ay + oy, minY + th * 0.5, maxY - th * 0.5);
-        const box = {
-          x0: cxLbl - tw * 0.5 - 2,
-          y0: cyLbl - th * 0.5 - 2,
-          x1: cxLbl + tw * 0.5 + 2,
-          y1: cyLbl + th * 0.5 + 2,
-        };
-
-        if (placedBoxes.some((b) => boxesOverlap(box, b))) continue;
-
-        let hitsProtected = 0;
-        for (let z = 0; z < protectedZones.length; z++) {
-          if (boxesOverlap(box, protectedZones[z])) hitsProtected++;
-        }
-        if (hitsProtected > 0 && !isCritical) continue;
-
-        const dist = Math.hypot(cxLbl - ax, cyLbl - ay);
-        const score = hitsProtected * 10000 + dist + c * 1.5;
-        if (score < bestScore) {
-          bestScore = score;
-          bestPos = { cxLbl, cyLbl, box, dist, hitsProtected };
-          if (hitsProtected === 0 && dist < 28) break;
-        }
+      const [latCm, depCm] = item.centroid;
+      const maxLat = fanHalfLatCm(depCm);
+      // Strictly reject structures outside the actual beam triangle/box (e.g. off-sector VCS)
+      if (!isHov && !isPin) {
+        if (depCm < 0.25 || depCm > depthCm * 0.97) continue;
+        if (Math.abs(latCm) > maxLat * 0.96 + 0.15) continue;
       }
 
-      if (!bestPos) continue;
-      if (bestPos.hitsProtected > 0 && !isProtectedSelf) continue;
+      const [ax, ay] = toPx(latCm, depCm);
+      if (ay < topY + 12 || ay > topY + fieldH - 8) continue;
 
-      placedBoxes.push(bestPos.box);
-      drawn.add(s.shortLabel);
-
-      const { cxLbl, cyLbl, dist } = bestPos;
-      const accentColor =
-        hoveredId === s.id ? "#2dd4bf"
-        : s.pulsatileArtery ? "#f87171"
-        : s.compressibleVein ? "#60a5fa"
-        : s.isNerve ? "#facc15"
-        : s.isTendon ? "#e2e8f0"
-        : s.acousticShadow ? "#fbbf24"
-        : "#94a3b8";
-
-      // Short crisp leader line + target dot
-      if (dist > 10) {
-        const dx = cxLbl - ax;
-        const dy = cyLbl - ay;
-        const inv = 1 / Math.max(1, dist);
-        const endX = cxLbl - dx * inv * Math.min(dist * 0.45, tw * 0.42);
-        const endY = cyLbl - dy * inv * Math.min(dist * 0.45, th * 0.5);
-
-        ctx.save();
-        ctx.strokeStyle = "rgba(3, 5, 8, 0.85)";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        ctx.strokeStyle = accentColor;
-        ctx.globalAlpha = 0.85;
-        ctx.lineWidth = 1.0;
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = accentColor;
-        ctx.beginPath();
-        ctx.arc(ax, ay, 2.0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Sleek high-contrast clinical label pill
-      const rx = cxLbl - tw * 0.5;
-      const ry = cyLbl - th * 0.5;
-      ctx.fillStyle = "rgba(6, 9, 14, 0.90)";
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(rx, ry, tw, th, 4);
-      else ctx.rect(rx, ry, tw, th);
-      ctx.fill();
-
-      ctx.strokeStyle = hoveredId === s.id ? "#2dd4bf" : `${accentColor}aa`;
-      ctx.lineWidth = hoveredId === s.id ? 1.4 : 0.95;
-      ctx.stroke();
-
-      ctx.fillStyle =
-        s.acousticShadow ? "#fef08a"
-        : s.isNerve ? "#fef08a"
-        : s.pulsatileArtery ? "#fecaca"
-        : s.compressibleVein ? "#dbeafe"
-        : "#f1f5f9";
-      ctx.fillText(label, cxLbl, cyLbl + 0.5);
+      seen.add(s.shortLabel);
+      candidates.push({
+        item,
+        s,
+        ax,
+        ay,
+        latCm,
+        depCm,
+        isHov,
+        isPin,
+        priority: isHov ? -2 : isPin ? -1 : WALL_CLUTTER_IDS.has(s.id) ? 3 : rankLabel(s.id),
+      });
     }
+
+    if (!candidates.length) return;
+
+    // 2. Cap clutter in "margin" mode to the most clinically valuable structures (max 9, always keeping hover/pins)
+    candidates.sort((a, b) => a.priority - b.priority);
+    const maxLabels = cssW < 380 ? 7 : 9;
+    const chosen = labelMode === "hover" ? candidates : candidates.slice(0, maxLabels);
+
+    // 3. Split cleanly into Left and Right margin columns (sorted top-to-bottom -> ZERO crossed lines!)
+    const leftCol = [];
+    const rightCol = [];
+    for (const c of chosen) {
+      if (c.ax < cx - 2) leftCol.push(c);
+      else rightCol.push(c);
+    }
+    // Gentle rebalance only if one side is overcrowded and the other has plenty of room
+    if (leftCol.length > 5 && rightCol.length < 3) {
+      leftCol.sort((a, b) => b.ax - a.ax);
+      rightCol.push(leftCol.shift());
+    } else if (rightCol.length > 5 && leftCol.length < 3) {
+      rightCol.sort((a, b) => a.ax - b.ax);
+      leftCol.push(rightCol.shift());
+    }
+    leftCol.sort((a, b) => a.ay - b.ay);
+    rightCol.sort((a, b) => a.ay - b.ay);
+
+    ctx.font = '600 9.5px "Inter", system-ui, sans-serif';
+    ctx.textBaseline = "middle";
+
+    const relaxColumn = (col, isRight) => {
+      if (!col.length) return;
+      const notchOnSide = (isRight && markerSide === "right") || (!isRight && markerSide === "left");
+      const dopplerOnLeft = !isRight && colorDoppler;
+      const minY = topY + (notchOnSide ? 28 : 16);
+      const maxY = topY + fieldH - 12;
+      const minGap = 15.5;
+
+      for (const c of col) {
+        c.ly = clamp(c.ay, minY, maxY);
+      }
+      for (let i = 1; i < col.length; i++) {
+        if (col[i].ly < col[i - 1].ly + minGap) {
+          col[i].ly = col[i - 1].ly + minGap;
+        }
+      }
+      if (col[col.length - 1].ly > maxY) {
+        col[col.length - 1].ly = maxY;
+        for (let i = col.length - 2; i >= 0; i--) {
+          if (col[i].ly > col[i + 1].ly - minGap) {
+            col[i].ly = Math.max(minY, col[i + 1].ly - minGap);
+          }
+        }
+      }
+      for (const c of col) {
+        c.marginMinX = dopplerOnLeft ? 28 : 5;
+      }
+    };
+
+    relaxColumn(leftCol, false);
+    relaxColumn(rightCol, true);
+
+    const drawColumn = (col, isRight) => {
+      const rightEdgeLimit = cssW - 26;
+      for (const c of col) {
+        const { s, ax, ay, ly, isHov, isPin } = c;
+        const label =
+          s.compressibleVein && compression01 > 0.70
+            ? `${s.shortLabel} (Colap.)`
+            : s.shortLabel;
+        const textW = ctx.measureText(label).width;
+        const padX = 5;
+        const pillW = textW + padX * 2 + 5;
+        const pillH = 14;
+
+        const depAtLy = Math.max(0.3, (ly - topY) / Math.max(1, layout.scaleY));
+        const halfFanPx = fanHalfLatCm(depAtLy) * scaleX;
+        const sectorEdgeX = isRight ? cx + halfFanPx : cx - halfFanPx;
+
+        let tx, elbowX, pillX0;
+        if (isRight) {
+          const preferredX = Math.max(sectorEdgeX + 8, cx + 28);
+          const clampedX = Math.min(preferredX, rightEdgeLimit - pillW);
+          pillX0 = Math.max(cx + 12, clampedX);
+          tx = pillX0 + 8;
+          elbowX = Math.min(pillX0 - 4, Math.max(ax + 6, sectorEdgeX + 3));
+        } else {
+          const preferredRight = Math.min(sectorEdgeX - 8, cx - 28);
+          const clampedLeft = Math.max(c.marginMinX, preferredRight - pillW);
+          pillX0 = Math.min(cx - 12 - pillW, clampedLeft);
+          tx = pillX0 + pillW - 8;
+          elbowX = Math.max(pillX0 + pillW + 4, Math.min(ax - 6, sectorEdgeX - 3));
+        }
+
+        const dimmed = hasSpotlight && !isHov && !isPin;
+        const baseColor =
+          isHov ? "#2dd4bf"
+          : isPin ? "#fbbf24"
+          : s.pulsatileArtery ? "#f87171"
+          : s.compressibleVein ? "#60a5fa"
+          : s.isNerve ? "#facc15"
+          : s.isTendon ? "#e2e8f0"
+          : s.acousticShadow ? "#fde68a"
+          : "#cbd5e1";
+
+        const lineAlpha = isHov ? 0.96 : isPin ? 0.88 : dimmed ? 0.14 : 0.44;
+        const dotAlpha = isHov ? 1.0 : isPin ? 0.95 : dimmed ? 0.22 : 0.72;
+        const textAlpha = isHov || isPin ? 1.0 : dimmed ? 0.34 : 0.90;
+
+        // 1. Delicate 2-segment elbow leader line
+        const lineEndX = isRight ? pillX0 - 2 : pillX0 + pillW + 2;
+        ctx.save();
+        ctx.globalAlpha = lineAlpha;
+        ctx.strokeStyle = baseColor;
+        ctx.lineWidth = isHov || isPin ? 1.25 : 0.85;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(elbowX, ly);
+        ctx.lineTo(lineEndX, ly);
+        ctx.stroke();
+
+        // 2. Tiny subtle target pinpoint on exact structure centroid
+        ctx.globalAlpha = dotAlpha;
+        ctx.fillStyle = "rgba(4, 7, 11, 0.85)";
+        ctx.beginPath();
+        ctx.arc(ax, ay, isHov || isPin ? 3.4 : 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = baseColor;
+        ctx.beginPath();
+        ctx.arc(ax, ay, isHov || isPin ? 2.4 : 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Borderless dark-glass micro-label in the black outer margin
+        ctx.globalAlpha = textAlpha;
+        ctx.fillStyle = isHov || isPin ? "rgba(8, 13, 20, 0.94)" : "rgba(4, 7, 11, 0.76)";
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(pillX0, ly - pillH * 0.5, pillW, pillH, 3);
+        else ctx.rect(pillX0, ly - pillH * 0.5, pillW, pillH);
+        ctx.fill();
+
+        if (isHov || isPin) {
+          ctx.strokeStyle = baseColor;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+
+        const indX = isRight ? pillX0 + 4 : pillX0 + pillW - 4;
+        ctx.fillStyle = baseColor;
+        ctx.beginPath();
+        ctx.arc(indX, ly, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isHov ? "#5eead4" : isPin ? "#fde68a" : "#e2e8f0";
+        ctx.textAlign = isRight ? "left" : "right";
+        ctx.fillText(label, tx, ly + 0.5);
+        ctx.restore();
+
+        this._lastLabelHits.push({
+          id: s.id,
+          structure: s,
+          x0: pillX0 - 2,
+          y0: ly - pillH * 0.5 - 2,
+          x1: pillX0 + pillW + 2,
+          y1: ly + pillH * 0.5 + 2,
+        });
+      }
+    };
+
+    drawColumn(leftCol, false);
+    drawColumn(rightCol, true);
   }
 
   /** Detect whether pointer is over the right-edge interactive Focus Carat / Depth Ruler. */
@@ -1718,8 +1830,16 @@ export class BModeUltrasoundEngine {
     return null;
   }
 
-  /** Detect which 2D structure is under the mouse cursor for live educational hover tooltips. */
+  /** Detect which 2D structure (or outer-margin label!) is under the cursor for hover & click-to-pin. */
   pickAtCss(cssX, cssY) {
+    if (this._lastLabelHits && this._lastLabelHits.length) {
+      for (const h of this._lastLabelHits) {
+        if (cssX >= h.x0 && cssX <= h.x1 && cssY >= h.y0 && cssY <= h.y1) {
+          return h.structure;
+        }
+      }
+    }
+
     if (!this.lastTransform || !this.lastSlices.length) return null;
     const { cx, topY, scaleX, scaleY, lateralSign } = this.lastTransform;
     const latCm = ((cssX - cx) / scaleX) * lateralSign;

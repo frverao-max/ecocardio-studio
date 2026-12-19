@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219d";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219d";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219d";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219e";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219e";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219e";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,21 +22,21 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219d";
+} from "./mesh-builders.js?v=20261219e";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219d";
-import { Viewport3D } from "./webgl3d.js?v=20261219d";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219d";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219d";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219d";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219d";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219d";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219d";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219d";
+} from "./cardiopulmonary-kinematics.js?v=20261219e";
+import { Viewport3D } from "./webgl3d.js?v=20261219e";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219e";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219e";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219e";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219e";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219e";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219e";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219e";
 
 const $ = (id) => document.getElementById(id);
 
@@ -144,6 +144,7 @@ const state = {
   depthCm: 5.5,
   isFrozen: false,
   showLabels2D: true,
+  labelMode2D: "margin", // "margin" | "hover" | "off"
   tgcNear: 1.0,
   tgcMid: 1.0,
   tgcFar: 1.0,
@@ -983,6 +984,7 @@ const monitorConsole = new UltrasoundMonitorConsole({
     depthCm: state.depthCm,
     isFrozen: state.isFrozen,
     showLabels: state.showLabels2D,
+    labelMode: state.labelMode2D,
     tgcNear: state.tgcNear,
     tgcMid: state.tgcMid,
     tgcFar: state.tgcFar,
@@ -997,6 +999,7 @@ const monitorConsole = new UltrasoundMonitorConsole({
     state.depthCm = cfg.depthCm;
     state.isFrozen = cfg.isFrozen;
     state.showLabels2D = cfg.showLabels;
+    state.labelMode2D = cfg.labelMode || (cfg.showLabels ? "margin" : "off");
     state.tgcNear = cfg.tgcNear;
     state.tgcMid = cfg.tgcMid;
     state.tgcFar = cfg.tgcFar;
@@ -2078,6 +2081,7 @@ function syncUiFromState() {
       depthCm: state.depthCm,
       isFrozen: state.isFrozen,
       showLabels: state.showLabels2D,
+    labelMode: state.labelMode2D,
       tgcNear: state.tgcNear,
       tgcMid: state.tgcMid,
       tgcFar: state.tgcFar,
@@ -2846,7 +2850,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const poseSig =
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
-    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
+    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler}`;
   const controlsChanged = poseSig !== last2dSig;
   const min2dInterval = state.anatomyPack === "heart" && activePointers.size > 0 ? 42 : 33;
@@ -2866,6 +2870,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       gain: state.gain,
       markerSide: state.markerSide,
       showLabels: state.showLabels2D,
+    labelMode: state.labelMode2D,
       isFrozen: state.isFrozen,
       compression01: comp01,
       hoveredId: state.hoveredId,

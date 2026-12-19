@@ -16,8 +16,8 @@ import {
   exportNotesToMarkdown,
   triggerFileDownload,
   copyCanvasToClipboard,
-} from "./notes-store.mjs?v=20261219d";
-import { captureWorkspaceSnapshot } from "./screen-capture.mjs?v=20261219d";
+} from "./notes-store.mjs?v=20261219e";
+import { captureWorkspaceSnapshot } from "./screen-capture.mjs?v=20261219e";
 
 const CAP_SWATCHES = [
   { color: "#ef4444", label: "Rojo · Error / Señalar" },

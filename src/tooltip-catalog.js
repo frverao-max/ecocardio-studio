@@ -154,6 +154,12 @@ export const TOOLTIPS = {
   },
 
   // === ULTRASOUND MONITOR CONTROLS ===
+  ctrl_labels_mode: {
+    term: "Etiquetas Inteligentes (Márgenes · Puntero · Off)",
+    badge: "Monitor 2D · Sin Tapar Imagen",
+    summary: "Alterna entre 3 modos no invasivos: Márgenes (coloca todos los nombres fuera del abanico ecográfico en los bordes negros con líneas finas que no se cruzan), Puntero (imagen 100 % limpia; solo resalta el contorno y nombre de la estructura que señalas o tocas) y Sin Etiquetas.",
+    screenEffect: "Toca/haz clic en cualquier estructura o etiqueta del monitor 2D para fijarla (pin) y atenuar el resto.",
+  },
   ctrl_marker_side: {
     term: "Screen Marker (LEFT / RIGHT)",
     badge: "Orientation Convention",

@@ -15,8 +15,8 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261219d";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219d";
+} from "./acoustic-physics.mjs?v=20261219e";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219e";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",
@@ -24,6 +24,7 @@ export const DEFAULT_CONSOLE_SETTINGS = {
   depthCm: 5.5,
   isFrozen: false,
   showLabels: true,
+  labelMode: "margin", // "margin" (outer black margins) | "hover" (clean B-mode, pointer/pin only) | "off"
   tgcNear: 1.0,
   tgcMid: 1.0,
   tgcFar: 1.0,
@@ -50,6 +51,10 @@ export class UltrasoundMonitorConsole {
     this.engine = new BModeUltrasoundEngine(canvas);
 
     this.settings = { ...DEFAULT_CONSOLE_SETTINGS, ...initialSettings };
+    if (!initialSettings.labelMode) {
+      this.settings.labelMode = this.settings.showLabels ? "margin" : "off";
+    }
+    this.pinnedIds = new Set();
     this._minDepthCm = 3.5;
     this._maxDepthCm = 10.0;
     this._draggingFocus = false;
@@ -125,10 +130,7 @@ export class UltrasoundMonitorConsole {
         <button id="btn-usm-doppler" type="button" class="btn-sm usm-doppler-btn" data-tooltip="ctrl_doppler" title="Activar Color Doppler BART (Rojo arterial pulsátil / Azul venoso colapsable)">Color</button>
         <button id="btn-usm-chroma" type="button" class="btn-sm usm-tint-cycle" data-tooltip="ctrl_chroma" title="Cambiar mapa Chroma/Tint (Gray · Ámbar · Ice · Gold)">Gray</button>
         <button id="btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Freeze</button>
-        <label class="check-pill usm-labels-pill">
-          <input id="chk-labels-2d" type="checkbox" checked />
-          <span>Labels</span>
-        </label>
+        <button id="btn-usm-labels" type="button" class="btn-sm is-active" data-tooltip="ctrl_labels_mode" title="Cambiar etiquetas 2D: Márgenes (fuera de imagen) → Puntero (solo al señalar/tocar) → Sin Etiq.">Márgenes</button>
         <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (TGC 3 bandas · Dynamic Range · Focus · Chroma)">⚙ Pro</button>
       </div>
 
@@ -153,7 +155,7 @@ export class UltrasoundMonitorConsole {
       dopplerBtn: q("#btn-usm-doppler"),
       chromaCycleBtn: q("#btn-usm-chroma"),
       freezeBtn: q("#btn-freeze"),
-      labelsChk: q("#chk-labels-2d"),
+      labelsModeBtn: q("#btn-usm-labels"),
       gainSl: q("#sl-gain"),
       gainVal: q("#val-gain"),
       depthSl: q("#sl-depth"),
@@ -204,9 +206,14 @@ export class UltrasoundMonitorConsole {
       this.settings.isFrozen = !this.settings.isFrozen;
       this._emitChange("isFrozen");
     });
-    e.labelsChk?.addEventListener("change", (ev) => {
-      this.settings.showLabels = ev.target.checked;
-      this._emitChange("showLabels");
+    e.labelsModeBtn?.addEventListener("click", () => {
+      const order = ["margin", "hover", "off"];
+      const idx = order.indexOf(this.settings.labelMode || "margin");
+      const next = order[(idx + 1) % order.length];
+      this.settings.labelMode = next;
+      this.settings.showLabels = next !== "off";
+      if (next === "off") this.pinnedIds.clear();
+      this._emitChange("labelMode");
     });
     e.proToggle?.addEventListener("click", () => {
       this.settings.proOpen = !this.settings.proOpen;
@@ -299,6 +306,28 @@ export class UltrasoundMonitorConsole {
     };
     this.canvas.addEventListener("pointerup", endDrag);
     this.canvas.addEventListener("pointercancel", endDrag);
+
+    // Click/tap any structure or margin label in 2D to pin/unpin it (spotter spotlight!)
+    this.canvas.addEventListener("click", (ev) => {
+      if (this._draggingFocus || this.settings.labelMode === "off") return;
+      const rect = this.canvas.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const y = ev.clientY - rect.top;
+      if (this.engine.hitTestFocusRuler(x, y) != null) return;
+      const hit = this.engine.pickAtCss(x, y);
+      if (!hit) {
+        if (this.pinnedIds.size > 0) {
+          this.pinnedIds.clear();
+          this.syncUi();
+          this.onRequestRender?.();
+        }
+        return;
+      }
+      if (this.pinnedIds.has(hit.id)) this.pinnedIds.delete(hit.id);
+      else this.pinnedIds.add(hit.id);
+      this.syncUi();
+      this.onRequestRender?.();
+    });
   }
 
   getSettings() {
@@ -357,7 +386,16 @@ export class UltrasoundMonitorConsole {
 
     e.freezeBtn.classList.toggle("is-active", s.isFrozen);
     e.freezeBtn.textContent = s.isFrozen ? "Unfreeze" : "Freeze";
-    e.labelsChk.checked = s.showLabels;
+    if (e.labelsModeBtn) {
+      const lm = s.labelMode || (s.showLabels ? "margin" : "off");
+      const pinBadge = this.pinnedIds.size > 0 ? ` (${this.pinnedIds.size})` : "";
+      e.labelsModeBtn.textContent =
+        lm === "margin" ? `Márgenes${pinBadge}`
+        : lm === "hover" ? `Puntero${pinBadge}`
+        : "Sin Etiq.";
+      e.labelsModeBtn.classList.toggle("is-active", lm === "margin");
+      e.labelsModeBtn.classList.toggle("is-amber", lm === "hover");
+    }
     e.proToggle.classList.toggle("is-active", s.proOpen);
     e.proDrawer.hidden = !s.proOpen;
 
@@ -399,6 +437,8 @@ export class UltrasoundMonitorConsole {
       gain: frameParams.gain ?? s.gain,
       markerSide: frameParams.markerSide ?? s.markerSide,
       showLabels: frameParams.showLabels ?? s.showLabels,
+      labelMode: frameParams.labelMode ?? s.labelMode,
+      pinnedIds: this.pinnedIds,
       isFrozen: frameParams.isFrozen ?? s.isFrozen,
       tgcNear: frameParams.tgcNear ?? s.tgcNear,
       tgcMid: frameParams.tgcMid ?? s.tgcMid,
