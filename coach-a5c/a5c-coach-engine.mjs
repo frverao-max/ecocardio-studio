@@ -19,8 +19,8 @@ export const COACH_WINDOWS_META = {
       "Valva Mitral Anterior (continuidad mitro-aórtica)",
       "VD y AD a la izquierda del sector",
     ],
-    idealFreeze: "Doppler Color y PW SIEMPRE en vivo; FREEZE al final sobre el espectro PW para trazar VTI.",
-    idealDepth: [13, 19],
+    idealFreeze: "Doppler Color y PW SIEMPRE en vivo; arrastra el Gate [=] sobre ECO 2D hasta -5 mm del plano aórtico y haz FREEZE al final sobre el espectro PW para trazar VTI.",
+    idealDepth: [16, 23],
     idealMarker: "right",
   },
   plax: {
@@ -37,7 +37,7 @@ export const COACH_WINDOWS_META = {
       "Aorta Descendente (separa derrame pericárdico de pleural)",
     ],
     idealFreeze: "SÍ hacer FREEZE en 2D y buscar Mesosístole (máxima apertura aórtica) para D_TSVI, o Fin de Diástole para DDVI/SIVd.",
-    idealDepth: [12, 18],
+    idealDepth: [12, 19],
     idealMarker: "right",
   },
   a4c: {
@@ -54,7 +54,7 @@ export const COACH_WINDOWS_META = {
       "AI y AD abajo (medir LAVI en Fin de Sístole)",
     ],
     idealFreeze: "FREEZE en 2D para Simpson (FD/FS) y LAVI; Doppler PW Mitral, TDI y CW IT en vivo y luego FREEZE sobre el espectro.",
-    idealDepth: [13, 19],
+    idealDepth: [16, 22],
     idealMarker: "right",
   },
   subx_ivc: {
@@ -254,15 +254,17 @@ export function evaluateLiveWindowQuality(snap) {
     activeWindowId = "a5c",
     probeType = "phased",
     markerSide = "right",
-    depthCm = 16,
+    depthCm = 21,
     moves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 },
     colorDoppler = false,
     isFrozen = false,
     cyclePhase = 0.18,
     ribClearance01 = 1.0,
     contact01 = 1.0,
-    gateMm = -5.0,
-    dopplerMode = "PW",
+    pwActive = false,
+    pwMode = "PW",
+    pwSvGateMm = 4,
+    spectralMetrics = null,
     stepId = 1,
   } = snap;
 
@@ -286,19 +288,51 @@ export function evaluateLiveWindowQuality(snap) {
   const rockErr = Math.abs(moves.rock || 0);
   const rotErr = Math.abs(moves.rotate || 0);
 
-  const effAngleDeg = Math.min(
-    55,
-    Math.round(
-      (inRightWindow ? 5 : 34) +
-        rockErr * 0.85 +
-        tiltErr * 0.55 +
-        rotErr * 0.35 +
-        slideDist * 4.5
-    )
-  );
+  const hasLiveSpec = Boolean(pwActive && spectralMetrics);
+  const effAngleDeg = hasLiveSpec && spectralMetrics.signalStrength > 0.15
+    ? Math.round(spectralMetrics.angleDeg)
+    : Math.min(
+        55,
+        Math.round(
+          (inRightWindow ? 15 : 38) +
+            rockErr * 0.85 +
+            tiltErr * 0.55 +
+            rotErr * 0.35 +
+            slideDist * 4.5
+        )
+      );
   const okAngle = inRightWindow && effAngleDeg <= 20;
   const okStructuresOpen = inRightWindow && tiltErr <= 11 && rotErr <= 22;
-  const okGate = dopplerMode === "CW" || (gateMm >= -8.0 && gateMm <= -2.5);
+
+  const gateMm = hasLiveSpec ? Number(spectralMetrics.distToAoMm ?? -5.0) : -5.0;
+  const regionLabel = hasLiveSpec ? spectralMetrics.regionLabel : "PW desactivado";
+  const okGate =
+    !pwActive
+      ? false
+      : pwMode === "CW"
+      ? Boolean(spectralMetrics && spectralMetrics.signalStrength > 0.25)
+      : Boolean(spectralMetrics?.isOptimalLvot && pwSvGateMm >= 2 && pwSvGateMm <= 6);
+
+  let gateStatus = "Activa PW en ECO 2D y arrastra el Gate [=] al TSVI (-5 mm)";
+  if (pwActive && spectralMetrics) {
+    if (pwMode === "CW") {
+      gateStatus = spectralMetrics.signalStrength > 0.25
+        ? `CW sin límite de Nyquist · ${regionLabel}`
+        : "CW fuera de flujo: alinea la línea azul sobre la válvula";
+    } else if (spectralMetrics.regionId === "myocardium" || spectralMetrics.regionId === "outside") {
+      gateStatus = `⚠ ${regionLabel}: mueve el Gate [=] dentro del TSVI`;
+    } else if (spectralMetrics.aliased) {
+      gateStatus = `⚠ ALIASING en ${regionLabel}: sube PRF, retrocede Gate o cambia a CW`;
+    } else if (spectralMetrics.isOptimalLvot) {
+      gateStatus = pwSvGateMm <= 5
+        ? `✓ ${regionLabel} (${gateMm.toFixed(1)} mm) · Ventana hueca + clic cierre`
+        : `⚠ Gate ancho (${pwSvGateMm} mm): reduce a 3–5 mm para ventana hueca`;
+    } else if (gateMm > -3.0) {
+      gateStatus = `⚠ ${regionLabel} (${gateMm.toFixed(1)} mm): muy pegado a válvula -> retrocede`;
+    } else {
+      gateStatus = `⚠ ${regionLabel} (${gateMm.toFixed(1)} mm): arrastra Gate [=] hacia TSVI`;
+    }
+  }
 
   const checks = [
     {
@@ -335,51 +369,37 @@ export function evaluateLiveWindowQuality(snap) {
     {
       id: "angle",
       ok: okAngle,
-      label: `Alineación coaxial del haz: ${effAngleDeg}° (meta < 20°)`,
-      fix: `Ángulo alto (${effAngleDeg}°): endereza con [R] Rock (${(moves.rock || 0).toFixed(0)}°) y [E] Tilt.`,
+      label: `Alineación coaxial 3D real: θ = ${effAngleDeg}° (meta < 20°)`,
+      fix: `Ángulo alto (${effAngleDeg}°): endereza el haz con [R] Rock o arrastra el Gate [=] coaxial al TSVI.`,
     },
     {
       id: "gate",
       ok: okGate,
-      label:
-        dopplerMode === "PW"
-          ? `Señal PW Gate: ${gateMm.toFixed(1)} mm (meta -3 a -7 mm)`
-          : "Señal CW alineada en la válvula",
-      fix:
-        gateMm > -2.5
-          ? "Gate muy pegado a válvula (aliasing/doble clic): retrocede a -5 mm."
-          : "Gate muy profundo en VI (sin clic de cierre): avanza a -5 mm.",
+      label: !pwActive
+        ? "Doppler Pulsado (PW) en ECO 2D: Inactivo"
+        : pwMode === "PW"
+        ? `Gate PW móvil 2D: ${regionLabel} (${gateMm.toFixed(1)} mm · SV ${pwSvGateMm}mm)`
+        : `Haz CW continuo: ${regionLabel}`,
+      fix: !pwActive
+        ? "Pulsa PW en el monitor ECO 2D · LIVE para activar el Gate móvil en tiempo real."
+        : gateStatus,
     },
   ];
 
-  const weights = [15, 20, 15, 20, 20, 10];
+  const weights = [15, 20, 15, 18, 17, 15];
   let score = 0;
   checks.forEach((c, idx) => {
     if (c.ok) score += weights[idx];
   });
 
   const cosA = Math.cos((effAngleDeg * Math.PI) / 180);
-  let gateMult = 1.0;
-  let gateStatus = "Ventana hueca + clic cierre (Óptimo)";
-  if (dopplerMode === "PW") {
-    if (gateMm > -2.5) {
-      gateMult = 1.0 + (gateMm + 2.5) * 0.08;
-      gateStatus = "Muy pegado: 2 clics + aliasing (Sobreestima)";
-    } else if (gateMm < -8.0) {
-      gateMult = Math.max(0.68, 1.0 + (gateMm + 8.0) * 0.035);
-      gateStatus = "Muy profundo: sin clic cierre (Subestima)";
-    }
-  } else {
-    gateStatus = "CW sin límite de Nyquist (Vmax válvula)";
-  }
+  const vtiLive = hasLiveSpec ? Number(spectralMetrics.vtiAvgCm || 0) : 0;
+  const vMaxLive = hasLiveSpec ? Number(spectralMetrics.vMaxMs || 0) : 0;
+  const pgMaxLive = hasLiveSpec ? Number(spectralMetrics.pgMaxMmHg || 0) : 0;
+  const svLive = hasLiveSpec ? Number(spectralMetrics.svMl || 0) : 0;
+  const coLive = hasLiveSpec ? Number(spectralMetrics.coLMin || 0) : 0;
 
-  const dTsviCm = 2.04;
-  const areaTsvi = 0.7854 * dTsviCm * dTsviCm;
-  const vtiLive = okStructuresOpen ? 20.2 * cosA * gateMult : 20.2 * cosA * 0.55;
-  const svLive = areaTsvi * vtiLive;
-  const coLive = (svLive * 72) / 1000;
-
-  let verdict = `SUBÓPTIMA (${meta.short}) · Corrige la sonda 3D antes de medir`;
+  let verdict = `SUBÓPTIMA (${meta.short}) · Corrige sonda 3D o Gate PW en 2D`;
   let verdictLevel = "danger";
   if (score >= 85) {
     verdict = `EXCELENTE IMAGEN ${meta.short} · Lista para medir`;
@@ -391,7 +411,7 @@ export function evaluateLiveWindowQuality(snap) {
 
   const nextFix =
     checks.find((c) => !c.ok)?.fix ||
-    `Imagen ${meta.short} óptima en ECO 2D · LIVE: sigue los pasos Color -> PW (-5 mm) -> Freeze.`;
+    `Imagen ${meta.short} óptima en ECO 2D · LIVE: arrastra el Gate [=] para caminar el TSVI y pulsa FREEZE.`;
 
   let freezeAdvice = "";
   if (stepId <= 3 && isFrozen) {
@@ -411,11 +431,17 @@ export function evaluateLiveWindowQuality(snap) {
     freezeAdvice,
     effAngleDeg,
     cosA,
+    gateMm,
+    regionLabel,
     gateStatus,
     vtiLive,
+    vMaxLive,
+    pgMaxLive,
     svLive,
     coLive,
     colorDoppler,
+    pwActive,
+    pwMode,
     isFrozen,
     phaseInfo: describeCardiacPhase(cyclePhase),
     checks,

@@ -8,7 +8,7 @@ import {
   A5C_COACH_STEPS,
   A5C_INFO_POPUPS,
   evaluateLiveWindowQuality,
-} from "./a5c-coach-engine.mjs?v=20261219z";
+} from "./a5c-coach-engine.mjs?v=20261220a";
 
 export function initA5cCoach({ getSnapshot, actions }) {
   const panel = document.createElement("aside");
@@ -21,7 +21,7 @@ export function initA5cCoach({ getSnapshot, actions }) {
     <div class="a5c-coach-head">
       <div class="a5c-coach-title">
         <strong>🎯 Coach &amp; Mediciones (ECO 2D Real)</strong>
-        <small>Identifica estructuras reales en ECO 2D · LIVE (der.)</small>
+        <small>Arrastra el Gate [=] PW en vivo sobre ECO 2D (der.)</small>
       </div>
       <button id="a5c-coach-close" type="button" class="btn-sm" title="Cerrar Coach">✕</button>
     </div>
@@ -79,29 +79,41 @@ export function initA5cCoach({ getSnapshot, actions }) {
         </div>
       </div>
 
-      <!-- Live Coupled PW/CW Mini-Monitor synchronized with 3D Heart & Real Probe Angle -->
+      <!-- 100% REAL-TIME 2D/3D PW & CW DOPPLER TELEMETRY & GATE CONTROLLER (COUPLED 1:1 TO ECO 2D · LIVE!) -->
       <div class="a5c-doppler-card">
         <div class="a5c-doppler-head">
           <div class="a5c-seg-mini">
             <button id="a5c-mode-pw" type="button" class="btn-sm is-active">PW TSVI</button>
             <button id="a5c-mode-cw" type="button" class="btn-sm">CW Aórtico</button>
+            <button id="a5c-snap-gate" type="button" class="btn-sm" title="Centrar Gate real a -5 mm de la válvula aórtica">🎯 -5mm</button>
           </div>
           <span id="a5c-phase-badge" class="a5c-mono-pill">Mesosístole</span>
         </div>
+
         <label class="a5c-gate-slider">
           <div class="a5c-gate-head">
-            <span>Posición Señal/Gate en TSVI</span>
-            <strong id="a5c-gate-val">-5.0 mm</strong>
+            <span>Caminar Gate [=] real en ECO 2D</span>
+            <strong id="a5c-gate-val">-5.8 mm</strong>
           </div>
-          <input id="a5c-sl-gate" type="range" min="-14" max="3" step="0.5" value="-5" />
-          <small id="a5c-gate-status"></small>
+          <input id="a5c-sl-gate" type="range" min="-14" max="3" step="0.5" value="-5.5" />
+          <small id="a5c-gate-status">Arrastra el Gate [=] amarillo/teal sobre ECO 2D · LIVE</small>
         </label>
-        <canvas id="a5c-pw-canvas" width="310" height="96"></canvas>
+
+        <div class="a5c-scen-row" id="a5c-scen-row" role="group" aria-label="Escenario Clínico Real">
+          <button type="button" class="btn-sm is-active" data-cscen="normal">Normal</button>
+          <button type="button" class="btn-sm" data-cscen="low_output">Bajo Gasto</button>
+          <button type="button" class="btn-sm" data-cscen="aortic_stenosis">Estenosis Ao</button>
+          <button type="button" class="btn-sm" data-cscen="afib">FA</button>
+          <button type="button" class="btn-sm" data-cscen="aortic_regurg">IAo</button>
+        </div>
+
         <div class="a5c-live-hemo">
+          <span>Vmax: <strong id="a5c-h-vmax">1.12 m/s</strong></span>
           <span>VTI: <strong id="a5c-h-vti">20.0 cm</strong></span>
+          <span>PG: <strong id="a5c-h-pg">5 mmHg</strong></span>
           <span>VS: <strong id="a5c-h-sv">65 mL</strong></span>
           <span>GC: <strong id="a5c-h-co">4.7 L/m</strong></span>
-          <span>Áng: <strong id="a5c-h-ang">5°</strong></span>
+          <span>θ 3D: <strong id="a5c-h-ang">15°</strong></span>
         </div>
       </div>
 
@@ -139,20 +151,11 @@ export function initA5cCoach({ getSnapshot, actions }) {
   document.body.appendChild(modal);
 
   const $p = (sel) => panel.querySelector(sel);
-  const pwCanvas = $p("#a5c-pw-canvas");
-  const pwCtx = pwCanvas.getContext("2d");
 
   let isOpen = false;
   let targetWindowId = "a5c";
   let stepId = 1;
-  let dopplerMode = "PW";
-  let gateMm = -5.0;
-
-  const BUF_N = 180;
-  const specBuf = new Float32Array(BUF_N);
-  const ecgBuf = new Float32Array(BUF_N);
-  const clickBuf = new Uint8Array(BUF_N);
-  let bufHead = 0;
+  let sliderDragging = false;
 
   const tabsEl = $p("#a5c-steps-tabs");
   for (const st of A5C_COACH_STEPS) {
@@ -217,7 +220,7 @@ export function initA5cCoach({ getSnapshot, actions }) {
       targetWindowId = btn.dataset.cwin;
       renderWindowMeta();
       actions.snapToWindow?.(targetWindowId);
-      frameCounter = 4; // instant repaint, zero lag
+      frameCounter = 4;
       updateLive();
     });
   });
@@ -246,21 +249,15 @@ export function initA5cCoach({ getSnapshot, actions }) {
       const snapNow = getSnapshot();
       actions.setColorDoppler?.(!snapNow?.colorDoppler);
       actions.setFrozen?.(false);
-      frameCounter = 4;
-      updateLive();
     } else if (st.actionKey === "optimal_gate") {
-      dopplerMode = "PW";
-      gateMm = -5.0;
-      $p("#a5c-sl-gate").value = "-5";
-      $p("#a5c-gate-val").textContent = "-5.0 mm";
-      $p("#a5c-mode-pw").classList.add("is-active");
-      $p("#a5c-mode-cw").classList.remove("is-active");
-      actions.setFrozen?.(false);
+      actions.snapOptimalLvotGate?.();
     } else if (st.actionKey === "toggle_freeze") {
       actions.toggleFreeze?.();
     } else if (st.actionKey === "misalign_practice") {
       actions.misalignForPractice?.(targetWindowId);
     }
+    frameCounter = 4;
+    updateLive();
   });
 
   $p("#a5c-step-next").addEventListener("click", () => {
@@ -269,131 +266,44 @@ export function initA5cCoach({ getSnapshot, actions }) {
   });
 
   $p("#a5c-mode-pw").addEventListener("click", () => {
-    dopplerMode = "PW";
-    $p("#a5c-mode-pw").classList.add("is-active");
-    $p("#a5c-mode-cw").classList.remove("is-active");
+    actions.setPwMode?.("PW");
+    frameCounter = 4;
+    updateLive();
   });
 
   $p("#a5c-mode-cw").addEventListener("click", () => {
-    dopplerMode = "CW";
-    $p("#a5c-mode-cw").classList.add("is-active");
-    $p("#a5c-mode-pw").classList.remove("is-active");
+    actions.setPwMode?.("CW");
+    frameCounter = 4;
+    updateLive();
   });
 
-  $p("#a5c-sl-gate").addEventListener("input", (e) => {
-    gateMm = Number(e.target.value);
-    $p("#a5c-gate-val").textContent = `${gateMm.toFixed(1)} mm`;
+  $p("#a5c-snap-gate").addEventListener("click", () => {
+    actions.snapOptimalLvotGate?.();
+    frameCounter = 4;
+    updateLive();
   });
 
-  function evalEcg(phi) {
-    return (
-      0.14 * Math.exp(-Math.pow((phi - 0.88) / 0.035, 2)) +
-      1.0 * Math.exp(-Math.pow((phi - 0.015) / 0.013, 2)) -
-      0.24 * Math.exp(-Math.pow((phi - 0.042) / 0.012, 2)) +
-      0.28 * Math.exp(-Math.pow((phi - 0.27) / 0.055, 2))
-    );
-  }
+  const gateSlider = $p("#a5c-sl-gate");
+  gateSlider.addEventListener("pointerdown", () => { sliderDragging = true; });
+  gateSlider.addEventListener("pointerup", () => { sliderDragging = false; });
+  gateSlider.addEventListener("input", (e) => {
+    const mm = Number(e.target.value);
+    $p("#a5c-gate-val").textContent = `${mm.toFixed(1)} mm`;
+    actions.setGateOffsetFromAoMm?.(mm);
+  });
 
-  function drawMiniDoppler(res, phi) {
-    const w = pwCanvas.width;
-    const h = pwCanvas.height;
-
-    if (!res.isFrozen) {
-      let v = 0;
-      let clk = 0;
-      if (phi >= 0.06 && phi <= 0.34) {
-        const s = (phi - 0.06) / 0.28;
-        const env = Math.sin(Math.PI * Math.pow(s, 0.82));
-        const peak = dopplerMode === "PW" ? 1.05 * (res.vtiLive / 20.2) : 1.38 * res.cosA;
-        v = -peak * env;
-        if (dopplerMode === "PW") {
-          if (gateMm >= -8.0 && s > 0.93) clk |= 1;
-          if (gateMm > -2.5 && s < 0.07) clk |= 2;
-          if (gateMm >= 0.0 && Math.abs(v) > 1.0) clk |= 4;
-        }
-      }
-      specBuf[bufHead] = v;
-      ecgBuf[bufHead] = evalEcg(phi);
-      clickBuf[bufHead] = clk;
-      bufHead = (bufHead + 1) % BUF_N;
-    }
-
-    pwCtx.fillStyle = "#070b10";
-    pwCtx.fillRect(0, 0, w, h);
-
-    const baseY = 22;
-    pwCtx.strokeStyle = "rgba(226,232,240,0.45)";
-    pwCtx.lineWidth = 1;
-    pwCtx.beginPath();
-    pwCtx.moveTo(0, baseY);
-    pwCtx.lineTo(w, baseY);
-    pwCtx.stroke();
-
-    const hollow = dopplerMode === "PW" && gateMm <= -2.5;
-    for (let i = 0; i < BUF_N; i++) {
-      const idx = (bufHead + i) % BUF_N;
-      const x = (i / (BUF_N - 1)) * w;
-      const v = specBuf[idx];
-      const clk = clickBuf[idx];
-      if (Math.abs(v) > 0.03) {
-        const y = baseY - v * 38;
-        if (hollow) {
-          pwCtx.strokeStyle = "rgba(241,245,249,0.9)";
-          pwCtx.lineWidth = 1.8;
-          pwCtx.beginPath();
-          pwCtx.moveTo(x, y);
-          pwCtx.lineTo(x, Math.max(baseY, y - 8));
-          pwCtx.stroke();
-        } else {
-          pwCtx.strokeStyle = "rgba(226,232,240,0.52)";
-          pwCtx.lineWidth = 1.5;
-          pwCtx.beginPath();
-          pwCtx.moveTo(x, baseY);
-          pwCtx.lineTo(x, y);
-          pwCtx.stroke();
-        }
-        if (clk & 4) {
-          pwCtx.fillStyle = "#fb7185";
-          pwCtx.fillRect(x, 3, 2, 13);
-        }
-      }
-      if (clk & 1) {
-        pwCtx.strokeStyle = "#49d8be";
-        pwCtx.beginPath();
-        pwCtx.moveTo(x, baseY - 9);
-        pwCtx.lineTo(x, baseY + 16);
-        pwCtx.stroke();
-      }
-      if (clk & 2) {
-        pwCtx.strokeStyle = "#fb7185";
-        pwCtx.beginPath();
-        pwCtx.moveTo(x, baseY - 9);
-        pwCtx.lineTo(x, baseY + 16);
-        pwCtx.stroke();
-      }
-    }
-
-    pwCtx.strokeStyle = "#22c55e";
-    pwCtx.lineWidth = 1.3;
-    pwCtx.beginPath();
-    for (let i = 0; i < BUF_N; i++) {
-      const idx = (bufHead + i) % BUF_N;
-      const x = (i / (BUF_N - 1)) * w;
-      const y = h - 12 - ecgBuf[idx] * 10;
-      if (i === 0) pwCtx.moveTo(x, y);
-      else pwCtx.lineTo(x, y);
-    }
-    pwCtx.stroke();
-
-    if (res.isFrozen) {
-      pwCtx.fillStyle = "rgba(226,181,77,0.92)";
-      pwCtx.font = "700 10px JetBrains Mono, monospace";
-      pwCtx.fillText("FROZEN · LISTO PARA MEDIR", 8, 13);
-    }
-  }
+  $p("#a5c-scen-row").querySelectorAll("[data-cscen]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      actions.setPwScenario?.(btn.dataset.cscen);
+      frameCounter = 4;
+      updateLive();
+    });
+  });
 
   let frameCounter = 0;
-  function updateLive() {
+  let lastUiMs = 0;
+  let lastCheckSig = "";
+  function updateLive(force = false) {
     if (!isOpen) return;
     const snap = getSnapshot();
     if (!snap || (snap.activeLab !== "thorax" && snap.activeLab !== "tte")) {
@@ -401,16 +311,16 @@ export function initA5cCoach({ getSnapshot, actions }) {
       return;
     }
 
+    const now = performance.now();
+    if (!force && now - lastUiMs < 180) return;
+    lastUiMs = now;
+    frameCounter++;
+
     const res = evaluateLiveWindowQuality({
       ...snap,
       targetWindowId,
-      gateMm,
-      dopplerMode,
       stepId,
     });
-    drawMiniDoppler(res, snap.cyclePhase || 0);
-
-    if (++frameCounter % 5 !== 0) return;
 
     const vBox = $p("#a5c-verdict-box");
     vBox.dataset.level = res.verdictLevel;
@@ -437,21 +347,40 @@ export function initA5cCoach({ getSnapshot, actions }) {
       fAdv.hidden = true;
     }
 
+    // Sync real PW/CW mode & scenario buttons with monitorConsole
+    $p("#a5c-mode-pw").classList.toggle("is-active", snap.pwActive && snap.pwMode !== "CW");
+    $p("#a5c-mode-cw").classList.toggle("is-active", snap.pwActive && snap.pwMode === "CW");
+    $p("#a5c-scen-row").querySelectorAll("[data-cscen]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.cscen === (snap.pwScenario || "normal"));
+    });
+
+    if (!sliderDragging && snap.pwActive && snap.spectralMetrics) {
+      const clampedMm = Math.max(-14, Math.min(3, res.gateMm));
+      gateSlider.value = String(clampedMm.toFixed(1));
+      $p("#a5c-gate-val").textContent = `${res.gateMm.toFixed(1)} mm`;
+    }
+
     $p("#a5c-phase-badge").textContent = res.phaseInfo.label;
     $p("#a5c-gate-status").textContent = res.gateStatus;
+    $p("#a5c-h-vmax").textContent = `${res.vMaxLive.toFixed(2)} m/s`;
     $p("#a5c-h-vti").textContent = `${res.vtiLive.toFixed(1)} cm`;
+    $p("#a5c-h-pg").textContent = `${Math.round(res.pgMaxLive)} mmHg`;
     $p("#a5c-h-sv").textContent = `${Math.round(res.svLive)} mL`;
     $p("#a5c-h-co").textContent = `${res.coLive.toFixed(1)} L/m`;
     $p("#a5c-h-ang").textContent = `${res.effAngleDeg}°`;
 
-    $p("#a5c-checklist").innerHTML = res.checks
-      .map(
-        (c) =>
-          `<li class="${c.ok ? "is-ok" : "is-fail"}"><span>${c.ok ? "✓" : "✗"}</span><div><strong>${c.label}</strong>${
-            c.ok ? "" : `<small>${c.fix}</small>`
-          }</div></li>`
-      )
-      .join("");
+    const checkSig = res.checks.map((c) => `${c.id}:${c.ok ? 1 : 0}:${c.label}`).join("|");
+    if (checkSig !== lastCheckSig) {
+      lastCheckSig = checkSig;
+      $p("#a5c-checklist").innerHTML = res.checks
+        .map(
+          (c) =>
+            `<li class="${c.ok ? "is-ok" : "is-fail"}"><span>${c.ok ? "✓" : "✗"}</span><div><strong>${c.label}</strong>${
+              c.ok ? "" : `<small>${c.fix}</small>`
+            }</div></li>`
+        )
+        .join("");
+    }
   }
 
   function setOpen(open, initialWindow = null) {
@@ -462,10 +391,9 @@ export function initA5cCoach({ getSnapshot, actions }) {
       if (initialWindow && COACH_WINDOWS_META[initialWindow]) {
         targetWindowId = initialWindow;
       }
-      frameCounter = 4;
       renderWindowMeta();
       renderStepCard();
-      updateLive();
+      updateLive(true);
     }
     actions.onCoachToggle?.(isOpen);
   }

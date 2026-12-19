@@ -331,18 +331,24 @@
   color: var(--teal-text);
 }
 
-#a5c-pw-canvas {
-  width: 100%;
-  height: 104px;
-  display: block;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+.a5c-scen-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.a5c-scen-row button {
+  padding: 3px 2px !important;
+  font-size: 9.5px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .a5c-live-hemo {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px 6px;
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--text-muted);

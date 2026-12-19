@@ -9,23 +9,23 @@
  * Keeps all development strictly isolated inside `anatomy-atlas-v2/`.
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261219v2c";
-import { BModeUltrasoundEngine } from "../monitor-ecografia-real/bmode-engine.mjs?v=20261219v2c";
-import { applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219v2c";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261219v2c";
-import { loadAnatomyAtlasV2, cutToProbePose } from "./atlas-loader.mjs?v=20261219v2c";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220a";
+import { BModeUltrasoundEngine } from "../monitor-ecografia-real/bmode-engine.mjs?v=20261220a";
+import { applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220a";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220a";
+import { loadAnatomyAtlasV2, cutToProbePose } from "./atlas-loader.mjs?v=20261220a";
 import {
   REGION_DATASET_FILES,
   DOCUMENTED_DISCREPANCIES,
   MATERIAL_CONTRACT,
   getEffectiveDopplerFlow,
-} from "./atlas-contract.mjs?v=20261219v2c";
+} from "./atlas-contract.mjs?v=20261220a";
 import {
   auditParentAnchors,
   auditSharedNodes,
   auditHraUniones,
   auditScanPlane,
-} from "./atlas-audit.mjs?v=20261219v2c";
+} from "./atlas-audit.mjs?v=20261220a";
 
 const $ = (id) => document.getElementById(id);
 

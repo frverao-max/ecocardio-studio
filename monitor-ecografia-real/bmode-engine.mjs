@@ -35,22 +35,28 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219z";
+} from "./acoustic-physics.mjs?v=20261220a";
 import {
   computeTe7BioTelemetry,
   drawTe7BioOverlay,
-} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261219z";
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220a";
 import {
   CineLoopBuffer,
   drawClinicalEcgStrip,
-} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261219z";
+} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261220a";
 import {
   evaluateTgc8Spline,
   applyTe7ImageFilters,
   computeITouchBMode,
   createFlatTgc8,
-} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261219z";
-import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261219z";
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220a";
+import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261220a";
+import {
+  SpectralDopplerEngine,
+  CARDIAC_FLOW_LANDMARKS,
+  CLINICAL_DOPPLER_SCENARIOS,
+} from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220a";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220a";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -283,9 +289,10 @@ export class BModeUltrasoundEngine {
     const isLE = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
     this._blackPixelU32 = isLE ? 0xff000000 : 0x000000ff;
 
-    // Instancias aisladas de las 4 mecánicas modulares Mindray TE7
+    // Instancias aisladas de las mecánicas modulares Mindray TE7
     this.cineBuffer = new CineLoopBuffer(96);
     this.mmodeEngine = new MModeRingEngine(320, 148);
+    this.spectralEngine = new SpectralDopplerEngine(340, 144);
     this._filterScratch = new Float32Array(0);
     this._prevLumaBuf = new Float32Array(0);
     this._lastLumaMeta = null;
@@ -811,6 +818,25 @@ export class BModeUltrasoundEngine {
     mModeSweepMmS = 50,
     mModeSplit = "1:1",
     heartRateBpm = 72,
+    // Mecánica 05: Doppler Espectral PW / HPRF / CW en tiempo real con Gate móvil 2D/3D
+    pwActive = false,
+    pwMode = "PW",
+    pwGateAngleDeg = 1.5,
+    pwGateDepthCm = 16.5,
+    pwGateLatNorm = 0.0,
+    pwSvGateMm = 4.0,
+    pwScaleCms = 140,
+    pwBaselineShift = 0.25,
+    pwSweepMmS = 100,
+    pwWallFilterHz = 120,
+    pwGain = 1.0,
+    pwInvert = false,
+    pwAutoTrace = true,
+    pwSplit = "1:1",
+    pwScenario = "normal",
+    pwDragging = false,
+    pwHovered = false,
+    lvotDiamCm = 2.04,
   }) {
     const canvas = this.canvas;
     const ownerWin = canvas.ownerDocument?.defaultView || window;
@@ -839,16 +865,21 @@ export class BModeUltrasoundEngine {
       Math.max(0.8, depthCm - 0.4)
     );
 
-    const showMModeNow = Boolean(mechMMode && mModeActive);
+    const showSpectralNow = Boolean(pwActive);
+    const showMModeNow = Boolean(!showSpectralNow && mechMMode && mModeActive);
     const padTop = mechTelemetry ? 37 : 26;
     const ecgReserveH = mechEcgCine ? 30 : 18;
     const availTotalH = Math.max(120, cssH - padTop - ecgReserveH);
     let mPanelH = 0;
-    if (showMModeNow) {
+    let specPanelH = 0;
+    if (showSpectralNow) {
+      const sRatio = pwSplit === "1:2" ? 0.54 : pwSplit === "2:1" ? 0.36 : 0.46;
+      specPanelH = Math.max(76, Math.round(availTotalH * sRatio));
+    } else if (showMModeNow) {
       const mRatio = mModeSplit === "1:2" ? 0.56 : mModeSplit === "2:1" ? 0.34 : 0.46;
       mPanelH = Math.max(66, Math.round(availTotalH * mRatio));
     }
-    const padBot = ecgReserveH + mPanelH;
+    const padBot = ecgReserveH + mPanelH + specPanelH;
     const padLeft = colorDoppler ? 24 : 8;
     const padRight = 32; // Generous clearance for depth ruler, focus carat & right HUD badge!
     const drawW = Math.max(150, cssW - padLeft - padRight);
@@ -909,6 +940,10 @@ export class BModeUltrasoundEngine {
       fieldW,
       fieldH,
       padRight,
+      sectorType,
+      apertureDeg: probeSpec.apertureDeg || 84,
+      halfSpanCm,
+      halfFootprint,
     };
 
     // 1. SLICE ALL VISIBLE 3D MESHES AGAINST PROBE PLANE
@@ -1258,7 +1293,7 @@ export class BModeUltrasoundEngine {
       }
     }
 
-    // Lab 3 Cardiac Color Doppler flow: phase-accurate valve-anchored jets masked strictly against solid tissue
+    // Lab 3 Cardiac Color Doppler flow: true 3D flow-vector jets projected onto probe plane & masked strictly against solid tissue
     if (colorDoppler && sectorType !== "linear") {
       this._injectCardiacCavityDoppler(
         sliced,
@@ -1269,7 +1304,10 @@ export class BModeUltrasoundEngine {
         numSamples,
         minGridLat,
         invSpanLat,
-        invDepth
+        invDepth,
+        pose,
+        heartRateBpm,
+        pwScenario
       );
     }
 
@@ -1393,6 +1431,49 @@ export class BModeUltrasoundEngine {
         sweepSpeedMmS: mModeSweepMmS,
         isFrozen,
       });
+    }
+
+    // 6d. DOPPLER ESPECTRAL PW / HPRF / CW EN TIEMPO REAL (Mecánica 05): Gate 3D móvil + Espectrograma Ring Buffer
+    let spectralEval = null;
+    if (showSpectralNow) {
+      spectralEval = this.spectralEngine.evaluateSample({
+        pose,
+        sliced,
+        sectorType,
+        depthCm,
+        apertureDeg: probeSpec.apertureDeg || 84,
+        halfSpanCm,
+        halfFootprintCm: halfFootprint,
+        gateAngleDeg: pwGateAngleDeg,
+        gateDepthCm: pwGateDepthCm,
+        gateLatNorm: pwGateLatNorm,
+        svGateMm: pwSvGateMm,
+        mode: pwMode,
+        scaleCms: pwScaleCms,
+        baselineShift: pwBaselineShift,
+        wallFilterHz: pwWallFilterHz,
+        invert: pwInvert,
+        freqMhz: profile.freqMhz,
+        cyclePhase: displayCyclePhase,
+        heartRateBpm: displayHrBpm,
+        pulse01,
+        compression01,
+        tourniquet,
+        tiltDeg,
+        scenarioId: pwScenario,
+        lvotDiamCm,
+      });
+      this.spectralEngine.stepSpectrogram(spectralEval, {
+        sweepSpeedMmS: pwSweepMmS,
+        pwGain,
+        isFrozen,
+        chroma,
+        freqMhz: profile.freqMhz,
+        wallFilterHz: pwWallFilterHz,
+      });
+    } else {
+      this.spectralEngine.lastCursor2D = null;
+      this.spectralEngine.audio.update({ signalStrength: 0, isFrozen: true });
     }
 
     // Draw scan-converted HD B-mode image onto high-DPI display canvas
@@ -1576,8 +1657,30 @@ export class BModeUltrasoundEngine {
       telemetry.freqLabel = `${bioTelemetry.freqLabel}MHz`;
     }
 
-    // 12a. Cursor M / Free Xros M sobre el 2D + Panel Split inferior
-    if (showMModeNow && mGeom) {
+    // 12a. Cursor M / Free Xros M o Doppler Espectral PW/CW sobre el 2D + Panel Split inferior
+    if (showSpectralNow && spectralEval) {
+      this.spectralEngine.drawCursorOn2D(ctx, toPx, spectralEval.geom, {
+        svGateMm: pwSvGateMm,
+        mode: pwMode,
+        scaleY,
+        isDragging: pwDragging,
+        isHovered: pwHovered,
+      });
+      const specPanelY = cssH - ecgReserveH - specPanelH;
+      this.spectralEngine.drawSpectralPanel(ctx, {
+        x: 0,
+        y: specPanelY,
+        w: cssW,
+        h: specPanelH,
+        minVelCms: spectralEval.minVelCms,
+        maxVelCms: spectralEval.maxVelCms,
+        sweepSpeedMmS: pwSweepMmS,
+        mode: pwMode,
+        svGateMm: pwSvGateMm,
+        autoTrace: pwAutoTrace,
+        isFrozen,
+      });
+    } else if (showMModeNow && mGeom) {
       this.mmodeEngine.drawCursorOn2D(
         ctx,
         { fieldX0, topY, fieldW, fieldH },
@@ -1613,6 +1716,14 @@ export class BModeUltrasoundEngine {
     if (isFrozen) {
       statusText = "❄ FROZEN";
       statusColor = "#f59e0b";
+    } else if (showSpectralNow) {
+      statusText =
+        pwMode === "CW"
+          ? colorDoppler ? "CW + CFM" : "CW LIVE"
+          : spectralEval?.geom?.isHprf
+          ? "HPRF LIVE"
+          : colorDoppler ? "TRIPLEX PW" : "PW LIVE";
+      statusColor = pwMode === "CW" ? "#38bdf8" : spectralEval?.aliased ? "#fb7185" : "#facc15";
     } else if (showMModeNow) {
       statusText = mModeFreeXros ? "FREE XROS M" : colorDoppler ? "COLOR M" : "B + M LIVE";
       statusColor = "#38bdf8";
@@ -1699,6 +1810,7 @@ export class BModeUltrasoundEngine {
       cineCount: this.cineBuffer.count,
       cineIndex: this.cineBuffer.cursor,
       focusCm: effFocusCm,
+      spectralMetrics: showSpectralNow ? { ...this.spectralEngine.liveMetrics } : null,
     };
   }
 
@@ -1709,21 +1821,48 @@ export class BModeUltrasoundEngine {
     return computeITouchBMode(meta.lumaBuf, meta.numRays, meta.numSamples, currentGain, currentTgc8);
   }
 
-  _injectCardiacCavityDoppler(sliced, cyclePhase, pulse01, tiltDeg, numRays, numSamples, minLat, invSpanLat, invDepth) {
+  _injectCardiacCavityDoppler(
+    sliced,
+    cyclePhase,
+    pulse01,
+    tiltDeg,
+    numRays,
+    numSamples,
+    minLat,
+    invSpanLat,
+    invDepth,
+    pose = null,
+    heartRateBpm = 72,
+    scenarioId = "normal"
+  ) {
     const byId = new Map();
     for (let i = 0; i < sliced.length; i++) {
       byId.set(sliced[i].structure.id, { item: sliced[i], idx: i });
     }
 
-    const isSystole = cyclePhase >= 0.05 && cyclePhase <= 0.39;
-    const isDiastole = cyclePhase >= 0.43 && cyclePhase <= 0.95;
+    const kin = evaluateCardiacCycle(cyclePhase, heartRateBpm);
+    const scenario = CLINICAL_DOPPLER_SCENARIOS[scenarioId] || CLINICAL_DOPPLER_SCENARIOS.normal;
+    const nyq = 54; // Standard cardiac Color Doppler Nyquist limit (+/- 54 cm/s)
 
-    // Build streamlined directional jet corridors anchored between real sliced valves and chambers:
-    //  - Systole: LVOT -> Aortic Valve -> Aorta (blue outflow in apical views), NEVER balls in LA/RA/Liver!
-    //  - Diastole: Mitral -> LV and Tricuspid -> RV (red/orange inflow jets toward apex)!
+    const projPt = (pt3) => {
+      if (!pose || !pose.origin) return null;
+      const rx = pt3[0] - pose.origin[0];
+      const ry = pt3[1] - pose.origin[1];
+      const rz = pt3[2] - pose.origin[2];
+      return {
+        lat: rx * pose.markDir[0] + ry * pose.markDir[1] + rz * pose.markDir[2],
+        dep: rx * pose.beamDir[0] + ry * pose.beamDir[1] + rz * pose.beamDir[2],
+        off: Math.abs(rx * pose.planeNormal[0] + ry * pose.planeNormal[1] + rz * pose.planeNormal[2]),
+      };
+    };
+    const dotBeam = (dir3) =>
+      pose && pose.beamDir
+        ? -(dir3[0] * pose.beamDir[0] + dir3[1] * pose.beamDir[1] + dir3[2] * pose.beamDir[2])
+        : -0.9;
+
     const jets = [];
-
-    const addJet = (ax, ay, bx, by, halfWidthCm, flowType, structureId) => {
+    const addJet = (ax, ay, bx, by, halfWidthCm, peakVelCms, turbulence = 0.05) => {
+      if (Math.abs(peakVelCms) < 4) return;
       const dx = bx - ax;
       const dy = by - ay;
       const len = Math.hypot(dx, dy);
@@ -1735,8 +1874,8 @@ export class BModeUltrasoundEngine {
         uy: dy / len,
         len,
         halfW: halfWidthCm,
-        flowType,
-        structureId,
+        peakVelCms,
+        turbulence,
       });
     };
 
@@ -1745,53 +1884,78 @@ export class BModeUltrasoundEngine {
     const la = byId.get("la")?.item;
     const ra = byId.get("ra")?.item;
     const aoV = byId.get("aortic_valve")?.item;
-    const aorta = byId.get("aorta")?.item;
     const mitral = byId.get("mitral")?.item;
     const tricuspid = byId.get("tricuspid")?.item;
     const pulmV = byId.get("pulmonary_valve")?.item;
     const pulm = byId.get("pulmonary")?.item;
     const ivcEntry = byId.get("ivc");
 
-    if (isSystole) {
-      if (aoV && lv) {
-        // LVOT outflow stream leading cleanly from mid-LV through Aortic Valve into proximal Aorta
-        const startX = lv.centroid[0] * 0.48 + aoV.centroid[0] * 0.52;
-        const startY = lv.centroid[1] * 0.48 + aoV.centroid[1] * 0.52;
-        const endX = aorta ? aoV.centroid[0] * 0.55 + aorta.centroid[0] * 0.45 : aoV.centroid[0] + (aoV.centroid[0] - startX) * 0.55;
-        const endY = aorta ? aoV.centroid[1] * 0.55 + aorta.centroid[1] * 0.45 : aoV.centroid[1] + (aoV.centroid[1] - startY) * 0.55;
-        addJet(startX, startY, endX, endY, 0.72, "cardiac", "aortic_valve");
-      } else if (aoV && aorta) {
-        addJet(aoV.centroid[0], aoV.centroid[1], aorta.centroid[0], aorta.centroid[1], 0.68, "cardiac", "aortic_valve");
-      }
-      if (pulmV && rv) {
-        const endX = pulm ? pulm.centroid[0] : pulmV.centroid[0] + (pulmV.centroid[0] - rv.centroid[0]) * 0.45;
-        const endY = pulm ? pulm.centroid[1] : pulmV.centroid[1] + (pulmV.centroid[1] - rv.centroid[1]) * 0.45;
-        addJet(
-          rv.centroid[0] * 0.45 + pulmV.centroid[0] * 0.55,
-          rv.centroid[1] * 0.45 + pulmV.centroid[1] * 0.55,
-          endX,
-          endY,
-          0.62,
-          "cardiac",
-          "pulmonary_valve"
-        );
+    const lm = CARDIAC_FLOW_LANDMARKS;
+    const aoProj = projPt(lm.aorticValve);
+    const lvotProj = projPt(lm.lvotCenter);
+    const aoDownProj = projPt(lm.aorticDownstream);
+
+    // 1. SYSTOLIC LVOT -> AORTIC VALVE -> PROXIMAL ASCENDING ROOT (true 3D flow axis!)
+    const vLvotCms = kin.vLvotMs * 100 * scenario.lvotScale;
+    if (vLvotCms > 4 && aoV && aoProj && lvotProj && aoProj.off < 2.2) {
+      const bartProj = dotBeam(lm.lvotFlowDir);
+      // Laminar LVOT plume approaching the aortic valve (blue away in A5C)
+      const startX = lvotProj.lat - (aoProj.lat - lvotProj.lat) * 0.55;
+      const startY = lvotProj.dep - (aoProj.dep - lvotProj.dep) * 0.55;
+      addJet(startX, startY, aoProj.lat, aoProj.dep, 0.72, bartProj * vLvotCms, 0.06);
+
+      // Transvalvular & proximal aortic root jet (accelerates & aliases with variance mosaic in Aortic Stenosis!)
+      if (aoDownProj) {
+        const aoJetCms = kin.vLvotMs * 100 * scenario.aoJetScale;
+        const endX = aoProj.lat + (aoDownProj.lat - aoProj.lat) * 1.15;
+        const endY = aoProj.dep + (aoDownProj.dep - aoProj.dep) * 1.15;
+        addJet(aoProj.lat, aoProj.dep, endX, endY, 0.68, bartProj * aoJetCms, scenario.aoTurbulence);
       }
     }
 
-    if (isDiastole) {
+    // 1b. SYSTOLIC RVOT -> PULMONARY VALVE
+    if (vLvotCms > 4 && pulmV && rv) {
+      const endX = pulm ? pulm.centroid[0] : pulmV.centroid[0] + (pulmV.centroid[0] - rv.centroid[0]) * 0.45;
+      const endY = pulm ? pulm.centroid[1] : pulmV.centroid[1] + (pulmV.centroid[1] - rv.centroid[1]) * 0.45;
+      addJet(
+        rv.centroid[0] * 0.45 + pulmV.centroid[0] * 0.55,
+        rv.centroid[1] * 0.45 + pulmV.centroid[1] * 0.55,
+        endX,
+        endY,
+        0.58,
+        -0.75 * vLvotCms * 0.72,
+        0.06
+      );
+    }
+
+    // 2. DIASTOLIC AORTIC REGURGITATION JET (only in aortic_regurg scenario: red/mosaic back into LVOT!)
+    if (scenario.arPeakCms > 0 && kin.phase > kin.boundaries.endSystoleEnd && aoV && aoProj && lvotProj && aoProj.off < 2.2) {
+      const dFrac = (kin.phase - kin.boundaries.endSystoleEnd) / Math.max(0.1, 1 - kin.boundaries.endSystoleEnd);
+      const vAr = scenario.arPeakCms * Math.exp(-1.15 * dFrac);
+      const bartRev = -dotBeam(lm.lvotFlowDir);
+      const endX = lvotProj.lat - (aoProj.lat - lvotProj.lat) * 0.95;
+      const endY = lvotProj.dep - (aoProj.dep - lvotProj.dep) * 0.95;
+      addJet(aoProj.lat, aoProj.dep, endX, endY, 0.52, bartRev * vAr, 0.72);
+    }
+
+    // 3. DIASTOLIC MITRAL & TRICUSPID INFLOW (true Wiggers E & A waves, red toward apical probe!)
+    const vMitralCms = kin.vMitralMs * 100 * scenario.mitralScale;
+    if (vMitralCms > 4) {
       if (mitral && lv) {
+        const bartM = dotBeam(lm.mitralFlowDir);
         const startX = la ? mitral.centroid[0] * 0.75 + la.centroid[0] * 0.25 : mitral.centroid[0];
         const startY = la ? mitral.centroid[1] * 0.75 + la.centroid[1] * 0.25 : mitral.centroid[1];
         const endX = mitral.centroid[0] * 0.28 + lv.centroid[0] * 0.72;
         const endY = mitral.centroid[1] * 0.28 + lv.centroid[1] * 0.72;
-        addJet(startX, startY, endX, endY, 0.78, "cardiac", "mitral");
+        addJet(startX, startY, endX, endY, 0.78, bartM * vMitralCms, 0.06);
       }
       if (tricuspid && rv) {
+        const bartT = dotBeam(lm.tricuspidFlowDir);
         const startX = ra ? tricuspid.centroid[0] * 0.75 + ra.centroid[0] * 0.25 : tricuspid.centroid[0];
         const startY = ra ? tricuspid.centroid[1] * 0.75 + ra.centroid[1] * 0.25 : tricuspid.centroid[1];
         const endX = tricuspid.centroid[0] * 0.30 + rv.centroid[0] * 0.70;
         const endY = tricuspid.centroid[1] * 0.30 + rv.centroid[1] * 0.70;
-        addJet(startX, startY, endX, endY, 0.74, "cardiac", "tricuspid");
+        addJet(startX, startY, endX, endY, 0.72, bartT * vMitralCms * 0.72, 0.06);
       }
     }
 
@@ -1814,7 +1978,7 @@ export class BModeUltrasoundEngine {
       const base = r * numSamples;
       for (let s = 0; s < numSamples; s++) {
         const k = base + s;
-        if (dopA[k] > 0 || rfBuf[k] > 0.082) continue;
+        if (dopA[k] > 0 || rfBuf[k] > 0.088) continue;
 
         const lat = this.rayLatCm[k];
         const dep = this.rayDepCm[k];
@@ -1847,7 +2011,7 @@ export class BModeUltrasoundEngine {
           continue;
         }
 
-        // Streamlined capsule-shaped directional valve/outflow jet
+        // Streamlined capsule-shaped directional 3D-projected valve/outflow jet
         for (let t = 0; t < jets.length; t++) {
           const j = jets[t];
           const px = lat - j.ax;
@@ -1855,28 +2019,49 @@ export class BModeUltrasoundEngine {
           const along = px * j.ux + py * j.uy;
           if (along < -0.25 || along > j.len + 0.25) continue;
           const perp = Math.abs(px * -j.uy + py * j.ux);
-          // Taper jet gently at entrance/exit for smooth laminar plume
           const uLen = clamp(along / j.len, 0, 1);
-          const taper = 0.65 + 0.35 * Math.sin(Math.PI * uLen);
+          const taper = 0.66 + 0.34 * Math.sin(Math.PI * uLen);
           const rn = perp / Math.max(0.18, j.halfW * taper);
           if (rn < 0.96) {
-            const dop = evaluateColorDoppler({
-              flowType: j.flowType,
-              rNorm: rn,
-              cyclePhase,
-              pulse01,
-              compression01: 0,
-              tiltDeg,
-              nyquistCms: 54,
-              structureId: j.structureId,
-            });
-            if (dop) {
-              const fade = Math.sin(Math.PI * clamp((along + 0.25) / (j.len + 0.5), 0.05, 0.95));
-              dopR[k] = dop.r;
-              dopG[k] = dop.g;
-              dopB[k] = dop.b;
-              dopA[k] = Math.round(dop.alpha * 210 * (0.45 + 0.55 * fade));
+            const prof = Math.max(0, 1 - rn * rn * 0.85);
+            let velCms = j.peakVelCms * prof;
+            if (Math.abs(velCms) < 4) break;
+
+            // True circular Nyquist aliasing wrap for Color Doppler (BART)!
+            let aliased = false;
+            let vWrap = velCms;
+            while (vWrap > nyq) { vWrap -= 2 * nyq; aliased = true; }
+            while (vWrap < -nyq) { vWrap += 2 * nyq; aliased = true; }
+
+            const u = clamp(vWrap / nyq, -1, 1);
+            let cr, cg, cb;
+            if (u >= 0) {
+              cr = Math.round(145 + 110 * Math.pow(u, 0.55));
+              cg = Math.round(20 + 225 * Math.pow(u, 1.4));
+              cb = Math.round(14 + 44 * Math.pow(u, 2.2));
+            } else {
+              const a = -u;
+              cr = Math.round(10 + 48 * Math.pow(a, 1.8));
+              cg = Math.round(52 + 195 * Math.pow(a, 1.1));
+              cb = Math.round(158 + 97 * Math.pow(a, 0.55));
             }
+
+            // Variance green mosaic when turbulent (Aortic Stenosis / Aortic Regurgitation!)
+            if (j.turbulence > 0.35 && (aliased || Math.abs(velCms) > nyq * 0.75)) {
+              const flick = hash2Fast(r + Math.floor(cyclePhase * 120), s);
+              if (flick > 0.42) {
+                const vm = clamp(j.turbulence * 0.85, 0, 0.88);
+                cg = Math.min(255, Math.round(cg * (1 - vm) + 245 * vm));
+                cr = Math.round(cr * (1 - vm * 0.35) + 40 * vm * 0.35);
+              }
+            }
+
+            const fade = Math.sin(Math.PI * clamp((along + 0.25) / (j.len + 0.5), 0.05, 0.95));
+            const alpha01 = clamp(0.42 + 0.48 * Math.min(1, Math.abs(velCms) / (nyq * 0.85)), 0.34, 0.90);
+            dopR[k] = cr;
+            dopG[k] = cg;
+            dopB[k] = cb;
+            dopA[k] = Math.round(alpha01 * 215 * (0.45 + 0.55 * fade));
             break;
           }
         }

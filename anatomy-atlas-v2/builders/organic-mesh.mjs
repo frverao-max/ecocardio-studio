@@ -6,7 +6,7 @@
  * the contract `builders/mesh.mjs` or the 2D ultrasound slicing geometry.
  */
 
-import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261219v2c";
+import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220a";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
