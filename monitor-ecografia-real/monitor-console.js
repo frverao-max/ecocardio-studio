@@ -15,17 +15,17 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261220a";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261220a";
+} from "./acoustic-physics.mjs?v=20261220b";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261220b";
 import {
   TE7_PRESET_LIST,
   getTe7Preset,
-} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220a";
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220b";
 import {
   createFlatTgc8,
   tgc8To3Band,
-} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220a";
-import { DOPPLER_SCENARIO_LIST } from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220a";
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220b";
+import { DOPPLER_SCENARIO_LIST } from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220b";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",
@@ -148,7 +148,7 @@ export class UltrasoundMonitorConsole {
         </div>
       </div>
 
-      <div class="usm-cine-bar" id="usm-cine-bar" hidden>
+      <div class="usm-cine-bar" id="usm-cine-bar" data-tooltip="te7_cine" hidden>
         <button id="btn-usm-cine-prev" type="button" class="usm-mini-btn" title="Cuadro anterior">◀</button>
         <button id="btn-usm-cine-play" type="button" class="usm-mini-btn" title="Reproducir / Pausar Cine Loop">▶</button>
         <input id="sl-usm-cine" type="range" min="0" max="1" step="1" value="0" />
@@ -158,225 +158,264 @@ export class UltrasoundMonitorConsole {
 
       <div class="usm-pro-drawer" id="usm-pro-drawer" hidden>
         <!-- MECÁNICA 01: PRESETS CLÍNICOS MINDRAY TE7 + POWER % -->
-        <div class="usm-te7-box" id="usm-te7-presets-box">
-          <div class="usm-section-head">
-            <strong>Presets Mindray TE7</strong>
+        <details class="usm-drop" id="usm-te7-presets-box" open>
+          <summary class="usm-drop-sum" data-tooltip="te7_presets">
+            <span>Presets Mindray TE7</span>
             <span id="val-usm-power-badge" class="usm-power-badge">Power 90%</span>
+          </summary>
+          <div class="usm-drop-body">
+            <div class="usm-preset-pills" role="group" aria-label="Presets clínicos Mindray TE7" data-tooltip="te7_presets">
+              ${TE7_PRESET_LIST.map(
+                (p) =>
+                  `<button type="button" class="usm-preset-btn" data-te7-preset="${p.id}" data-tooltip="te7_presets" title="${p.label}: ${p.note}">${p.shortLabel}</button>`
+              ).join("")}
+            </div>
+            <div class="usm-tgc-row usm-power-row" data-tooltip="te7_power">
+              <span>Power</span>
+              <input id="sl-usm-power" type="range" min="5" max="100" step="1" value="90" />
+              <em id="val-usm-power">90%</em>
+            </div>
           </div>
-          <div class="usm-preset-pills" role="group" aria-label="Presets clínicos Mindray TE7">
-            ${TE7_PRESET_LIST.map(
-              (p) =>
-                `<button type="button" class="usm-preset-btn" data-te7-preset="${p.id}" title="${p.label}: ${p.note}">${p.shortLabel}</button>`
-            ).join("")}
-          </div>
-          <div class="usm-tgc-row usm-power-row">
-            <span>Power</span>
-            <input id="sl-usm-power" type="range" min="5" max="100" step="1" value="90" />
-            <em id="val-usm-power">90%</em>
-          </div>
-        </div>
+        </details>
 
-        <div class="usm-pro-grid">
-          <div class="usm-tgc-box" data-tooltip="ctrl_tgc">
-            <div class="usm-section-head">
-              <strong id="usm-tgc-title">TGC (8 Bandas TE7)</strong>
-              <div class="usm-tgc-head-btns">
-                <button id="btn-usm-tgc-mode" type="button" class="usm-mini-btn" title="Alternar entre TGC 8 bandas Mindray TE7 y 3 bandas clásico">3B/8B</button>
-                <button id="btn-usm-tgc-flat" type="button" class="usm-mini-btn" title="Restaurar TGC plano">Flat</button>
+        <!-- TGC 8 BANDAS / DR / FOCUS / CHROMA -->
+        <details class="usm-drop" id="usm-tgc-drop">
+          <summary class="usm-drop-sum" data-tooltip="te7_tgc_mode">
+            <span id="usm-tgc-title">TGC 8 Bandas · DR · Focus · Chroma</span>
+            <span class="usm-drop-tag">B-Mode</span>
+          </summary>
+          <div class="usm-drop-body">
+            <div class="usm-pro-grid">
+              <div class="usm-tgc-box" data-tooltip="ctrl_tgc">
+                <div class="usm-section-head">
+                  <strong>Curva TGC</strong>
+                  <div class="usm-tgc-head-btns">
+                    <button id="btn-usm-tgc-mode" type="button" class="usm-mini-btn" data-tooltip="te7_tgc_mode" title="Alternar entre TGC 8 bandas Mindray TE7 y 3 bandas clásico">3B/8B</button>
+                    <button id="btn-usm-tgc-flat" type="button" class="usm-mini-btn" data-tooltip="ctrl_tgc" title="Restaurar TGC plano">Flat</button>
+                  </div>
+                </div>
+                <div class="usm-tgc-rows" id="usm-tgc3-rows">
+                  <label class="usm-tgc-row">
+                    <span>Near</span>
+                    <input id="sl-usm-tgc-near" type="range" min="45" max="165" step="2" value="100" />
+                    <em id="val-usm-tgc-near">0 dB</em>
+                  </label>
+                  <label class="usm-tgc-row">
+                    <span>Mid</span>
+                    <input id="sl-usm-tgc-mid" type="range" min="45" max="165" step="2" value="100" />
+                    <em id="val-usm-tgc-mid">0 dB</em>
+                  </label>
+                  <label class="usm-tgc-row">
+                    <span>Far</span>
+                    <input id="sl-usm-tgc-far" type="range" min="45" max="165" step="2" value="100" />
+                    <em id="val-usm-tgc-far">0 dB</em>
+                  </label>
+                </div>
+                <div class="usm-tgc8-rows" id="usm-tgc8-rows" data-tooltip="te7_tgc_mode" title="Arrastra verticalmente con un dedo para dibujar la curva de 8 bandas">
+                  ${Array.from({ length: 8 }, (_, idx) => `
+                    <label class="usm-tgc-row usm-tgc8-row" data-tgc8-band="${idx}">
+                      <span>Z${idx + 1}</span>
+                      <input id="sl-usm-tgc8-${idx}" data-tgc8-idx="${idx}" type="range" min="45" max="165" step="2" value="100" />
+                      <em id="val-usm-tgc8-${idx}">0</em>
+                    </label>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div class="usm-dr-focus-box">
+                <div class="usm-knob-compact" data-tooltip="ctrl_dr">
+                  <div class="usm-knob-head"><strong>Dyn. Range</strong><span id="val-usm-dr">55 dB</span></div>
+                  <input id="sl-usm-dr" type="range" min="35" max="85" step="1" value="55" />
+                </div>
+                <div class="usm-knob-compact" data-tooltip="ctrl_focus">
+                  <div class="usm-knob-head"><strong>Focus ◁</strong><span id="val-usm-focus">2.4 cm</span></div>
+                  <input id="sl-usm-focus" type="range" min="0.6" max="5.0" step="0.1" value="2.4" class="range-amber" />
+                </div>
+                <div class="usm-chroma-box" data-tooltip="ctrl_chroma">
+                  <div class="usm-section-head"><strong>Chroma / Tint</strong></div>
+                  <div class="usm-chroma-pills" role="group" aria-label="Mapa de color ecográfico">
+                    ${CHROMA_PRESETS.map(
+                      (p) =>
+                        `<button type="button" class="usm-chroma-btn" data-chroma="${p.id}" data-tooltip="ctrl_chroma" title="${p.desc}"><i class="usm-swatch usm-sw-${p.id}"></i>${p.shortLabel}</button>`
+                    ).join("")}
+                  </div>
+                </div>
               </div>
             </div>
-            <div class="usm-tgc-rows" id="usm-tgc3-rows">
-              <label class="usm-tgc-row">
-                <span>Near</span>
-                <input id="sl-usm-tgc-near" type="range" min="45" max="165" step="2" value="100" />
-                <em id="val-usm-tgc-near">0 dB</em>
-              </label>
-              <label class="usm-tgc-row">
-                <span>Mid</span>
-                <input id="sl-usm-tgc-mid" type="range" min="45" max="165" step="2" value="100" />
-                <em id="val-usm-tgc-mid">0 dB</em>
-              </label>
-              <label class="usm-tgc-row">
-                <span>Far</span>
-                <input id="sl-usm-tgc-far" type="range" min="45" max="165" step="2" value="100" />
-                <em id="val-usm-tgc-far">0 dB</em>
-              </label>
-            </div>
-            <div class="usm-tgc8-rows" id="usm-tgc8-rows" title="Arrastra verticalmente con un dedo para dibujar la curva de 8 bandas">
-              ${Array.from({ length: 8 }, (_, idx) => `
-                <label class="usm-tgc-row usm-tgc8-row" data-tgc8-band="${idx}">
-                  <span>Z${idx + 1}</span>
-                  <input id="sl-usm-tgc8-${idx}" data-tgc8-idx="${idx}" type="range" min="45" max="165" step="2" value="100" />
-                  <em id="val-usm-tgc8-${idx}">0</em>
-                </label>
-              `).join("")}
-            </div>
           </div>
-
-          <div class="usm-dr-focus-box">
-            <div class="usm-knob-compact" data-tooltip="ctrl_dr">
-              <div class="usm-knob-head"><strong>Dyn. Range</strong><span id="val-usm-dr">55 dB</span></div>
-              <input id="sl-usm-dr" type="range" min="35" max="85" step="1" value="55" />
-            </div>
-            <div class="usm-knob-compact" data-tooltip="ctrl_focus">
-              <div class="usm-knob-head"><strong>Focus ◁</strong><span id="val-usm-focus">2.4 cm</span></div>
-              <input id="sl-usm-focus" type="range" min="0.6" max="5.0" step="0.1" value="2.4" class="range-amber" />
-            </div>
-            <div class="usm-chroma-box" data-tooltip="ctrl_chroma">
-              <div class="usm-section-head"><strong>Chroma / Tint</strong></div>
-              <div class="usm-chroma-pills" role="group" aria-label="Mapa de color ecográfico">
-                ${CHROMA_PRESETS.map(
-                  (p) =>
-                    `<button type="button" class="usm-chroma-btn" data-chroma="${p.id}" title="${p.desc}"><i class="usm-swatch usm-sw-${p.id}"></i>${p.shortLabel}</button>`
-                ).join("")}
-              </div>
-            </div>
-          </div>
-        </div>
+        </details>
 
         <!-- MECÁNICA 03: FILTROS MINDRAY TE7 (PSH, iBeam, iClear, Persistence, Lock 10s) -->
-        <div class="usm-te7-box" id="usm-te7-filters-box">
-          <div class="usm-section-head">
-            <strong>Filtros TE7 (PSH · iBeam · iClear · Persist)</strong>
-            <div class="usm-tgc-head-btns">
-              <button id="btn-usm-psh" type="button" class="usm-mini-btn" title="Armónicos de Inversión de Fase (PSH): limpia campo cercano y mejora contraste">PSH</button>
-              <button id="btn-usm-lock10" type="button" class="usm-mini-btn" title="Bloqueo táctil de 10 segundos para desinfección">🔒 10s</button>
+        <details class="usm-drop" id="usm-te7-filters-box">
+          <summary class="usm-drop-sum" data-tooltip="te7_filters">
+            <span>Filtros TE7 (PSH · iClear · iBeam · Persist)</span>
+            <span class="usm-drop-tag">Filtros</span>
+          </summary>
+          <div class="usm-drop-body">
+            <div class="usm-section-head">
+              <strong>Procesado de imagen</strong>
+              <div class="usm-tgc-head-btns">
+                <button id="btn-usm-psh" type="button" class="usm-mini-btn" data-tooltip="te7_psh" title="Armónicos de Inversión de Fase (PSH): limpia campo cercano y mejora contraste">PSH</button>
+                <button id="btn-usm-lock10" type="button" class="usm-mini-btn" data-tooltip="te7_lock10" title="Bloqueo táctil de 10 segundos para desinfección">🔒 10s</button>
+              </div>
+            </div>
+            <div class="usm-filters-grid">
+              <label class="usm-tgc-row" data-tooltip="te7_iclear">
+                <span>iClear</span>
+                <input id="sl-usm-iclear" type="range" min="0" max="7" step="1" value="2" />
+                <em id="val-usm-iclear">2</em>
+              </label>
+              <label class="usm-tgc-row" data-tooltip="te7_ibeam">
+                <span>iBeam</span>
+                <input id="sl-usm-ibeam" type="range" min="0" max="3" step="1" value="0" />
+                <em id="val-usm-ibeam">0</em>
+              </label>
+              <label class="usm-tgc-row" data-tooltip="te7_persist">
+                <span>Persist</span>
+                <input id="sl-usm-persist" type="range" min="0" max="7" step="1" value="1" />
+                <em id="val-usm-persist">1</em>
+              </label>
             </div>
           </div>
-          <div class="usm-filters-grid">
-            <label class="usm-tgc-row">
-              <span>iClear</span>
-              <input id="sl-usm-iclear" type="range" min="0" max="7" step="1" value="2" />
-              <em id="val-usm-iclear">2</em>
-            </label>
-            <label class="usm-tgc-row">
-              <span>iBeam</span>
-              <input id="sl-usm-ibeam" type="range" min="0" max="3" step="1" value="0" />
-              <em id="val-usm-ibeam">0</em>
-            </label>
-            <label class="usm-tgc-row">
-              <span>Persist</span>
-              <input id="sl-usm-persist" type="range" min="0" max="7" step="1" value="1" />
-              <em id="val-usm-persist">1</em>
-            </label>
-          </div>
-        </div>
+        </details>
 
         <!-- MECÁNICA 04: CONTROLES MODO M & FREE XROS M (0-360°) -->
-        <div class="usm-te7-box" id="usm-mmode-box">
-          <div class="usm-section-head">
-            <strong>Modo M & Free Xros M (Anatómico)</strong>
-            <div class="usm-tgc-head-btns">
-              <button id="btn-usm-freexros" type="button" class="usm-mini-btn" title="Rotación libre 0-360° (TAPSE / MAPSE / VI oblicuo)">Free Xros</button>
-              <button id="btn-usm-mmode-clear" type="button" class="usm-mini-btn" title="Limpiar barrido Modo M">Clear</button>
+        <details class="usm-drop" id="usm-mmode-box">
+          <summary class="usm-drop-sum" data-tooltip="te7_mmode">
+            <span>Modo M &amp; Free Xros M (0–360°)</span>
+            <span class="usm-drop-tag">Modo M</span>
+          </summary>
+          <div class="usm-drop-body">
+            <div class="usm-section-head">
+              <strong>Cursor anatómico M</strong>
+              <div class="usm-tgc-head-btns">
+                <button id="btn-usm-freexros" type="button" class="usm-mini-btn" data-tooltip="te7_freexros" title="Rotación libre 0-360° (TAPSE / MAPSE / VI oblicuo)">Free Xros</button>
+                <button id="btn-usm-mmode-clear" type="button" class="usm-mini-btn" data-tooltip="te7_mmode" title="Limpiar barrido Modo M">Clear</button>
+              </div>
+            </div>
+            <div class="usm-filters-grid">
+              <label class="usm-tgc-row" data-tooltip="te7_mmode">
+                <span>Pos X</span>
+                <input id="sl-usm-mx" type="range" min="15" max="85" step="1" value="50" />
+                <em id="val-usm-mx">50%</em>
+              </label>
+              <label class="usm-tgc-row" id="usm-mangle-row" data-tooltip="te7_freexros">
+                <span>Áng.</span>
+                <input id="sl-usm-mangle" type="range" min="0" max="360" step="2" value="0" />
+                <em id="val-usm-mangle">0°</em>
+              </label>
+            </div>
+            <div class="usm-mmode-pills-row">
+              <div class="usm-quality-pills" role="group" aria-label="Velocidad de barrido Modo M" data-tooltip="te7_msweep">
+                <button type="button" class="usm-sweep-btn" data-msweep="25">25</button>
+                <button type="button" class="usm-sweep-btn is-active" data-msweep="50">50</button>
+                <button type="button" class="usm-sweep-btn" data-msweep="100">100</button>
+                <button type="button" class="usm-sweep-btn" data-msweep="150">150</button>
+              </div>
+              <div class="usm-quality-pills" role="group" aria-label="Proporción Split B+M" data-tooltip="te7_msplit">
+                <button type="button" class="usm-split-btn" data-msplit="2:1">2:1</button>
+                <button type="button" class="usm-split-btn is-active" data-msplit="1:1">1:1</button>
+                <button type="button" class="usm-split-btn" data-msplit="1:2">1:2</button>
+              </div>
             </div>
           </div>
-          <div class="usm-filters-grid">
-            <label class="usm-tgc-row">
-              <span>Pos X</span>
-              <input id="sl-usm-mx" type="range" min="15" max="85" step="1" value="50" />
-              <em id="val-usm-mx">50%</em>
-            </label>
-            <label class="usm-tgc-row" id="usm-mangle-row">
-              <span>Áng.</span>
-              <input id="sl-usm-mangle" type="range" min="0" max="360" step="2" value="0" />
-              <em id="val-usm-mangle">0°</em>
-            </label>
-          </div>
-          <div class="usm-mmode-pills-row">
-            <div class="usm-quality-pills" role="group" aria-label="Velocidad de barrido Modo M">
-              <button type="button" class="usm-sweep-btn" data-msweep="25">25</button>
-              <button type="button" class="usm-sweep-btn is-active" data-msweep="50">50</button>
-              <button type="button" class="usm-sweep-btn" data-msweep="100">100</button>
-              <button type="button" class="usm-sweep-btn" data-msweep="150">150</button>
-            </div>
-            <div class="usm-quality-pills" role="group" aria-label="Proporción Split B+M">
-              <button type="button" class="usm-split-btn" data-msplit="2:1">2:1</button>
-              <button type="button" class="usm-split-btn is-active" data-msplit="1:1">1:1</button>
-              <button type="button" class="usm-split-btn" data-msplit="1:2">1:2</button>
-            </div>
-          </div>
-        </div>
+        </details>
 
         <!-- MECÁNICA 05: DOPPLER ESPECTRAL PW / HPRF / CW EN TIEMPO REAL CON GATE MÓVIL 2D/3D -->
-        <div class="usm-te7-box" id="usm-pw-box">
-          <div class="usm-section-head">
-            <strong>Doppler Espectral PW / CW (Gate Móvil 2D)</strong>
-            <div class="usm-tgc-head-btns">
-              <button id="btn-usm-pw-mode" type="button" class="usm-mini-btn is-active" title="Alternar entre Doppler Pulsado (PW) y Continuo (CW sin aliasing)">PW/CW</button>
-              <button id="btn-usm-pw-snap" type="button" class="usm-mini-btn" title="Colocar Gate automáticamente a -5 mm del plano valvular aórtico (TSVI óptimo)">🎯 TSVI</button>
-              <button id="btn-usm-pw-invert" type="button" class="usm-mini-btn" title="Invertir polaridad del espectro">Inv</button>
-              <button id="btn-usm-pw-audio" type="button" class="usm-mini-btn" title="Activar/Silenciar audio Doppler estéreo en tiempo real">🔇</button>
+        <details class="usm-drop" id="usm-pw-box">
+          <summary class="usm-drop-sum" data-tooltip="te7_pw">
+            <span>Doppler Espectral PW / CW (Gate Móvil 2D)</span>
+            <span class="usm-drop-tag">PW/CW</span>
+          </summary>
+          <div class="usm-drop-body">
+            <div class="usm-section-head">
+              <strong>Controles espectrales</strong>
+              <div class="usm-tgc-head-btns">
+                <button id="btn-usm-pw-mode" type="button" class="usm-mini-btn is-active" data-tooltip="te7_pw" title="Alternar entre Doppler Pulsado (PW) y Continuo (CW sin aliasing)">PW/CW</button>
+                <button id="btn-usm-pw-snap" type="button" class="usm-mini-btn" data-tooltip="te7_pw_snap" title="Colocar Gate automáticamente a -5 mm del plano valvular aórtico (TSVI óptimo)">🎯 TSVI</button>
+                <button id="btn-usm-pw-invert" type="button" class="usm-mini-btn" data-tooltip="te7_pw_base" title="Invertir polaridad del espectro">Inv</button>
+                <button id="btn-usm-pw-audio" type="button" class="usm-mini-btn" data-tooltip="te7_pw_audio" title="Activar/Silenciar audio Doppler estéreo en tiempo real">🔇</button>
+              </div>
+            </div>
+            <div class="usm-filters-grid">
+              <label class="usm-tgc-row" data-tooltip="te7_pw">
+                <span>Áng.</span>
+                <input id="sl-usm-pw-ang" type="range" min="-36" max="36" step="0.5" value="1.5" />
+                <em id="val-usm-pw-ang">1.5°</em>
+              </label>
+              <label class="usm-tgc-row" data-tooltip="te7_pw">
+                <span>Prof.</span>
+                <input id="sl-usm-pw-dep" type="range" min="2.5" max="22" step="0.1" value="16.5" />
+                <em id="val-usm-pw-dep">16.5cm</em>
+              </label>
+              <label class="usm-tgc-row" data-tooltip="te7_pw_sv">
+                <span>Gate</span>
+                <input id="sl-usm-pw-sv" type="range" min="2" max="12" step="1" value="4" />
+                <em id="val-usm-pw-sv">4 mm</em>
+              </label>
+              <label class="usm-tgc-row" data-tooltip="te7_pw_scale">
+                <span>Scale</span>
+                <input id="sl-usm-pw-scale" type="range" min="50" max="440" step="10" value="140" />
+                <em id="val-usm-pw-scale">140</em>
+              </label>
+              <label class="usm-tgc-row" data-tooltip="te7_pw_base">
+                <span>Base</span>
+                <input id="sl-usm-pw-base" type="range" min="-40" max="40" step="2" value="25" />
+                <em id="val-usm-pw-base">+25%</em>
+              </label>
+              <label class="usm-tgc-row" data-tooltip="te7_pw_wf">
+                <span>WF</span>
+                <input id="sl-usm-pw-wf" type="range" min="40" max="400" step="20" value="120" />
+                <em id="val-usm-pw-wf">120Hz</em>
+              </label>
+            </div>
+            <div class="usm-mmode-pills-row">
+              <div class="usm-quality-pills" role="group" aria-label="Barrido PW/CW" data-tooltip="te7_msweep">
+                <button type="button" class="usm-pwsweep-btn" data-pwsweep="25">25</button>
+                <button type="button" class="usm-pwsweep-btn" data-pwsweep="50">50</button>
+                <button type="button" class="usm-pwsweep-btn is-active" data-pwsweep="100">100</button>
+              </div>
+              <div class="usm-quality-pills" role="group" aria-label="Split B+PW" data-tooltip="te7_msplit">
+                <button type="button" class="usm-pwsplit-btn" data-pwsplit="2:1">2:1</button>
+                <button type="button" class="usm-pwsplit-btn is-active" data-pwsplit="1:1">1:1</button>
+                <button type="button" class="usm-pwsplit-btn" data-pwsplit="1:2">1:2</button>
+              </div>
+            </div>
+            <div class="usm-preset-pills usm-pw-scenarios" role="group" aria-label="Escenario hemodinámico Doppler" data-tooltip="te7_pw_scenarios">
+              ${DOPPLER_SCENARIO_LIST.map(
+                (sc) =>
+                  `<button type="button" class="usm-pwscen-btn" data-pwscen="${sc.id}" data-tooltip="te7_pw_scenarios" title="${sc.shortDesc}">${sc.label}</button>`
+              ).join("")}
             </div>
           </div>
-          <div class="usm-filters-grid">
-            <label class="usm-tgc-row">
-              <span>Áng.</span>
-              <input id="sl-usm-pw-ang" type="range" min="-36" max="36" step="0.5" value="1.5" />
-              <em id="val-usm-pw-ang">1.5°</em>
-            </label>
-            <label class="usm-tgc-row">
-              <span>Prof.</span>
-              <input id="sl-usm-pw-dep" type="range" min="2.5" max="22" step="0.1" value="16.5" />
-              <em id="val-usm-pw-dep">16.5cm</em>
-            </label>
-            <label class="usm-tgc-row">
-              <span>Gate</span>
-              <input id="sl-usm-pw-sv" type="range" min="2" max="12" step="1" value="4" />
-              <em id="val-usm-pw-sv">4 mm</em>
-            </label>
-            <label class="usm-tgc-row">
-              <span>Scale</span>
-              <input id="sl-usm-pw-scale" type="range" min="50" max="440" step="10" value="140" />
-              <em id="val-usm-pw-scale">140</em>
-            </label>
-            <label class="usm-tgc-row">
-              <span>Base</span>
-              <input id="sl-usm-pw-base" type="range" min="-40" max="40" step="2" value="25" />
-              <em id="val-usm-pw-base">+25%</em>
-            </label>
-            <label class="usm-tgc-row">
-              <span>WF</span>
-              <input id="sl-usm-pw-wf" type="range" min="40" max="400" step="20" value="120" />
-              <em id="val-usm-pw-wf">120Hz</em>
-            </label>
-          </div>
-          <div class="usm-mmode-pills-row">
-            <div class="usm-quality-pills" role="group" aria-label="Barrido PW/CW">
-              <button type="button" class="usm-pwsweep-btn" data-pwsweep="25">25</button>
-              <button type="button" class="usm-pwsweep-btn" data-pwsweep="50">50</button>
-              <button type="button" class="usm-pwsweep-btn is-active" data-pwsweep="100">100</button>
-            </div>
-            <div class="usm-quality-pills" role="group" aria-label="Split B+PW">
-              <button type="button" class="usm-pwsplit-btn" data-pwsplit="2:1">2:1</button>
-              <button type="button" class="usm-pwsplit-btn is-active" data-pwsplit="1:1">1:1</button>
-              <button type="button" class="usm-pwsplit-btn" data-pwsplit="1:2">1:2</button>
-            </div>
-          </div>
-          <div class="usm-preset-pills usm-pw-scenarios" role="group" aria-label="Escenario hemodinámico Doppler">
-            ${DOPPLER_SCENARIO_LIST.map(
-              (sc) =>
-                `<button type="button" class="usm-pwscen-btn" data-pwscen="${sc.id}" title="${sc.shortDesc}">${sc.label}</button>`
-            ).join("")}
-          </div>
-        </div>
+        </details>
 
-        <div class="usm-quality-row" data-tooltip="ctrl_quality">
-          <span class="usm-quality-label">Calidad Escaneo</span>
-          <div class="usm-quality-pills" role="group" aria-label="Calidad B-Mode">
-            <button type="button" class="usm-qual-btn" data-quality="standard" title="Estándar (máx. FPS en tablets)">Std</button>
-            <button type="button" class="usm-qual-btn is-active" data-quality="hd" title="Alta Definición clínica (recomendado)">HD</button>
-            <button type="button" class="usm-qual-btn" data-quality="ultra" title="Ultra HD para monitor XL y 2.ª Pantalla">Ultra</button>
+        <!-- CALIDAD & TORNIQUETE -->
+        <details class="usm-drop" id="usm-qual-drop">
+          <summary class="usm-drop-sum" data-tooltip="ctrl_quality">
+            <span>Calidad Escaneo &amp; Torniquete Venoso</span>
+            <span class="usm-drop-tag">HD</span>
+          </summary>
+          <div class="usm-drop-body">
+            <div class="usm-quality-row" data-tooltip="ctrl_quality">
+              <span class="usm-quality-label">Calidad Escaneo</span>
+              <div class="usm-quality-pills" role="group" aria-label="Calidad B-Mode">
+                <button type="button" class="usm-qual-btn" data-quality="standard" title="Estándar (máx. FPS en tablets)">Std</button>
+                <button type="button" class="usm-qual-btn is-active" data-quality="hd" title="Alta Definición clínica (recomendado)">HD</button>
+                <button type="button" class="usm-qual-btn" data-quality="ultra" title="Ultra HD para monitor XL y 2.ª Pantalla">Ultra</button>
+              </div>
+            </div>
+            <div class="usm-quality-row" data-tooltip="ctrl_tourniquet">
+              <span class="usm-quality-label">Torniquete Venoso</span>
+              <div class="usm-tourniquet-pills" role="group" aria-label="Torniquete venoso para acceso IV">
+                <button type="button" class="usm-tourn-btn is-active" data-tourniquet="off" title="Presión venosa basal (~8 mmHg): venas superficiales colapsan con presión suave">Sin</button>
+                <button type="button" class="usm-tourn-btn" data-tourniquet="on" title="Torniquete venoso (~45 mmHg): dilata venas superficiales +25–35% y aumenta resistencia al colapso">Activo</button>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="usm-quality-row" data-tooltip="ctrl_tourniquet">
-          <span class="usm-quality-label">Torniquete Venoso</span>
-          <div class="usm-tourniquet-pills" role="group" aria-label="Torniquete venoso para acceso IV">
-            <button type="button" class="usm-tourn-btn is-active" data-tourniquet="off" title="Presión venosa basal (~8 mmHg): venas superficiales colapsan con presión suave">Sin</button>
-            <button type="button" class="usm-tourn-btn" data-tourniquet="on" title="Torniquete venoso (~45 mmHg): dilata venas superficiales +25–35% y aumenta resistencia al colapso">Activo</button>
-          </div>
-        </div>
-        <div class="usm-telemetry-bar" id="usm-telemetry-bar">
+        </details>
+
+        <div class="usm-telemetry-bar" id="usm-telemetry-bar" data-tooltip="te7_telemetry">
           Linear 11.0 MHz · PSF 0.18×0.52 mm · PRF 14.0 kHz · MI 0.72
         </div>
       </div>
@@ -384,16 +423,16 @@ export class UltrasoundMonitorConsole {
       <!-- Barra rápida en vivo para mover/ajustar Doppler Pulsado (PW/CW) sin abrir Pro -->
       <div class="usm-pw-quickbar" id="usm-pw-quickbar" hidden>
         <div class="usm-pw-qgroup">
-          <button id="btn-pwq-pw" type="button" class="usm-mini-btn is-active" title="Doppler Pulsado (PW · selección espacial exacta)">PW</button>
-          <button id="btn-pwq-cw" type="button" class="usm-mini-btn" title="Doppler Continuo (CW · sin aliasing para altas velocidades)">CW</button>
+          <button id="btn-pwq-pw" type="button" class="usm-mini-btn is-active" data-tooltip="coach_pw" title="Doppler Pulsado (PW · selección espacial exacta)">PW</button>
+          <button id="btn-pwq-cw" type="button" class="usm-mini-btn" data-tooltip="coach_cw" title="Doppler Continuo (CW · sin aliasing para altas velocidades)">CW</button>
         </div>
-        <button id="btn-pwq-snap" type="button" class="usm-mini-btn usm-pwq-snap" title="Colocar Gate móvil a -5 mm de la válvula aórtica (TSVI óptimo)">🎯 TSVI</button>
-        <button id="btn-pwq-sv" type="button" class="usm-mini-btn" title="Cambiar ancho de Gate SV (3 / 4 / 8 / 12 mm -> ventana hueca vs ensanchamiento)">SV 4mm</button>
-        <button id="btn-pwq-scale-dn" type="button" class="usm-mini-btn" title="Bajar escala PRF (cm/s)">PRF−</button>
-        <button id="btn-pwq-scale-up" type="button" class="usm-mini-btn" title="Subir escala PRF (cm/s)">PRF+</button>
-        <button id="btn-pwq-base" type="button" class="usm-mini-btn" title="Desplazar línea de base (Arriba / Centro / Abajo)">Base</button>
-        <button id="btn-pwq-audio" type="button" class="usm-mini-btn" title="Audio Doppler estéreo en vivo">🔇</button>
-        <span class="usm-pwq-hint" id="usm-pwq-hint">Arrastra [=] en 2D</span>
+        <button id="btn-pwq-snap" type="button" class="usm-mini-btn usm-pwq-snap" data-tooltip="te7_pw_snap" title="Colocar Gate móvil a -5 mm de la válvula aórtica (TSVI óptimo)">🎯 TSVI</button>
+        <button id="btn-pwq-sv" type="button" class="usm-mini-btn" data-tooltip="te7_pw_sv" title="Cambiar ancho de Gate SV (3 / 4 / 8 / 12 mm -> ventana hueca vs ensanchamiento)">SV 4mm</button>
+        <button id="btn-pwq-scale-dn" type="button" class="usm-mini-btn" data-tooltip="te7_pw_scale" title="Bajar escala PRF (cm/s)">PRF−</button>
+        <button id="btn-pwq-scale-up" type="button" class="usm-mini-btn" data-tooltip="te7_pw_scale" title="Subir escala PRF (cm/s)">PRF+</button>
+        <button id="btn-pwq-base" type="button" class="usm-mini-btn" data-tooltip="te7_pw_base" title="Desplazar línea de base (Arriba / Centro / Abajo)">Base</button>
+        <button id="btn-pwq-audio" type="button" class="usm-mini-btn" data-tooltip="te7_pw_audio" title="Audio Doppler estéreo en vivo">🔇</button>
+        <span class="usm-pwq-hint" id="usm-pwq-hint" data-tooltip="te7_pw">Arrastra [=] en 2D</span>
       </div>
 
       <div class="monitor-row usm-main-row">
@@ -402,14 +441,14 @@ export class UltrasoundMonitorConsole {
           <button id="btn-marker-right" type="button" title="Notch a la derecha (Cardiología)">R</button>
         </div>
         <button id="btn-usm-centerline" type="button" class="btn-sm usm-centerline-btn is-center-on" data-tooltip="probe_centerline" title="Mostrar/Ocultar línea central de orientación para centrar la imagen (Transductor 3D + Haz + Monitor 2D)">┼ Eje</button>
-        <button id="btn-usm-mmode" type="button" class="btn-sm usm-mmode-btn" title="Activar/Desactivar Modo M / Free Xros M (Split B + M en tiempo real)">M</button>
-        <button id="btn-usm-pw" type="button" class="btn-sm usm-pw-btn" title="Activar/Desactivar Doppler Pulsado (PW/CW) en tiempo real con Gate [=] móvil sobre el 2D">PW</button>
+        <button id="btn-usm-mmode" type="button" class="btn-sm usm-mmode-btn" data-tooltip="te7_mmode" title="Activar/Desactivar Modo M / Free Xros M (Split B + M en tiempo real)">M</button>
+        <button id="btn-usm-pw" type="button" class="btn-sm usm-pw-btn" data-tooltip="te7_pw" title="Activar/Desactivar Doppler Pulsado (PW/CW) en tiempo real con Gate [=] móvil sobre el 2D">PW</button>
         <button id="btn-usm-doppler" type="button" class="btn-sm usm-doppler-btn" data-tooltip="ctrl_doppler" title="Activar Color Doppler BART (Rojo arterial pulsátil / Azul venoso colapsable)">Color</button>
-        <button id="btn-usm-itouch" type="button" class="btn-sm usm-itouch-btn" title="Mindray iTouch: auto-optimiza Ganancia B, TGC 8 bandas y Escala/Base en PW">iTouch</button>
+        <button id="btn-usm-itouch" type="button" class="btn-sm usm-itouch-btn" data-tooltip="te7_itouch" title="Mindray iTouch: auto-optimiza Ganancia B, TGC 8 bandas y Escala/Base en PW">iTouch</button>
         <button id="btn-usm-chroma" type="button" class="btn-sm usm-tint-cycle" data-tooltip="ctrl_chroma" title="Cambiar mapa Chroma/Tint (Gray · Ámbar · Ice · Gold)">Gray</button>
         <button id="btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Freeze</button>
         <button id="btn-usm-labels" type="button" class="btn-sm is-active" data-tooltip="ctrl_labels_mode" title="Cambiar etiquetas 2D: Márgenes (fuera de imagen) → Puntero (solo al señalar/tocar) → Sin Etiq.">Márgenes</button>
-        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (Presets TE7 · TGC 8 bandas · PSH/iClear/iBeam · Modo M · PW/CW · Focus · Chroma · Torniquete)">⚙ Pro</button>
+        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="te7_presets" title="Abrir/Cerrar Consola Ecográfica Pro (Presets TE7 · TGC 8 bandas · PSH/iClear/iBeam · Modo M · PW/CW · Focus · Chroma · Torniquete)">⚙ Pro</button>
       </div>
 
       <div class="knob-pair usm-knob-pair">
@@ -577,6 +616,16 @@ export class UltrasoundMonitorConsole {
       this.syncUi();
       this.onRequestRender?.();
     });
+    // Accordion behavior inside Pro drawer so only 1 dropdown stays open at a time (1-screen fit)
+    const proDrops = [...(this.controlsHost?.querySelectorAll(".usm-pro-drawer > details.usm-drop") || [])];
+    for (const d of proDrops) {
+      d.addEventListener("toggle", () => {
+        if (!d.open) return;
+        for (const other of proDrops) {
+          if (other !== d && other.open) other.open = false;
+        }
+      });
+    }
     e.gainSl?.addEventListener("input", (ev) => {
       this.settings.gain = Number(ev.target.value) / 100;
       this._emitChange("gain");

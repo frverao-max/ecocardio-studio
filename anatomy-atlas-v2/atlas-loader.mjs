@@ -18,9 +18,9 @@
  *   4. Original JSON files are never mutated.
  */
 
-import { decodeAtlasGzip, computeBounds } from "../lib/decode-atlas.mjs?v=20261220a";
-import { buildStructure } from "./builders/mesh.mjs?v=20261220a";
-import { buildOrganicDisplayMesh, refineAtlasColor3D } from "./builders/organic-mesh.mjs?v=20261220a";
+import { decodeAtlasGzip, computeBounds } from "../lib/decode-atlas.mjs?v=20261220b";
+import { buildStructure } from "./builders/mesh.mjs?v=20261220b";
+import { buildOrganicDisplayMesh, refineAtlasColor3D } from "./builders/organic-mesh.mjs?v=20261220b";
 import {
   REGION_DATASET_FILES,
   BILIARY_LUMEN_IDS,
@@ -29,7 +29,7 @@ import {
   CUT_DISPLAY_NAMES,
   translateMesh,
   getEffectiveDopplerFlow,
-} from "./atlas-contract.mjs?v=20261220a";
+} from "./atlas-contract.mjs?v=20261220b";
 
 const EXTERNAL_THORAX_META = [
   {

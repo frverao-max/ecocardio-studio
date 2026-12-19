@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220a";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220a";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220a";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220b";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220b";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220b";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,29 +22,29 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261220a";
+} from "./mesh-builders.js?v=20261220b";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261220a";
-import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261220a";
-import { Viewport3D } from "./webgl3d.js?v=20261220a";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261220a";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261220a";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261220a";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220a";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220a";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220a";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220a";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220a";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220a";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220a";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220a";
-import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261220a";
-import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261220a";
-import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220a";
+} from "./cardiopulmonary-kinematics.js?v=20261220b";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261220b";
+import { Viewport3D } from "./webgl3d.js?v=20261220b";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261220b";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261220b";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261220b";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220b";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220b";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220b";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220b";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220b";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220b";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220b";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220b";
+import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261220b";
+import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261220b";
+import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220b";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -1394,12 +1394,20 @@ function hideTooltip(resetDismissed = true) {
   tooltipEl.classList.remove("is-visible", "is-fading");
 }
 
+// Shared bridge so isolated modules (Lab 5 Eco Pulmonar, Lab 6 Coach 3D) reuse the exact same #edu-tooltip engine
+window.__ecoTooltip = {
+  show: (keyOrObj, x, y, source = "ui", pointerType = "mouse") => showTooltip(keyOrObj, x, y, source, pointerType),
+  hide: (reset = true) => hideTooltip(reset),
+};
+
 // Bind declarative UI hover tooltips (Mouse & S-Pen Air View hover only — never sticky on finger touch!)
 document.addEventListener("pointermove", (e) => {
   if (e.pointerType === "touch") return;
   const c3d = $("canvas-3d");
   const c2d = $("canvas-2d");
-  if (e.target === c3d || e.target === c2d) return;
+  const lungB = $("lung-b-canvas");
+  const lungM = $("lung-m-canvas");
+  if (e.target === c3d || e.target === c2d || e.target === lungB || e.target === lungM) return;
 
   // Don't pop tooltips while adjusting a range slider or interacting inside the Customize / S-Pen console
   if (e.target.tagName === "INPUT" && e.target.type === "range") {
@@ -1519,7 +1527,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220a",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220b",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1571,7 +1579,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220a",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220b",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -2430,11 +2438,24 @@ for (const card of sidebarCards) {
   if (card.id && initialFolded.has(card.id)) {
     card.classList.add("is-folded");
   }
-  const titleEl = card.querySelector(".panel-title");
-  if (!titleEl) continue;
-  titleEl.title = "Toca para plegar/desplegar esta sección";
-  titleEl.addEventListener("click", () => {
-    card.classList.toggle("is-folded");
+  const headEl = card.querySelector(".panel-head") || card.querySelector(".panel-title");
+  if (!headEl) continue;
+  headEl.style.cursor = "pointer";
+  headEl.title = "Toca para desplegar o plegar esta mecánica";
+  headEl.addEventListener("click", (ev) => {
+    if (ev.target.closest("button, input, label, select")) return;
+    const willUnfold = card.classList.contains("is-folded");
+    if (willUnfold) {
+      // Single-screen accordion: auto-fold sibling cards so everything stays squared in 1 screen
+      for (const other of sidebarCards) {
+        if (other !== card && other.style.display !== "none") {
+          other.classList.add("is-folded");
+        }
+      }
+      card.classList.remove("is-folded");
+    } else {
+      card.classList.add("is-folded");
+    }
     saveFoldedCardSet();
     syncFoldAllButton();
   });

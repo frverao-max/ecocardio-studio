@@ -8,7 +8,7 @@ import {
   A5C_COACH_STEPS,
   A5C_INFO_POPUPS,
   evaluateLiveWindowQuality,
-} from "./a5c-coach-engine.mjs?v=20261220a";
+} from "./a5c-coach-engine.mjs?v=20261220b";
 
 export function initA5cCoach({ getSnapshot, actions }) {
   const panel = document.createElement("aside");
@@ -21,22 +21,25 @@ export function initA5cCoach({ getSnapshot, actions }) {
     <div class="a5c-coach-head">
       <div class="a5c-coach-title">
         <strong>🎯 Coach &amp; Mediciones (ECO 2D Real)</strong>
-        <small>Arrastra el Gate [=] PW en vivo sobre ECO 2D (der.)</small>
+        <small>Menús desplegables · Arrastra Gate [=] en ECO 2D</small>
       </div>
-      <button id="a5c-coach-close" type="button" class="btn-sm" title="Cerrar Coach">✕</button>
+      <div class="a5c-coach-head-btns">
+        <button id="a5c-btn-fold-all" type="button" class="btn-sm" data-tooltip="sidebar_accordion" title="Abrir o plegar todos los menús">▾ Todo</button>
+        <button id="a5c-coach-close" type="button" class="btn-sm" title="Cerrar Coach">✕</button>
+      </div>
     </div>
 
     <div class="a5c-coach-body">
-      <!-- Real 3D Window Switcher (moves REAL 3D probe & slices REAL NIH heart) -->
+      <!-- Real 3D Window Switcher (always visible) -->
       <div class="a5c-win-bar" id="a5c-win-bar" role="group" aria-label="Ventana Real 3D">
-        <button type="button" class="btn-sm is-active" data-cwin="a5c">A5C</button>
-        <button type="button" class="btn-sm" data-cwin="plax">PLAX</button>
-        <button type="button" class="btn-sm" data-cwin="a4c">A4C</button>
-        <button type="button" class="btn-sm" data-cwin="subx_ivc">Subx VCI</button>
+        <button type="button" class="btn-sm is-active" data-cwin="a5c" data-tooltip="coach_win_a5c">A5C</button>
+        <button type="button" class="btn-sm" data-cwin="plax" data-tooltip="coach_win_plax">PLAX</button>
+        <button type="button" class="btn-sm" data-cwin="a4c" data-tooltip="coach_win_a4c">A4C</button>
+        <button type="button" class="btn-sm" data-cwin="subx_ivc" data-tooltip="coach_win_subx_ivc">Subx VCI</button>
       </div>
 
-      <!-- Live Quality Verdict Meter -->
-      <div id="a5c-verdict-box" class="a5c-verdict-box" data-level="ok">
+      <!-- Live Quality Verdict Meter (always visible for real-time feedback) -->
+      <div id="a5c-verdict-box" class="a5c-verdict-box" data-level="ok" data-tooltip="coach_verdict">
         <div class="a5c-verdict-top">
           <span id="a5c-verdict-text">EXCELENTE IMAGEN A5C</span>
           <strong id="a5c-score-pill">100%</strong>
@@ -46,85 +49,104 @@ export function initA5cCoach({ getSnapshot, actions }) {
         <div id="a5c-freeze-advice" class="a5c-freeze-advice" hidden></div>
       </div>
 
-      <!-- Real Ultrasound Structure Identification Card + Exam Toggle -->
-      <div class="a5c-struct-card">
-        <div class="a5c-checklist-head">
-          <strong id="a5c-struct-title">Qué identificar en ECO 2D · LIVE</strong>
-          <button id="a5c-btn-exam-labels" type="button" class="btn-sm">👁 Ocultar Etiquetas</button>
-        </div>
-        <div id="a5c-probe-place" class="a5c-probe-place"></div>
-        <ul id="a5c-struct-list" class="a5c-struct-list"></ul>
-      </div>
-
-      <!-- Info Popups Row -->
-      <div class="a5c-popups-row" role="group" aria-label="Guías emergentes">
-        <button type="button" class="btn-sm a5c-pop-btn" data-popup="perfect_image">? Imagen perfecta</button>
-        <button type="button" class="btn-sm a5c-pop-btn" data-popup="freeze_cycle">? Freeze y ciclo</button>
-        <button type="button" class="btn-sm a5c-pop-btn" data-popup="doppler_choice">? Qué Doppler</button>
-        <button type="button" class="btn-sm a5c-pop-btn" data-popup="how_to_know">? Cómo saber</button>
-      </div>
-
-      <!-- 5-Step Guided Clinical Workflow -->
-      <div class="a5c-steps-tabs" id="a5c-steps-tabs" role="tablist"></div>
-      <div class="a5c-step-card">
-        <div class="a5c-step-head">
-          <strong id="a5c-step-title"></strong>
-          <span id="a5c-step-freeze" class="a5c-step-pill"></span>
-        </div>
-        <p id="a5c-step-action" class="a5c-step-text"></p>
-        <p id="a5c-step-why" class="a5c-step-why"></p>
-        <div class="a5c-step-cta">
-          <button id="a5c-step-btn" type="button" class="btn-sm is-active"></button>
-          <button id="a5c-step-next" type="button" class="btn-sm">Siguiente paso →</button>
-        </div>
-      </div>
-
-      <!-- 100% REAL-TIME 2D/3D PW & CW DOPPLER TELEMETRY & GATE CONTROLLER (COUPLED 1:1 TO ECO 2D · LIVE!) -->
-      <div class="a5c-doppler-card">
-        <div class="a5c-doppler-head">
-          <div class="a5c-seg-mini">
-            <button id="a5c-mode-pw" type="button" class="btn-sm is-active">PW TSVI</button>
-            <button id="a5c-mode-cw" type="button" class="btn-sm">CW Aórtico</button>
-            <button id="a5c-snap-gate" type="button" class="btn-sm" title="Centrar Gate real a -5 mm de la válvula aórtica">🎯 -5mm</button>
-          </div>
+      <!-- DROPDOWN 1: DOPPLER PW/CW EN VIVO, GATE [=] & ESCENARIOS CLÍNICOS -->
+      <details class="a5c-drop" id="a5c-drop-doppler" open>
+        <summary class="a5c-drop-sum" data-tooltip="coach_hemo">
+          <span>Doppler PW / CW · Gate [=] &amp; Casos</span>
           <span id="a5c-phase-badge" class="a5c-mono-pill">Mesosístole</span>
-        </div>
-
-        <label class="a5c-gate-slider">
-          <div class="a5c-gate-head">
-            <span>Caminar Gate [=] real en ECO 2D</span>
-            <strong id="a5c-gate-val">-5.8 mm</strong>
+        </summary>
+        <div class="a5c-drop-body">
+          <div class="a5c-doppler-head">
+            <div class="a5c-seg-mini">
+              <button id="a5c-mode-pw" type="button" class="btn-sm is-active" data-tooltip="coach_pw">PW TSVI</button>
+              <button id="a5c-mode-cw" type="button" class="btn-sm" data-tooltip="coach_cw">CW Aórtico</button>
+              <button id="a5c-snap-gate" type="button" class="btn-sm" data-tooltip="te7_pw_snap" title="Centrar Gate real a -5 mm de la válvula aórtica">🎯 -5mm</button>
+            </div>
           </div>
-          <input id="a5c-sl-gate" type="range" min="-14" max="3" step="0.5" value="-5.5" />
-          <small id="a5c-gate-status">Arrastra el Gate [=] amarillo/teal sobre ECO 2D · LIVE</small>
-        </label>
 
-        <div class="a5c-scen-row" id="a5c-scen-row" role="group" aria-label="Escenario Clínico Real">
-          <button type="button" class="btn-sm is-active" data-cscen="normal">Normal</button>
-          <button type="button" class="btn-sm" data-cscen="low_output">Bajo Gasto</button>
-          <button type="button" class="btn-sm" data-cscen="aortic_stenosis">Estenosis Ao</button>
-          <button type="button" class="btn-sm" data-cscen="afib">FA</button>
-          <button type="button" class="btn-sm" data-cscen="aortic_regurg">IAo</button>
-        </div>
+          <label class="a5c-gate-slider" data-tooltip="coach_gate">
+            <div class="a5c-gate-head">
+              <span>Caminar Gate [=] real en ECO 2D</span>
+              <strong id="a5c-gate-val">-5.8 mm</strong>
+            </div>
+            <input id="a5c-sl-gate" type="range" min="-14" max="3" step="0.5" value="-5.5" />
+            <small id="a5c-gate-status">Arrastra el Gate [=] amarillo/teal sobre ECO 2D · LIVE</small>
+          </label>
 
-        <div class="a5c-live-hemo">
-          <span>Vmax: <strong id="a5c-h-vmax">1.12 m/s</strong></span>
-          <span>VTI: <strong id="a5c-h-vti">20.0 cm</strong></span>
-          <span>PG: <strong id="a5c-h-pg">5 mmHg</strong></span>
-          <span>VS: <strong id="a5c-h-sv">65 mL</strong></span>
-          <span>GC: <strong id="a5c-h-co">4.7 L/m</strong></span>
-          <span>θ 3D: <strong id="a5c-h-ang">15°</strong></span>
-        </div>
-      </div>
+          <div class="a5c-scen-row" id="a5c-scen-row" role="group" aria-label="Escenario Clínico Real" data-tooltip="te7_pw_scenarios">
+            <button type="button" class="btn-sm is-active" data-cscen="normal" data-tooltip="te7_pw_scenarios">Normal</button>
+            <button type="button" class="btn-sm" data-cscen="low_output" data-tooltip="te7_pw_scenarios">Bajo Gasto</button>
+            <button type="button" class="btn-sm" data-cscen="aortic_stenosis" data-tooltip="te7_pw_scenarios">Estenosis Ao</button>
+            <button type="button" class="btn-sm" data-cscen="afib" data-tooltip="te7_pw_scenarios">FA</button>
+            <button type="button" class="btn-sm" data-cscen="aortic_regurg" data-tooltip="te7_pw_scenarios">IAo</button>
+          </div>
 
-      <!-- 6-Point Live ASE Checklist -->
-      <div class="a5c-checklist-card">
-        <div class="a5c-checklist-head">
-          <strong>Requisitos en Vivo (Imagen Excelente)</strong>
-          <small>Teclas Q/W/E/R</small>
+          <div class="a5c-live-hemo" data-tooltip="coach_hemo">
+            <span>Vmax: <strong id="a5c-h-vmax">1.12 m/s</strong></span>
+            <span>VTI: <strong id="a5c-h-vti">20.0 cm</strong></span>
+            <span>PG: <strong id="a5c-h-pg">5 mmHg</strong></span>
+            <span>VS: <strong id="a5c-h-sv">65 mL</strong></span>
+            <span>GC: <strong id="a5c-h-co">4.7 L/m</strong></span>
+            <span>θ 3D: <strong id="a5c-h-ang">15°</strong></span>
+          </div>
         </div>
-        <ul id="a5c-checklist" class="a5c-checklist"></ul>
-      </div>
+      </details>
+
+      <!-- DROPDOWN 2: IDENTIFICACIÓN EN ECO 2D + GUÍAS RÁPIDAS -->
+      <details class="a5c-drop" id="a5c-drop-struct">
+        <summary class="a5c-drop-sum" data-tooltip="coach_exam_labels">
+          <span id="a5c-struct-title">Qué identificar en ECO 2D · LIVE</span>
+          <span class="a5c-drop-tag">Guía 2D</span>
+        </summary>
+        <div class="a5c-drop-body">
+          <div class="a5c-checklist-head">
+            <span style="font-size:10.5px;color:var(--text-muted);">Autoevaluación en vivo</span>
+            <button id="a5c-btn-exam-labels" type="button" class="btn-sm" data-tooltip="coach_exam_labels">👁 Ocultar Etiquetas</button>
+          </div>
+          <div id="a5c-probe-place" class="a5c-probe-place"></div>
+          <ul id="a5c-struct-list" class="a5c-struct-list"></ul>
+          <div class="a5c-popups-row" role="group" aria-label="Guías emergentes" data-tooltip="coach_popups">
+            <button type="button" class="btn-sm a5c-pop-btn" data-popup="perfect_image" data-tooltip="coach_popups">? Imagen perfecta</button>
+            <button type="button" class="btn-sm a5c-pop-btn" data-popup="freeze_cycle" data-tooltip="coach_popups">? Freeze y ciclo</button>
+            <button type="button" class="btn-sm a5c-pop-btn" data-popup="doppler_choice" data-tooltip="coach_popups">? Qué Doppler</button>
+            <button type="button" class="btn-sm a5c-pop-btn" data-popup="how_to_know" data-tooltip="coach_popups">? Cómo saber</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- DROPDOWN 3: FLUJO GUIADO EN 5 PASOS -->
+      <details class="a5c-drop" id="a5c-drop-steps">
+        <summary class="a5c-drop-sum" data-tooltip="coach_steps">
+          <span>Flujo Guiado (5 Pasos Clínicos)</span>
+          <span class="a5c-drop-tag">1–5</span>
+        </summary>
+        <div class="a5c-drop-body">
+          <div class="a5c-steps-tabs" id="a5c-steps-tabs" role="tablist" data-tooltip="coach_steps"></div>
+          <div class="a5c-step-card">
+            <div class="a5c-step-head">
+              <strong id="a5c-step-title"></strong>
+              <span id="a5c-step-freeze" class="a5c-step-pill"></span>
+            </div>
+            <p id="a5c-step-action" class="a5c-step-text"></p>
+            <p id="a5c-step-why" class="a5c-step-why"></p>
+            <div class="a5c-step-cta">
+              <button id="a5c-step-btn" type="button" class="btn-sm is-active" data-tooltip="coach_steps"></button>
+              <button id="a5c-step-next" type="button" class="btn-sm" data-tooltip="coach_steps">Siguiente paso →</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- DROPDOWN 4: CHECKLIST ASE EN VIVO -->
+      <details class="a5c-drop" id="a5c-drop-checklist">
+        <summary class="a5c-drop-sum" data-tooltip="coach_checklist">
+          <span>Requisitos ASE en Vivo (6 Puntos)</span>
+          <span class="a5c-drop-tag">Q/W/E/R</span>
+        </summary>
+        <div class="a5c-drop-body" data-tooltip="coach_checklist">
+          <ul id="a5c-checklist" class="a5c-checklist"></ul>
+        </div>
+      </details>
     </div>
   `;
 
@@ -231,6 +253,31 @@ export function initA5cCoach({ getSnapshot, actions }) {
   });
 
   $p("#a5c-coach-close").addEventListener("click", () => setOpen(false));
+
+  // Single-screen accordion behavior for Coach 3D dropdowns + Fold/Unfold All
+  const coachDrops = [...panel.querySelectorAll(".a5c-coach-body > details.a5c-drop")];
+  const coachFoldBtn = $p("#a5c-btn-fold-all");
+  const syncCoachFoldBtn = () => {
+    if (!coachFoldBtn) return;
+    const anyClosed = coachDrops.some((d) => !d.open);
+    coachFoldBtn.textContent = anyClosed ? "▾ Todo" : "▸ Plegar";
+  };
+  for (const d of coachDrops) {
+    d.addEventListener("toggle", () => {
+      if (d.open) {
+        for (const other of coachDrops) {
+          if (other !== d && other.open) other.open = false;
+        }
+      }
+      syncCoachFoldBtn();
+    });
+  }
+  coachFoldBtn?.addEventListener("click", () => {
+    const anyClosed = coachDrops.some((d) => !d.open);
+    for (const d of coachDrops) d.open = anyClosed;
+    syncCoachFoldBtn();
+  });
+  syncCoachFoldBtn();
   modal.querySelector("#a5c-pop-close").addEventListener("click", closePopup);
   modal.addEventListener("click", (e) => {
     if (e.target === modal) closePopup();

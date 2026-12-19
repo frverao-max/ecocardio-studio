@@ -8,7 +8,7 @@ import {
   VENT_MODES,
   LUS_12_ZONES,
   LungUltrasoundSimulation,
-} from "./lung-physics-engine.mjs?v=20261220a";
+} from "./lung-physics-engine.mjs?v=20261220b";
 
 export function initLungLabView(containerEl) {
   if (!containerEl) return null;
@@ -25,81 +25,100 @@ export function initLungLabView(containerEl) {
 
   containerEl.innerHTML = `
     <aside class="lung-sidebar" aria-label="Controles de Eco Pulmonar">
-      <div class="lung-card">
-        <div class="lung-card-head">
-          <h2>5. Eco Pulmonar en Tiempo Real</h2>
+      <div class="lung-sidebar-top" data-tooltip="sidebar_accordion">
+        <div class="lung-sidebar-title">
+          <strong>5. Eco Pulmonar</strong>
           <span id="lung-blue-badge" class="lung-badge">Perfil A · LUS 0</span>
         </div>
-        <p class="lung-sub">Simulación física real (presión pleural negativa/positiva, Bat Sign, Líneas A/B y Modo M emergente).</p>
-        <div class="lung-scenario-grid" id="lung-scenario-grid" role="group" aria-label="6 Escenarios Clínicos UCI"></div>
-      </div>
-
-      <div class="lung-card">
-        <div class="lung-card-head">
-          <h3>Mecánica Respiratoria &amp; Consola</h3>
-          <button id="lung-btn-freeze" type="button" class="btn-sm">Pausar</button>
-        </div>
-        <div class="lung-vent-row" id="lung-vent-row" role="group" aria-label="Modo Ventilatorio"></div>
-        <div class="lung-sliders">
-          <label class="lung-slider-item">
-            <div class="lung-slider-head"><span>Frec. Respiratoria</span><strong id="lung-val-rr">16 rpm</strong></div>
-            <input id="lung-sl-rr" type="range" min="10" max="34" step="1" value="16" />
-          </label>
-          <label class="lung-slider-item">
-            <div class="lung-slider-head"><span>Profundidad (Depth)</span><strong id="lung-val-depth">12.0 cm</strong></div>
-            <input id="lung-sl-depth" type="range" min="6" max="16" step="1" value="12" />
-          </label>
-          <label class="lung-slider-item">
-            <div class="lung-slider-head"><span>Ganancia (Gain)</span><strong id="lung-val-gain">100%</strong></div>
-            <input id="lung-sl-gain" type="range" min="65" max="145" step="5" value="100" />
-          </label>
-        </div>
-        <div class="lung-toggles">
-          <label class="check-pill">
-            <input id="lung-chk-labels" type="checkbox" checked />
-            <span>Etiquetas en Modo B</span>
-          </label>
-          <label class="check-pill" title="Activa la trampa de iBeam ON para ver cómo duplica falsamente las Líneas B">
-            <input id="lung-chk-ibeam" type="checkbox" />
-            <span>iBeam ON (trampa)</span>
-          </label>
+        <div class="lung-sidebar-top-btns">
+          <button id="lung-btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Pausar</button>
+          <button id="lung-btn-fold-all" type="button" class="btn-sm" title="Abrir o plegar todos los menús">▾ Todo</button>
         </div>
       </div>
 
-      <div class="lung-card">
-        <div class="lung-card-head">
-          <h3>Mapa 12 Zonas · LUS Score</h3>
+      <details class="lung-drop" id="lung-drop-scenarios" open>
+        <summary class="lung-drop-sum" data-tooltip="lung_scenario_normal">
+          <span>Escenarios Clínicos UCI (6)</span>
+          <span class="lung-drop-pill">BLUE</span>
+        </summary>
+        <div class="lung-drop-body">
+          <p class="lung-sub">Simulación física real (presión pleural, Bat Sign, Líneas A/B y Modo M emergente).</p>
+          <div class="lung-scenario-grid" id="lung-scenario-grid" role="group" aria-label="6 Escenarios Clínicos UCI"></div>
+        </div>
+      </details>
+
+      <details class="lung-drop" id="lung-drop-console">
+        <summary class="lung-drop-sum" data-tooltip="lung_vent_mode">
+          <span>Mecánica Respiratoria &amp; Consola</span>
+          <span class="lung-drop-pill">VMI / Gain</span>
+        </summary>
+        <div class="lung-drop-body">
+          <div class="lung-vent-row" id="lung-vent-row" role="group" aria-label="Modo Ventilatorio" data-tooltip="lung_vent_mode"></div>
+          <div class="lung-sliders">
+            <label class="lung-slider-item" data-tooltip="lung_rr">
+              <div class="lung-slider-head"><span>Frec. Respiratoria</span><strong id="lung-val-rr">16 rpm</strong></div>
+              <input id="lung-sl-rr" type="range" min="10" max="34" step="1" value="16" />
+            </label>
+            <label class="lung-slider-item" data-tooltip="lung_depth">
+              <div class="lung-slider-head"><span>Profundidad (Depth)</span><strong id="lung-val-depth">12.0 cm</strong></div>
+              <input id="lung-sl-depth" type="range" min="6" max="16" step="1" value="12" />
+            </label>
+            <label class="lung-slider-item" data-tooltip="lung_gain">
+              <div class="lung-slider-head"><span>Ganancia (Gain)</span><strong id="lung-val-gain">100%</strong></div>
+              <input id="lung-sl-gain" type="range" min="65" max="145" step="5" value="100" />
+            </label>
+          </div>
+          <div class="lung-toggles">
+            <label class="check-pill" data-tooltip="lung_labels">
+              <input id="lung-chk-labels" type="checkbox" checked />
+              <span>Etiquetas Modo B/M</span>
+            </label>
+            <label class="check-pill" data-tooltip="lung_ibeam_trap" title="Activa la trampa de iBeam ON para ver cómo duplica falsamente las Líneas B">
+              <input id="lung-chk-ibeam" type="checkbox" />
+              <span>iBeam ON (trampa)</span>
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <details class="lung-drop" id="lung-drop-lus">
+        <summary class="lung-drop-sum" data-tooltip="lung_lus_map">
+          <span>Mapa 12 Zonas · LUS Score</span>
           <strong id="lung-lus-total" class="lung-lus-pill">0 / 36</strong>
+        </summary>
+        <div class="lung-drop-body">
+          <div class="lung-zones-grid" id="lung-zones-grid" data-tooltip="lung_lus_map"></div>
+          <div id="lung-zone-info" class="lung-zone-info"></div>
         </div>
-        <div class="lung-zones-grid" id="lung-zones-grid"></div>
-        <div id="lung-zone-info" class="lung-zone-info"></div>
-      </div>
+      </details>
 
-      <div class="lung-card lung-guide-card">
-        <div class="lung-card-head">
-          <h3>Guía Clínica del Caso</h3>
-          <span class="lung-badge-amber">BLUE / FALLS / LUS</span>
+      <details class="lung-drop" id="lung-drop-guide" open>
+        <summary class="lung-drop-sum" data-tooltip="lung_scenario_normal">
+          <span>Guía Clínica del Caso</span>
+          <span class="lung-badge-amber">BLUE / FALLS</span>
+        </summary>
+        <div class="lung-drop-body">
+          <div class="lung-guide-row"><strong>Modo B:</strong> <span id="lung-guide-b"></span></div>
+          <div class="lung-guide-row"><strong>Modo M:</strong> <span id="lung-guide-m"></span></div>
+          <div class="lung-guide-row lung-pitfall"><strong>Trampa UCI:</strong> <span id="lung-guide-pitfall"></span></div>
         </div>
-        <div class="lung-guide-row"><strong>Modo B:</strong> <span id="lung-guide-b"></span></div>
-        <div class="lung-guide-row"><strong>Modo M:</strong> <span id="lung-guide-m"></span></div>
-        <div class="lung-guide-row lung-pitfall"><strong>Trampa UCI:</strong> <span id="lung-guide-pitfall"></span></div>
-      </div>
+      </details>
     </aside>
 
     <section class="lung-stage" aria-label="Monitor de Ecografía Pulmonar">
       <div class="lung-telemetry-strip">
-        <div class="lung-metric"><small>Presión Pleural (P_pl)</small><strong id="lung-m-ppl">-5.0 cmH2O</strong></div>
-        <div class="lung-metric"><small>P. Transpulmonar (P_tp)</small><strong id="lung-m-ptp">+5.0 cmH2O</strong></div>
-        <div class="lung-metric"><small>Volumen Corriente</small><strong id="lung-m-vol">0 mL</strong></div>
-        <div class="lung-metric"><small>VCI Acoplada</small><strong id="lung-m-ivc">18.5 mm</strong></div>
-        <div class="lung-metric"><small>Diafragma (TFdi)</small><strong id="lung-m-tfdi">35%</strong></div>
-        <div class="lung-metric"><small>Conteo Líneas B</small><strong id="lung-m-blines">0 (0%)</strong></div>
+        <div class="lung-metric" data-tooltip="lung_metric_ppl"><small>Presión Pleural (P_pl)</small><strong id="lung-m-ppl">-5.0 cmH2O</strong></div>
+        <div class="lung-metric" data-tooltip="lung_metric_ptp"><small>P. Transpulmonar (P_tp)</small><strong id="lung-m-ptp">+5.0 cmH2O</strong></div>
+        <div class="lung-metric" data-tooltip="lung_metric_vol"><small>Volumen Corriente</small><strong id="lung-m-vol">0 mL</strong></div>
+        <div class="lung-metric" data-tooltip="lung_metric_ivc"><small>VCI Acoplada</small><strong id="lung-m-ivc">18.5 mm</strong></div>
+        <div class="lung-metric" data-tooltip="lung_metric_tfdi"><small>Diafragma (TFdi)</small><strong id="lung-m-tfdi">35%</strong></div>
+        <div class="lung-metric" data-tooltip="lung_metric_blines"><small>Conteo Líneas B</small><strong id="lung-m-blines">0 (0%)</strong></div>
       </div>
 
       <div class="lung-monitors-grid">
         <div class="lung-screen-card">
-          <div class="lung-screen-head">
-            <span><strong>Modo B Pulmonar</strong> · Arrastra la línea verde para mover el cursor M</span>
+          <div class="lung-screen-head" data-tooltip="lung_bmode_canvas">
+            <span><strong>Modo B Pulmonar</strong> · Pasa el mouse para inspeccionar · Arrastra línea verde</span>
             <span id="lung-b-meta" class="lung-mono">12.0 cm · 5 MHz · Foco Pleura</span>
           </div>
           <div class="lung-canvas-wrap">
@@ -108,8 +127,8 @@ export function initLungLabView(containerEl) {
         </div>
 
         <div class="lung-screen-card">
-          <div class="lung-screen-head">
-            <span><strong>Modo M Emergente</strong> · Muestreo continuo de la columna verde</span>
+          <div class="lung-screen-head" data-tooltip="lung_mmode_canvas">
+            <span><strong>Modo M Emergente</strong> · Pasa el mouse sobre olas/arena o código de barras</span>
             <span id="lung-m-meta" class="lung-mono">Orilla de Playa</span>
           </div>
           <div class="lung-canvas-wrap">
@@ -118,7 +137,7 @@ export function initLungLabView(containerEl) {
         </div>
       </div>
 
-      <div class="lung-screen-card lung-wave-card">
+      <div class="lung-screen-card lung-wave-card" data-tooltip="lung_phys_canvas">
         <div class="lung-screen-head">
           <span><strong>Curvas Fisiológicas Sincronizadas</strong> (<span id="lung-vent-desc">Espontánea Normal</span>)</span>
           <span class="lung-wave-legend">
@@ -127,7 +146,7 @@ export function initLungLabView(containerEl) {
             <span><i style="background:#f59e0b;"></i>VCI (mm)</span>
           </span>
         </div>
-        <canvas id="lung-phys-canvas" width="900" height="122"></canvas>
+        <canvas id="lung-phys-canvas" width="900" height="112"></canvas>
       </div>
     </section>
   `;
@@ -159,10 +178,38 @@ export function initLungLabView(containerEl) {
     btn.type = "button";
     btn.className = "lung-scen-btn";
     btn.dataset.scenario = sc.id;
+    btn.dataset.tooltip = `lung_scenario_${sc.id}`;
     btn.textContent = sc.shortTitle;
     btn.addEventListener("click", () => selectScenario(sc.id));
     scenGrid.appendChild(btn);
   }
+
+  // Accordion dropdowns for 1-screen fit + Fold/Unfold All button
+  const lungDrops = [...containerEl.querySelectorAll(".lung-sidebar > details.lung-drop")];
+  const foldAllBtn = $q("#lung-btn-fold-all");
+  const syncLungFoldBtn = () => {
+    if (!foldAllBtn) return;
+    const anyClosed = lungDrops.some((d) => !d.open);
+    foldAllBtn.textContent = anyClosed ? "▾ Todo" : "▸ Plegar";
+  };
+  for (const d of lungDrops) {
+    d.addEventListener("toggle", () => {
+      if (d.open) {
+        for (const other of lungDrops) {
+          if (other !== d && other.id !== "lung-drop-guide" && d.id !== "lung-drop-guide") {
+            other.open = false;
+          }
+        }
+      }
+      syncLungFoldBtn();
+    });
+  }
+  foldAllBtn?.addEventListener("click", () => {
+    const anyClosed = lungDrops.some((d) => !d.open);
+    for (const d of lungDrops) d.open = anyClosed;
+    syncLungFoldBtn();
+  });
+  syncLungFoldBtn();
 
   // Build Vent Mode Buttons
   const ventRow = $q("#lung-vent-row");
@@ -289,26 +336,166 @@ export function initLungLabView(containerEl) {
     syncUi();
   });
 
-  // Drag M-mode cursor directly on B-mode canvas (mouse / touch / S-Pen)
+  // Drag M-mode cursor directly on B-mode canvas + Live Anatomical Hover Tooltips!
   let dragging = false;
   function updateCursor(ev) {
     const rect = bCanvas.getBoundingClientRect();
     const fracX = Math.max(0.05, Math.min(0.95, (ev.clientX - rect.left) / Math.max(1, rect.width)));
     sim.cursorCol = Math.round(fracX * (sim.nx - 1));
   }
+
+  function buildBModeHoverInfo(ev) {
+    const rect = bCanvas.getBoundingClientRect();
+    const fx = (ev.clientX - rect.left) / Math.max(1, rect.width);
+    const fz = (ev.clientY - rect.top) / Math.max(1, rect.height);
+    const xCm = fx * sim.widthCm;
+    const zCm = fz * sim.depthCm;
+    const sc = LUNG_SCENARIOS[sim.scenarioId];
+    const pDepth = sc.pleuralDepth;
+
+    if (zCm < pDepth - 0.55) {
+      return {
+        term: `Pared Torácica (${zCm.toFixed(1)} cm)`,
+        badge: "Modo B · Campo Cercano",
+        summary: "Piel, tejido subcutáneo y músculos intercostales sobre las costillas.",
+        screenEffect: "Capas lineales horizontales inmóviles que generan las «olas» paralelas en la parte superior del Modo M.",
+      };
+    }
+    if (xCm < 1.15 || xCm > sim.widthCm - 1.15) {
+      return {
+        term: `Costilla & Sombra Acústica (${zCm.toFixed(1)} cm)`,
+        badge: "Signo del Murciélago (Bat Sign)",
+        summary: "La cortical ósea de la costilla refleja casi el 100% del ultrasonido proyectando una sombra negra posterior.",
+        screenEffect: "Las dos costillas flanquean la línea pleural brillante como las alas de un murciélago (referencia obligatoria).",
+      };
+    }
+    if (Math.abs(zCm - pDepth) <= 0.55) {
+      const isPneumo = sim.scenarioId === "pneumothorax";
+      const isAtel = sim.scenarioId === "atelectasis";
+      return {
+        term: `Línea Pleural (${pDepth.toFixed(1)} cm)`,
+        badge: isPneumo ? "Sin Deslizamiento · Aire Pleural" : isAtel ? "Sin Sliding · Lung Pulse" : "Deslizamiento Pleural Activo",
+        summary: isPneumo
+          ? "En neumotórax el aire separa la pleura parietal de la visceral: la línea queda inmóvil hasta el Lung Point."
+          : isAtel
+          ? "Ambas pleuras siguen en contacto pero no ventilan; transmiten pequeños latidos cardíacos (Lung Pulse)."
+          : "Interfase pleura parietal/visceral: el deslizamiento brillante («hormigas marchando») confirma contacto pleural.",
+        screenEffect: "Arrastra la línea verde vertical por aquí para observar su huella temporal exacta en el Modo M de la derecha.",
+      };
+    }
+    if (sim.scenarioId === "normal") {
+      return {
+        term: `Líneas A · Reverberación (${zCm.toFixed(1)} cm)`,
+        badge: "Perfil A · Aireación Normal",
+        summary: "Ecos horizontales equidistantes (múltiplos de la distancia piel-pleura) causados por rebote entre la sonda y el aire alveolar.",
+        screenEffect: "Confirman pulmón bien aireado (o aire pleural si no hay deslizamiento).",
+      };
+    }
+    if (sim.scenarioId === "edema") {
+      return {
+        term: `Líneas B Láser (${zCm.toFixed(1)} cm)`,
+        badge: `Perfil B · ${sim.lastMetrics.bCount} líneas`,
+        summary: "Artefactos verticales hiperecoicos en cola de cometa que nacen en la pleura, borran las Líneas A y se mueven con el sliding.",
+        screenEffect: "Indican engrosamiento septal/líquido intersticial (edema pulmonar cardiogénico o SDRA).",
+      };
+    }
+    if (sim.scenarioId === "pneumothorax") {
+      const onAirSide = xCm >= sim.lastMetrics.xFrontCm;
+      return {
+        term: onAirSide ? `Zona de Neumotórax (${zCm.toFixed(1)} cm)` : `Pulmón Expandido · Antes del Lung Point (${zCm.toFixed(1)} cm)`,
+        badge: onAirSide ? "Perfil A' · Código de Barras" : "Transición Lung Point (100% específico)",
+        summary: onAirSide
+          ? "Aire libre en cavidad pleural: abole el deslizamiento y proyecta solo reverberaciones horizontales inmóviles."
+          : "En esta zona el pulmón vuelve a tocar la pared en inspiración. Mueve la línea verde justo al límite para ver el Lung Point.",
+        screenEffect: onAirSide ? "En Modo M produce el Signo del Código de Barras / Estratósfera." : "En Modo M alterna Orilla de Playa con Código de Barras.",
+      };
+    }
+    if (sim.scenarioId === "effusion") {
+      const zVisc = sim.lastMetrics.zViscCm;
+      if (zCm < zVisc) {
+        return {
+          term: `Derrame Pleural Anecoico (~${sim.lastMetrics.balikMl} mL)`,
+          badge: "Signo del Cuadrado · Fórmula Balik",
+          summary: "Espacio negro libre de ecos entre la pleura parietal y la pleura visceral del pulmón colapsado.",
+          screenEffect: "En Modo M la aproximación inspiratoria del pulmón dibuja el Signo del Sinusoide.",
+        };
+      }
+      return {
+        term: `Pulmón Atelectásico Sumergido (${zCm.toFixed(1)} cm)`,
+        badge: "Signo de la Medusa",
+        summary: "Parénquima pulmonar comprimido por el líquido pleural flotando con cada ciclo respiratorio.",
+        screenEffect: "Su borde superior brillante (pleura visceral) asciende y desciende rítmicamente.",
+      };
+    }
+    if (sim.scenarioId === "pneumonia") {
+      return {
+        term: `Consolidación Alveolar (${zCm.toFixed(1)} cm)`,
+        badge: "Perfil C · Hepatización + Shred Sign",
+        summary: "Alvéolos llenos de exudado con ecogenicidad tisular parecida al hígado, puntos brillantes móviles (broncograma dinámico) y borde profundo irregular.",
+        screenEffect: "El broncograma aéreo dinámico confirma neumonía permeable frente a atelectasia obstructiva.",
+      };
+    }
+    return {
+      term: `Campo Pulmonar · Lung Pulse (${zCm.toFixed(1)} cm)`,
+      badge: "Atelectasia / Intubación Selectiva",
+      summary: "Ausencia de ventilación sin aire interpuesto: el pulso cardíaco se transmite hasta la línea pleural.",
+      screenEffect: "En Modo M verás bandas verticales rítmicas al latido cardíaco, descartando neumotórax.",
+    };
+  }
+
+  function buildMModeHoverInfo(ev) {
+    const rect = mCanvas.getBoundingClientRect();
+    const fz = (ev.clientY - rect.top) / Math.max(1, rect.height);
+    const zCm = fz * sim.depthCm;
+    const sc = LUNG_SCENARIOS[sim.scenarioId];
+    if (zCm < sc.pleuralDepth) {
+      return {
+        term: `Modo M · Pared Torácica (${zCm.toFixed(1)} cm)`,
+        badge: "Líneas Paralelas («Olas»)",
+        summary: "Tejidos superficiales inmóviles por encima de la línea pleural.",
+        screenEffect: "Siempre se ven como trazos rectos horizontales porque la pared torácica apenas cambia de profundidad.",
+      };
+    }
+    return {
+      term: `Modo M · ${sc.mModeSign}`,
+      badge: sc.blueProfile,
+      summary: sc.guideM,
+      screenEffect: `Corresponde en tiempo real a la columna verde que posicionaste en Modo B (${zCm.toFixed(1)} cm de profundidad).`,
+    };
+  }
+
   bCanvas.addEventListener("pointerdown", (e) => {
     dragging = true;
     bCanvas.setPointerCapture?.(e.pointerId);
     updateCursor(e);
+    window.__ecoTooltip?.hide(false);
   });
   bCanvas.addEventListener("pointermove", (e) => {
-    if (dragging) updateCursor(e);
+    if (dragging) {
+      updateCursor(e);
+      return;
+    }
+    if (e.pointerType !== "touch") {
+      window.__ecoTooltip?.show(buildBModeHoverInfo(e), e.clientX, e.clientY, "2d", e.pointerType);
+    }
+  });
+  bCanvas.addEventListener("pointerleave", () => {
+    if (!dragging) window.__ecoTooltip?.hide(true);
   });
   bCanvas.addEventListener("pointerup", () => {
     dragging = false;
   });
   bCanvas.addEventListener("pointercancel", () => {
     dragging = false;
+  });
+
+  mCanvas.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "touch") {
+      window.__ecoTooltip?.show(buildMModeHoverInfo(e), e.clientX, e.clientY, "2d", e.pointerType);
+    }
+  });
+  mCanvas.addEventListener("pointerleave", () => {
+    window.__ecoTooltip?.hide(true);
   });
 
   function drawBMode() {

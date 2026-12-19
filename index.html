@@ -6,12 +6,12 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261220a" />
-  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220a" />
-  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220a" />
-  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261220a" />
-  <link rel="stylesheet" href="./eco-pulmonar/lung-lab.css?v=20261220a" />
-  <link rel="stylesheet" href="./coach-a5c/a5c-coach.css?v=20261220a" />
+  <link rel="stylesheet" href="./styles.css?v=20261220b" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220b" />
+  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220b" />
+  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261220b" />
+  <link rel="stylesheet" href="./eco-pulmonar/lung-lab.css?v=20261220b" />
+  <link rel="stylesheet" href="./coach-a5c/a5c-coach.css?v=20261220b" />
 </head>
 <body>
   <header class="topbar">
@@ -25,9 +25,9 @@
       <button id="lab-orientation" type="button" class="is-active" data-tooltip="probe_notch"><span class="lab-full">1. Notch &amp; Right Arm</span><span class="lab-short">1. Right Arm</span></button>
       <button id="lab-compression" type="button" data-tooltip="move_compress"><span class="lab-full">2. Compression (Right Arm)</span><span class="lab-short">2. Compress</span></button>
       <button id="lab-thorax" type="button" data-tooltip="struct_ribs"><span class="lab-full">3. Thorax &amp; Heart (Netter)</span><span class="lab-short">3. Heart</span></button>
-      <button id="lab-atlas" type="button" data-tooltip="struct_portal_vein"><span class="lab-full">4. Cuello, Plexo &amp; Hígado (252)</span><span class="lab-short">4. Atlas 252</span></button>
-      <button id="lab-lung" type="button" data-tooltip="struct_ribs"><span class="lab-full">5. Eco Pulmonar</span><span class="lab-short">5. Pulmón</span></button>
-      <button id="lab-tte" type="button" data-tooltip="ctrl_gain"><span class="lab-full">6. Mediciones ETT</span><span class="lab-short">6. Mediciones</span></button>
+      <button id="lab-atlas" type="button" data-tooltip="atlas_cut_supraclav"><span class="lab-full">4. Cuello, Plexo &amp; Hígado (252)</span><span class="lab-short">4. Atlas 252</span></button>
+      <button id="lab-lung" type="button" data-tooltip="lung_scenario_normal"><span class="lab-full">5. Eco Pulmonar</span><span class="lab-short">5. Pulmón</span></button>
+      <button id="lab-tte" type="button" data-tooltip="coach_win_a5c"><span class="lab-full">6. Mediciones ETT</span><span class="lab-short">6. Mediciones</span></button>
     </nav>
 
     <div class="topbar-actions">
@@ -251,8 +251,8 @@
       <div id="lab-status" class="lab-status">
         <strong>Tip:</strong> En PC usa <strong>Q/W/E/R/T/H/Y</strong> + mouse. En tablet toca o mantén las <strong>teclas en pantalla</strong> mientras arrastras con dedo/S-Pen, o desliza directo sobre cada letra.
       </div>
-      <div class="sidebar-fold-bar">
-        <span>Toca el título de cada capa para plegar</span>
+      <div class="sidebar-fold-bar" data-tooltip="sidebar_accordion">
+        <span>Menús desplegables (1 pantalla)</span>
         <button id="btn-fold-all-layers" type="button" class="btn-sm" title="Plegar o desplegar todas las capas del panel">▾ Abrir todo</button>
       </div>
 
@@ -280,20 +280,20 @@
       </section>
 
       <!-- UNIFIED ATLAS V2 (252 SCULPTED STRUCTURES: NECK/PLEXUS, SHOULDER/AXILLA, LIVER/PORTAL/RUQ) -->
-      <section id="card-atlas-cuts" class="panel-card windows-card" style="display:none;">
+      <section id="card-atlas-cuts" class="panel-card windows-card" style="display:none;" data-tooltip="atlas_cut_supraclav">
         <div class="panel-head">
           <h2 class="panel-title"><span class="layer-dot l2"></span>Atlas Completo · 252 Estructuras</h2>
           <span id="atlas-load-badge" style="font-size:10px;color:var(--teal);font-weight:700;">PASS</span>
         </div>
         <div class="segmented segmented-2x2" role="group" aria-label="Atlas V2 Clinical POCUS Cuts">
-          <button id="acut-supraclavicular_oblique" type="button" class="is-active" data-acut="supraclavicular_oblique">Supraclav.</button>
-          <button id="acut-interscalene" type="button" data-acut="interscalene">Interesc. C6</button>
-          <button id="acut-jugular" type="button" data-acut="jugular">Yugular / ACC</button>
-          <button id="acut-infraclavicular" type="button" data-acut="infraclavicular">Infraclav.</button>
-          <button id="acut-axilla" type="button" data-acut="axilla">Axila (Plexo)</button>
-          <button id="acut-hepatic" type="button" data-acut="hepatic">V. Hepáticas</button>
-          <button id="acut-portal" type="button" data-acut="portal">Porta / Tríada</button>
-          <button id="acut-ruq_oblique" type="button" data-acut="ruq_oblique">Hígado / Morison</button>
+          <button id="acut-supraclavicular_oblique" type="button" class="is-active" data-acut="supraclavicular_oblique" data-tooltip="atlas_cut_supraclav">Supraclav.</button>
+          <button id="acut-interscalene" type="button" data-acut="interscalene" data-tooltip="atlas_cut_interscalene">Interesc. C6</button>
+          <button id="acut-jugular" type="button" data-acut="jugular" data-tooltip="atlas_cut_jugular">Yugular / ACC</button>
+          <button id="acut-infraclavicular" type="button" data-acut="infraclavicular" data-tooltip="atlas_cut_infraclav">Infraclav.</button>
+          <button id="acut-axilla" type="button" data-acut="axilla" data-tooltip="atlas_cut_axilla">Axila (Plexo)</button>
+          <button id="acut-hepatic" type="button" data-acut="hepatic" data-tooltip="atlas_cut_hepatic">V. Hepáticas</button>
+          <button id="acut-portal" type="button" data-acut="portal" data-tooltip="atlas_cut_portal">Porta / Tríada</button>
+          <button id="acut-ruq_oblique" type="button" data-acut="ruq_oblique" data-tooltip="atlas_cut_ruq">Hígado / Morison</button>
         </div>
         <div class="window-guide-box">
           <div class="wg-row"><span class="wg-tag">Corte</span><span id="ag-title" style="color:var(--amber-text);font-weight:600;">Supraclavicular oblicuo</span></div>
@@ -344,7 +344,7 @@
           <div class="wg-row"><span class="wg-tag">Qué ver 2D</span><span id="wg-see">VD arriba, septo continuo con aorta, mitral, VI y AI.</span></div>
           <div id="wg-tip" class="wg-tip">Siguiente paso: pulsa <strong>W · Rotate +90°</strong> para pasar de PLAX a PSAX.</div>
         </div>
-        <button id="btn-open-a5c-coach" type="button" class="a5c-coach-trigger is-amber" title="Abrir guía paso a paso de Apical 5 Cámaras sobre el corazón 3D real">🎯 Coach Clínico A5C (Guía 3D en Vivo)</button>
+        <button id="btn-open-a5c-coach" type="button" class="a5c-coach-trigger is-amber" data-tooltip="hud_coach" title="Abrir guía paso a paso de Apical 5 Cámaras sobre el corazón 3D real">🎯 Coach Clínico A5C (Guía 3D en Vivo)</button>
       </section>
 
       <!-- LAYER 3: PROBE & MOVEMENTS (PRIMARY FOCUS OF LEVEL 1) -->
@@ -658,13 +658,13 @@
         </div>
 
         <div id="atlas-toggles" class="chip-grid" style="display:none;">
-          <label class="check-pill"><input id="chk-atlas-neck" type="checkbox" checked /><span>Cuello y Plexo (43)</span></label>
-          <label class="check-pill"><input id="chk-atlas-arm" type="checkbox" checked /><span>Brazo y Hombro (54)</span></label>
-          <label class="check-pill"><input id="chk-atlas-liver" type="checkbox" checked /><span>Hígado y Portal (68)</span></label>
-          <label class="check-pill"><input id="chk-atlas-vasc" type="checkbox" checked /><span>Arterias y Venas (42)</span></label>
-          <label class="check-pill"><input id="chk-atlas-heart" type="checkbox" checked /><span>Corazón NIH (45)</span></label>
-          <label class="check-pill"><input id="chk-atlas-thorax" type="checkbox" checked /><span>Tórax AngioTAC (4)</span></label>
-          <label class="check-pill"><input id="chk-atlas-couinaud" type="checkbox" checked /><span>Couinaud I–VIII</span></label>
+          <label class="check-pill" data-tooltip="atlas_reg_neck"><input id="chk-atlas-neck" type="checkbox" checked /><span>Cuello y Plexo (43)</span></label>
+          <label class="check-pill" data-tooltip="atlas_reg_arm"><input id="chk-atlas-arm" type="checkbox" checked /><span>Brazo y Hombro (54)</span></label>
+          <label class="check-pill" data-tooltip="atlas_reg_liver"><input id="chk-atlas-liver" type="checkbox" checked /><span>Hígado y Portal (68)</span></label>
+          <label class="check-pill" data-tooltip="atlas_reg_vasc"><input id="chk-atlas-vasc" type="checkbox" checked /><span>Arterias y Venas (42)</span></label>
+          <label class="check-pill" data-tooltip="atlas_reg_heart"><input id="chk-atlas-heart" type="checkbox" checked /><span>Corazón NIH (45)</span></label>
+          <label class="check-pill" data-tooltip="atlas_reg_thorax"><input id="chk-atlas-thorax" type="checkbox" checked /><span>Tórax AngioTAC (4)</span></label>
+          <label class="check-pill" data-tooltip="atlas_reg_couinaud"><input id="chk-atlas-couinaud" type="checkbox" checked /><span>Couinaud I–VIII</span></label>
         </div>
 
         <div class="toggle-row">
@@ -688,11 +688,11 @@
             <button id="iso-l3" type="button" class="btn-sm">Only L3 · Probe</button>
           </div>
           <div class="cam-bar">
-            <button id="btn-hud-coach" type="button" class="btn-sm is-amber" title="Abrir Coach Clínico &amp; Mediciones sobre el Corazón 3D Real y ECO 2D · LIVE">🎯 Coach 3D</button>
-            <button id="cam-front" type="button" class="btn-sm is-active">Front</button>
-            <button id="cam-oblique" type="button" class="btn-sm">Oblique</button>
-            <button id="cam-side" type="button" class="btn-sm">Side</button>
-            <button id="cam-slice" type="button" class="btn-sm">Align Beam</button>
+            <button id="btn-hud-coach" type="button" class="btn-sm is-amber" data-tooltip="hud_coach" title="Abrir Coach Clínico &amp; Mediciones sobre el Corazón 3D Real y ECO 2D · LIVE">🎯 Coach 3D</button>
+            <button id="cam-front" type="button" class="btn-sm is-active" data-tooltip="cam_presets">Front</button>
+            <button id="cam-oblique" type="button" class="btn-sm" data-tooltip="cam_presets">Oblique</button>
+            <button id="cam-side" type="button" class="btn-sm" data-tooltip="cam_presets">Side</button>
+            <button id="cam-slice" type="button" class="btn-sm" data-tooltip="cam_presets">Align Beam</button>
             <button id="btn-slice-cut-3d" type="button" class="btn-sm" data-tooltip="slice_cut_3d">✂ Corte 3D</button>
             <button id="btn-slice-contours-3d" type="button" class="btn-sm is-amber is-active" data-tooltip="slice_contours_3d">✨ Contornos</button>
             <button id="btn-arm-blender" type="button" class="btn-sm" data-tooltip="blender_arm_free">↻ Brazo Libre</button>
@@ -918,6 +918,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261220a"></script>
+  <script type="module" src="./src/main.js?v=20261220b"></script>
 </body>
 </html>

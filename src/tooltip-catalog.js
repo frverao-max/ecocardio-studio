@@ -854,17 +854,550 @@ export const TOOLTIPS = {
     summary: "Abanico delgado de ondas ultrasónicas emitidas por los cristales piezoeléctricos. Solo las estructuras cortadas por este plano aparecen en el monitor.",
     screenEffect: "El borde ámbar indica el lado del Notch; el borde cian el lado opuesto. Todo corte se proyecta en vivo en el monitor 2D.",
   },
+
+  // === MINDRAY TE7 CONSOLE MECHANICS (01–05) ===
+  te7_presets: {
+    term: "Presets Clínicos Mindray TE7 (MI / TI)",
+    badge: "Mecánica 01 · Seguridad ALARA",
+    summary: "Aplica configuraciones calibradas por órgano (Vascular, Cardíaco, Pulmón, Abdomen, Ocular) respetando límites de seguridad acústica FDA (Ocular MI ≤ 0.23).",
+    screenEffect: "Ajusta potencia acústica, rango dinámico, frecuencia, filtros e índices térmicos/mecánicos (MI, TIS, TIB, TIC) en un solo clic.",
+  },
+  te7_power: {
+    term: "Acoustic Power (% · Potencia de Salida)",
+    badge: "Mecánica 01 · ALARA",
+    summary: "Regula la amplitud real del pulso eléctrico enviado a los cristales (principio ALARA: mínimo necesario para una imagen diagnóstica).",
+    screenEffect: "Bajar Power reduce el Índice Mecánico (MI) y Térmico (TI) y el brillo global; en Ocular se limita automáticamente.",
+  },
+  te7_tgc_mode: {
+    term: "TGC 8 Bandas TE7 ↔ 3 Bandas Clásico",
+    badge: "Mecánica 03 · Compensación por Profundidad",
+    summary: "Alterna entre la curva fina de 8 bandas táctiles del Mindray TE7 (Z1 superficial a Z8 profundo) y el ajuste rápido de 3 zonas (Near / Mid / Far).",
+    screenEffect: "Desliza verticalmente sobre las 8 bandas para dibujar una curva suave que equilibre el brillo a cada centímetro.",
+  },
+  te7_itouch: {
+    term: "iTouch (Auto-Optimización Instantánea)",
+    badge: "Mecánica 03 · 1 Toque",
+    summary: "Analiza la distribución real de ecos y calcula automáticamente Ganancia B, curva TGC de 8 bandas y Escala/Base óptima en Doppler PW.",
+    screenEffect: "Homogeneiza el brillo desde la superficie hasta el campo lejano y centra el espectro Doppler sin aliasing en 1 clic.",
+  },
+  te7_filters: {
+    term: "Filtros TE7 (PSH · iClear · iBeam · Persist)",
+    badge: "Mecánica 03 · Procesado de Imagen",
+    summary: "Suite de post-procesado clínico para limpiar reverberaciones, suavizar speckle y mejorar bordes tisulares.",
+    screenEffect: "Útil en vascular/cardíaco; recuerda APAGAR iBeam en Eco Pulmonar para no alterar artefactos diagnósticos (Líneas A/B).",
+  },
+  te7_psh: {
+    term: "PSH · Armónicos de Inversión de Fase",
+    badge: "Filtro TE7 · Contraste",
+    summary: "Envía dos pulsos en fase opuesta para cancelar la frecuencia fundamental y conservar los armónicos generados por el tejido.",
+    screenEffect: "Limpia reverberaciones del campo cercano, oscurece la sangre dentro de cavidades/vasos y perfila mejor paredes y válvulas.",
+  },
+  te7_iclear: {
+    term: "iClear (Reducción Adaptativa de Speckle 0–7)",
+    badge: "Filtro TE7 · Suavizado",
+    summary: "Detecta bordes anatómicos reales mientras suaviza el granulado (speckle) dentro de zonas homogéneas.",
+    screenEffect: "Valores altos (4–7) dan una imagen más cremosa y continua; valores bajos (0–2) preservan la textura granular cruda.",
+  },
+  te7_ibeam: {
+    term: "iBeam (Compound Espacial 0–3)",
+    badge: "Filtro TE7 · Multi-ángulo",
+    summary: "Combina barridos desde múltiples ángulos para reforzar bordes curvos y atenuar sombras laterales.",
+    screenEffect: "Mejora la nitidez de paredes vasculares y nervios, pero borra/duplica artefactos pulmonares (en pulmón debe ir en 0).",
+  },
+  te7_persist: {
+    term: "Persistence (Promedio Temporal 0–7)",
+    badge: "Filtro TE7 · Temporal",
+    summary: "Promedia cuadros consecutivos en el tiempo para reducir el ruido aleatorio cuadro a cuadro.",
+    screenEffect: "En tejidos lentos suaviza la imagen; en válvulas cardíacas rápidas usa valores bajos (0–2) para evitar estelas borrosas.",
+  },
+  te7_lock10: {
+    term: "Bloqueo Táctil 10 s (Desinfección TE7)",
+    badge: "Seguridad Clínica",
+    summary: "Bloquea todos los controles táctiles del monitor durante 10 segundos para limpiar la pantalla con toallita desinfectante sin alterar parámetros.",
+    screenEffect: "Muestra cuenta regresiva en el monitor mientras el escaneo continúa intacto.",
+  },
+  te7_cine: {
+    term: "ECG Sincronizado + Cine Loop (Freeze)",
+    badge: "Mecánica 02 · Revisión Cuadro a Cuadro",
+    summary: "Al pulsar Freeze congela la imagen y te permite retroceder o avanzar cuadro a cuadro sobre los últimos latidos sincronizados con la onda ECG verde.",
+    screenEffect: "Clave para elegir exactamente fin de diástole (onda R) o mesosístole antes de medir cavidades o TSVI.",
+  },
+  te7_mmode: {
+    term: "Modo M Real & Free Xros M (Anatómico)",
+    badge: "Mecánica 04 · Alta Resolución Temporal",
+    summary: "Muestra en split B + M el desplazamiento milimétrico en función del tiempo a lo largo de la línea verde del cursor M.",
+    screenEffect: "Ideal para medir TAPSE, MAPSE, apertura valvular, colapso de VCI y signo de la orilla de playa pulmonar.",
+  },
+  te7_freexros: {
+    term: "Free Xros M (Modo M Anatómico 0–360°)",
+    badge: "Mecánica 04 · Rotación Libre",
+    summary: "Desbloquea la rotación libre del cursor M (0–360°) para alinearlo perpendicularmente a un tabique o anillo oblicuo sin mover la sonda.",
+    screenEffect: "Corrige el error angular cuando el corazón o el vaso no quedan verticales bajo el transductor.",
+  },
+  te7_msweep: {
+    term: "Velocidad de Barrido Modo M (25–150 mm/s)",
+    badge: "Mecánica 04 · Escala Temporal",
+    summary: "Controla qué tan rápido corre horizontalmente el trazo M.",
+    screenEffect: "25–50 mm/s muestra varios ciclos respiratorios (ideal VCI/pulmón); 100–150 mm/s estira cada latido para medir pendientes finas.",
+  },
+  te7_msplit: {
+    term: "Proporción Split B + M (2:1 · 1:1 · 1:2)",
+    badge: "Mecánica 04 · Encuadre",
+    summary: "Reparte el espacio del monitor entre la imagen 2D superior (Modo B) y el barrido inferior (Modo M).",
+    screenEffect: "Usa 1:2 para priorizar el trazo M al medir o 2:1 para mantener amplia referencia anatómica 2D.",
+  },
+  te7_pw: {
+    term: "Doppler Espectral PW / HPRF / CW + Gate Móvil [=]",
+    badge: "Mecánica 05 · Velocidad, VTI y Gasto Cardíaco",
+    summary: "Activa el espectro Doppler real en split B + PW/CW. Puedes arrastrar directamente el Gate [=] sobre el monitor 2D para medir velocidad exacta en TSVI, aorta o vasos.",
+    screenEffect: "PW selecciona profundidad exacta (ventana espectral limpia, puede hacer aliasing); CW mide velocidades muy altas sin límite de Nyquist.",
+  },
+  te7_pw_snap: {
+    term: "🎯 Centrar Gate en TSVI (−5 mm de Válvula Aórtica)",
+    badge: "Mecánica 05 · Óptimo ASE",
+    summary: "Coloca automáticamente el volumen muestra [=] a 5 mm proximal a las valvas aórticas en el centro del TSVI.",
+    screenEffect: "Obtiene envolvente laminar hueca con clic de cierre aórtico sin aceleración pre-valvular.",
+  },
+  te7_pw_sv: {
+    term: "Ancho de Volumen Muestra (Gate SV · 2–12 mm)",
+    badge: "Mecánica 05 · Resolución Espacial",
+    summary: "Define el tamaño axial de la cajita [=] que escucha los glóbulos rojos (estándar ASE TSVI: 3–5 mm).",
+    screenEffect: "Gate pequeño (3–4 mm) da espectro limpio con ventana negra interna; Gate grande (8–12 mm) ensancha y rellena el espectro.",
+  },
+  te7_pw_scale: {
+    term: "Escala de Velocidad / PRF (cm/s) & Aliasing",
+    badge: "Mecánica 05 · Límite de Nyquist",
+    summary: "Ajusta la Frecuencia de Repetición de Pulsos (PRF) que fija la velocidad máxima medible antes de que la onda se corte y aparezca al revés (aliasing).",
+    screenEffect: "Sube PRF+ si la punta del espectro se corta por aliasing; bájala con PRF− para ampliar flujos lentos.",
+  },
+  te7_pw_base: {
+    term: "Línea de Base Espectral (Baseline Shift)",
+    badge: "Mecánica 05 · Encuadre Doppler",
+    summary: "Desplaza verticalmente la línea del 0 cm/s hacia arriba o abajo para dar más recorrido al flujo predominante.",
+    screenEffect: "En A5C (flujo que se aleja, negativo) sube la línea de base para aprovechar casi toda la altura sin aliasing.",
+  },
+  te7_pw_wf: {
+    term: "Filtro de Pared (Wall Filter · Hz)",
+    badge: "Mecánica 05 · Limpieza de Baja Frecuencia",
+    summary: "Elimina las señales muy lentas e intensas producidas por el movimiento de la pared miocárdica o valvular.",
+    screenEffect: "Demasiado alto borra el inicio/fin real del VTI; demasiado bajo deja ruido brillante pegado a la línea de base.",
+  },
+  te7_pw_audio: {
+    term: "Audio Doppler Estéreo en Tiempo Real",
+    badge: "Mecánica 05 · Acústica Clínica",
+    summary: "Sintetiza el sonido audible proporcional al desplazamiento Doppler (tono agudo = alta velocidad; tono grave = flujo laminar lento).",
+    screenEffect: "El oído experto detecta turbulencias, chasquidos valvulares y máxima alineación antes incluso de mirar los números.",
+  },
+  te7_pw_scenarios: {
+    term: "Escenarios Hemodinámicos Doppler Reales",
+    badge: "Mecánica 05 · Casos Clínicos",
+    summary: "Cambia la fisiología real del flujo cardíaco (Normal, Bajo Gasto, Estenosis Aórtica, Fibrilación Auricular, Insuficiencia Aórtica).",
+    screenEffect: "Transforma en vivo Vmax, VTI, gradiente (4v²), aliasing en PW y forma del chorro en Color Doppler.",
+  },
+  te7_telemetry: {
+    term: "Telemetría Acústica en Vivo (MHz · PSF · PRF · MI)",
+    badge: "Física Real",
+    summary: "Resume la frecuencia activa, resolución puntual (PSF axial × lateral), frecuencia de repetición de pulsos (PRF) e Índice Mecánico (MI).",
+    screenEffect: "Se actualiza en tiempo real al cambiar transductor, profundidad, potencia o preset clínico.",
+  },
+
+  // === LAB 4 · ATLAS 252 (CUELLO, PLEXO, AXILA, HÍGADO) ===
+  atlas_cut_supraclav: {
+    term: "Corte Supraclavicular Oblicuo (Plexo Braquial)",
+    badge: "Lab 4 · Atlas 252",
+    summary: "Fosa supraclavicular sobre la clavícula mirando en dirección caudal hacia la 1.ª costilla y cúpula pleural.",
+    screenEffect: "Arteria subclavia anecoica pulsátil sobre la 1.ª costilla con los troncos del plexo superolaterales («racimo de uvas») y pleura profunda.",
+  },
+  atlas_cut_interscalene: {
+    term: "Corte Interescalénico C6 («Semáforo»)",
+    badge: "Lab 4 · Atlas 252",
+    summary: "Cara lateral del cuello a nivel C6 entre los músculos escaleno anterior y escaleno medio.",
+    screenEffect: "Raíces C5, C6 y C7 alineadas verticalmente como 3 círculos hipoecoicos («semáforo») entre ambos escalenos bajo el ECM.",
+  },
+  atlas_cut_jugular: {
+    term: "Corte Yugular Interna y Carótida Común",
+    badge: "Lab 4 · Acceso Venoso Central",
+    summary: "Triángulo cervical anterior (nivel medio del cuello) visualizando la vaina carotídea bajo el ECM.",
+    screenEffect: "Vena Yugular Interna anterolateral (grande y colapsable con Compress) junto a la Arteria Carótida Común medial (redonda y pulsátil).",
+  },
+  atlas_cut_infraclav: {
+    term: "Corte Infraclavicular (Fascículos del Plexo)",
+    badge: "Lab 4 · Atlas 252",
+    summary: "Bajo el tercio lateral de la clavícula, profundo a los músculos pectoral mayor y pectoral menor.",
+    screenEffect: "Arteria y vena axilares rodeadas por los 3 fascículos (lateral a las 9 h, posterior a las 6 h, medial a las 3 h) con pleura profunda.",
+  },
+  atlas_cut_axilla: {
+    term: "Corte Axilar (Ramas Terminales + Vasos)",
+    badge: "Lab 4 · Bloqueo Axilar",
+    summary: "Pliegue axilar alto con brazo en abducción, evaluando la arteria axilar y los 4 nervios terminales.",
+    screenEffect: "Mediano, cubital y radial alrededor de la arteria axilar; musculocutáneo separado dentro del músculo coracobraquial.",
+  },
+  atlas_cut_hepatic: {
+    term: "Corte Subcostal · Venas Suprahepáticas",
+    badge: "Lab 4 · Hígado & VExUS",
+    summary: "Corte subcostal oblicuo apuntando hacia el diafragma para ver la confluencia de las 3 venas hepáticas (D, M, I) en la VCI.",
+    screenEffect: "Patrón clásico en «conejo Playboy» convergiendo a la VCI retrohepática, con paredes finas (sin vaina brillante de Glisson).",
+  },
+  atlas_cut_portal: {
+    term: "Corte Hilio Hepático · Vena Porta y Tríada",
+    badge: "Lab 4 · Signo Mickey Mouse",
+    summary: "Plano oblicuo sobre el hilio hepático mostrando la vena porta principal y su bifurcación con arteria hepática y colédoco.",
+    screenEffect: "Vena porta de pared hiperecoica brillante (Glisson) con arteria hepática (medial) y colédoco (lateral) formando las «orejas».",
+  },
+  atlas_cut_ruq: {
+    term: "Cuadrante Superior Derecho · Espacio de Morison",
+    badge: "Lab 4 · Protocolo eFAST",
+    summary: "Línea axilar media/posterior derecha mostrando la interfase entre el lóbulo hepático derecho y el riñón derecho.",
+    screenEffect: "El receso hepatorrenal (Morison) es el sitio más declive en supino para detectar líquido libre anecoico; encima se ve diafragma y pleura.",
+  },
+  atlas_reg_neck: {
+    term: "Región Cuello y Plexo Braquial (43 estructuras)",
+    badge: "Capa Atlas 252",
+    summary: "Muestra u oculta vértebras C4–C7, 1.ª costilla, ECM, escalenos, tiroides, tráquea, esófago, cúpula pleural, vago, frénico y plexo braquial completo.",
+    screenEffect: "Filtra las mallas cervicales tanto en el visor 3D como en el corte 2D en vivo.",
+  },
+  atlas_reg_arm: {
+    term: "Región Brazo y Hombro (54 estructuras)",
+    badge: "Capa Atlas 252",
+    summary: "Muestra u oculta huesos, músculos del hombro/manguito rotador, brazo, antebrazo, mano, tendones y fascias derechas.",
+    screenEffect: "Permite aislar solo vasos y nervios o evaluar su relación exacta con músculos y huesos.",
+  },
+  atlas_reg_liver: {
+    term: "Región Hígado, Portal y Biliar (68 estructuras)",
+    badge: "Capa Atlas 252",
+    summary: "Incluye lóbulos hepáticos, 9 volúmenes de Couinaud (I–VIII), VCI retrohepática, venas suprahepáticas, árbol portal completo, vía biliar, vesícula, riñón y Morison.",
+    screenEffect: "Ideal para practicar cortes subcostales, tríada portal y anatomía segmentaria.",
+  },
+  atlas_reg_vasc: {
+    term: "Árbol Arterial y Venoso Sistémico (42 vasos)",
+    badge: "Capa Atlas 252",
+    summary: "Conecta arco aórtico, troncos supraaórticos, ejes subclavio-axilar-braquial-radial/ulnar, aorta abdominal/celíaco/renales y retorno venoso hacia VCS.",
+    screenEffect: "Cada vaso responde con flujo Color Doppler BART fisiológico según su dirección real.",
+  },
+  atlas_reg_heart: {
+    term: "Corazón NIH Real + Grandes Vasos (45 estructuras)",
+    badge: "Capa Atlas 252 · Mallas A + B",
+    summary: "Combina las 18 mallas auditadas del corazón NIH HRA v1.3 con pericardio, diafragma, coronarias, cuerdas tendinosas y grandes vasos.",
+    screenEffect: "Mantiene continuidad anatómica directa entre corazón, cuello e hígado.",
+  },
+  atlas_reg_thorax: {
+    term: "Parrilla Costal y Esternón AngioTAC (4 mallas A-ext)",
+    badge: "Capa Atlas 252",
+    summary: "Activa o desactiva la caja torácica real de AngioTAC (costillas, cartílagos, esternón y referencia hepática).",
+    screenEffect: "Apagarla despeja el 3D; encenderla reproduce las ventanas acústicas y sombras costales reales.",
+  },
+  atlas_reg_couinaud: {
+    term: "Segmentos de Couinaud (I–VIII)",
+    badge: "Anatomía Segmentaria Hepática",
+    summary: "Muestra u oculta los territorios segmentarios I, II, III, IVa, IVb, V, VI, VII y VIII con sus pedículos portales, arteriales y biliares.",
+    screenEffect: "Permite ubicar exactamente en qué segmento hepático cae el plano de corte 2D.",
+  },
+
+  // === LAB 5 · ECO PULMONAR EN TIEMPO REAL ===
+  lung_scenario_normal: {
+    term: "Pulmón Normal (Perfil A · LUS 0)",
+    badge: "Lab 5 · Protocolo BLUE",
+    summary: "Pleura visceral y parietal deslizan libremente (Lung Sliding) reflejando el 99% del haz y generando reverberaciones horizontales equidistantes.",
+    screenEffect: "Modo B: Líneas A horizontales + Bat Sign. Modo M: Signo de la Orilla de Playa (olas arriba, arena granulada abajo).",
+  },
+  lung_scenario_edema: {
+    term: "Edema Pulmonar Cardiogénico (Perfil B · LUS 24)",
+    badge: "Lab 5 · Protocolo BLUE / FALLS",
+    summary: "Septos interlobulillares engrosados por líquido producen artefactos verticales hiperecoicos en cola de cometa que nacen en la pleura.",
+    screenEffect: "Modo B: ≥3 Líneas B láser por espacio que se mueven con el sliding y borran las Líneas A hasta el fondo.",
+  },
+  lung_scenario_pneumothorax: {
+    term: "Neumotórax (Perfil A' + Lung Point)",
+    badge: "Lab 5 · Emergencia UCI",
+    summary: "Aire en el espacio pleural separa ambas pleuras: abole el deslizamiento pleural y elimina toda Línea B.",
+    screenEffect: "Modo B: pleura inmóvil + Lung Point móvil. Modo M: Signo del Código de Barras (Estratósfera) alternando con playa al mover el cursor verde.",
+  },
+  lung_scenario_effusion: {
+    term: "Derrame Pleural (Signo del Cuadrado y Sinusoide)",
+    badge: "Lab 5 · Fórmula de Balik",
+    summary: "Líquido libre anecoico acumula entre pleura parietal y visceral, permitiendo estimar volumen (Vol mL ≈ 20 × distancia mm).",
+    screenEffect: "Modo B: espacio negro cuadrangular entre costillas y pulmón flotante. Modo M: Signo del Sinusoide respiratorio.",
+  },
+  lung_scenario_pneumonia: {
+    term: "Neumonía / Consolidación (Perfil C · Shred Sign)",
+    badge: "Lab 5 · Consolidación Alveolar",
+    summary: "Alvéolos ocupados por exudado reemplazan el aire por tejido sólido de ecogenicidad similar al hígado (hepatización).",
+    screenEffect: "Modo B: parénquima tisular con broncograma aéreo dinámico brillante y límite profundo irregular (Shred Sign).",
+  },
+  lung_scenario_atelectasis: {
+    term: "Atelectasia / Intubación Selectiva (Lung Pulse)",
+    badge: "Lab 5 · Diagnóstico Diferencial",
+    summary: "El pulmón no ventila (sin Lung Sliding), pero las dos pleuras siguen en contacto y transmiten el latido cardíaco.",
+    screenEffect: "Modo M: franjas verticales rítmicas sincronizadas al pulso cardíaco (Lung Pulse) que DESCARTAN neumotórax.",
+  },
+  lung_vent_mode: {
+    term: "Modo Ventilatorio (Espontánea · Distrés · VMI P+)",
+    badge: "Fisiología Cardiopulmonar",
+    summary: "Invierte la mecánica de presión pleural (negativa en respiración espontánea vs. positiva en ventilación mecánica invasiva).",
+    screenEffect: "Cambia en vivo la dirección de la curva P_pl y el comportamiento inspiratorio de la VCI (colapso en espontánea vs. distensión en VMI).",
+  },
+  lung_rr: {
+    term: "Frecuencia Respiratoria (rpm)",
+    badge: "Mecánica Ventilatoria",
+    summary: "Regula el ritmo del ciclo respiratorio (10–34 rpm), modificando la frecuencia del deslizamiento pleural y la oscilación de la VCI.",
+    screenEffect: "Acelera o desacelera el sliding, el desplazamiento del Lung Point y las ondas fisiológicas en vivo.",
+  },
+  lung_depth: {
+    term: "Profundidad Pulmonar (Depth 6–16 cm)",
+    badge: "Knobology Pulmonar",
+    summary: "Ajusta la profundidad de penetración del haz pulmonar.",
+    screenEffect: "6–8 cm amplía la línea pleural para ver deslizamiento/neumotórax; 12–16 cm es obligatorio para ver Líneas B, derrames y consolidaciones.",
+  },
+  lung_gain: {
+    term: "Ganancia Pulmonar (Gain %)",
+    badge: "Knobology Pulmonar",
+    summary: "Amplifica los ecos del campo pulmonar.",
+    screenEffect: "Demasiada ganancia borra la diferencia entre Líneas A/B y ruido; muy poca apaga la línea pleural brillante.",
+  },
+  lung_labels: {
+    term: "Etiquetas Anatómicas en Modo B y M",
+    badge: "Aprendizaje / Autoevaluación",
+    summary: "Muestra u oculta las etiquetas sobreimpresas en el monitor pulmonar.",
+    screenEffect: "Desactívalas para entrenarte reconociendo el Bat Sign, Líneas A/B y Modo M sin pistas.",
+  },
+  lung_ibeam_trap: {
+    term: "Trampa Clínica: iBeam ON en Pulmón",
+    badge: "Error Frecuente en UCI",
+    summary: "El compound espacial (iBeam) dispara desde varios ángulos; al activarlo por error en pulmón duplica o ensancha artificialmente las Líneas B.",
+    screenEffect: "Pruébalo en Edema o Normal para ver cómo un filtro útil en vascular distorsiona los artefactos pulmonares reales.",
+  },
+  lung_lus_map: {
+    term: "Mapa 12 Zonas · Puntaje LUS (0–36)",
+    badge: "Score de Aireación Pulmonar",
+    summary: "Divide cada hemitórax en 6 zonas (R1–R6, L1–L6). Cada zona puntúa de 0 (Líneas A) a 3 (consolidación). Haz clic para seleccionar zona y vuelve a pulsar para cambiar su puntaje.",
+    screenEffect: "Total >17 indica alto riesgo de fracaso en destete ventilatorio; además cada zona ajusta la ganancia de deslizamiento basal vs apical.",
+  },
+  lung_metric_ppl: {
+    term: "Presión Pleural (P_pl · cmH2O)",
+    badge: "Fisiología en Vivo",
+    summary: "Presión en el espacio pleural durante el ciclo respiratorio (negativa al inspirar en espontánea, positiva con PEEP/VMI).",
+    screenEffect: "Gobierna el gradiente de retorno venoso hacia la VCI y la energía del deslizamiento pleural.",
+  },
+  lung_metric_ptp: {
+    term: "Presión Transpulmonar (P_tp = P_alv − P_pl)",
+    badge: "Mecánica Alveolar",
+    summary: "Presión real que distiende el alvéolo y recluta parénquima pulmonar.",
+    screenEffect: "Aumenta en inspiración proporcionalmente al volumen corriente ingresado.",
+  },
+  lung_metric_vol: {
+    term: "Volumen Corriente Instantáneo (mL)",
+    badge: "Espirometría Acoplada",
+    summary: "Volumen de aire que entra y sale en cada respiración en tiempo real.",
+    screenEffect: "Sincroniza el movimiento de las Líneas B, el Lung Point y el sinusoide del derrame.",
+  },
+  lung_metric_ivc: {
+    term: "Diámetro VCI Acoplado (mm)",
+    badge: "Interacción Corazón-Pulmón",
+    summary: "Muestra en vivo cómo la presión intratorácica colapsa (espontánea) o distiende (VMI) la Vena Cava Inferior.",
+    screenEffect: "Observa la curva amarilla en la banda inferior en sincronía exacta con P_pl.",
+  },
+  lung_metric_tfdi: {
+    term: "Fracción de Engrosamiento Diafragmático (TFdi %)",
+    badge: "Destete Ventilatorio",
+    summary: "Porcentaje de engrosamiento muscular del diafragma en inspiración (normal ≥30%; <20% sugiere disfunción diafragmática).",
+    screenEffect: "Aumenta en distrés inspiratorio y cae en ventilación controlada pasiva.",
+  },
+  lung_metric_blines: {
+    term: "Conteo de Líneas B y % de Área Pleural",
+    badge: "Síndrome Intersticial",
+    summary: "Cuantifica en vivo el número de artefactos verticales y el porcentaje de pantalla ocupado (≥3 por espacio = perfil B patológico).",
+    screenEffect: "Sube drásticamente en Edema Pulmonar y se distorsiona falsamente si activas iBeam ON.",
+  },
+  lung_bmode_canvas: {
+    term: "Modo B Pulmonar Interactivo",
+    badge: "Arrastra la Línea Verde · Hover Anatómico",
+    summary: "Muestra el corte intercostal en tiempo real (costillas laterales + sombra acústica + línea pleural + artefactos). Arrastra horizontalmente para mover la línea de muestreo Modo M.",
+    screenEffect: "Pasa el mouse sobre costillas, pleura o campo profundo para identificar cada signo ecográfico en vivo.",
+  },
+  lung_mmode_canvas: {
+    term: "Modo M Emergente (Muestreo de la Línea Verde)",
+    badge: "Orilla de Playa · Código de Barras · Sinusoide",
+    summary: "Registra en el tiempo la columna exacta marcada por la línea verde en Modo B.",
+    screenEffect: "Mueve la línea verde en Neumotórax a través del Lung Point para ver cambiar el trazo de Orilla de Playa a Código de Barras en vivo.",
+  },
+  lung_phys_canvas: {
+    term: "Curvas Fisiológicas Sincronizadas",
+    badge: "P_pl · Volumen · VCI",
+    summary: "Grafica en tiempo real la interacción cardiopulmonar: cian = Presión pleural, verde = Volumen corriente, ámbar = diámetro de VCI.",
+    screenEffect: "Cambia entre Espontánea y VMI (P+) para ver cómo la curva de VCI se invierte respecto al volumen.",
+  },
+
+  // === LAB 6 · COACH CLÍNICO 3D & MEDICIONES ETT ===
+  coach_win_a5c: {
+    term: "Ventana A5C · Apical 5 Cámaras (TSVI / VTI)",
+    badge: "Coach 3D · Gasto Cardíaco",
+    summary: "Coloca la sonda real en el ápex con inclinación anterior para abrir el Tracto de Salida del VI (TSVI) y la válvula aórtica en el centro.",
+    screenEffect: "Ideal para alinear el Doppler Pulsado (PW) <20° y medir VTI, Volumen Sistólico y Gasto Cardíaco.",
+  },
+  coach_win_plax: {
+    term: "Ventana PLAX · Diámetro TSVI y Cavidades",
+    badge: "Coach 3D · Medición Anatómica",
+    summary: "Posiciona la sonda en el 3.º–4.º EIC izquierdo para ver el TSVI perpendicular al haz.",
+    screenEffect: "Clave para medir el diámetro del TSVI en mesosístole (borde interno a borde interno) con mínimo error cuadrático.",
+  },
+  coach_win_a4c: {
+    term: "Ventana A4C · 4 Cámaras, Diástole y VD",
+    badge: "Coach 3D · Mitral / TAPSE",
+    summary: "Coloca la sonda en el 5.º EIC línea medioclavicular izquierda viendo las 4 cámaras balanceadas y el septo vertical.",
+    screenEffect: "Base para medir flujo transmitral (E/A), Doppler tisular (e') y excursión tricuspídea (TAPSE).",
+  },
+  coach_win_subx_ivc: {
+    term: "Ventana Subxifoidea · Vena Cava Inferior (VCI)",
+    badge: "Coach 3D · Presión Auricular Derecha",
+    summary: "Usa el hígado como ventana acústica para seguir la VCI desembocando en la aurícula derecha.",
+    screenEffect: "Permite evaluar diámetro basal (a 1–2 cm de la unión cavoatrial) e índice de colapsabilidad inspiratoria.",
+  },
+  coach_verdict: {
+    term: "Veredicto de Calidad ASE en Tiempo Real (0–100%)",
+    badge: "Auditoría Live del Plano 3D",
+    summary: "Evalúa instantáneamente tu alineación real de la sonda 3D (posición, rotación, ángulo Doppler y visibilidad de cámaras).",
+    screenEffect: "Te indica en texto exacto qué tecla (Q/W/E/R) o ajuste hacer para subir tu plano hasta 100%.",
+  },
+  coach_exam_labels: {
+    term: "Modo Examen (Ocultar / Mostrar Etiquetas 2D)",
+    badge: "Autoevaluación Clínica",
+    summary: "Apaga temporalmente las etiquetas del monitor ECO 2D · LIVE para comprobar si reconoces cada cámara y válvula por tu cuenta.",
+    screenEffect: "El monitor muestra solo la imagen ecográfica pura; vuelve a pulsar para verificar tu respuesta.",
+  },
+  coach_popups: {
+    term: "Guías Clínicas Rápidas ASE / EACVI",
+    badge: "Referencia Emergente",
+    summary: "Abre fichas breves con criterios de imagen perfecta, cuándo pulsar Freeze en el ciclo cardíaco, diferencia PW vs CW y errores frecuentes.",
+    screenEffect: "No altera tu posición actual de la sonda ni tu medición en curso.",
+  },
+  coach_steps: {
+    term: "Flujo Guiado en 5 Pasos (Adquirir → Medir)",
+    badge: "Entrenamiento Secuencial",
+    summary: "Te guía paso a paso desde obtener la ventana 3D, activar Color Doppler, ubicar el Gate PW en el TSVI, congelar en el cuadro correcto y practicar corrección de desalineación.",
+    screenEffect: "El botón de acción de cada paso ejecuta o prepara la maniobra directamente sobre el corazón 3D real.",
+  },
+  coach_pw: {
+    term: "Doppler Pulsado (PW · TSVI)",
+    badge: "Selectivo en Profundidad",
+    summary: "Mide la velocidad exacta solo dentro del volumen muestra (Gate) colocado 5 mm proximal a la válvula aórtica.",
+    screenEffect: "Trazo limpio con envolvente hueca y clic de cierre aórtico; sirve para calcular VTI y Gasto Cardíaco, pero hace aliasing a velocidades altas.",
+  },
+  coach_cw: {
+    term: "Doppler Continuo (CW · Válvula Aórtica)",
+    badge: "Sin Límite de Velocidad",
+    summary: "Mide todas las velocidades a lo largo de toda la línea del haz sin sufrir aliasing.",
+    screenEffect: "Espectro relleno (sólido) obligatorio para cuantificar velocidades altas como estenosis aórtica o insuficiencia tricuspídea.",
+  },
+  coach_gate: {
+    term: "Posición del Gate [=] Real en el TSVI (mm)",
+    badge: "Técnica Walking del Gate",
+    summary: "Desplaza el volumen muestra desde la cavidad del VI (−14 mm) hacia el plano valvular aórtico (+3 mm). El punto óptimo ASE es −5 mm.",
+    screenEffect: "Muy cerca de la válvula (0 a +3 mm) acelera el flujo y produce aliasing; también puedes arrastrar el Gate [=] directo en el monitor ECO 2D.",
+  },
+  coach_hemo: {
+    term: "Hemodinámica Calculada en Vivo (Vmax · VTI · PG · VS · GC · θ)",
+    badge: "Física Doppler cos(θ) y Bernoulli",
+    summary: "Calcula en tiempo real velocidad pico (Vmax), VTI, gradiente pico (4v²), Volumen Sistólico, Gasto Cardíaco y ángulo 3D real.",
+    screenEffect: "Observa cómo al desalinear la sonda 3D (θ >20°) o mover el Gate, cambian al instante VTI, gradiente y Gasto Cardíaco.",
+  },
+  coach_checklist: {
+    term: "Checklist ASE de 6 Puntos en Vivo",
+    badge: "Control de Calidad",
+    summary: "Verifica en tiempo real cada requisito técnico de tu ventana actual mientras mueves la sonda con Q/W/E/R.",
+    screenEffect: "Cada ítem se pone en verde al instante cuando corriges ese parámetro en el 3D.",
+  },
+
+  // === GLOBAL UI HELPERS ===
+  sidebar_accordion: {
+    term: "Menús Desplegables (Modo 1 Pantalla)",
+    badge: "Organización Limpia",
+    summary: "Toca el título de cualquier sección para desplegar solo la mecánica que necesitas en este momento, manteniendo todo cuadrado sin scroll.",
+    screenEffect: "Puedes usar «Abrir todo / Plegar todo» cuando quieras ver todas las capas simultáneamente.",
+  },
+  hud_coach: {
+    term: "🎯 Coach 3D & Mediciones ETT",
+    badge: "Asistente en Tiempo Real",
+    summary: "Abre o cierra el panel guiado de ventanas cardíacas, auditoría ASE y Doppler PW/CW acoplado al corazón 3D real.",
+    screenEffect: "Trabaja en vivo sobre el monitor ECO 2D mientras practicas maniobras con Q/W/E/R.",
+  },
+  cam_presets: {
+    term: "Vistas Rápidas de Cámara 3D",
+    badge: "Encuadre 3D",
+    summary: "Orienta la cámara 3D de frente, oblicua, lateral o alineada directamente con el plano del haz ultrasónico.",
+    screenEffect: "Solo cambia tu punto de vista 3D sin mover la sonda ni modificar el corte 2D.",
+  },
 };
 
 export function lookupStructureTooltip(structureId) {
   if (!structureId) return null;
-  if (TOOLTIPS[`struct_${structureId}`]) return TOOLTIPS[`struct_${structureId}`];
-  if (["mitral", "tricuspid", "aortic_valve", "pulmonary_valve"].includes(structureId)) {
+  const id = String(structureId);
+  if (TOOLTIPS[`struct_${id}`]) return TOOLTIPS[`struct_${id}`];
+  const clean = id.replace(/^hra_/, "");
+  if (TOOLTIPS[`struct_${clean}`]) return TOOLTIPS[`struct_${clean}`];
+  if (["mitral", "tricuspid", "aortic_valve", "pulmonary_valve"].includes(clean)) {
     return TOOLTIPS.struct_valves;
   }
-  if (["aorta", "desc_aorta", "pulmonary", "pulmonary_veins", "svc", "ivc", "coronaries", "cardiac_veins"].includes(structureId)) {
+  if (["aorta", "desc_aorta", "ascending_aorta", "aortic_arch", "descending", "arch_out", "pulmonary", "pulmonary_trunk", "rpa", "lpa", "pulmonary_veins", "right_sup_pv", "right_inf_pv", "left_sup_pv", "left_inf_pv", "svc", "svc_intrathoracic", "svc_out", "ivc", "ivc_intrathoracic", "retro_ivc", "coronaries", "left_main", "lad", "circumflex", "rca", "cardiac_veins", "bct", "lcca", "lsubclavian", "celiac", "sma", "renal_right_a", "renal_left_a", "splenic_a", "left_gastric", "gastroduodenal"].includes(clean)) {
     return TOOLTIPS.struct_aorta;
   }
-  if (structureId === "papillary") return TOOLTIPS.struct_lv;
+  if (clean === "papillary" || clean.startsWith("papillary_") || clean === "rv_inf") return TOOLTIPS.struct_lv;
+  if (clean.startsWith("chordae_")) return TOOLTIPS.struct_valves;
+  if (clean === "moderator") return TOOLTIPS.struct_moderator_band;
+  if (clean === "coronary_sinus") return TOOLTIPS.struct_coronary_sinus;
+  if (clean === "serous_pericardium" || clean === "pericardium") return TOOLTIPS.struct_pericardium;
+  if (clean === "central_tendon" || clean === "diaphragm") return TOOLTIPS.struct_diaphragm;
+  if (clean.startsWith("seg_") || ["right_lobe", "left_lobe", "caudate", "quadrate"].includes(clean)) {
+    return TOOLTIPS.struct_liver;
+  }
+  if (["rhv", "mhv", "lhv", "accessory_hv", "caudate_hv"].includes(clean)) {
+    return TOOLTIPS.struct_hepatic_vein_left;
+  }
+  if (clean.startsWith("pv_") || ["portal", "rpv", "lpv", "rpv_ant", "rpv_post", "splenic", "smv"].includes(clean)) {
+    return TOOLTIPS.struct_portal_vein;
+  }
+  if (clean.startsWith("ha_") || ["hepatic_common", "hepatic_proper"].includes(clean)) {
+    return TOOLTIPS.struct_hepatic_artery;
+  }
+  if (clean.startsWith("bd_") || ["common_hepatic_duct", "cbd", "cystic", "right_hepatic_duct", "left_hepatic_duct"].includes(clean)) {
+    return TOOLTIPS.struct_bile_duct;
+  }
+  if (clean.startsWith("gallbladder")) return TOOLTIPS.struct_gallbladder;
+  if (clean === "right_kidney" || clean === "morison") {
+    return {
+      term: clean === "morison" ? "Espacio de Morison (Receso Hepatorrenal)" : "Riñón Derecho (eFAST RUQ)",
+      badge: "Atlas 252 · Cuadrante Sup. Der.",
+      summary: clean === "morison"
+        ? "Espacio virtual entre la cara posterior del lóbulo hepático derecho y el riñón derecho; sitio clave para detectar líquido libre en trauma/eFAST."
+        : "Parénquima renal derecho adyacente al hígado en el cuadrante superior derecho; referencia anatómica posterior al espacio de Morison.",
+      screenEffect: clean === "morison"
+        ? "Línea hiperecoica fina en condiciones normales; se abre como franja negra anecoica ante hemoperitoneo o ascitis."
+        : "Corteza ligeramente hipoecoica respecto al hígado con seno renal central brillante.",
+    };
+  }
+  if (clean.startsWith("root_") || ["upper", "middle", "lower", "lat_cord", "med_cord", "post_cord"].includes(clean) || clean.endsWith("_ant") || clean.endsWith("_post")) {
+    return TOOLTIPS.struct_brachial_plexus || {
+      term: `Plexo Braquial (${clean})`,
+      badge: "Atlas 252 · Cuello / Axila",
+      summary: "Componente del plexo braquial (raíces C5–T1 → troncos → divisiones → fascículos) en su trayecto desde los escalenos hasta la axila.",
+      screenEffect: "Nódulos hipoecoicos redondeados con halo epineural brillante («semáforo» en C6 y «racimo de uvas» en supraclavicular).",
+    };
+  }
+  if (["median", "ulnar", "radial", "axillary_n", "musculocut", "vagus", "phrenic"].includes(clean)) {
+    return TOOLTIPS[`struct_${clean}_n`] || TOOLTIPS.struct_median_n || {
+      term: `Nervio (${clean})`,
+      badge: "Atlas 252 · Estructura Neural",
+      summary: "Trayecto nervioso periférico con arquitectura fascicular en panal de abeja.",
+      screenEffect: "Estructura ovalada hiperecoica/en panal no compresible y sin señal Doppler color.",
+    };
+  }
+  if (["ijv", "ejv", "bcv", "subclavian_v", "axillary_v", "brachial_v_a", "brachial_v_b", "radial_v_a", "radial_v_b", "ulnar_v_a", "ulnar_v_b", "basilic", "cephalic", "median_cubital"].includes(clean)) {
+    return TOOLTIPS.struct_ijv || TOOLTIPS.struct_cephalic_v;
+  }
+  if (["cca", "ica", "eca", "subclavian_a", "vertebral", "thyrocervical", "axillary_a", "brachial", "profunda", "radial_a", "ulnar_a", "palmar_superficial", "palmar_deep"].includes(clean)) {
+    return TOOLTIPS.struct_cca || TOOLTIPS.struct_brachial_a;
+  }
+  if (["trachea", "esophagus", "pleural_dome", "thyroid", "first_rib", "c4", "c5", "c6", "c7", "clavicle", "scapula", "humerus", "radius", "ulna", "carpus"].includes(clean)) {
+    return TOOLTIPS[`struct_${clean}`] || TOOLTIPS.struct_humerus;
+  }
   return null;
 }

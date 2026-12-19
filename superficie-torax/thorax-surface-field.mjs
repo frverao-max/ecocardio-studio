@@ -10,8 +10,8 @@
  * Units: cm. Coordinate frame: +X patient left, +Y superior (head), +Z anterior (chest).
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220a";
-import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220a";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220b";
+import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220b";
 
 const DEG2RAD = Math.PI / 180;
 

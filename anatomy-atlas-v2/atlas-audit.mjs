@@ -18,7 +18,7 @@ import {
   DOPPLER_VENOUS_SIGN_CORRECTIONS,
   BILIARY_LUMEN_IDS,
   estimateAbdomenEnvelopeZ,
-} from "./atlas-contract.mjs?v=20261220a";
+} from "./atlas-contract.mjs?v=20261220b";
 
 function dist3(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
