@@ -6,11 +6,11 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261219u" />
-  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261219u" />
-  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261219u" />
-  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261219u" />
-  <link rel="stylesheet" href="./eco-pulmonar/lung-lab.css?v=20261219u" />
+  <link rel="stylesheet" href="./styles.css?v=20261219v" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261219v" />
+  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261219v" />
+  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261219v" />
+  <link rel="stylesheet" href="./eco-pulmonar/lung-lab.css?v=20261219v" />
 </head>
 <body>
   <header class="topbar">
@@ -200,6 +200,31 @@
           <label class="check-pill">
             <input id="cust-show-spots" type="checkbox" checked />
             <span>Guías de Ventanas 3D</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 5. MECÁNICAS MODULARES MINDRAY TE7 (ACTIVAR / USAR / QUITAR) -->
+      <div class="cust-section">
+        <div class="cust-label">5. Mecánicas Mindray TE7 (Activar / Probar / Quitar)</div>
+        <div class="cust-row">
+          <label class="check-pill">
+            <input id="cust-mech-telemetry" type="checkbox" checked />
+            <span>01 · Telemetría MI / TIS-TIB-TIC + Presets (Ocular ≤ 0.23)</span>
+          </label>
+          <label class="check-pill">
+            <input id="cust-mech-ecg-cine" type="checkbox" checked />
+            <span>02 · ECG Verde Sincronizado + Cine Loop (Freeze)</span>
+          </label>
+        </div>
+        <div class="cust-row">
+          <label class="check-pill">
+            <input id="cust-mech-tgc8-filters" type="checkbox" checked />
+            <span>03 · TGC 8 Bandas + iTouch + PSH/iClear/iBeam/Lock 10s</span>
+          </label>
+          <label class="check-pill">
+            <input id="cust-mech-mmode" type="checkbox" checked />
+            <span>04 · Modo M Real + Free Xros M (0–360°) + Color M</span>
           </label>
         </div>
       </div>
@@ -889,6 +914,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261219u"></script>
+  <script type="module" src="./src/main.js?v=20261219v"></script>
 </body>
 </html>

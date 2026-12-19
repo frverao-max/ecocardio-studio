@@ -15,8 +15,16 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261219t";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219t";
+} from "./acoustic-physics.mjs?v=20261219v";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219v";
+import {
+  TE7_PRESET_LIST,
+  getTe7Preset,
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261219v";
+import {
+  createFlatTgc8,
+  tgc8To3Band,
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261219v";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",
@@ -37,6 +45,28 @@ export const DEFAULT_CONSOLE_SETTINGS = {
   showCenterLine: true,
   quality: "hd", // "standard" | "hd" | "ultra"
   proOpen: false,
+  // Flags modulares (activables/desactivables desde Personalizar)
+  mechTelemetry: true,
+  mechEcgCine: true,
+  mechTgc8Filters: true,
+  mechMMode: true,
+  // Mecánica 01: Telemetría TE7 & Presets
+  te7Preset: "vascular",
+  acousticPowerPct: 90,
+  // Mecánica 03: TGC 8 bandas + Filtros TE7
+  tgcMode: "8band", // "3band" | "8band"
+  tgc8Bands: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+  harmonicPSH: false,
+  iBeamLevel: 0,
+  iClearLevel: 2,
+  persistenceLevel: 1,
+  // Mecánica 04: Modo M + Free Xros M
+  mModeActive: false,
+  mModeFreeXros: false,
+  mModeAngleDeg: 0,
+  mModeCursorX: 0.5,
+  mModeSweepMmS: 50,
+  mModeSplit: "1:1",
 };
 
 export class UltrasoundMonitorConsole {
@@ -55,7 +85,13 @@ export class UltrasoundMonitorConsole {
     this.onRequestRender = onRequestRender;
     this.engine = new BModeUltrasoundEngine(canvas);
 
-    this.settings = { ...DEFAULT_CONSOLE_SETTINGS, ...initialSettings };
+    this.settings = {
+      ...DEFAULT_CONSOLE_SETTINGS,
+      ...initialSettings,
+      tgc8Bands: Array.isArray(initialSettings.tgc8Bands)
+        ? [...initialSettings.tgc8Bands]
+        : createFlatTgc8(),
+    };
     if (!initialSettings.labelMode) {
       this.settings.labelMode = this.settings.showLabels ? "margin" : "off";
     }
@@ -63,6 +99,10 @@ export class UltrasoundMonitorConsole {
     this._minDepthCm = 3.5;
     this._maxDepthCm = 10.0;
     this._draggingFocus = false;
+    this._tgc8Drawing = false;
+    this._lockTimer = null;
+    this._lockRemainSec = 0;
+    this._cinePlayTimer = null;
     this._els = {};
 
     if (this.controlsHost) {
@@ -76,14 +116,52 @@ export class UltrasoundMonitorConsole {
   _buildConsoleDom() {
     this.controlsHost.classList.add("usm-console");
     this.controlsHost.innerHTML = `
+      <div class="usm-lock-overlay" id="usm-lock-overlay" hidden>
+        <div class="usm-lock-card">
+          <strong>🔒 Pantalla Bloqueada (Desinfección TE7)</strong>
+          <span id="usm-lock-countdown">10 s</span>
+          <small>Toca la superficie con toallita desinfectante sin alterar parámetros</small>
+        </div>
+      </div>
+
+      <div class="usm-cine-bar" id="usm-cine-bar" hidden>
+        <button id="btn-usm-cine-prev" type="button" class="usm-mini-btn" title="Cuadro anterior">◀</button>
+        <button id="btn-usm-cine-play" type="button" class="usm-mini-btn" title="Reproducir / Pausar Cine Loop">▶</button>
+        <input id="sl-usm-cine" type="range" min="0" max="1" step="1" value="0" />
+        <button id="btn-usm-cine-next" type="button" class="usm-mini-btn" title="Cuadro siguiente">▶|</button>
+        <span id="val-usm-cine" class="usm-cine-counter">0/0</span>
+      </div>
+
       <div class="usm-pro-drawer" id="usm-pro-drawer" hidden>
+        <!-- MECÁNICA 01: PRESETS CLÍNICOS MINDRAY TE7 + POWER % -->
+        <div class="usm-te7-box" id="usm-te7-presets-box">
+          <div class="usm-section-head">
+            <strong>Presets Mindray TE7</strong>
+            <span id="val-usm-power-badge" class="usm-power-badge">Power 90%</span>
+          </div>
+          <div class="usm-preset-pills" role="group" aria-label="Presets clínicos Mindray TE7">
+            ${TE7_PRESET_LIST.map(
+              (p) =>
+                `<button type="button" class="usm-preset-btn" data-te7-preset="${p.id}" title="${p.label}: ${p.note}">${p.shortLabel}</button>`
+            ).join("")}
+          </div>
+          <div class="usm-tgc-row usm-power-row">
+            <span>Power</span>
+            <input id="sl-usm-power" type="range" min="5" max="100" step="1" value="90" />
+            <em id="val-usm-power">90%</em>
+          </div>
+        </div>
+
         <div class="usm-pro-grid">
           <div class="usm-tgc-box" data-tooltip="ctrl_tgc">
             <div class="usm-section-head">
-              <strong>TGC (3 Bandas)</strong>
-              <button id="btn-usm-tgc-flat" type="button" class="usm-mini-btn" title="Restaurar TGC plano">Flat</button>
+              <strong id="usm-tgc-title">TGC (8 Bandas TE7)</strong>
+              <div class="usm-tgc-head-btns">
+                <button id="btn-usm-tgc-mode" type="button" class="usm-mini-btn" title="Alternar entre TGC 8 bandas Mindray TE7 y 3 bandas clásico">3B/8B</button>
+                <button id="btn-usm-tgc-flat" type="button" class="usm-mini-btn" title="Restaurar TGC plano">Flat</button>
+              </div>
             </div>
-            <div class="usm-tgc-rows">
+            <div class="usm-tgc-rows" id="usm-tgc3-rows">
               <label class="usm-tgc-row">
                 <span>Near</span>
                 <input id="sl-usm-tgc-near" type="range" min="45" max="165" step="2" value="100" />
@@ -100,12 +178,21 @@ export class UltrasoundMonitorConsole {
                 <em id="val-usm-tgc-far">0 dB</em>
               </label>
             </div>
+            <div class="usm-tgc8-rows" id="usm-tgc8-rows" title="Arrastra verticalmente con un dedo para dibujar la curva de 8 bandas">
+              ${Array.from({ length: 8 }, (_, idx) => `
+                <label class="usm-tgc-row usm-tgc8-row" data-tgc8-band="${idx}">
+                  <span>Z${idx + 1}</span>
+                  <input id="sl-usm-tgc8-${idx}" data-tgc8-idx="${idx}" type="range" min="45" max="165" step="2" value="100" />
+                  <em id="val-usm-tgc8-${idx}">0</em>
+                </label>
+              `).join("")}
+            </div>
           </div>
 
           <div class="usm-dr-focus-box">
             <div class="usm-knob-compact" data-tooltip="ctrl_dr">
               <div class="usm-knob-head"><strong>Dyn. Range</strong><span id="val-usm-dr">55 dB</span></div>
-              <input id="sl-usm-dr" type="range" min="35" max="80" step="1" value="55" />
+              <input id="sl-usm-dr" type="range" min="35" max="85" step="1" value="55" />
             </div>
             <div class="usm-knob-compact" data-tooltip="ctrl_focus">
               <div class="usm-knob-head"><strong>Focus ◁</strong><span id="val-usm-focus">2.4 cm</span></div>
@@ -122,6 +209,71 @@ export class UltrasoundMonitorConsole {
             </div>
           </div>
         </div>
+
+        <!-- MECÁNICA 03: FILTROS MINDRAY TE7 (PSH, iBeam, iClear, Persistence, Lock 10s) -->
+        <div class="usm-te7-box" id="usm-te7-filters-box">
+          <div class="usm-section-head">
+            <strong>Filtros TE7 (PSH · iBeam · iClear · Persist)</strong>
+            <div class="usm-tgc-head-btns">
+              <button id="btn-usm-psh" type="button" class="usm-mini-btn" title="Armónicos de Inversión de Fase (PSH): limpia campo cercano y mejora contraste">PSH</button>
+              <button id="btn-usm-lock10" type="button" class="usm-mini-btn" title="Bloqueo táctil de 10 segundos para desinfección">🔒 10s</button>
+            </div>
+          </div>
+          <div class="usm-filters-grid">
+            <label class="usm-tgc-row">
+              <span>iClear</span>
+              <input id="sl-usm-iclear" type="range" min="0" max="7" step="1" value="2" />
+              <em id="val-usm-iclear">2</em>
+            </label>
+            <label class="usm-tgc-row">
+              <span>iBeam</span>
+              <input id="sl-usm-ibeam" type="range" min="0" max="3" step="1" value="0" />
+              <em id="val-usm-ibeam">0</em>
+            </label>
+            <label class="usm-tgc-row">
+              <span>Persist</span>
+              <input id="sl-usm-persist" type="range" min="0" max="7" step="1" value="1" />
+              <em id="val-usm-persist">1</em>
+            </label>
+          </div>
+        </div>
+
+        <!-- MECÁNICA 04: CONTROLES MODO M & FREE XROS M (0-360°) -->
+        <div class="usm-te7-box" id="usm-mmode-box">
+          <div class="usm-section-head">
+            <strong>Modo M & Free Xros M (Anatómico)</strong>
+            <div class="usm-tgc-head-btns">
+              <button id="btn-usm-freexros" type="button" class="usm-mini-btn" title="Rotación libre 0-360° (TAPSE / MAPSE / VI oblicuo)">Free Xros</button>
+              <button id="btn-usm-mmode-clear" type="button" class="usm-mini-btn" title="Limpiar barrido Modo M">Clear</button>
+            </div>
+          </div>
+          <div class="usm-filters-grid">
+            <label class="usm-tgc-row">
+              <span>Pos X</span>
+              <input id="sl-usm-mx" type="range" min="15" max="85" step="1" value="50" />
+              <em id="val-usm-mx">50%</em>
+            </label>
+            <label class="usm-tgc-row" id="usm-mangle-row">
+              <span>Áng.</span>
+              <input id="sl-usm-mangle" type="range" min="0" max="360" step="2" value="0" />
+              <em id="val-usm-mangle">0°</em>
+            </label>
+          </div>
+          <div class="usm-mmode-pills-row">
+            <div class="usm-quality-pills" role="group" aria-label="Velocidad de barrido Modo M">
+              <button type="button" class="usm-sweep-btn" data-msweep="25">25</button>
+              <button type="button" class="usm-sweep-btn is-active" data-msweep="50">50</button>
+              <button type="button" class="usm-sweep-btn" data-msweep="100">100</button>
+              <button type="button" class="usm-sweep-btn" data-msweep="150">150</button>
+            </div>
+            <div class="usm-quality-pills" role="group" aria-label="Proporción Split B+M">
+              <button type="button" class="usm-split-btn" data-msplit="2:1">2:1</button>
+              <button type="button" class="usm-split-btn is-active" data-msplit="1:1">1:1</button>
+              <button type="button" class="usm-split-btn" data-msplit="1:2">1:2</button>
+            </div>
+          </div>
+        </div>
+
         <div class="usm-quality-row" data-tooltip="ctrl_quality">
           <span class="usm-quality-label">Calidad Escaneo</span>
           <div class="usm-quality-pills" role="group" aria-label="Calidad B-Mode">
@@ -148,11 +300,13 @@ export class UltrasoundMonitorConsole {
           <button id="btn-marker-right" type="button" title="Notch a la derecha (Cardiología)">R</button>
         </div>
         <button id="btn-usm-centerline" type="button" class="btn-sm usm-centerline-btn is-center-on" data-tooltip="probe_centerline" title="Mostrar/Ocultar línea central de orientación para centrar la imagen (Transductor 3D + Haz + Monitor 2D)">┼ Eje</button>
+        <button id="btn-usm-mmode" type="button" class="btn-sm usm-mmode-btn" title="Activar/Desactivar Modo M / Free Xros M (Split B + M en tiempo real)">M</button>
         <button id="btn-usm-doppler" type="button" class="btn-sm usm-doppler-btn" data-tooltip="ctrl_doppler" title="Activar Color Doppler BART (Rojo arterial pulsátil / Azul venoso colapsable)">Color</button>
+        <button id="btn-usm-itouch" type="button" class="btn-sm usm-itouch-btn" title="Mindray iTouch: auto-optimiza Ganancia B y curva TGC de 8 bandas en un toque">iTouch</button>
         <button id="btn-usm-chroma" type="button" class="btn-sm usm-tint-cycle" data-tooltip="ctrl_chroma" title="Cambiar mapa Chroma/Tint (Gray · Ámbar · Ice · Gold)">Gray</button>
         <button id="btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Freeze</button>
         <button id="btn-usm-labels" type="button" class="btn-sm is-active" data-tooltip="ctrl_labels_mode" title="Cambiar etiquetas 2D: Márgenes (fuera de imagen) → Puntero (solo al señalar/tocar) → Sin Etiq.">Márgenes</button>
-        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (TGC 3 bandas · Dynamic Range · Focus · Chroma · Calidad · Torniquete)">⚙ Pro</button>
+        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (Presets TE7 · TGC 8 bandas · PSH/iClear/iBeam · Modo M · Focus · Chroma · Torniquete)">⚙ Pro</button>
       </div>
 
       <div class="knob-pair usm-knob-pair">
@@ -169,12 +323,27 @@ export class UltrasoundMonitorConsole {
 
     const q = (sel) => this.controlsHost.querySelector(sel);
     this._els = {
+      lockOverlay: q("#usm-lock-overlay"),
+      lockCountdown: q("#usm-lock-countdown"),
+      cineBar: q("#usm-cine-bar"),
+      cinePrevBtn: q("#btn-usm-cine-prev"),
+      cinePlayBtn: q("#btn-usm-cine-play"),
+      cineNextBtn: q("#btn-usm-cine-next"),
+      cineSl: q("#sl-usm-cine"),
+      cineVal: q("#val-usm-cine"),
       proDrawer: q("#usm-pro-drawer"),
       proToggle: q("#btn-usm-pro"),
+      te7PresetsBox: q("#usm-te7-presets-box"),
+      presetBtns: Array.from(this.controlsHost.querySelectorAll("[data-te7-preset]")),
+      powerSl: q("#sl-usm-power"),
+      powerVal: q("#val-usm-power"),
+      powerBadge: q("#val-usm-power-badge"),
       markerLeft: q("#btn-marker-left"),
       markerRight: q("#btn-marker-right"),
       centerLineBtn: q("#btn-usm-centerline"),
+      mModeBtn: q("#btn-usm-mmode"),
       dopplerBtn: q("#btn-usm-doppler"),
+      iTouchBtn: q("#btn-usm-itouch"),
       chromaCycleBtn: q("#btn-usm-chroma"),
       freezeBtn: q("#btn-freeze"),
       labelsModeBtn: q("#btn-usm-labels"),
@@ -182,6 +351,12 @@ export class UltrasoundMonitorConsole {
       gainVal: q("#val-gain"),
       depthSl: q("#sl-depth"),
       depthVal: q("#val-depth"),
+      tgcTitle: q("#usm-tgc-title"),
+      tgcModeBtn: q("#btn-usm-tgc-mode"),
+      tgc3Rows: q("#usm-tgc3-rows"),
+      tgc8Rows: q("#usm-tgc8-rows"),
+      tgc8Sliders: Array.from({ length: 8 }, (_, i) => q(`#sl-usm-tgc8-${i}`)),
+      tgc8Vals: Array.from({ length: 8 }, (_, i) => q(`#val-usm-tgc8-${i}`)),
       tgcNearSl: q("#sl-usm-tgc-near"),
       tgcNearVal: q("#val-usm-tgc-near"),
       tgcMidSl: q("#sl-usm-tgc-mid"),
@@ -189,6 +364,25 @@ export class UltrasoundMonitorConsole {
       tgcFarSl: q("#sl-usm-tgc-far"),
       tgcFarVal: q("#val-usm-tgc-far"),
       tgcFlatBtn: q("#btn-usm-tgc-flat"),
+      te7FiltersBox: q("#usm-te7-filters-box"),
+      pshBtn: q("#btn-usm-psh"),
+      lock10Btn: q("#btn-usm-lock10"),
+      iClearSl: q("#sl-usm-iclear"),
+      iClearVal: q("#val-usm-iclear"),
+      iBeamSl: q("#sl-usm-ibeam"),
+      iBeamVal: q("#val-usm-ibeam"),
+      persistSl: q("#sl-usm-persist"),
+      persistVal: q("#val-usm-persist"),
+      mModeBox: q("#usm-mmode-box"),
+      freeXrosBtn: q("#btn-usm-freexros"),
+      mModeClearBtn: q("#btn-usm-mmode-clear"),
+      mXSl: q("#sl-usm-mx"),
+      mXVal: q("#val-usm-mx"),
+      mAngleRow: q("#usm-mangle-row"),
+      mAngleSl: q("#sl-usm-mangle"),
+      mAngleVal: q("#val-usm-mangle"),
+      mSweepBtns: Array.from(this.controlsHost.querySelectorAll("[data-msweep]")),
+      mSplitBtns: Array.from(this.controlsHost.querySelectorAll("[data-msplit]")),
       drSl: q("#sl-usm-dr"),
       drVal: q("#val-usm-dr"),
       focusSl: q("#sl-usm-focus"),
@@ -307,6 +501,201 @@ export class UltrasoundMonitorConsole {
         this._emitChange("tourniquet");
       });
     }
+
+    // --- MECÁNICA 01: Presets Mindray TE7 & Acoustic Power % ---
+    for (const btn of e.presetBtns || []) {
+      btn.addEventListener("click", () => {
+        const preset = getTe7Preset(btn.dataset.te7Preset);
+        this.settings.te7Preset = preset.id;
+        this.settings.markerSide = preset.markerSide;
+        this.settings.dynamicRangeDb = preset.dynamicRangeDb;
+        this.settings.harmonicPSH = preset.harmonicPSH;
+        this.settings.iBeamLevel = preset.iBeamLevel;
+        this.settings.iClearLevel = preset.iClearLevel;
+        this.settings.persistenceLevel = preset.persistence;
+        this.settings.acousticPowerPct = preset.acousticPowerPct;
+        this._emitChange("te7Preset");
+      });
+    }
+    e.powerSl?.addEventListener("input", (ev) => {
+      this.settings.acousticPowerPct = Number(ev.target.value);
+      this._emitChange("acousticPowerPct");
+    });
+
+    // --- MECÁNICA 02: Cine Loop Scrubber en Freeze ---
+    const stopCinePlay = () => {
+      if (this._cinePlayTimer) {
+        clearInterval(this._cinePlayTimer);
+        this._cinePlayTimer = null;
+      }
+      this.engine.cineBuffer.isPlaying = false;
+    };
+    e.cinePrevBtn?.addEventListener("click", () => {
+      stopCinePlay();
+      this.engine.cineBuffer.step(-1);
+      this.syncUi();
+      this.onRequestRender?.();
+    });
+    e.cineNextBtn?.addEventListener("click", () => {
+      stopCinePlay();
+      this.engine.cineBuffer.step(1);
+      this.syncUi();
+      this.onRequestRender?.();
+    });
+    e.cineSl?.addEventListener("input", (ev) => {
+      stopCinePlay();
+      this.engine.cineBuffer.setIndex(Number(ev.target.value));
+      this.syncUi();
+      this.onRequestRender?.();
+    });
+    e.cinePlayBtn?.addEventListener("click", () => {
+      if (this.engine.cineBuffer.count < 2) return;
+      if (this._cinePlayTimer) {
+        stopCinePlay();
+      } else {
+        this.engine.cineBuffer.isPlaying = true;
+        this._cinePlayTimer = setInterval(() => {
+          if (!this.settings.isFrozen) {
+            stopCinePlay();
+            return;
+          }
+          this.engine.cineBuffer.step(1);
+          this.syncUi();
+          this.onRequestRender?.();
+        }, 55);
+      }
+      this.syncUi();
+    });
+
+    // --- MECÁNICA 03: TGC 8 Bandas (dibujable con 1 dedo) + iTouch + Filtros TE7 + Lock 10s ---
+    e.tgcModeBtn?.addEventListener("click", () => {
+      this.settings.tgcMode = this.settings.tgcMode === "8band" ? "3band" : "8band";
+      this._emitChange("tgcMode");
+    });
+    const updateTgc8Band = (idx, mult) => {
+      if (!Array.isArray(this.settings.tgc8Bands) || this.settings.tgc8Bands.length !== 8) {
+        this.settings.tgc8Bands = createFlatTgc8();
+      }
+      this.settings.tgc8Bands[idx] = clamp(Number(mult.toFixed(2)), 0.45, 1.65);
+      Object.assign(this.settings, tgc8To3Band(this.settings.tgc8Bands));
+      this._emitChange("tgc");
+    };
+    (e.tgc8Sliders || []).forEach((sl, idx) => {
+      sl?.addEventListener("input", (ev) => {
+        updateTgc8Band(idx, Number(ev.target.value) / 100);
+      });
+    });
+    // Gesto continuo de 1 dedo vertical sobre el banco TGC 8 bandas (estilo Mindray TE7)
+    e.tgc8Rows?.addEventListener("pointerdown", (ev) => {
+      if (ev.target?.tagName === "INPUT") this._tgc8Drawing = true;
+    });
+    e.tgc8Rows?.addEventListener("pointermove", (ev) => {
+      if (!this._tgc8Drawing || ev.buttons === 0) return;
+      const row = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.("[data-tgc8-band]");
+      if (!row) return;
+      const idx = Number(row.dataset.tgc8Band);
+      const sl = e.tgc8Sliders[idx];
+      if (!sl) return;
+      const r = sl.getBoundingClientRect();
+      if (r.width < 10) return;
+      const frac = clamp((ev.clientX - r.left) / r.width, 0, 1);
+      const mult = 0.45 + frac * (1.65 - 0.45);
+      updateTgc8Band(idx, mult);
+    });
+    window.addEventListener("pointerup", () => {
+      this._tgc8Drawing = false;
+    });
+
+    e.tgcFlatBtn?.addEventListener("click", () => {
+      this.settings.tgc8Bands = createFlatTgc8();
+      this._emitChange("tgc");
+    });
+
+    e.iTouchBtn?.addEventListener("click", () => {
+      const opt = this.engine.computeITouch(this.settings.gain, this.settings.tgc8Bands);
+      this.settings.gain = opt.gain;
+      this.settings.tgc8Bands = opt.tgc8;
+      this.settings.tgcNear = opt.tgcNear;
+      this.settings.tgcMid = opt.tgcMid;
+      this.settings.tgcFar = opt.tgcFar;
+      this._emitChange("iTouch");
+    });
+
+    e.pshBtn?.addEventListener("click", () => {
+      this.settings.harmonicPSH = !this.settings.harmonicPSH;
+      this._emitChange("harmonicPSH");
+    });
+    e.iClearSl?.addEventListener("input", (ev) => {
+      this.settings.iClearLevel = Number(ev.target.value);
+      this._emitChange("iClearLevel");
+    });
+    e.iBeamSl?.addEventListener("input", (ev) => {
+      this.settings.iBeamLevel = Number(ev.target.value);
+      this._emitChange("iBeamLevel");
+    });
+    e.persistSl?.addEventListener("input", (ev) => {
+      this.settings.persistenceLevel = Number(ev.target.value);
+      this._emitChange("persistenceLevel");
+    });
+    e.lock10Btn?.addEventListener("click", () => {
+      this._startDisinfectionLock(10);
+    });
+
+    // --- MECÁNICA 04: Modo M & Free Xros M ---
+    e.mModeBtn?.addEventListener("click", () => {
+      this.settings.mModeActive = !this.settings.mModeActive;
+      if (this.settings.mModeActive) this.engine.mmodeEngine.reset();
+      this._emitChange("mModeActive");
+    });
+    e.freeXrosBtn?.addEventListener("click", () => {
+      this.settings.mModeFreeXros = !this.settings.mModeFreeXros;
+      this.engine.mmodeEngine.reset();
+      this._emitChange("mModeFreeXros");
+    });
+    e.mModeClearBtn?.addEventListener("click", () => {
+      this.engine.mmodeEngine.reset();
+      this.onRequestRender?.();
+    });
+    e.mXSl?.addEventListener("input", (ev) => {
+      this.settings.mModeCursorX = Number(ev.target.value) / 100;
+      this._emitChange("mModeCursorX");
+    });
+    e.mAngleSl?.addEventListener("input", (ev) => {
+      this.settings.mModeAngleDeg = Number(ev.target.value);
+      this._emitChange("mModeAngleDeg");
+    });
+    for (const btn of e.mSweepBtns || []) {
+      btn.addEventListener("click", () => {
+        this.settings.mModeSweepMmS = Number(btn.dataset.msweep) || 50;
+        this._emitChange("mModeSweepMmS");
+      });
+    }
+    for (const btn of e.mSplitBtns || []) {
+      btn.addEventListener("click", () => {
+        this.settings.mModeSplit = btn.dataset.msplit || "1:1";
+        this._emitChange("mModeSplit");
+      });
+    }
+  }
+
+  _startDisinfectionLock(seconds = 10) {
+    if (this._lockTimer) clearInterval(this._lockTimer);
+    this._lockRemainSec = seconds;
+    const overlay = this._els.lockOverlay;
+    const countEl = this._els.lockCountdown;
+    if (!overlay || !countEl) return;
+    overlay.hidden = false;
+    countEl.textContent = `${this._lockRemainSec} s`;
+    this._lockTimer = setInterval(() => {
+      this._lockRemainSec -= 1;
+      if (this._lockRemainSec <= 0) {
+        clearInterval(this._lockTimer);
+        this._lockTimer = null;
+        overlay.hidden = true;
+      } else {
+        countEl.textContent = `${this._lockRemainSec} s`;
+      }
+    }, 1000);
   }
 
   _bindCanvasFocusDrag() {
@@ -480,6 +869,89 @@ export class UltrasoundMonitorConsole {
       btn.classList.toggle("is-active", match && !isOnBtn);
       btn.classList.toggle("is-tourn-on", match && isOnBtn);
     }
+
+    // --- Sincronizar visibilidad y controles de las 4 Mecánicas Mindray TE7 ---
+    const mTel = s.mechTelemetry !== false;
+    const mEcg = s.mechEcgCine !== false;
+    const mTgc8 = s.mechTgc8Filters !== false;
+    const mMode = s.mechMMode !== false;
+
+    if (e.te7PresetsBox) e.te7PresetsBox.hidden = !mTel;
+    if (e.te7FiltersBox) e.te7FiltersBox.hidden = !mTgc8;
+    if (e.iTouchBtn) e.iTouchBtn.hidden = !mTgc8;
+    if (e.tgcModeBtn) e.tgcModeBtn.hidden = !mTgc8;
+    if (e.mModeBtn) {
+      e.mModeBtn.hidden = !mMode;
+      e.mModeBtn.classList.toggle("is-active", Boolean(mMode && s.mModeActive));
+    }
+    if (e.mModeBox) e.mModeBox.hidden = !mMode;
+
+    // Presets TE7 y Power %
+    for (const btn of e.presetBtns || []) {
+      btn.classList.toggle("is-active", btn.dataset.te7Preset === s.te7Preset);
+    }
+    const isOcular = s.te7Preset === "ophthalmic";
+    if (e.powerSl) {
+      e.powerSl.value = String(Math.round(s.acousticPowerPct ?? 90));
+    }
+    const effPwr = isOcular ? Math.min(15, Math.round(s.acousticPowerPct ?? 14)) : Math.round(s.acousticPowerPct ?? 90);
+    if (e.powerVal) e.powerVal.textContent = `${effPwr}%`;
+    if (e.powerBadge) {
+      e.powerBadge.textContent = isOcular ? `FDA Ocular MI<=0.23 (${effPwr}%)` : `Power ${effPwr}%`;
+      e.powerBadge.classList.toggle("is-safe-lock", isOcular);
+    }
+
+    // TGC 8 bandas vs 3 bandas
+    const show8 = mTgc8 && s.tgcMode === "8band";
+    if (e.tgc3Rows) e.tgc3Rows.hidden = show8;
+    if (e.tgc8Rows) e.tgc8Rows.hidden = !show8;
+    if (e.tgcTitle) e.tgcTitle.textContent = show8 ? "TGC (8 Bandas TE7)" : "TGC (3 Bandas)";
+    if (e.tgcModeBtn) e.tgcModeBtn.textContent = show8 ? "3B" : "8B";
+    const bands = Array.isArray(s.tgc8Bands) && s.tgc8Bands.length === 8 ? s.tgc8Bands : createFlatTgc8();
+    (e.tgc8Sliders || []).forEach((sl, i) => {
+      if (sl) sl.value = String(Math.round(bands[i] * 100));
+      const vEl = e.tgc8Vals?.[i];
+      if (vEl) {
+        const db = Math.round(20 * Math.log10(Math.max(0.1, bands[i])));
+        vEl.textContent = `${db > 0 ? "+" : ""}${db}`;
+      }
+    });
+
+    // Filtros PSH / iClear / iBeam / Persist
+    if (e.pshBtn) e.pshBtn.classList.toggle("is-active", Boolean(s.harmonicPSH));
+    if (e.iClearSl) e.iClearSl.value = String(s.iClearLevel ?? 2);
+    if (e.iClearVal) e.iClearVal.textContent = String(s.iClearLevel ?? 2);
+    if (e.iBeamSl) e.iBeamSl.value = String(s.iBeamLevel ?? 0);
+    if (e.iBeamVal) e.iBeamVal.textContent = String(s.iBeamLevel ?? 0);
+    if (e.persistSl) e.persistSl.value = String(s.persistenceLevel ?? 1);
+    if (e.persistVal) e.persistVal.textContent = String(s.persistenceLevel ?? 1);
+
+    // Modo M / Free Xros M
+    if (e.freeXrosBtn) e.freeXrosBtn.classList.toggle("is-active", Boolean(s.mModeFreeXros));
+    if (e.mXSl) e.mXSl.value = String(Math.round((s.mModeCursorX ?? 0.5) * 100));
+    if (e.mXVal) e.mXVal.textContent = `${Math.round((s.mModeCursorX ?? 0.5) * 100)}%`;
+    if (e.mAngleRow) e.mAngleRow.style.opacity = s.mModeFreeXros ? "1" : "0.45";
+    if (e.mAngleSl) e.mAngleSl.value = String(Math.round(s.mModeAngleDeg ?? 0));
+    if (e.mAngleVal) e.mAngleVal.textContent = `${Math.round(s.mModeAngleDeg ?? 0)}°`;
+    for (const btn of e.mSweepBtns || []) {
+      btn.classList.toggle("is-active", Number(btn.dataset.msweep) === (s.mModeSweepMmS ?? 50));
+    }
+    for (const btn of e.mSplitBtns || []) {
+      btn.classList.toggle("is-active", btn.dataset.msplit === (s.mModeSplit || "1:1"));
+    }
+
+    // Cine Loop bar (visible solo al congelar si mechEcgCine está activo)
+    const cineCount = this.engine?.cineBuffer?.count || 0;
+    const cineIdx = this.engine?.cineBuffer?.cursor || 0;
+    if (e.cineBar) {
+      e.cineBar.hidden = !(mEcg && s.isFrozen && cineCount > 1);
+    }
+    if (e.cineSl && cineCount > 1) {
+      e.cineSl.max = String(cineCount - 1);
+      e.cineSl.value = String(cineIdx);
+    }
+    if (e.cineVal) e.cineVal.textContent = `${cineIdx + 1}/${cineCount}`;
+    if (e.cinePlayBtn) e.cinePlayBtn.textContent = this.engine?.cineBuffer?.isPlaying ? "⏸" : "▶";
   }
 
   /** Render live frame merging console settings with anatomical frame state. */
@@ -504,13 +976,34 @@ export class UltrasoundMonitorConsole {
       tourniquet: frameParams.tourniquet ?? s.tourniquet,
       showCenterLine: frameParams.showCenterLine ?? (s.showCenterLine !== false),
       quality: frameParams.quality ?? s.quality ?? "hd",
+      // 4 Mecánicas modulares Mindray TE7
+      mechTelemetry: frameParams.mechTelemetry ?? (s.mechTelemetry !== false),
+      mechEcgCine: frameParams.mechEcgCine ?? (s.mechEcgCine !== false),
+      mechTgc8Filters: frameParams.mechTgc8Filters ?? (s.mechTgc8Filters !== false),
+      mechMMode: frameParams.mechMMode ?? (s.mechMMode !== false),
+      te7Preset: frameParams.te7Preset ?? s.te7Preset,
+      acousticPowerPct: frameParams.acousticPowerPct ?? s.acousticPowerPct,
+      tgcMode: frameParams.tgcMode ?? s.tgcMode,
+      tgc8Bands: frameParams.tgc8Bands ?? s.tgc8Bands,
+      harmonicPSH: frameParams.harmonicPSH ?? s.harmonicPSH,
+      iBeamLevel: frameParams.iBeamLevel ?? s.iBeamLevel,
+      iClearLevel: frameParams.iClearLevel ?? s.iClearLevel,
+      persistenceLevel: frameParams.persistenceLevel ?? s.persistenceLevel,
+      mModeActive: frameParams.mModeActive ?? s.mModeActive,
+      mModeFreeXros: frameParams.mModeFreeXros ?? s.mModeFreeXros,
+      mModeAngleDeg: frameParams.mModeAngleDeg ?? s.mModeAngleDeg,
+      mModeCursorX: frameParams.mModeCursorX ?? s.mModeCursorX,
+      mModeSweepMmS: frameParams.mModeSweepMmS ?? s.mModeSweepMmS,
+      mModeSplit: frameParams.mModeSplit ?? s.mModeSplit,
+      heartRateBpm: frameParams.heartRateBpm ?? 72,
     });
 
     if (res?.telemetry && this._els.telemetryBar) {
       const t = res.telemetry;
       const pName = frameParams.probeSpec?.name || "Linear";
+      const tiPart = t.ti != null ? ` · ${t.tiType || "TIS"} ${t.ti}` : "";
       this._els.telemetryBar.textContent =
-        `${pName} ${t.freqLabel} · PSF ${t.axialResMm}×${t.lateralResMm} mm · PRF ${t.prfKhz} kHz · ${t.fps} FPS · MI ${t.mi}`;
+        `${pName} ${t.freqLabel} · PSF ${t.axialResMm}×${t.lateralResMm} mm · PRF ${t.prfKhz} kHz · ${t.fps} FPS · MI ${t.mi}${tiPart}`;
     }
     return res;
   }

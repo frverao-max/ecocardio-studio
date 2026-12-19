@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219u";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219u";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219u";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219v";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219v";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219v";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,28 +22,28 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219u";
+} from "./mesh-builders.js?v=20261219v";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219u";
-import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219u";
-import { Viewport3D } from "./webgl3d.js?v=20261219u";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219u";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219u";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219u";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219u";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219u";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219u";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219u";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219u";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219u";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219u";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219u";
-import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219u";
-import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219u";
+} from "./cardiopulmonary-kinematics.js?v=20261219v";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219v";
+import { Viewport3D } from "./webgl3d.js?v=20261219v";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219v";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219v";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219v";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219v";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219v";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219v";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219v";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219v";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219v";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219v";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219v";
+import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219v";
+import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219v";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -89,6 +89,10 @@ const state = {
   gizmoOpacity: 0.85,
   showProbeGizmo: true,
   showWindowSpots: true,
+  mechTelemetry: true,
+  mechEcgCine: true,
+  mechTgc8Filters: true,
+  mechMMode: true,
   touchPadVisible: true,
   touchPadLayout: "bottom", // bottom | left | right
   hoverAxisGizmo: null, // temporarily previews Blender gizmo when hovering a movement slider
@@ -1162,6 +1166,10 @@ const DEFAULT_PREFS = {
   gizmoOpacity: 0.85,
   showProbeGizmo: true,
   showWindowSpots: true,
+  mechTelemetry: true,
+  mechEcgCine: true,
+  mechTgc8Filters: true,
+  mechMMode: true,
   touchPadVisible: true,
   touchPadLayout: "bottom",
 };
@@ -1190,6 +1198,10 @@ function loadUserPrefs() {
     if (typeof p.gizmoOpacity === "number") state.gizmoOpacity = Math.max(0.35, Math.min(1.0, p.gizmoOpacity));
     if (typeof p.showProbeGizmo === "boolean") state.showProbeGizmo = p.showProbeGizmo;
     if (typeof p.showWindowSpots === "boolean") state.showWindowSpots = p.showWindowSpots;
+    if (typeof p.mechTelemetry === "boolean") state.mechTelemetry = p.mechTelemetry;
+    if (typeof p.mechEcgCine === "boolean") state.mechEcgCine = p.mechEcgCine;
+    if (typeof p.mechTgc8Filters === "boolean") state.mechTgc8Filters = p.mechTgc8Filters;
+    if (typeof p.mechMMode === "boolean") state.mechMMode = p.mechMMode;
     if (typeof p.touchPadVisible === "boolean") state.touchPadVisible = p.touchPadVisible;
     if (["bottom", "left", "right"].includes(p.touchPadLayout)) state.touchPadLayout = p.touchPadLayout;
   } catch {
@@ -1219,6 +1231,10 @@ function saveUserPrefs() {
       gizmoOpacity: state.gizmoOpacity,
       showProbeGizmo: state.showProbeGizmo,
       showWindowSpots: state.showWindowSpots,
+      mechTelemetry: state.mechTelemetry,
+      mechEcgCine: state.mechEcgCine,
+      mechTgc8Filters: state.mechTgc8Filters,
+      mechMMode: state.mechMMode,
       touchPadVisible: state.touchPadVisible,
       touchPadLayout: state.touchPadLayout,
     }));
@@ -1461,6 +1477,10 @@ const monitorConsole = new UltrasoundMonitorConsole({
     tourniquet: state.tourniquet,
     showCenterLine: state.showCenterLine,
     quality: state.monitorQuality,
+    mechTelemetry: state.mechTelemetry,
+    mechEcgCine: state.mechEcgCine,
+    mechTgc8Filters: state.mechTgc8Filters,
+    mechMMode: state.mechMMode,
   },
   onChange: (cfg) => {
     applyConsoleConfigToState(cfg);
@@ -1487,7 +1507,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219u",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219v",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1539,7 +1559,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219u",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219v",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -2974,6 +2994,16 @@ function syncUiFromState() {
   $("val-gizmo-opacity").textContent = `${Math.round(state.gizmoOpacity * 100)}%`;
   $("cust-show-gizmo").checked = state.showProbeGizmo;
   $("cust-show-spots").checked = state.showWindowSpots;
+  if ($("cust-mech-telemetry")) $("cust-mech-telemetry").checked = state.mechTelemetry;
+  if ($("cust-mech-ecg-cine")) $("cust-mech-ecg-cine").checked = state.mechEcgCine;
+  if ($("cust-mech-tgc8-filters")) $("cust-mech-tgc8-filters").checked = state.mechTgc8Filters;
+  if ($("cust-mech-mmode")) $("cust-mech-mmode").checked = state.mechMMode;
+  monitorConsole.setSettings({
+    mechTelemetry: state.mechTelemetry,
+    mechEcgCine: state.mechEcgCine,
+    mechTgc8Filters: state.mechTgc8Filters,
+    mechMMode: state.mechMMode,
+  }, true);
 
   // Labs, Right Forearm Levels Card, Cardiac Windows Card, Unified Atlas 252 Card & Lung Lab 5
   setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax", "lab-atlas", "lab-lung"], `lab-${state.activeLab}`);
@@ -3728,6 +3758,19 @@ $("cust-show-spots").addEventListener("change", (e) => {
   saveUserPrefs();
   syncUiFromState();
 });
+for (const [elId, key] of [
+  ["cust-mech-telemetry", "mechTelemetry"],
+  ["cust-mech-ecg-cine", "mechEcgCine"],
+  ["cust-mech-tgc8-filters", "mechTgc8Filters"],
+  ["cust-mech-mmode", "mechMMode"],
+]) {
+  $(elId)?.addEventListener("change", (e) => {
+    state[key] = e.target.checked;
+    saveUserPrefs();
+    syncUiFromState();
+    renderOnce(true);
+  });
+}
 $("btn-customize-reset").addEventListener("click", () => {
   Object.assign(state, DEFAULT_PREFS);
   saveUserPrefs();
@@ -4194,6 +4237,11 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       rockDeg: state.moves.rock,
       rotateDeg: state.moves.rotate,
       interactive: useInteractive2d,
+      mechTelemetry: state.mechTelemetry,
+      mechEcgCine: state.mechEcgCine,
+      mechTgc8Filters: state.mechTgc8Filters,
+      mechMMode: state.mechMMode,
+      heartRateBpm: state.bpm || 72,
     };
     if (!floatingMonitor.isCollapsed() || forceMonitor) {
       monitor2d.render(monitorFrame);

@@ -8,7 +8,7 @@ import {
   VENT_MODES,
   LUS_12_ZONES,
   LungUltrasoundSimulation,
-} from "./lung-physics-engine.mjs?v=20261219u";
+} from "./lung-physics-engine.mjs?v=20261219v";
 
 export function initLungLabView(containerEl) {
   if (!containerEl) return null;

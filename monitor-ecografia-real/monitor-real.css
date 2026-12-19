@@ -765,3 +765,192 @@
 .usm-tv-btn-primary.is-pulse {
   box-shadow: 0 0 14px rgba(45, 212, 191, 0.32);
 }
+
+
+/* ============================================================================
+ * MECÁNICAS MODULARES MINDRAY TE7 (01 Telemetría · 02 CineLoop · 03 TGC8/iTouch · 04 Modo M)
+ * ============================================================================ */
+.usm-console {
+  position: relative;
+}
+
+.usm-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(6, 11, 18, 0.86);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.usm-lock-overlay[hidden] {
+  display: none !important;
+}
+
+.usm-lock-card {
+  background: #111827;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 14px;
+  padding: 18px 24px;
+  text-align: center;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.usm-lock-card span {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 28px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.usm-lock-card small {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.usm-cine-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  margin-bottom: 5px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+.usm-cine-bar[hidden] {
+  display: none !important;
+}
+
+.usm-cine-bar input[type="range"] {
+  flex: 1;
+  accent-color: #f59e0b;
+}
+
+.usm-cine-counter {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fde68a;
+  min-width: 38px;
+  text-align: right;
+}
+
+.usm-te7-box {
+  background: rgba(15, 23, 36, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 8px;
+  padding: 6px 7px;
+  margin-bottom: 6px;
+}
+
+.usm-te7-box[hidden] {
+  display: none !important;
+}
+
+.usm-preset-pills {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  margin: 4px 0 5px;
+}
+
+.usm-preset-btn,
+.usm-sweep-btn,
+.usm-split-btn {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  border-radius: 5px;
+  padding: 3px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.usm-preset-btn.is-active,
+.usm-sweep-btn.is-active,
+.usm-split-btn.is-active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.usm-power-badge {
+  font-family: ui-monospace, "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #93c5fd;
+}
+
+.usm-power-badge.is-safe-lock {
+  color: #34d399;
+}
+
+.usm-power-row {
+  margin-top: 2px;
+}
+
+.usm-tgc-head-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.usm-tgc8-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+  touch-action: none;
+}
+
+.usm-tgc8-rows[hidden],
+.usm-tgc-rows[hidden] {
+  display: none !important;
+}
+
+.usm-tgc8-row span {
+  font-size: 9px;
+  min-width: 18px;
+}
+
+.usm-tgc8-row em {
+  font-size: 9px;
+  min-width: 24px;
+}
+
+.usm-filters-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.usm-mmode-pills-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.usm-itouch-btn {
+  border-color: rgba(0, 212, 200, 0.55) !important;
+  color: #5eead4 !important;
+}
+
+.usm-itouch-btn:hover {
+  background: rgba(0, 212, 200, 0.2) !important;
+}
+
+.usm-mmode-btn.is-active {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}

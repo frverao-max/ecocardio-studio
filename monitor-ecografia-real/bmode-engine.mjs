@@ -35,7 +35,22 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219t";
+} from "./acoustic-physics.mjs?v=20261219v";
+import {
+  computeTe7BioTelemetry,
+  drawTe7BioOverlay,
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261219v";
+import {
+  CineLoopBuffer,
+  drawClinicalEcgStrip,
+} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261219v";
+import {
+  evaluateTgc8Spline,
+  applyTe7ImageFilters,
+  computeITouchBMode,
+  createFlatTgc8,
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261219v";
+import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261219v";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -266,6 +281,13 @@ export class BModeUltrasoundEngine {
     this.offImgU32 = new Uint32Array(this.offImg.data.buffer);
     const isLE = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
     this._blackPixelU32 = isLE ? 0xff000000 : 0x000000ff;
+
+    // Instancias aisladas de las 4 mecánicas modulares Mindray TE7
+    this.cineBuffer = new CineLoopBuffer(96);
+    this.mmodeEngine = new MModeRingEngine(320, 148);
+    this._filterScratch = new Float32Array(0);
+    this._prevLumaBuf = new Float32Array(0);
+    this._lastLumaMeta = null;
 
     // Pre-allocated zero-GC dual acoustic tissue Cartesian lookup grids:
     // - HD (360 x 280) at rest / capture for razor-sharp vessels & nerves
@@ -759,6 +781,27 @@ export class BModeUltrasoundEngine {
     quality = "hd",
     tourniquet = false,
     showCenterLine = true,
+    // Flags modulares activables/desactivables desde Personalizar
+    mechTelemetry = true,
+    mechEcgCine = true,
+    mechTgc8Filters = true,
+    mechMMode = true,
+    // Parámetros de las 4 mecánicas Mindray TE7
+    te7Preset = "vascular",
+    acousticPowerPct = 90,
+    tgcMode = "8band",
+    tgc8Bands = null,
+    harmonicPSH = false,
+    iBeamLevel = 0,
+    iClearLevel = 2,
+    persistenceLevel = 1,
+    mModeActive = false,
+    mModeFreeXros = false,
+    mModeAngleDeg = 0,
+    mModeCursorX = 0.5,
+    mModeSweepMmS = 50,
+    mModeSplit = "1:1",
+    heartRateBpm = 72,
   }) {
     const canvas = this.canvas;
     const ownerWin = canvas.ownerDocument?.defaultView || window;
@@ -787,12 +830,20 @@ export class BModeUltrasoundEngine {
       Math.max(0.8, depthCm - 0.4)
     );
 
-    const padTop = 26;
-    const padBot = 18;
+    const showMModeNow = Boolean(mechMMode && mModeActive);
+    const padTop = mechTelemetry ? 37 : 26;
+    const ecgReserveH = mechEcgCine ? 30 : 18;
+    const availTotalH = Math.max(120, cssH - padTop - ecgReserveH);
+    let mPanelH = 0;
+    if (showMModeNow) {
+      const mRatio = mModeSplit === "1:2" ? 0.56 : mModeSplit === "2:1" ? 0.34 : 0.46;
+      mPanelH = Math.max(66, Math.round(availTotalH * mRatio));
+    }
+    const padBot = ecgReserveH + mPanelH;
     const padLeft = colorDoppler ? 24 : 8;
     const padRight = 32; // Generous clearance for depth ruler, focus carat & right HUD badge!
     const drawW = Math.max(150, cssW - padLeft - padRight);
-    const drawH = Math.max(110, cssH - padTop - padBot);
+    const drawH = Math.max(84, cssH - padTop - padBot);
 
     const halfFootprint = probeSpec.footprintWidthCm * 0.5;
     let halfSpanCm;
@@ -994,13 +1045,16 @@ export class BModeUltrasoundEngine {
     let shadowedRays = 0;
     const bgMat = ACOUSTIC_MATERIALS.background_soft;
 
-    // Precompute per-depth PSF focal gain, lateral blur, and 3-band TGC
+    // Precompute per-depth PSF focal gain, lateral blur, and TGC (8-band Mindray TE7 or classic 3-band)
+    const useTgc8 = Boolean(mechTgc8Filters && tgcMode === "8band" && Array.isArray(tgc8Bands) && tgc8Bands.length === 8);
     const depthTgc = new Float32Array(numSamples);
     const depthBlur = new Float32Array(numSamples);
     for (let s = 0; s < numSamples; s++) {
       const dCm = ((s + 0.5) / numSamples) * depthCm;
       const psf = computePsfAtDepth(dCm, effFocusCm, profile);
-      const tgc = evaluateTgc3Band(dCm, depthCm, { tgcNear, tgcMid, tgcFar });
+      const tgc = useTgc8
+        ? evaluateTgc8Spline(dCm, depthCm, tgc8Bands)
+        : evaluateTgc3Band(dCm, depthCm, { tgcNear, tgcMid, tgcFar });
       depthTgc[s] = tgc * psf.focalGain;
       depthBlur[s] = psf.blurAmount;
     }
@@ -1225,6 +1279,21 @@ export class BModeUltrasoundEngine {
       }
     }
 
+    // 5b. FILTROS MINDRAY TE7 (Armónicos PSH, iBeam 0-3, iClear 0-7, Persistencia 0-7)
+    const totalPolar = numRays * numSamples;
+    if (mechTgc8Filters && (harmonicPSH || iBeamLevel > 0 || iClearLevel > 0 || persistenceLevel > 0)) {
+      if (this._filterScratch.length < totalPolar) this._filterScratch = new Float32Array(totalPolar);
+      if (this._prevLumaBuf.length < totalPolar) this._prevLumaBuf = new Float32Array(totalPolar);
+      applyTe7ImageFilters(lumaBuf, this._filterScratch, this._prevLumaBuf, numRays, numSamples, {
+        harmonicPSH,
+        iBeamLevel,
+        iClearLevel,
+        persistenceLevel,
+        isFrozen,
+      });
+    }
+    this._lastLumaMeta = { lumaBuf, numRays, numSamples };
+
     // 6. CACHED HD SCAN CONVERSION -> CHROMA/TINT LUT + COLOR DOPPLER COMPOSITE
     const data = this.offImg.data;
     this.offImgU32.fill(this._blackPixelU32);
@@ -1274,11 +1343,44 @@ export class BModeUltrasoundEngine {
 
     this.offCtx.putImageData(this.offImg, 0, 0);
 
+    // 6b. CINE LOOP CIRCULAR (Mecánica 02): graba vivo y reproduce cuadro seleccionado al congelar
+    let displayCanvas = this.offCanvas;
+    let displayCyclePhase = cyclePhase;
+    let displayHrBpm = heartRateBpm;
+    if (mechEcgCine) {
+      if (!isFrozen) {
+        this.cineBuffer.capture(this.offCanvas, { cyclePhase, hrBpm: heartRateBpm, depthCm });
+      } else if (this.cineBuffer.count > 0) {
+        const snap = this.cineBuffer.getCurrentFrame();
+        if (snap && snap.canvas) {
+          displayCanvas = snap.canvas;
+          displayCyclePhase = snap.cyclePhase;
+          displayHrBpm = snap.hrBpm || heartRateBpm;
+        }
+      }
+    }
+
+    // 6c. MODO M / FREE XROS M / COLOR M (Mecánica 04): muestreo directo en Ring Buffer
+    let mGeom = null;
+    if (showMModeNow) {
+      mGeom = this.mmodeEngine.getCursorGeometry({
+        cursorXNorm: mModeCursorX,
+        freeXros: mModeFreeXros,
+        freeAngleDeg: mModeAngleDeg,
+        depthCm,
+        fieldWidthCm: halfSpanCm * 2,
+      });
+      this.mmodeEngine.sampleFromOffscreen(this.offImg, mGeom, {
+        sweepSpeedMmS: mModeSweepMmS,
+        isFrozen,
+      });
+    }
+
     // Draw scan-converted HD B-mode image onto high-DPI display canvas
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = interactive ? "low" : "high";
-    ctx.drawImage(this.offCanvas, fieldX0, topY, fieldW, fieldH);
+    ctx.drawImage(displayCanvas, fieldX0, topY, fieldW, fieldH);
     ctx.restore();
 
     // Subtle clinical hover highlight ring on hovered 2D structure
@@ -1430,8 +1532,57 @@ export class BModeUltrasoundEngine {
       tgcFar,
     });
 
-    // 12. TOP CLINICAL HUD & BOTTOM ORIENTATION BAR (ZERO-CLIPPING, ZERO-OVERLAP!)
+    // 12. TOP CLINICAL HUD, BIO-TELEMETRY TE7, M-MODE SPLIT & CLINICAL ECG STRIP
     const telemetry = computeAcousticTelemetry(depthCm, probeSpec, effFocusCm);
+    const bioTelemetry = mechTelemetry
+      ? computeTe7BioTelemetry({
+          depthCm,
+          probeSpec,
+          focusCm: effFocusCm,
+          presetId: te7Preset,
+          acousticPowerPct,
+          harmonicPSH,
+          colorDoppler,
+          mModeActive: showMModeNow,
+          compression01,
+        })
+      : null;
+
+    if (bioTelemetry) {
+      telemetry.mi = bioTelemetry.mi;
+      telemetry.ti = bioTelemetry.ti;
+      telemetry.tiType = bioTelemetry.tiType;
+      telemetry.fps = bioTelemetry.fps;
+      telemetry.prfKhz = bioTelemetry.prfKhz;
+      telemetry.freqLabel = `${bioTelemetry.freqLabel}MHz`;
+    }
+
+    // 12a. Cursor M / Free Xros M sobre el 2D + Panel Split inferior
+    if (showMModeNow && mGeom) {
+      this.mmodeEngine.drawCursorOn2D(
+        ctx,
+        { fieldX0, topY, fieldW, fieldH },
+        mGeom,
+        { freeXros: mModeFreeXros, freeAngleDeg: mModeAngleDeg }
+      );
+      const mPanelY = cssH - ecgReserveH - mPanelH;
+      this.mmodeEngine.drawMModePanel(ctx, {
+        x: 0,
+        y: mPanelY,
+        w: cssW,
+        h: mPanelH,
+        lengthCm: mGeom.lengthCm,
+        sweepSpeedMmS: mModeSweepMmS,
+        freeXros: mModeFreeXros,
+        colorDoppler,
+      });
+    }
+
+    // 12b. Overlay biofísico Mindray TE7 (MI / TIS / TIB / TIC / Preset)
+    if (mechTelemetry && bioTelemetry) {
+      drawTe7BioOverlay(ctx, { cssW, topY: 22 }, bioTelemetry);
+    }
+
     const isNarrowHud = cssW < 385;
     ctx.font = isNarrowHud
       ? '600 9px ui-monospace, "JetBrains Mono", monospace'
@@ -1442,6 +1593,9 @@ export class BModeUltrasoundEngine {
     let statusColor = "#2dd4bf";
     if (isFrozen) {
       statusText = "❄ FROZEN";
+      statusColor = "#f59e0b";
+    } else if (showMModeNow) {
+      statusText = mModeFreeXros ? "FREE XROS M" : colorDoppler ? "COLOR M" : "B + M LIVE";
       statusColor = "#38bdf8";
     } else if (shadowedRays > numRays * 0.18) {
       const hasLimbBone = sliced.some((it) => it.structure.id === "humerus" || it.structure.id === "radius" || it.structure.id === "ulna");
@@ -1487,22 +1641,34 @@ export class BModeUltrasoundEngine {
     ctx.textAlign = "right";
     ctx.fillText(statusText, cssW - rightPad, 13);
 
-    // Bottom orientation status bar
-    ctx.font = isNarrowHud ? '500 9px "Inter", system-ui, sans-serif' : '500 9.5px "Inter", system-ui, sans-serif';
-    ctx.fillStyle = "rgba(148, 163, 184, 0.84)";
-    ctx.textAlign = "center";
-    const axisTag =
-      sectorType === "linear"
-        ? (longAxisBlend > 0.55 ? " · Eje Largo" : " · Eje Corto")
-        : "";
-    const anisoTag =
-      sectorType === "linear" && Math.abs(tiltDeg) >= 8
-        ? ` · Anisotropía ${Math.round(Math.abs(tiltDeg))}°`
-        : "";
-    const footerText = isNarrowHud
-      ? `${markerSide === "right" ? "Marker: R" : "Marker: L"}${axisTag}${anisoTag}`
-      : `${markerSide === "right" ? "Marker: RIGHT (Cardio)" : "Marker: LEFT (Vascular)"}${axisTag}${anisoTag} · MI ${telemetry.mi}`;
-    ctx.fillText(footerText, cssW * 0.5, cssH - 8);
+    // 12c. Franja clínica ECG verde sincronizada (Mecánica 02) o pie clásico
+    if (mechEcgCine) {
+      drawClinicalEcgStrip(ctx, {
+        cssW,
+        cssH,
+        cyclePhase: displayCyclePhase,
+        hrBpm: displayHrBpm,
+        isFrozen,
+        cineIndex: this.cineBuffer.cursor,
+        cineCount: this.cineBuffer.count,
+      });
+    } else {
+      ctx.font = isNarrowHud ? '500 9px "Inter", system-ui, sans-serif' : '500 9.5px "Inter", system-ui, sans-serif';
+      ctx.fillStyle = "rgba(148, 163, 184, 0.84)";
+      ctx.textAlign = "center";
+      const axisTag =
+        sectorType === "linear"
+          ? (longAxisBlend > 0.55 ? " · Eje Largo" : " · Eje Corto")
+          : "";
+      const anisoTag =
+        sectorType === "linear" && Math.abs(tiltDeg) >= 8
+          ? ` · Anisotropía ${Math.round(Math.abs(tiltDeg))}°`
+          : "";
+      const footerText = isNarrowHud
+        ? `${markerSide === "right" ? "Marker: R" : "Marker: L"}${axisTag}${anisoTag}`
+        : `${markerSide === "right" ? "Marker: RIGHT (Cardio)" : "Marker: LEFT (Vascular)"}${axisTag}${anisoTag} · MI ${telemetry.mi}`;
+      ctx.fillText(footerText, cssW * 0.5, cssH - 8);
+    }
 
     ctx.restore();
 
@@ -1510,8 +1676,18 @@ export class BModeUltrasoundEngine {
       shadowedPct: Math.round((shadowedRays / Math.max(1, numRays)) * 100),
       sliceCount: sliced.length,
       telemetry,
+      bioTelemetry,
+      cineCount: this.cineBuffer.count,
+      cineIndex: this.cineBuffer.cursor,
       focusCm: effFocusCm,
     };
+  }
+
+  /** Ejecuta Mindray iTouch real analizando las 8 franjas de profundidad del último cuadro. */
+  computeITouch(currentGain = 1.0, currentTgc8 = createFlatTgc8()) {
+    const meta = this._lastLumaMeta;
+    if (!meta) return { gain: 1.0, tgc8: createFlatTgc8(), tgcNear: 1.0, tgcMid: 1.0, tgcFar: 1.0 };
+    return computeITouchBMode(meta.lumaBuf, meta.numRays, meta.numSamples, currentGain, currentTgc8);
   }
 
   _injectCardiacCavityDoppler(sliced, cyclePhase, pulse01, tiltDeg, numRays, numSamples) {
