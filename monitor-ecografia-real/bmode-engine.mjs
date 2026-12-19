@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219f";
+} from "./acoustic-physics.mjs?v=20261219g";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -260,15 +260,29 @@ export class BModeUltrasoundEngine {
     this.offCanvas.height = this.bufH;
     this.offCtx = this.offCanvas.getContext("2d");
     this.offImg = this.offCtx.createImageData(this.bufW, this.bufH);
+    this.offImgU32 = new Uint32Array(this.offImg.data.buffer);
+    const isLE = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
+    this._blackPixelU32 = isLE ? 0xff000000 : 0x000000ff;
 
-    // HD acoustic tissue Cartesian lookup grid (360 x 280 for razor-sharp vessels & nerves)
-    this.gridW = 360;
-    this.gridH = 280;
-    const gridN = this.gridW * this.gridH;
-    this.structIdGrid = new Int16Array(gridN);
-    this.edgeAmpGrid = new Float32Array(gridN);
-    this.edgeStructGrid = new Int16Array(gridN);
-    this.edgeGrazeGrid = new Float32Array(gridN);
+    // Pre-allocated zero-GC dual acoustic tissue Cartesian lookup grids:
+    // - HD (360 x 280) at rest / capture for razor-sharp vessels & nerves
+    // - Interactive fast LOD (216 x 168) while dragging on touch/tablet for 3x faster frame response
+    const makeGrid = (w, h) => {
+      const n = w * h;
+      return {
+        w,
+        h,
+        structIdGrid: new Int16Array(n),
+        edgeAmpGrid: new Float32Array(n),
+        edgeStructGrid: new Int16Array(n),
+        edgeGrazeGrid: new Float32Array(n),
+      };
+    };
+    this._grids = {
+      hd: makeGrid(360, 280),
+      fast: makeGrid(216, 168),
+    };
+    this._selectGrid(false);
 
     // Beam-space (ray, sample) RF matrices
     this.numRays = 0;
@@ -292,6 +306,16 @@ export class BModeUltrasoundEngine {
     this.scanCount = 0;
   }
 
+  _selectGrid(interactive) {
+    const g = interactive ? this._grids.fast : this._grids.hd;
+    this.gridW = g.w;
+    this.gridH = g.h;
+    this.structIdGrid = g.structIdGrid;
+    this.edgeAmpGrid = g.edgeAmpGrid;
+    this.edgeStructGrid = g.edgeStructGrid;
+    this.edgeGrazeGrid = g.edgeGrazeGrid;
+  }
+
   _ensureBeamBuffers(numRays, numSamples) {
     if (this.numRays === numRays && this.numSamples === numSamples) return;
     this.numRays = numRays;
@@ -308,15 +332,20 @@ export class BModeUltrasoundEngine {
     this._beamCacheKey = "";
   }
 
-  _ensureOffscreenSize(targetW, targetH) {
-    const w = clamp(Math.round(targetW), 240, 460);
-    const h = clamp(Math.round(targetH), 192, 340);
+  _ensureOffscreenSize(targetW, targetH, interactive = false) {
+    const minW = interactive ? 168 : 240;
+    const minH = interactive ? 128 : 192;
+    const maxW = interactive ? 260 : 460;
+    const maxH = interactive ? 200 : 340;
+    const w = clamp(Math.round(targetW), minW, maxW);
+    const h = clamp(Math.round(targetH), minH, maxH);
     if (this.bufW === w && this.bufH === h) return;
     this.bufW = w;
     this.bufH = h;
     this.offCanvas.width = w;
     this.offCanvas.height = h;
     this.offImg = this.offCtx.createImageData(w, h);
+    this.offImgU32 = new Uint32Array(this.offImg.data.buffer);
     this._scanCacheKey = "";
   }
 
@@ -701,6 +730,7 @@ export class BModeUltrasoundEngine {
     tiltDeg = 0,
     rockDeg = 0,
     rotateDeg = 0,
+    interactive = false,
   }) {
     const canvas = this.canvas;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -849,7 +879,8 @@ export class BModeUltrasoundEngine {
     sliced.sort((a, b) => orderRank(a) - orderRank(b));
     this.lastSlices = sliced;
 
-    // 2. HD RASTERIZATION INTO ACOUSTIC MATERIAL & INTERFACE GRIDS (360 x 280)
+    // 2. ADAPTIVE HD / INTERACTIVE RASTERIZATION INTO ACOUSTIC MATERIAL & INTERFACE GRIDS
+    this._selectGrid(interactive);
     const minGridLat = -Math.max(halfSpanCm, viewHalfLatCm) - 0.25;
     const spanGridLat = Math.max(1.0, Math.abs(minGridLat) * 2);
     const invSpanLat = 1 / spanGridLat;
@@ -879,11 +910,12 @@ export class BModeUltrasoundEngine {
       );
     }
 
-    // 3. HD BEAM BUFFERS & CACHED SCAN CONVERSION
-    const numRays = profile.numRays;
-    const numSamples = profile.numSamples;
+    // 3. ADAPTIVE HD BEAM BUFFERS & CACHED SCAN CONVERSION
+    const numRays = interactive ? Math.max(128, Math.round(profile.numRays * 0.56)) : profile.numRays;
+    const numSamples = interactive ? Math.max(132, Math.round(profile.numSamples * 0.58)) : profile.numSamples;
     this._ensureBeamBuffers(numRays, numSamples);
-    this._ensureOffscreenSize(Math.min(460, fieldW), Math.min(340, fieldH));
+    const offScale = interactive ? 0.65 : 1.0;
+    this._ensureOffscreenSize(Math.min(460, fieldW) * offScale, Math.min(340, fieldH) * offScale, interactive);
 
     this._updateGeometryCaches({
       sectorType,
@@ -1161,8 +1193,7 @@ export class BModeUltrasoundEngine {
 
     // 6. CACHED HD SCAN CONVERSION -> CHROMA/TINT LUT + COLOR DOPPLER COMPOSITE
     const data = this.offImg.data;
-    data.fill(0);
-    for (let p = 3; p < data.length; p += 4) data[p] = 255;
+    this.offImgU32.fill(this._blackPixelU32);
 
     const lut = getChromaLut(chroma);
     const pixIdx = this.scanPixIdx;
@@ -1212,7 +1243,7 @@ export class BModeUltrasoundEngine {
     // Draw scan-converted HD B-mode image onto high-DPI display canvas
     ctx.save();
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingQuality = interactive ? "low" : "high";
     ctx.drawImage(this.offCanvas, fieldX0, topY, fieldW, fieldH);
     ctx.restore();
 

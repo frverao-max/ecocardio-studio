@@ -8,7 +8,7 @@
  * - Compact radius & slender tube geometry scaled by user's `gizmoScale` and `gizmoOpacity` preferences
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219f";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219g";
 
 function makeGizmoMesh(positions, normals, indices) {
   const pos = new Float32Array(positions);
@@ -223,9 +223,11 @@ export function buildProbeGizmoItems(pose, activeMode, moves, rigScale = 1.0, op
   ];
 
   const items = [];
-  const pushItem = (mesh, color3D, opacity = 0.92, emissive = 0.52) => {
+  const pushItem = (mesh, color3D, opacity = 0.92, emissive = 0.52, pickId = null) => {
     if (!mesh) return;
     items.push({
+      pickId: pickId || undefined,
+      priority: pickId ? 6 : 0,
       mesh,
       color3D,
       opacity: Math.max(0.08, Math.min(1.0, opacity * userAlpha)),
@@ -250,15 +252,16 @@ export function buildProbeGizmoItems(pose, activeMode, moves, rigScale = 1.0, op
         buildTorusRing(pivot, m, n, b, R, isAct ? tubeActive : tubeRef, isAct ? 44 : 32, isAct ? 8 : 6),
         [0.14, 0.76, 0.66],
         isAct ? 0.96 : 0.24,
-        isAct ? 0.58 : 0.30
+        isAct ? 0.58 : 0.30,
+        "gizmo_rotate"
       );
       if (activeMode === "rotate") {
         pushItem(buildRingTicks(pivot, m, n, b, R, 0.24 * s, 0.032 * s), [0.96, 0.94, 0.86], 0.75, 0.5);
         pushItem(buildAngleSector(pivot, m, n, b, R * 0.95, moves.rotate), [0.18, 0.78, 0.68], 0.16, 0.45);
         const pPos = [pivot[0] + m[0] * R, pivot[1] + m[1] * R, pivot[2] + m[2] * R];
         const pNeg = [pivot[0] - m[0] * R, pivot[1] - m[1] * R, pivot[2] - m[2] * R];
-        pushItem(buildArrow3D(pPos, n, 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68);
-        pushItem(buildArrow3D(pNeg, [-n[0], -n[1], -n[2]], 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68);
+        pushItem(buildArrow3D(pPos, n, 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_rotate");
+        pushItem(buildArrow3D(pNeg, [-n[0], -n[1], -n[2]], 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_rotate");
       }
     }
 
@@ -270,14 +273,15 @@ export function buildProbeGizmoItems(pose, activeMode, moves, rigScale = 1.0, op
         buildTorusRing(pivot, b, n, m, rt, isAct ? tubeActive : tubeRef, isAct ? 44 : 32, isAct ? 8 : 6),
         [0.88, 0.35, 0.31],
         isAct ? 0.96 : 0.24,
-        isAct ? 0.58 : 0.30
+        isAct ? 0.58 : 0.30,
+        "gizmo_tilt"
       );
       if (activeMode === "tilt") {
         pushItem(buildRingTicks(pivot, b, n, m, rt, 0.24 * s, 0.032 * s), [0.98, 0.92, 0.86], 0.75, 0.5);
         pushItem(buildAngleSector(pivot, [-b[0], -b[1], -b[2]], n, m, rt * 0.95, moves.tilt), [0.88, 0.35, 0.31], 0.18, 0.45);
         const pTop = [pivot[0] - b[0] * rt, pivot[1] - b[1] * rt, pivot[2] - b[2] * rt];
-        pushItem(buildArrow3D(pTop, n, 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68);
-        pushItem(buildArrow3D(pTop, [-n[0], -n[1], -n[2]], 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68);
+        pushItem(buildArrow3D(pTop, n, 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_tilt");
+        pushItem(buildArrow3D(pTop, [-n[0], -n[1], -n[2]], 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_tilt");
       }
     }
 
@@ -289,24 +293,25 @@ export function buildProbeGizmoItems(pose, activeMode, moves, rigScale = 1.0, op
         buildTorusRing(pivot, b, m, n, rr, isAct ? tubeActive : tubeRef, isAct ? 44 : 32, isAct ? 8 : 6),
         [0.24, 0.58, 0.90],
         isAct ? 0.96 : 0.24,
-        isAct ? 0.58 : 0.30
+        isAct ? 0.58 : 0.30,
+        "gizmo_rock"
       );
       if (activeMode === "rock") {
         pushItem(buildRingTicks(pivot, b, m, n, rr, 0.24 * s, 0.032 * s), [0.92, 0.95, 1.0], 0.75, 0.5);
         pushItem(buildAngleSector(pivot, [-b[0], -b[1], -b[2]], m, n, rr * 0.95, moves.rock), [0.24, 0.58, 0.90], 0.18, 0.45);
         const pTop = [pivot[0] - b[0] * rr, pivot[1] - b[1] * rr, pivot[2] - b[2] * rr];
-        pushItem(buildArrow3D(pTop, m, 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68);
-        pushItem(buildArrow3D(pTop, [-m[0], -m[1], -m[2]], 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68);
+        pushItem(buildArrow3D(pTop, m, 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_rock");
+        pushItem(buildArrow3D(pTop, [-m[0], -m[1], -m[2]], 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_rock");
       }
     }
   } else if (activeMode === "slide") {
     // Sleek compact Blender Move Gizmo arrows on surface
     const len = 2.6 * s;
-    pushItem(buildTorusRing(footCenter, m, n, b, 1.65 * s, 0.045 * s, 36, 6), [0.92, 0.84, 0.64], 0.45, 0.4);
-    pushItem(buildArrow3D(footCenter, m, len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.88, 0.35, 0.31], 0.96, 0.58);
-    pushItem(buildArrow3D(footCenter, [-m[0], -m[1], -m[2]], len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.88, 0.35, 0.31], 0.96, 0.58);
-    pushItem(buildArrow3D(footCenter, n, len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.16, 0.74, 0.62], 0.96, 0.58);
-    pushItem(buildArrow3D(footCenter, [-n[0], -n[1], -n[2]], len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.16, 0.74, 0.62], 0.96, 0.58);
+    pushItem(buildTorusRing(footCenter, m, n, b, 1.65 * s, 0.045 * s, 36, 6), [0.92, 0.84, 0.64], 0.45, 0.4, "gizmo_slide");
+    pushItem(buildArrow3D(footCenter, m, len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.88, 0.35, 0.31], 0.96, 0.58, "gizmo_slide");
+    pushItem(buildArrow3D(footCenter, [-m[0], -m[1], -m[2]], len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.88, 0.35, 0.31], 0.96, 0.58, "gizmo_slide");
+    pushItem(buildArrow3D(footCenter, n, len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.16, 0.74, 0.62], 0.96, 0.58, "gizmo_slide");
+    pushItem(buildArrow3D(footCenter, [-n[0], -n[1], -n[2]], len, 0.062 * s, 0.48 * s, 0.20 * s, 10), [0.16, 0.74, 0.62], 0.96, 0.58, "gizmo_slide");
   } else if (activeMode === "compress") {
     // Compact downward pressure arrow along beamDir + skin force ring
     const c01 = Math.max(0, Math.min(1, (moves.compress || 0) / 100));
@@ -315,8 +320,8 @@ export function buildProbeGizmoItems(pose, activeMode, moves, rigScale = 1.0, op
       oy - b[1] * (4.2 - c01 * 0.6) * rigScale,
       oz - b[2] * (4.2 - c01 * 0.6) * rigScale,
     ];
-    pushItem(buildArrow3D(arrowStart, b, (2.7 + c01 * 0.6) * s, 0.095 * s, 0.62 * s, 0.28 * s, 12), [0.92, 0.64, 0.16], 0.96, 0.68);
-    pushItem(buildTorusRing(footCenter, m, n, b, (1.85 - c01 * 0.35) * s, 0.065 * s, 36, 8), [0.92, 0.64, 0.16], 0.85, 0.62);
+    pushItem(buildArrow3D(arrowStart, b, (2.7 + c01 * 0.6) * s, 0.095 * s, 0.62 * s, 0.28 * s, 12), [0.92, 0.64, 0.16], 0.96, 0.68, "gizmo_compress");
+    pushItem(buildTorusRing(footCenter, m, n, b, (1.85 - c01 * 0.35) * s, 0.065 * s, 36, 8), [0.92, 0.64, 0.16], 0.85, 0.62, "gizmo_compress");
   }
 
   return items;

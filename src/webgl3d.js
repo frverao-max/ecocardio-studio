@@ -269,16 +269,16 @@ function rayHitsAabb(ro, rd, min, max) {
   return tMax >= 0 ? Math.max(0, tMin) : null;
 }
 
-function rayHitsTriangle(ro, rd, a, b, c) {
-  const e1x = b[0] - a[0], e1y = b[1] - a[1], e1z = b[2] - a[2];
-  const e2x = c[0] - a[0], e2y = c[1] - a[1], e2z = c[2] - a[2];
+function rayHitsTriangle(ro, rd, ax, ay, az, bx, by, bz, cx, cy, cz) {
+  const e1x = bx - ax, e1y = by - ay, e1z = bz - az;
+  const e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
   const px = rd[1] * e2z - rd[2] * e2y;
   const py = rd[2] * e2x - rd[0] * e2z;
   const pz = rd[0] * e2y - rd[1] * e2x;
   const det = e1x * px + e1y * py + e1z * pz;
   if (Math.abs(det) < 1e-7) return null;
   const invDet = 1 / det;
-  const tx = ro[0] - a[0], ty = ro[1] - a[1], tz = ro[2] - a[2];
+  const tx = ro[0] - ax, ty = ro[1] - ay, tz = ro[2] - az;
   const u = (tx * px + ty * py + tz * pz) * invDet;
   if (u < 0 || u > 1) return null;
   const qx = ty * e1z - tz * e1y;
@@ -344,7 +344,7 @@ export class Viewport3D {
     const gl = canvas.getContext("webgl2", {
       antialias: true,
       alpha: false,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       powerPreference: "high-performance",
     });
     if (!gl) throw new Error("WebGL2 is required for 3D rendering");
@@ -391,6 +391,9 @@ export class Viewport3D {
     gl.bindVertexArray(null);
 
     this.isSoftwareGpu = false;
+    this.isTouchDevice =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(pointer: coarse)")?.matches || (navigator.maxTouchPoints || 0) > 0);
     try {
       const dbg = gl.getExtension("WEBGL_debug_renderer_info");
       if (dbg) {
@@ -408,7 +411,7 @@ export class Viewport3D {
   }
 
   resize() {
-    const maxDpr = this.isSoftwareGpu ? 1.0 : 1.5;
+    const maxDpr = this.isSoftwareGpu ? 1.0 : this.isTouchDevice ? 1.25 : 1.5;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
@@ -776,8 +779,8 @@ export class Viewport3D {
     };
   }
 
-  /** Ray-pick against rendered meshes to drive real-time 3D hover tooltips. */
-  pickAtCss(cssX, cssY) {
+  /** Ray-pick against rendered meshes to drive real-time 3D hover tooltips & direct manipulation. */
+  pickAtCss(cssX, cssY, opts = null) {
     if (!this.lastCamBasis || !this.pickables.length) return null;
     const w = Math.max(1, this.canvas.clientWidth);
     const h = Math.max(1, this.canvas.clientHeight);
@@ -787,36 +790,55 @@ export class Viewport3D {
     const tanH = Math.tan(fov * 0.5);
     const tanW = tanH * aspect;
 
-    let dx = forward[0] + right[0] * ndcX * tanW + up[0] * ndcY * tanH;
-    let dy = forward[1] + right[1] * ndcX * tanW + up[1] * ndcY * tanH;
-    let dz = forward[2] + right[2] * ndcX * tanW + up[2] * ndcY * tanH;
+    const dx = forward[0] + right[0] * ndcX * tanW + up[0] * ndcY * tanH;
+    const dy = forward[1] + right[1] * ndcX * tanW + up[1] * ndcY * tanH;
+    const dz = forward[2] + right[2] * ndcX * tanW + up[2] * ndcY * tanH;
     const dl = Math.hypot(dx, dy, dz) || 1;
     const rd = [dx / dl, dy / dl, dz / dl];
+
+    const fast = Boolean(opts && opts.fastPointerDown);
+    const filterFn = opts && opts.filterFn;
 
     let best = null;
     let bestScore = Infinity;
 
     for (const item of this.pickables) {
+      if (filterFn && !filterFn(item)) continue;
       const m = item.mesh;
       if (!m.bounds) continue;
       const boxT = rayHitsAabb(eye, rd, m.bounds.min, m.bounds.max);
       if (boxT === null) continue;
 
-      const triCount = m.indices.length / 3;
-      const step = triCount > 12000 ? 6 : triCount > 4000 ? 3 : 1;
+      const triCount = (m.indices.length / 3) | 0;
+      const isInteractive =
+        item.pickId &&
+        (item.pickId.startsWith("gizmo_") ||
+          item.pickId.startsWith("probe_") ||
+          item.pickId.startsWith("winspot_"));
+
+      let step;
+      if (isInteractive) {
+        step = triCount > 3000 ? 2 : 1;
+      } else if (fast) {
+        step = triCount > 12000 ? 18 : triCount > 4000 ? 9 : triCount > 1200 ? 4 : 1;
+      } else {
+        step = triCount > 12000 ? 6 : triCount > 4000 ? 3 : 1;
+      }
+
       const pos = m.positions;
       const idx = m.indices;
       let hitT = null;
       for (let t = 0; t < triCount; t += step) {
-        const i0 = idx[t * 3] * 3;
-        const i1 = idx[t * 3 + 1] * 3;
-        const i2 = idx[t * 3 + 2] * 3;
+        const base = t * 3;
+        const i0 = idx[base] * 3;
+        const i1 = idx[base + 1] * 3;
+        const i2 = idx[base + 2] * 3;
         const dist = rayHitsTriangle(
           eye,
           rd,
-          [pos[i0], pos[i0 + 1], pos[i0 + 2]],
-          [pos[i1], pos[i1 + 1], pos[i1 + 2]],
-          [pos[i2], pos[i2 + 1], pos[i2 + 2]]
+          pos[i0], pos[i0 + 1], pos[i0 + 2],
+          pos[i1], pos[i1 + 1], pos[i1 + 2],
+          pos[i2], pos[i2 + 1], pos[i2 + 2]
         );
         if (dist !== null && (hitT === null || dist < hitT)) {
           hitT = dist;
@@ -833,5 +855,27 @@ export class Viewport3D {
       }
     }
     return best;
+  }
+
+  /** Fast fingertip-friendly pick exclusively for 3D gizmos, transducer, and window target rings. */
+  pickInteractiveAtCss(cssX, cssY, slopPx = 0) {
+    const filterFn = (item) =>
+      Boolean(
+        item.pickId &&
+          (item.pickId.startsWith("gizmo_") ||
+            item.pickId.startsWith("probe_") ||
+            item.pickId.startsWith("winspot_"))
+      );
+    const exact = this.pickAtCss(cssX, cssY, { filterFn });
+    if (exact || slopPx <= 2) return exact;
+    // Sample 4 cardinal points around fingertip so thin 3D gizmo rings are effortless to grab on tablets
+    const r = Math.min(20, slopPx);
+    return (
+      this.pickAtCss(cssX + r, cssY, { filterFn }) ||
+      this.pickAtCss(cssX - r, cssY, { filterFn }) ||
+      this.pickAtCss(cssX, cssY + r, { filterFn }) ||
+      this.pickAtCss(cssX, cssY - r, { filterFn }) ||
+      null
+    );
   }
 }

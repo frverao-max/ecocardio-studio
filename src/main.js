@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219f";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219f";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219f";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219g";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219g";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219g";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,21 +22,21 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219f";
+} from "./mesh-builders.js?v=20261219g";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219f";
-import { Viewport3D } from "./webgl3d.js?v=20261219f";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219f";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219f";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219f";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219f";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219f";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219f";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219f";
+} from "./cardiopulmonary-kinematics.js?v=20261219g";
+import { Viewport3D } from "./webgl3d.js?v=20261219g";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219g";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219g";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219g";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219g";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219g";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219g";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219g";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1100,6 +1100,7 @@ $("btn-notes")?.addEventListener("click", () => hideTooltip(true));
 $("btn-capture")?.addEventListener("click", () => hideTooltip(true));
 
 const axisGizmo = new AxisGizmo($("axis-gizmo"), (axis) => {
+  stopCamInertia();
   state.camera.yaw = axis.yaw;
   state.camera.pitch = axis.pitch;
 });
@@ -1114,10 +1115,49 @@ const GESTURE_META = {
   rock: { key: "R", label: "Rock", hint: "Arrastra ↔ para balancear (heel-toe)" },
   compress: { key: "T", label: "Compress", hint: "Arrastra ↓ presionar (↑ soltar)" },
   pan: { key: "H", label: "✋ Pan", hint: "Arrastra en cualquier parte para mover todo el 3D" },
-  orbit: { key: "Y", label: "Orbit 3D", hint: "Modelo=Rotar · Fondo vacío=Mover · 2 dedos=Zoom+Pan" },
+  orbit: { key: "Y", label: "Orbit 3D", hint: "Modelo=Rotar · Sonda/Anillo=Mover · Fondo=Pan · 2 dedos=Zoom+Pan" },
 };
 
 const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
+
+// Last rendered world-space probe bases for camera-aligned touch/S-Pen/mouse dragging
+let lastWorldPose = null;
+let lastWorldBasePose = null;
+let directDragAxis = null; // Temporary axis override when dragging a 3D gizmo ring or the probe directly!
+
+// Smooth camera release inertia (momentum) for native-feeling tablet/S-Pen 3D navigation
+const camInertia = { yaw: 0, pitch: 0, panX: 0, panY: 0 };
+function stopCamInertia() {
+  camInertia.yaw = 0;
+  camInertia.pitch = 0;
+  camInertia.panX = 0;
+  camInertia.panY = 0;
+}
+
+/** Viewport-normalized orbit radians/px so phones, tablets, and desktop monitors feel consistent. */
+function getOrbitSensitivity() {
+  const dim = clampNum(Math.min(canvas3d.clientWidth || 720, canvas3d.clientHeight || 600), 340, 1080);
+  return (Math.PI * 1.18) / dim;
+}
+
+/**
+ * Nonlinear precision curve for touch/S-Pen deltas:
+ * - Micro-movements (< 3.5 px): gently damped for surgical 1° control without fingertip jitter
+ * - Wide sweeps (> 14 px): smoothly accelerated so 90°-180° turns take one comfortable stroke
+ * - Mouse stays crisp 1:1
+ */
+function shapeMotionDelta(dx, dy, pointerType = "mouse") {
+  if (pointerType === "mouse") return [dx, dy];
+  const speed = Math.hypot(dx, dy);
+  if (speed < 1e-4) return [0, 0];
+  let gain;
+  if (pointerType === "pen") {
+    gain = speed < 3.5 ? 0.78 : speed < 14 ? 0.78 + ((speed - 3.5) / 10.5) * 0.28 : Math.min(1.32, 1.06 + (speed - 14) * 0.016);
+  } else {
+    gain = speed < 3.5 ? 0.68 : speed < 14 ? 0.68 + ((speed - 3.5) / 10.5) * 0.40 : Math.min(1.42, 1.08 + (speed - 14) * 0.02);
+  }
+  return [dx * gain, dy * gain];
+}
 
 function wrapDeg360(deg) {
   let v = ((deg + 180) % 360 + 360) % 360 - 180;
@@ -1134,26 +1174,96 @@ function formatModeValue(mode) {
   return "Orbit";
 }
 
-function applyProbeDelta(mode, dx, dy, pointerType = "mouse") {
+function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null) {
   if (state.probeFixed || state.locks[mode]) return false;
-  // Slightly finer control when using Samsung S-Pen stylus for precision micro-angles
-  const k = pointerType === "pen" ? 0.82 : 1.0;
+  const [dx, dy] = shapeMotionDelta(rawDx, rawDy, pointerType);
+  const k = pointerType === "pen" ? 0.88 : 1.0;
+  const cam = viewport3d.lastCamBasis;
+  const useScreenAlign = !(opts && opts.fromKeycap) && Boolean(cam && lastWorldPose && lastWorldBasePose);
   state.activeDemo = null;
+
+  // Screen drag vector in 3D world coordinates (CSS +Y is down -> -cam.up)
+  let wx = 0, wy = 0, wz = 0;
+  if (useScreenAlign) {
+    const r = cam.right;
+    const u = cam.up;
+    wx = r[0] * dx - u[0] * dy;
+    wy = r[1] * dx - u[1] * dy;
+    wz = r[2] * dx - u[2] * dy;
+  }
+  const dot3 = (ax, ay, az, b) => ax * b[0] + ay * b[1] + az * b[2];
+
   if (mode === "slide") {
     const [yMin, yMax] = getSlideYRange();
-    state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * 0.022 * k, -4.5, 4.5);
-    state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * (state.anatomyPack === "vessels" ? 0.045 : 0.022) * k, yMin, yMax);
+    const scaleX = 0.022 * k;
+    const scaleY = (state.anatomyPack === "vessels" ? 0.045 : 0.022) * k;
+    if (useScreenAlign) {
+      // +slideX moves along -base.markDir; +slideY moves along +base.planeNormal
+      const axisX = lastWorldBasePose.markDir;
+      const axisY = lastWorldBasePose.planeNormal;
+      const projX = -dot3(wx, wy, wz, axisX);
+      const projY = dot3(wx, wy, wz, axisY);
+      // Guard against edge-on camera angles where both axes project poorly
+      const rLenX = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axisX), dot3(cam.up[0], cam.up[1], cam.up[2], axisX));
+      const rLenY = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axisY), dot3(cam.up[0], cam.up[1], cam.up[2], axisY));
+      const dX = rLenX > 0.22 ? projX / Math.max(0.45, rLenX) : dx;
+      const dY = rLenY > 0.22 ? projY / Math.max(0.45, rLenY) : -dy;
+      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dX * scaleX, -4.5, 4.5);
+      state.targetMoves.slideY = clampNum(state.targetMoves.slideY + dY * scaleY, yMin, yMax);
+    } else {
+      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * scaleX, -4.5, 4.5);
+      state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * scaleY, yMin, yMax);
+    }
   } else if (mode === "rotate") {
-    let next = state.targetMoves.rotate + dx * 0.52 * k;
+    let dRot = dx * 0.52 * k;
+    // Circular screen-space angular tracking when directly grabbing the 3D Rotate ring or Notch!
+    if (opts && opts.circularPivotCss && opts.prevCss && opts.curCss && cam && lastWorldPose) {
+      const px = opts.circularPivotCss.x;
+      const py = opts.circularPivotCss.y;
+      const r1 = Math.hypot(opts.prevCss.x - px, opts.prevCss.y - py);
+      const r2 = Math.hypot(opts.curCss.x - px, opts.curCss.y - py);
+      const faceDot = dot3(cam.forward[0], cam.forward[1], cam.forward[2], lastWorldPose.beamDir);
+      if (r1 > 16 && r2 > 16 && Math.abs(faceDot) > 0.28) {
+        let dAng = Math.atan2(opts.curCss.y - py, opts.curCss.x - px) - Math.atan2(opts.prevCss.y - py, opts.prevCss.x - px);
+        if (dAng > Math.PI) dAng -= Math.PI * 2;
+        if (dAng < -Math.PI) dAng += Math.PI * 2;
+        const sign = faceDot >= 0 ? -1 : 1;
+        dRot = (dAng * 180) / Math.PI * sign * k;
+      }
+    }
+    let next = state.targetMoves.rotate + dRot;
     if (next > 180) next -= 360;
     if (next < -180) next += 360;
     state.targetMoves.rotate = next;
   } else if (mode === "tilt") {
-    state.targetMoves.tilt = clampNum(state.targetMoves.tilt + (dy * 0.28 + dx * 0.10) * k, -45, 45);
+    if (useScreenAlign) {
+      // +tilt swings probe handle (-beamDir) toward +planeNormal
+      const n = lastWorldPose.planeNormal;
+      const vis = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], n), dot3(cam.up[0], cam.up[1], cam.up[2], n));
+      const dProj = vis > 0.25 ? dot3(wx, wy, wz, n) / Math.max(0.45, vis) : (dy + dx * 0.35);
+      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + dProj * 0.30 * k, -45, 45);
+    } else {
+      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + (dy * 0.28 + dx * 0.10) * k, -45, 45);
+    }
   } else if (mode === "rock") {
-    state.targetMoves.rock = clampNum(state.targetMoves.rock + dx * 0.28 * k, -35, 35);
+    if (useScreenAlign) {
+      // +rock swings probe handle (-beamDir) toward -markDir
+      const m = lastWorldPose.markDir;
+      const vis = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], m), dot3(cam.up[0], cam.up[1], cam.up[2], m));
+      const dProj = vis > 0.25 ? -dot3(wx, wy, wz, m) / Math.max(0.45, vis) : dx;
+      state.targetMoves.rock = clampNum(state.targetMoves.rock + dProj * 0.30 * k, -35, 35);
+    } else {
+      state.targetMoves.rock = clampNum(state.targetMoves.rock + dx * 0.28 * k, -35, 35);
+    }
   } else if (mode === "compress") {
-    state.targetMoves.compress = clampNum(state.targetMoves.compress + dy * 0.55 * k, 0, 100);
+    if (useScreenAlign) {
+      const b = lastWorldPose.beamDir;
+      const vis = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], b), dot3(cam.up[0], cam.up[1], cam.up[2], b));
+      const dProj = vis > 0.38 ? dot3(wx, wy, wz, b) / Math.max(0.5, vis) : dy;
+      state.targetMoves.compress = clampNum(state.targetMoves.compress + dProj * 0.55 * k, 0, 100);
+    } else {
+      state.targetMoves.compress = clampNum(state.targetMoves.compress + dy * 0.55 * k, 0, 100);
+    }
   } else {
     return false;
   }
@@ -1161,7 +1271,8 @@ function applyProbeDelta(mode, dx, dy, pointerType = "mouse") {
   return true;
 }
 
-function applySurfaceDelta(tool, dx, dy) {
+function applySurfaceDelta(tool, rawDx, rawDy, pointerType = "mouse") {
+  const [dx, dy] = shapeMotionDelta(rawDx, rawDy, pointerType);
   const tf = state.surfaceTransform;
   const ax = state.surfaceAxis;
   if (tool === "grab") {
@@ -1194,22 +1305,30 @@ const scrubPillEl = $("touch-scrub-pill");
 const scrubKeyEl = $("scrub-pill-key");
 const scrubLabelEl = $("scrub-pill-label");
 const scrubValEl = $("scrub-pill-val");
+let lastScrubX = -1;
+let lastScrubY = -1;
 
 function showScrubPill(keyText, labelText, valText, clientX, clientY, isAmber = false) {
   if (!scrubPillEl) return;
-  scrubKeyEl.textContent = keyText;
-  scrubLabelEl.textContent = labelText;
-  scrubValEl.textContent = valText;
+  if (scrubKeyEl.textContent !== keyText) scrubKeyEl.textContent = keyText;
+  if (scrubLabelEl.textContent !== labelText) scrubLabelEl.textContent = labelText;
+  if (scrubValEl.textContent !== valText) scrubValEl.textContent = valText;
   scrubPillEl.classList.toggle("is-compress", isAmber);
-  scrubPillEl.hidden = false;
-  const x = clampNum(clientX, 78, window.innerWidth - 78);
-  const y = clampNum(clientY - 18, 62, window.innerHeight - 28);
-  scrubPillEl.style.left = `${Math.round(x)}px`;
-  scrubPillEl.style.top = `${Math.round(y)}px`;
+  if (scrubPillEl.hidden) scrubPillEl.hidden = false;
+  const x = Math.round(clampNum(clientX, 78, window.innerWidth - 78));
+  const y = Math.round(clampNum(clientY - 18, 62, window.innerHeight - 28));
+  if (x !== lastScrubX || y !== lastScrubY) {
+    lastScrubX = x;
+    lastScrubY = y;
+    scrubPillEl.style.left = `${x}px`;
+    scrubPillEl.style.top = `${y}px`;
+  }
 }
 
 function hideScrubPill() {
   if (scrubPillEl) scrubPillEl.hidden = true;
+  lastScrubX = -1;
+  lastScrubY = -1;
 }
 
 function syncTouchPadUi() {
@@ -1368,6 +1487,7 @@ function centerSurface() {
 }
 
 function centerCameraView() {
+  stopCamInertia();
   const tf = state.surfaceTransform;
   const isNarrow = window.innerWidth <= 900;
   if (state.anatomyPack === "heart") {
@@ -1405,9 +1525,11 @@ $("nav-orbit").addEventListener("click", () => {
   else setGestureMode("orbit");
 });
 $("nav-zoom-in").addEventListener("click", () => {
+  stopCamInertia();
   state.camera.distance = clampNum(state.camera.distance - 2.4, 8.0, 48.0);
 });
 $("nav-zoom-out").addEventListener("click", () => {
+  stopCamInertia();
   state.camera.distance = clampNum(state.camera.distance + 2.4, 8.0, 48.0);
 });
 $("nav-center-cam").addEventListener("click", centerCameraView);
@@ -1429,6 +1551,7 @@ function bindVirtualKeycaps(selector, isSurfaceDock) {
       e.preventDefault();
       e.stopPropagation();
       hideTooltip(true);
+      stopCamInertia();
 
       const prevMode = isSurfaceDock ? state.surfaceEditTool : state.gestureMode;
       if (isSurfaceDock) setSurfaceEditTool(mode);
@@ -1469,10 +1592,12 @@ function bindVirtualKeycaps(selector, isSurfaceDock) {
       if (isSurfaceDock) {
         if (mode === "pan") viewport3d.panCamera(state.camera, dx, dy);
         else if (mode === "orbit") {
-          state.camera.yaw -= dx * 0.0075;
-          state.camera.pitch = clampNum(state.camera.pitch + dy * 0.0075, -1.48, 1.48);
+          const [sdx, sdy] = shapeMotionDelta(dx, dy, heldVirtualKey.pointerType);
+          const sens = getOrbitSensitivity();
+          state.camera.yaw -= sdx * sens;
+          state.camera.pitch = clampNum(state.camera.pitch + sdy * sens, -1.48, 1.48);
         } else {
-          applySurfaceDelta(mode, dx, dy);
+          applySurfaceDelta(mode, dx, dy, heldVirtualKey.pointerType);
         }
         const keyMap = { grab: "G", rotate: "R", scale: "S", pan: "H", orbit: "Y" };
         showScrubPill(keyMap[mode] || "G", mode.toUpperCase(), state.surfaceAxis.toUpperCase(), e.clientX, e.clientY, mode === "scale");
@@ -1480,15 +1605,17 @@ function bindVirtualKeycaps(selector, isSurfaceDock) {
         if (mode === "pan") {
           viewport3d.panCamera(state.camera, dx, dy);
         } else if (mode === "orbit") {
-          state.camera.yaw -= dx * 0.0075;
-          state.camera.pitch = clampNum(state.camera.pitch + dy * 0.0075, -1.48, 1.48);
+          const [sdx, sdy] = shapeMotionDelta(dx, dy, heldVirtualKey.pointerType);
+          const sens = getOrbitSensitivity();
+          state.camera.yaw -= sdx * sens;
+          state.camera.pitch = clampNum(state.camera.pitch + sdy * sens, -1.48, 1.48);
         } else if (mode === "compress") {
           // Near the bottom bezel of a tablet, dragging UP (-dy) gives 500+ px of open screen to reach 100%!
           const btnRect = btn.getBoundingClientRect();
           const nearBottom = btnRect.bottom > window.innerHeight - 140;
-          applyProbeDelta("compress", dx, nearBottom ? -dy : dy, heldVirtualKey.pointerType);
+          applyProbeDelta("compress", dx, nearBottom ? -dy : dy, heldVirtualKey.pointerType, { fromKeycap: true });
         } else {
-          applyProbeDelta(mode, dx, dy, heldVirtualKey.pointerType);
+          applyProbeDelta(mode, dx, dy, heldVirtualKey.pointerType, { fromKeycap: true });
         }
         const meta = GESTURE_META[mode] || GESTURE_META.orbit;
         showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, Math.min(e.clientY - 38, window.innerHeight - 104), mode === "compress");
@@ -1501,6 +1628,9 @@ function bindVirtualKeycaps(selector, isSurfaceDock) {
       heldVirtualKey = null;
       hk.btn.classList.remove("is-held");
       hideScrubPill();
+      if (hk.scrubbed && hk.mode !== "orbit" && hk.mode !== "pan") {
+        scheduleHdRefine2d();
+      }
 
       // True Keyboard+Mouse emulation: if user held this key with thumb while dragging canvas with other finger/S-Pen,
       // spring back smoothly to previous mode (usually Orbit) when releasing the key!
@@ -1670,12 +1800,19 @@ window.addEventListener("keydown", (e) => {
 });
 
 // Multi-touch + S-Pen aware Pointer Events on 3D canvas
-// - 1 finger / S-Pen: executes active letter mode (or Orbit by default)
-// - 2 fingers: SIMULTANEOUS Pinch-to-Zoom + 2-Finger Pan with anti-jump lift guard!
+// - 1 finger / S-Pen on Probe or 3D Gizmo ring: DIRECT 3D probe manipulation (no button switching needed!)
+// - 1 finger / S-Pen on 3D model: smooth viewport-normalized Orbit with soft release inertia
+// - 1 finger / S-Pen on empty background: instant Hand Pan with soft release inertia
+// - 2 fingers: STABILIZED Pinch-to-Zoom + 2-Finger Pan with zoom deadzone & anti-jump lift guard!
 // - S-Pen barrel button / Shift+Drag / Right-Click: instant Hand Pan!
 const activePointers = new Map();
 let prevPinchDist = 0;
+let startPinchDist = 0;
+let pinchZoomUnlocked = false;
 let prevPinchMid = null;
+let smoothPinchRatio = 1.0;
+let smoothPinchMidDx = 0;
+let smoothPinchMidDy = 0;
 let suppressSingleAfterPinch = false;
 let dragButton = 0;
 
@@ -1684,7 +1821,29 @@ canvas3d.addEventListener("contextmenu", (e) => e.preventDefault());
 let pointerDownPos = null;
 let pointerDragged = false;
 let dragStartedOnBackground = false;
+let cachedCanvasRect = null;
 let lastPickTs = 0;
+let lastDragMoveTs = 0;
+let lastDragAction = null; // "orbit" | "pan" | "probe" | "surface" | null
+let dragVelYaw = 0;
+let dragVelPitch = 0;
+let dragVelPanX = 0;
+let dragVelPanY = 0;
+let smoothDx = 0;
+let smoothDy = 0;
+let directDragUsedCircular = false;
+
+let hdRefine2dTimer = null;
+let pendingHdRefine2d = false;
+function scheduleHdRefine2d(delayMs = 95) {
+  if (hdRefine2dTimer) clearTimeout(hdRefine2dTimer);
+  hdRefine2dTimer = setTimeout(() => {
+    hdRefine2dTimer = null;
+    if (activePointers.size === 0 && !heldVirtualKey) {
+      pendingHdRefine2d = true;
+    }
+  }, delayMs);
+}
 
 canvas3d.addEventListener("pointerdown", (e) => {
   // Real Palm Rejection: ignore resting palm touch events when S-Pen is active or contact area >= 26px!
@@ -1699,19 +1858,65 @@ canvas3d.addEventListener("pointerdown", (e) => {
     suppressSingleAfterPinch = false;
   }
 
+  stopCamInertia();
+  if (hdRefine2dTimer) {
+    clearTimeout(hdRefine2dTimer);
+    hdRefine2dTimer = null;
+  }
+
   dragButton = e.button;
   pointerDownPos = { x: e.clientX, y: e.clientY };
   pointerDragged = false;
   targetCamera = null; // user immediately takes control of camera
+  lastDragAction = null;
+  lastDragMoveTs = performance.now();
+  dragVelYaw = 0;
+  dragVelPitch = 0;
+  dragVelPanX = 0;
+  dragVelPanY = 0;
+  smoothDx = 0;
+  smoothDy = 0;
+  directDragAxis = null;
+  directDragUsedCircular = false;
+  cachedCanvasRect = canvas3d.getBoundingClientRect();
+
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
   try { canvas3d.setPointerCapture(e.pointerId); } catch {}
   hideTooltip();
 
-  // In default Orbit mode: touching empty background pans freely; touching the 3D model rotates it!
-  if (activePointers.size === 1 && state.surfaceLocked && state.gestureMode === "orbit") {
-    const rect = canvas3d.getBoundingClientRect();
-    const hitOnDown = viewport3d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
-    dragStartedOnBackground = !hitOnDown;
+  const localX = e.clientX - cachedCanvasRect.left;
+  const localY = e.clientY - cachedCanvasRect.top;
+  const isSecondaryPan = e.shiftKey || dragButton === 1 || dragButton === 2;
+
+  // Single-pointer smart target detection (< 0.2 ms):
+  // 1) Grabbing any 3D Gizmo ring/arrow or the Transducer itself manipulates that axis directly!
+  // 2) Otherwise in Orbit mode: touching empty background pans freely; touching the 3D model rotates it!
+  if (activePointers.size === 1 && state.surfaceLocked && !isSecondaryPan && !heldVirtualKey) {
+    const slopPx = e.pointerType === "touch" ? 14 : e.pointerType === "pen" ? 8 : 5;
+    if (!state.probeFixed && state.gestureMode !== "pan") {
+      const hitInter = viewport3d.pickInteractiveAtCss(localX, localY, slopPx);
+      if (hitInter && hitInter.pickId) {
+        if (hitInter.pickId.startsWith("gizmo_")) {
+          const ax = hitInter.pickId.slice(6);
+          if (!state.locks[ax]) {
+            directDragAxis = ax;
+            directDragUsedCircular = ax === "rotate";
+          }
+        } else if (state.gestureMode === "orbit" && hitInter.pickId === "probe_notch" && !state.locks.rotate) {
+          directDragAxis = "rotate";
+          directDragUsedCircular = true;
+        } else if (state.gestureMode === "orbit" && hitInter.pickId.startsWith("probe_") && !state.locks.slide) {
+          directDragAxis = "slide";
+        }
+      }
+    }
+
+    if (!directDragAxis && state.gestureMode === "orbit") {
+      const hitOnDown = viewport3d.pickAtCss(localX, localY, { fastPointerDown: true });
+      dragStartedOnBackground = !hitOnDown;
+    } else {
+      dragStartedOnBackground = false;
+    }
   } else {
     dragStartedOnBackground = false;
   }
@@ -1719,41 +1924,81 @@ canvas3d.addEventListener("pointerdown", (e) => {
   if (activePointers.size === 2) {
     const pts = [...activePointers.values()];
     prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+    startPinchDist = prevPinchDist;
+    pinchZoomUnlocked = false;
+    smoothPinchRatio = 1.0;
+    smoothPinchMidDx = 0;
+    smoothPinchMidDy = 0;
     prevPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
     suppressSingleAfterPinch = true;
     dragStartedOnBackground = false;
+    directDragAxis = null;
   }
 });
 
 canvas3d.addEventListener("pointermove", (e) => {
   if (activePointers.has(e.pointerId)) {
     const prev = activePointers.get(e.pointerId);
-    const dx = e.clientX - prev.x;
-    const dy = e.clientY - prev.y;
-    if (pointerDownPos && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 5) {
+    const nowTs = performance.now();
+    const dtMs = Math.max(4, Math.min(48, nowTs - lastDragMoveTs));
+
+    // Coalesce high-frequency 120–240 Hz Samsung S-Pen / tablet touch sub-samples without dropping precision
+    let curClientX = e.clientX;
+    let curClientY = e.clientY;
+    if (typeof e.getCoalescedEvents === "function") {
+      const coalesced = e.getCoalescedEvents();
+      if (coalesced && coalesced.length > 0) {
+        const lastEv = coalesced[coalesced.length - 1];
+        curClientX = lastEv.clientX;
+        curClientY = lastEv.clientY;
+      }
+    }
+
+    const rawDx = curClientX - prev.x;
+    const rawDy = curClientY - prev.y;
+    if (pointerDownPos && Math.hypot(curClientX - pointerDownPos.x, curClientY - pointerDownPos.y) > 5) {
       pointerDragged = true;
     }
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+    activePointers.set(e.pointerId, { x: curClientX, y: curClientY, type: e.pointerType });
 
-    // True Two-Finger Touch: SIMULTANEOUS Pinch-to-Zoom + 2-Finger Pan!
+    // Stabilized Two-Finger Touch: Smooth Pinch-to-Zoom (with deadzone) + 2-Finger Pan!
     if (activePointers.size >= 2) {
       const pts = [...activePointers.values()];
       const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
       const curMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
-      if (prevPinchDist > 4 && prevPinchMid) {
-        const ratio = prevPinchDist / curDist;
-        state.camera.distance = clampNum(state.camera.distance * ratio, 8.0, 48.0);
-        viewport3d.panCamera(state.camera, curMid.x - prevPinchMid.x, curMid.y - prevPinchMid.y);
+      if (prevPinchDist > 6 && prevPinchMid) {
+        if (!pinchZoomUnlocked && Math.abs(curDist - startPinchDist) > 8) {
+          pinchZoomUnlocked = true;
+        }
+        const targetRatio = pinchZoomUnlocked ? clampNum(prevPinchDist / curDist, 0.86, 1.16) : 1.0;
+        smoothPinchRatio = smoothPinchRatio * 0.42 + targetRatio * 0.58;
+        if (Math.abs(smoothPinchRatio - 1.0) > 0.0015) {
+          state.camera.distance = clampNum(state.camera.distance * smoothPinchRatio, 8.0, 48.0);
+        }
+        const midDx = curMid.x - prevPinchMid.x;
+        const midDy = curMid.y - prevPinchMid.y;
+        smoothPinchMidDx = smoothPinchMidDx * 0.35 + midDx * 0.65;
+        smoothPinchMidDy = smoothPinchMidDy * 0.35 + midDy * 0.65;
+        viewport3d.panCamera(state.camera, smoothPinchMidDx, smoothPinchMidDy);
       }
       prevPinchDist = curDist;
       prevPinchMid = curMid;
       suppressSingleAfterPinch = true;
+      lastDragAction = "pinch";
+      lastDragMoveTs = nowTs;
       hideScrubPill();
       return;
     }
 
     // Anti-jump guard: ignore leftover single finger after a 2-finger pinch/pan until all fingers lift
     if (suppressSingleAfterPinch) return;
+
+    // Gentle low-pass anti-jitter smoothing for finger touch (S-Pen stays crisp, mouse stays raw 1:1)
+    const lp = e.pointerType === "touch" ? 0.64 : e.pointerType === "pen" ? 0.86 : 1.0;
+    smoothDx = lp >= 0.99 ? rawDx : smoothDx * (1 - lp) + rawDx * lp;
+    smoothDy = lp >= 0.99 ? rawDy : smoothDy * (1 - lp) + rawDy * lp;
+    const dx = smoothDx;
+    const dy = smoothDy;
 
     // Mark multi-touch Keyboard+Mouse hold as used on canvas!
     if (heldVirtualKey && pointerDragged) {
@@ -1763,34 +2008,68 @@ canvas3d.addEventListener("pointermove", (e) => {
     // Blender Hand / Pan: H / ✋ button, Shift+drag, Right/Middle click, S-Pen side button, OR empty-background drag in Orbit!
     const isPenBarrelPan = spenLayer ? spenLayer.isBarrelPanActive(e, dragButton) : false;
     const wantsPan =
-      e.shiftKey ||
-      isPenBarrelPan ||
-      dragButton === 1 ||
-      dragButton === 2 ||
-      (state.surfaceLocked ? (state.gestureMode === "pan" || (state.gestureMode === "orbit" && dragStartedOnBackground)) : state.surfaceEditTool === "pan");
+      !directDragAxis &&
+      (e.shiftKey ||
+        isPenBarrelPan ||
+        dragButton === 1 ||
+        dragButton === 2 ||
+        (state.surfaceLocked
+          ? state.gestureMode === "pan" || (state.gestureMode === "orbit" && dragStartedOnBackground)
+          : state.surfaceEditTool === "pan"));
 
     if (wantsPan) {
       viewport3d.panCamera(state.camera, dx, dy);
+      const dtSec = dtMs / 1000;
+      dragVelPanX = dragVelPanX * 0.5 + (dx / dtSec) * 0.5;
+      dragVelPanY = dragVelPanY * 0.5 + (dy / dtSec) * 0.5;
+      lastDragAction = "pan";
+      lastDragMoveTs = nowTs;
       hideTooltip();
       return;
     }
 
     // BLENDER SURFACE EDIT MODE (when Layer 1 Surface is unlocked)
     if (!state.surfaceLocked && state.surfaceEditTool !== "orbit") {
-      applySurfaceDelta(state.surfaceEditTool, dx, dy);
+      applySurfaceDelta(state.surfaceEditTool, dx, dy, e.pointerType);
+      lastDragAction = "surface";
+      lastDragMoveTs = nowTs;
       hideTooltip();
       return;
     }
 
-    // Single-finger / S-Pen / mouse drag applies active gestureMode smoothly via continuous targetMoves
-    const mode = state.gestureMode;
-    if (mode === "orbit" || state.probeFixed || (!state.surfaceLocked && state.surfaceEditTool === "orbit")) {
-      state.camera.yaw -= dx * 0.0075;
-      state.camera.pitch = clampNum(state.camera.pitch + dy * 0.0075, -1.48, 1.48);
-    } else if (applyProbeDelta(mode, dx, dy, e.pointerType)) {
-      if (e.pointerType !== "mouse" || heldVirtualKey) {
-        const meta = GESTURE_META[mode] || GESTURE_META.orbit;
-        showScrubPill(meta.key, meta.label, formatModeValue(mode), e.clientX, e.clientY - 24, mode === "compress");
+    // Single-finger / S-Pen / mouse drag applies direct 3D gizmo/probe grab OR active gestureMode
+    const activeMode = directDragAxis || state.gestureMode;
+    if (activeMode === "orbit" || state.probeFixed || (!state.surfaceLocked && state.surfaceEditTool === "orbit")) {
+      const [sdx, sdy] = shapeMotionDelta(dx, dy, e.pointerType);
+      const sens = getOrbitSensitivity();
+      const dYaw = -sdx * sens;
+      const dPitch = sdy * sens;
+      state.camera.yaw += dYaw;
+      state.camera.pitch = clampNum(state.camera.pitch + dPitch, -1.48, 1.48);
+      const dtSec = dtMs / 1000;
+      dragVelYaw = dragVelYaw * 0.5 + (dYaw / dtSec) * 0.5;
+      dragVelPitch = dragVelPitch * 0.5 + (dPitch / dtSec) * 0.5;
+      lastDragAction = "orbit";
+      lastDragMoveTs = nowTs;
+    } else {
+      let probeOpts = null;
+      if (directDragUsedCircular && activeMode === "rotate" && lastWorldPose && cachedCanvasRect) {
+        const pivotCss = viewport3d.projectToCss(lastWorldPose.origin);
+        if (pivotCss) {
+          probeOpts = {
+            circularPivotCss: pivotCss,
+            prevCss: { x: prev.x - cachedCanvasRect.left, y: prev.y - cachedCanvasRect.top },
+            curCss: { x: curClientX - cachedCanvasRect.left, y: curClientY - cachedCanvasRect.top },
+          };
+        }
+      }
+      if (applyProbeDelta(activeMode, dx, dy, e.pointerType, probeOpts)) {
+        lastDragAction = "probe";
+        lastDragMoveTs = nowTs;
+        if (e.pointerType !== "mouse" || heldVirtualKey || directDragAxis) {
+          const meta = GESTURE_META[activeMode] || GESTURE_META.orbit;
+          showScrubPill(meta.key, meta.label, formatModeValue(activeMode), curClientX, curClientY - 24, activeMode === "compress");
+        }
       }
     }
     hideTooltip();
@@ -1800,7 +2079,7 @@ canvas3d.addEventListener("pointermove", (e) => {
   // Hover 3D ray-picking (Mouse + Samsung S-Pen Air View hover; disabled for finger touch!)
   if (e.pointerType === "touch") return;
   const now = performance.now();
-  if (now - lastPickTs < 32) return;
+  if (now - lastPickTs < 36) return;
   lastPickTs = now;
   const rect = canvas3d.getBoundingClientRect();
   const hit = viewport3d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
@@ -1813,29 +2092,53 @@ canvas3d.addEventListener("pointermove", (e) => {
     }
   } else {
     state.hoveredId = null;
-    hoverReadoutEl.textContent = "Teclas Q/W/E/R/T · H=✋ Pan · Y=Orbit · 2 dedos=Zoom+Pan · Mantén letra+arrastra";
+    hoverReadoutEl.textContent = "Modelo=Orbit · Sonda/Anillo=Mover · Fondo=✋ Pan · 2 dedos=Zoom+Pan · Teclas Q/W/E/R/T";
     hideTooltip();
   }
 });
 
 const releasePointer = (e) => {
+  const wasDirectOrProbe = lastDragAction === "probe" || lastDragAction === "surface" || Boolean(directDragAxis);
+  const recentMove = performance.now() - lastDragMoveTs < 95;
+
   // Tap / Click (no drag) on a 3D thoracic window target ring glides the probe directly to that window!
   if (!pointerDragged && !suppressSingleAfterPinch && e.type === "pointerup" && state.anatomyPack === "heart" && state.showWindowSpots) {
-    const rect = canvas3d.getBoundingClientRect();
-    const hit = viewport3d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
+    const rect = cachedCanvasRect || canvas3d.getBoundingClientRect();
+    const slopPx = e.pointerType === "touch" ? 14 : 6;
+    const hit = viewport3d.pickInteractiveAtCss(e.clientX - rect.left, e.clientY - rect.top, slopPx);
     if (hit && hit.pickId && hit.pickId.startsWith("winspot_")) {
       const spotId = hit.pickId.replace("winspot_", "");
       const spot = CHEST_WINDOW_SPOTS.find((s) => s.id === spotId);
       if (spot) selectCardiacWindow(spot.defaultWin, true);
     }
   }
+
+  // Inject smooth native-like release inertia when finishing an Orbit or Pan flick!
+  if (pointerDragged && !suppressSingleAfterPinch && recentMove && e.type === "pointerup") {
+    if (lastDragAction === "orbit") {
+      camInertia.yaw = clampNum(dragVelYaw * 0.42, -5.2, 5.2);
+      camInertia.pitch = clampNum(dragVelPitch * 0.36, -3.6, 3.6);
+    } else if (lastDragAction === "pan") {
+      camInertia.panX = clampNum(dragVelPanX * 0.34, -1400, 1400);
+      camInertia.panY = clampNum(dragVelPanY * 0.34, -1400, 1400);
+    }
+  }
+
   activePointers.delete(e.pointerId);
   if (activePointers.size < 2) {
     prevPinchDist = 0;
+    startPinchDist = 0;
+    pinchZoomUnlocked = false;
     prevPinchMid = null;
   }
   if (activePointers.size === 0) {
     suppressSingleAfterPinch = false;
+    directDragAxis = null;
+    directDragUsedCircular = false;
+    lastDragAction = null;
+    if (wasDirectOrProbe) {
+      scheduleHdRefine2d(85);
+    }
     if (!heldVirtualKey || !heldVirtualKey.scrubbed) hideScrubPill();
   }
 };
@@ -1848,6 +2151,7 @@ canvas3d.addEventListener("pointerleave", () => {
 
 canvas3d.addEventListener("wheel", (e) => {
   e.preventDefault();
+  stopCamInertia();
   state.camera.distance = clampNum(state.camera.distance + e.deltaY * 0.015, 8.0, 48.0);
 }, { passive: false });
 
@@ -2563,21 +2867,25 @@ $("sl-bpm").addEventListener("input", (e) => { state.bpm = Number(e.target.value
 
 // Camera quick buttons
 $("cam-front").addEventListener("click", () => {
+  stopCamInertia();
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-front");
   state.camera.yaw = 0.08;
   state.camera.pitch = 0.22;
 });
 $("cam-oblique").addEventListener("click", () => {
+  stopCamInertia();
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-oblique");
   state.camera.yaw = 0.62;
   state.camera.pitch = 0.34;
 });
 $("cam-side").addEventListener("click", () => {
+  stopCamInertia();
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-side");
   state.camera.yaw = 1.48;
   state.camera.pitch = 0.14;
 });
 $("cam-slice").addEventListener("click", () => {
+  stopCamInertia();
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-slice");
   const pose = getActiveProbePose();
   const n = pose.planeNormal;
@@ -2834,53 +3142,61 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     }
   }
 
-  // Build 2D sliceable list in true anatomical centimeters BEFORE coupled 3D rig transform
-  const sliceList = [];
-  for (const s of activeSurface) {
-    const subVis =
-      s.id === "ribs" ? state.showRibs
-      : s.id === "costal_cartilage" ? state.showCartilage
-      : s.id === "sternum" ? state.showSternum
-      : s.id === "skin" ? state.showSkin
-      : true;
-    if (!subVis) continue;
-    if (state.showSurface || state.isolatedLayer !== "all") sliceList.push({ ...s, visible: true });
-  }
-  const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
-  if (includeStructInSlice) {
-    if (state.anatomyPack === "vessels") {
-      for (const s of vesselStructures) {
-        if (isForearmStructVisible(s)) sliceList.push({ ...s, visible: true });
-      }
-    } else {
-      if (state.showHeartNih) {
-        for (const s of nihHeartStructures) {
-          if (SKIP_2D_SLICE_IDS.has(s.id)) continue;
-          sliceList.push({ ...s, visible: true });
-        }
-      }
-      for (const s of extraHeartStructures) {
-        if (isExtraHeartStructVisible(s)) sliceList.push({ ...s, visible: true });
-      }
-    }
-  }
-
-  // Render live 2D ultrasound monitor: instant whenever probe/controls move, ~30 Hz during passive heartbeat
-  // (matches real clinical phased-array ~30-35 FPS while leaving full 60 FPS headroom for 3D WebGL & Blender gizmos!)
+  // Render live 2D ultrasound monitor:
+  // - ZERO 2D CPU work while user is purely orbiting, panning, or pinching the 3D camera!
+  // - Adaptive interactive LOD (~3x faster) while actively dragging the transducer, followed by instant Full-HD refinement on release!
   const now2d = performance.now();
+  const isUserInteracting = activePointers.size > 0 || Boolean(heldVirtualKey);
   const poseSig =
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
     `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler}`;
   const controlsChanged = poseSig !== last2dSig;
-  const min2dInterval = state.anatomyPack === "heart" && activePointers.size > 0 ? 42 : 33;
+  const isPureCameraMove = isUserInteracting && !controlsChanged && !pulseTick;
+  const min2dInterval = isUserInteracting ? (state.anatomyPack === "heart" ? 45 : 34) : 33;
   const shouldRender2d =
     forceMonitor ||
+    pendingHdRefine2d ||
     (!state.isFrozen &&
-      ((controlsChanged && (activePointers.size === 0 || now2d - last2dRenderTs >= min2dInterval)) ||
-        now2d - last2dRenderTs >= min2dInterval));
+      !isPureCameraMove &&
+      ((controlsChanged && (!isUserInteracting || now2d - last2dRenderTs >= min2dInterval)) ||
+        (pulseTick && now2d - last2dRenderTs >= min2dInterval)));
+
   if (shouldRender2d) {
+    // Build 2D sliceable list in true anatomical centimeters BEFORE coupled 3D rig transform
+    const sliceList = [];
+    for (const s of activeSurface) {
+      const subVis =
+        s.id === "ribs" ? state.showRibs
+        : s.id === "costal_cartilage" ? state.showCartilage
+        : s.id === "sternum" ? state.showSternum
+        : s.id === "skin" ? state.showSkin
+        : true;
+      if (!subVis) continue;
+      if (state.showSurface || state.isolatedLayer !== "all") sliceList.push({ ...s, visible: true });
+    }
+    const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
+    if (includeStructInSlice) {
+      if (state.anatomyPack === "vessels") {
+        for (const s of vesselStructures) {
+          if (isForearmStructVisible(s)) sliceList.push({ ...s, visible: true });
+        }
+      } else {
+        if (state.showHeartNih) {
+          for (const s of nihHeartStructures) {
+            if (SKIP_2D_SLICE_IDS.has(s.id)) continue;
+            sliceList.push({ ...s, visible: true });
+          }
+        }
+        for (const s of extraHeartStructures) {
+          if (isExtraHeartStructVisible(s)) sliceList.push({ ...s, visible: true });
+        }
+      }
+    }
+
+    const useInteractive2d = isUserInteracting && !forceMonitor && !pendingHdRefine2d;
+    pendingHdRefine2d = false;
     last2dSig = poseSig;
     last2dRenderTs = now2d;
     monitor2d.render({
@@ -2891,7 +3207,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       gain: state.gain,
       markerSide: state.markerSide,
       showLabels: state.showLabels2D,
-    labelMode: state.labelMode2D,
+      labelMode: state.labelMode2D,
       isFrozen: state.isFrozen,
       compression01: comp01,
       hoveredId: state.hoveredId,
@@ -2907,11 +3223,14 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       tiltDeg: state.moves.tilt,
       rockDeg: state.moves.rock,
       rotateDeg: state.moves.rotate,
+      interactive: useInteractive2d,
     });
   }
 
   // Coupled Auto-Align Under Surface 3D rig transform
+  const localBasePose = getBaseProbePose();
   let worldPose = localPose;
+  let worldBasePose = localBasePose;
   let rigScale = 1.0;
   if (state.autoAlignToSurface && hasSurfTf) {
     rigScale = state.surfaceTransform.scale ?? 1.0;
@@ -2935,7 +3254,10 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       }
     }
     worldPose = transformPoseByRigid(localPose, state.surfaceTransform, surfPivot);
+    worldBasePose = transformPoseByRigid(localBasePose, state.surfaceTransform, surfPivot);
   }
+  lastWorldPose = worldPose;
+  lastWorldBasePose = worldBasePose;
 
   // Build 3D drawList
   const drawList = [];
@@ -3097,6 +3419,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     // Blender-style 3D Transform Gizmo (isolated 1 ring per axis by default; 3-axis sphere only in Free mode!)
     if (state.showProbeGizmo && !state.probeFixed) {
       const gizmoAxis =
+        directDragAxis ||
         state.hoverAxisGizmo ||
         state.activeDemo ||
         (state.gestureMode !== "orbit" && state.gestureMode !== "pan" ? state.gestureMode : null);
@@ -3128,7 +3451,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     visualStyle: state.visualStyle,
     showInk: state.showInk,
     inkWidthScale: state.inkWidthScale,
-    fastOutlineMode: activePointers.size > 0 || emaGpuFrameMs > 65,
+    fastOutlineMode: isUserInteracting || emaGpuFrameMs > 55,
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation
@@ -3140,8 +3463,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     const p2d = viewport3d.projectToCss(notchWorldCenter);
     if (p2d && p2d.x > 0 && p2d.x < canvas3d.clientWidth && p2d.y > 0 && p2d.y < canvas3d.clientHeight) {
       pinEl.style.display = "block";
-      pinEl.style.left = `${Math.max(12, Math.min(canvas3d.clientWidth - 130, p2d.x))}px`;
-      pinEl.style.top = `${Math.max(48, Math.min(canvas3d.clientHeight - 36, p2d.y))}px`;
+      pinEl.style.left = `${Math.round(Math.max(12, Math.min(canvas3d.clientWidth - 130, p2d.x)))}px`;
+      pinEl.style.top = `${Math.round(Math.max(48, Math.min(canvas3d.clientHeight - 36, p2d.y)))}px`;
     } else {
       pinEl.style.display = "none";
     }
@@ -3163,8 +3486,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     el.classList.toggle("is-active", Boolean(isAct));
     if (p2d && p2d.x > 24 && p2d.x < canvas3d.clientWidth - 24 && p2d.y > 54 && p2d.y < canvas3d.clientHeight - 54) {
       el.style.display = "block";
-      el.style.left = `${p2d.x}px`;
-      el.style.top = `${p2d.y}px`;
+      el.style.left = `${Math.round(p2d.x)}px`;
+      el.style.top = `${Math.round(p2d.y)}px`;
     } else {
       el.style.display = "none";
     }
@@ -3200,7 +3523,7 @@ function computeSceneSignature() {
     `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
     `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
     `${state.visualStyle},${state.showInk},${state.inkWidthScale},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
-    `${state.gestureMode},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
+    `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
@@ -3266,6 +3589,7 @@ function tick(now) {
 
   // Smooth camera glide when clicking an Acoustic Window preset
   if (targetCamera) {
+    stopCamInertia();
     const kCam = isSlowGpu ? 0.55 : 1 - Math.exp(-7.0 * dt);
     state.camera.yaw += (targetCamera.yaw - state.camera.yaw) * kCam;
     state.camera.pitch += (targetCamera.pitch - state.camera.pitch) * kCam;
@@ -3279,6 +3603,33 @@ function tick(now) {
       Math.abs(targetCamera.distance - state.camera.distance) * 0.05;
     if (rem < 0.005) targetCamera = null;
     else gliding = true;
+  }
+
+  // Smooth native-like Orbit / Pan release inertia (exponential friction decay)
+  let inertiaActive = false;
+  if (activePointers.size === 0 && !heldVirtualKey && !targetCamera) {
+    const decay = Math.exp(-9.5 * dt);
+    if (Math.abs(camInertia.yaw) > 0.012 || Math.abs(camInertia.pitch) > 0.012) {
+      state.camera.yaw += camInertia.yaw * dt;
+      state.camera.pitch = clampNum(state.camera.pitch + camInertia.pitch * dt, -1.48, 1.48);
+      camInertia.yaw *= decay;
+      camInertia.pitch *= decay;
+      inertiaActive = true;
+      gliding = true;
+    } else {
+      camInertia.yaw = 0;
+      camInertia.pitch = 0;
+    }
+    if (Math.abs(camInertia.panX) > 4 || Math.abs(camInertia.panY) > 4) {
+      viewport3d.panCamera(state.camera, camInertia.panX * dt, camInertia.panY * dt);
+      camInertia.panX *= decay;
+      camInertia.panY *= decay;
+      inertiaActive = true;
+      gliding = true;
+    } else {
+      camInertia.panX = 0;
+      camInertia.panY = 0;
+    }
   }
 
   // Live animated movement demos
@@ -3307,17 +3658,18 @@ function tick(now) {
   }
 
   // True GPU-aware demand-driven rendering:
-  // - Immediate render whenever user interacts (drag, orbit, slider, window glide, palette/gizmo change)
-  // - Passive cardiac beat paces to actual end-to-end rAF/GPU duration so compositor never starves!
+  // - Immediate render whenever user interacts (drag, orbit, slider, window glide, palette/gizmo change, HD refine)
+  // - Passive cardiac beat paces to actual end-to-end rAF/GPU duration and yields during camera coasting!
   // - 0% GPU work when paused & idle!
   const sig = computeSceneSignature();
-  const sceneChanged = sig !== lastSceneSig || moved || gliding || Boolean(state.activeDemo);
+  const sceneChanged = sig !== lastSceneSig || moved || gliding || pendingHdRefine2d || Boolean(state.activeDemo);
   const basePulseMs = state.anatomyPack === "heart" ? (viewport3d.isSoftwareGpu ? 260 : 55) : 33;
   const minPulseMs = Math.max(basePulseMs, Math.min(600, emaGpuFrameMs * 3.5));
   const wantsPulseTick =
     state.playPulse &&
     !state.isFrozen &&
     activePointers.size === 0 &&
+    !inertiaActive &&
     now - lastPulseRenderTs >= minPulseMs;
 
   if (sceneChanged || wantsPulseTick) {
