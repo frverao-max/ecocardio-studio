@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219g";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219g";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219g";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219h";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219h";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219h";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,21 +22,21 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219g";
+} from "./mesh-builders.js?v=20261219h";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219g";
-import { Viewport3D } from "./webgl3d.js?v=20261219g";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219g";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219g";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219g";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219g";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219g";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219g";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219g";
+} from "./cardiopulmonary-kinematics.js?v=20261219h";
+import { Viewport3D } from "./webgl3d.js?v=20261219h";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219h";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219h";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219h";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219h";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219h";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219h";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219h";
 
 const $ = (id) => document.getElementById(id);
 

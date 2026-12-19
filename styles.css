@@ -368,15 +368,25 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 2px 2px 0;
-  font-size: 10.5px;
-  color: var(--text-muted);
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--surface-card);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .sidebar-fold-bar button.btn-sm {
-  padding: 2px 7px;
-  font-size: 10.5px;
+  min-height: 30px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 8px;
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
   flex-shrink: 0;
 }
 
@@ -384,15 +394,16 @@ button:disabled {
   background: var(--surface-card);
   border: 1.5px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 10px 11px;
+  padding: 9px 10px;
   display: flex;
   flex-direction: column;
   gap: 9px;
 }
 
 .panel-card.is-folded {
-  padding: 8px 11px;
+  padding: 8px 10px;
   gap: 0;
+  border-color: var(--border-strong);
 }
 
 .panel-card.is-folded > :not(.panel-head) {
@@ -404,14 +415,26 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 7px 8px;
 }
 
 .sidebar .panel-card .panel-title {
+  flex: 1 1 100%;
+  min-height: 38px;
   cursor: pointer;
-  padding: 2px 4px 2px 0;
-  border-radius: 6px;
-  transition: color 140ms ease;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--surface-inset);
+  border: 1.5px solid var(--border);
+  font-size: 12px;
+  font-weight: 800;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+  touch-action: manipulation;
+}
+
+.sidebar .panel-card.is-folded .panel-title {
+  background: var(--surface-elev);
+  border-color: var(--teal-border);
 }
 
 .sidebar .panel-card .panel-title::before {
@@ -419,21 +442,50 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  font-size: 11px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--teal-soft);
+  border: 1.5px solid var(--teal-border);
+  font-size: 16px;
+  font-weight: 900;
   line-height: 1;
-  color: var(--teal);
-  transition: transform 160ms ease;
+  color: var(--teal-text);
+  transition: transform 160ms ease, background 140ms ease, border-color 140ms ease;
   flex-shrink: 0;
 }
 
 .sidebar .panel-card.is-folded .panel-title::before {
   transform: rotate(-90deg);
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.sidebar .panel-card .panel-title::after {
+  content: "Ocultar ▲";
+  margin-left: auto;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  background: var(--surface-elev);
+  border: 1px solid var(--border);
   color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.sidebar .panel-card.is-folded .panel-title::after {
+  content: "Abrir ▼";
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
 }
 
 .sidebar .panel-card .panel-title:hover {
+  border-color: var(--teal);
   color: var(--teal-text);
 }
 
@@ -446,7 +498,7 @@ button:disabled {
   color: var(--text);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
 .layer-dot {
