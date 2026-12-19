@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219m";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219m";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219m";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219n";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219n";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219n";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,25 +22,29 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219m";
+} from "./mesh-builders.js?v=20261219n";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219m";
-import { Viewport3D } from "./webgl3d.js?v=20261219m";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219m";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219m";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219m";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219m";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219m";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219m";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219m";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219m";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219m";
+} from "./cardiopulmonary-kinematics.js?v=20261219n";
+import { Viewport3D } from "./webgl3d.js?v=20261219n";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219n";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219n";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219n";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219n";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219n";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219n";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219n";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219n";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219n";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219n";
 
 const $ = (id) => document.getElementById(id);
+const thoraxSurfaceField = new ThoraxSurfaceField();
+let lastThoraxContact = null;
+let rawAcousticWindowsList = [];
 
 // =============================================================================
 // APPLICATION STATE
@@ -384,49 +388,105 @@ function lerpPose(a, b, t) {
   return orthonormalizePose(origin, beamDir, markDir);
 }
 
+function seatAllCardiacWindowsToThoraxSurface() {
+  for (const w of rawAcousticWindowsList) {
+    if (!w.basePose) continue;
+    const bp = w.basePose;
+    let seatedPose = null;
+
+    if (w.id === "plax" || w.id.startsWith("psax_")) {
+      // Left parasternal 3rd-4th intercostal space (lateral to AngioTAC sternum max X = +2.11 cm),
+      // seated 100% flush onto the true recognized thoracic skin contour while aiming at the exact cardiac target!
+      const targetDepth = 7.4;
+      const heartTarget = [
+        bp.origin[0] + bp.beamDir[0] * targetDepth,
+        bp.origin[1] + bp.beamDir[1] * targetDepth,
+        bp.origin[2] + bp.beamDir[2] * targetDepth,
+      ];
+      const paraAnchor = [
+        Math.max(2.75, bp.origin[0] - bp.beamDir[0] * 1.4),
+        w.id === "psax_ao" ? 2.35 : w.id === "psax_mv" ? 1.75 : w.id === "psax_pm" ? 1.25 : 1.75,
+        8.6,
+      ];
+      const surf = thoraxSurfaceField.findNearestAcousticWindow(paraAnchor, {
+        maxRadiusCm: 1.45,
+        insp01: 0,
+      });
+      const origin = [
+        surf.point[0] + surf.normal[0] * 0.04,
+        surf.point[1] + surf.normal[1] * 0.04,
+        surf.point[2] + surf.normal[2] * 0.04,
+      ];
+      const effBeam = [
+        heartTarget[0] - origin[0],
+        heartTarget[1] - origin[1],
+        heartTarget[2] - origin[2],
+      ];
+      seatedPose = orthonormalizePose(origin, effBeam, bp.markDir);
+    } else if (w.id.startsWith("subx_")) {
+      // Subxiphoid / epigastric soft-tissue pocket just below the xiphoid process
+      const targetDepth = 9.0;
+      const heartTarget = [
+        bp.origin[0] + bp.beamDir[0] * targetDepth,
+        bp.origin[1] + bp.beamDir[1] * targetDepth,
+        bp.origin[2] + bp.beamDir[2] * targetDepth,
+      ];
+      const subxAnchor = [
+        bp.origin[0],
+        Math.max(-11.8, Math.min(-9.8, bp.origin[1] + 0.5)),
+        7.5,
+      ];
+      const surf = thoraxSurfaceField.projectPoint(subxAnchor, 0);
+      const origin = [
+        surf.point[0] + surf.normal[0] * 0.04,
+        surf.point[1] + surf.normal[1] * 0.04,
+        surf.point[2] + surf.normal[2] * 0.04,
+      ];
+      const effBeam = [
+        heartTarget[0] - origin[0],
+        heartTarget[1] - origin[1],
+        heartTarget[2] - origin[2],
+      ];
+      seatedPose = orthonormalizePose(origin, effBeam, bp.markDir);
+    } else {
+      // Apical windows (A4C / A5C): raycast outward from internal cardiac target onto true anterolateral chest skin
+      seatedPose = thoraxSurfaceField.seatWindowPoseOnSurface(bp, { targetDepthCm: 7.4, insp01: 0 });
+    }
+
+    cardiacWindowPoses.set(w.id, seatedPose);
+  }
+
+  // Re-seat the 3 clickable 3D Chest Acoustic Window rings flush onto the true thorax surface & normals!
+  const spotAnchorById = {
+    parasternal: cardiacWindowPoses.get("plax")?.origin || [2.8, 1.75, 8.6],
+    apical: cardiacWindowPoses.get("a4c")?.origin || [8.8, -5.5, 7.6],
+    subxiphoid: cardiacWindowPoses.get("subx_4c")?.origin || [-2.2, -10.9, 7.2],
+  };
+  for (const sp of CHEST_WINDOW_SPOTS) {
+    const anchor = spotAnchorById[sp.id];
+    if (!anchor) continue;
+    const surf = thoraxSurfaceField.projectPoint(anchor, 0);
+    sp.position = [
+      surf.point[0] + surf.normal[0] * 0.06,
+      surf.point[1] + surf.normal[1] * 0.06,
+      surf.point[2] + surf.normal[2] * 0.06,
+    ];
+    sp.normal = surf.normal;
+  }
+
+  if (cardiacWindowPoses.has(state.activeWindowId)) {
+    currentHeartBasePose = cardiacWindowPoses.get(state.activeWindowId);
+    targetHeartBasePose = currentHeartBasePose;
+  }
+}
+
 async function loadAcousticWindows() {
   try {
     const res = await fetch("./data/acoustic-windows.json");
     if (!res.ok) throw new Error("Failed loading acoustic-windows.json");
     const data = await res.json();
-    for (const w of data.windows || []) {
-      if (!w.basePose) continue;
-      const meta = WINDOW_GUIDE_META[w.id] || {};
-      const pull = meta.chestPullCm ?? 1.4;
-      const bp = w.basePose;
-      // Pull footprint cleanly onto anterior chest wall along -beamDir while preserving the EXACT anatomical slice plane!
-      let pulledOrigin = [
-        bp.origin[0] - bp.beamDir[0] * pull,
-        bp.origin[1] - bp.beamDir[1] * pull,
-        bp.origin[2] - bp.beamDir[2] * pull,
-      ];
-      let effBeamDir = bp.beamDir;
-      // Parasternal windows (PLAX / PSAX): seat probe footprint cleanly in the true LEFT parasternal
-      // 3rd-4th intercostal space (lateral to real AngioTAC sternum max X = +2.10 cm) aimed at the exact cardiac target!
-      if (w.id === "plax" || w.id.startsWith("psax_")) {
-        const targetDepth = 7.4;
-        const heartTarget = [
-          bp.origin[0] + bp.beamDir[0] * targetDepth,
-          bp.origin[1] + bp.beamDir[1] * targetDepth,
-          bp.origin[2] + bp.beamDir[2] * targetDepth,
-        ];
-        pulledOrigin = [
-          Math.max(2.65, pulledOrigin[0]),
-          w.id === "psax_ao" ? 2.45 : w.id === "psax_mv" ? 1.85 : w.id === "psax_pm" ? 1.45 : 1.95,
-          8.85,
-        ];
-        effBeamDir = [
-          heartTarget[0] - pulledOrigin[0],
-          heartTarget[1] - pulledOrigin[1],
-          heartTarget[2] - pulledOrigin[2],
-        ];
-      }
-      cardiacWindowPoses.set(w.id, orthonormalizePose(pulledOrigin, effBeamDir, bp.markDir));
-    }
-    if (cardiacWindowPoses.has(state.activeWindowId)) {
-      currentHeartBasePose = cardiacWindowPoses.get(state.activeWindowId);
-      targetHeartBasePose = currentHeartBasePose;
-    }
+    rawAcousticWindowsList = data.windows || [];
+    seatAllCardiacWindowsToThoraxSurface();
   } catch (err) {
     console.warn("Could not load acoustic-windows.json:", err);
   }
@@ -583,6 +643,19 @@ function getBaseProbePose() {
 
 function getActiveProbePose() {
   const base = getBaseProbePose();
+  if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
+    const respState = evaluateRespiration(state.respPhase);
+    const insp01 = state.playResp ? respState.insp01 : 0;
+    const solved = thoraxSurfaceField.solveProbeOnThorax(
+      base,
+      state.moves,
+      PROBE_SPECS[state.probeType],
+      insp01
+    );
+    lastThoraxContact = solved.contact;
+    return solved.pose;
+  }
+  lastThoraxContact = null;
   const indentCm = (state.moves.compress / 100) * 0.58;
   return applyProbeControls(base, {
     slideMarkCm: -state.moves.slideX,
@@ -605,10 +678,26 @@ async function loadRealThoraxAtlas() {
     const meshes = await decodeAtlasGzip(gzBytes);
     const byId = new Map(meshes.map((m) => [m.id, m]));
 
-    // Replace parametric sternum & ribs in Layer 1 Thorax with real AngioTAC meshes + add Costal Cartilages
+    // Fit the Thorax Surface Recognition & Wall Physics Field directly to the real AngioTAC ribcage!
+    thoraxSurfaceField.fitFromAngioTacMeshes({
+      sternum: byId.get("sternum"),
+      costal_cartilage: byId.get("costal_cartilage"),
+      ribs: byId.get("ribs"),
+    });
+
+    // Replace parametric sternum, ribs & skin in Layer 1 Thorax with real AngioTAC meshes + fitted anatomical skin
     const skinEntry = surfaceSets.thorax.find((s) => s.id === "skin");
     const nextThorax = [];
-    if (skinEntry) nextThorax.push(skinEntry);
+    if (skinEntry) {
+      const fittedSkinMesh = thoraxSurfaceField.buildFittedSkinMesh();
+      nextThorax.push({
+        ...skinEntry,
+        name: "Piel y pared torácica (ajustada AngioTAC)",
+        thoraxPhysicsManaged: true,
+        restPositions: new Float32Array(fittedSkinMesh.positions),
+        mesh: fittedSkinMesh,
+      });
+    }
 
     if (byId.has("sternum")) {
       const m = byId.get("sternum");
@@ -669,6 +758,11 @@ async function loadRealThoraxAtlas() {
     }
     if (nextThorax.length >= 3) {
       surfaceSets.thorax = nextThorax;
+    }
+
+    // Re-seat all cardiac acoustic windows & 3D rings onto the newly fitted real AngioTAC skin surface!
+    if (rawAcousticWindowsList.length > 0) {
+      seatAllCardiacWindowsToThoraxSurface();
     }
 
     // Replace parametric liver in Layer 2 Heart Extras with real EcoCorazón anatomical liver
@@ -1106,7 +1200,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219m",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219n",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1158,7 +1252,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219m",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219n",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -3516,8 +3610,19 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   }
 
   // Physical compression, venous tourniquet engorgement & arterial pulsation in canonical frame
-  const deformTargets = [...activeSurface, ...(state.anatomyPack === "vessels" ? vesselStructures : [])];
+  const deformTargets = [
+    ...activeSurface.filter((s) => !s.thoraxPhysicsManaged),
+    ...(state.anatomyPack === "vessels" ? vesselStructures : []),
+  ];
   applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse, { tourniquet: state.tourniquet });
+
+  // Anatomical thoracic wall physics: closed-chain respiratory lift + bone/intercostal-bounded local skin indentation
+  if (state.surfaceType === "thorax") {
+    const thoraxSkin = activeSurface.find((s) => s.id === "skin" && s.thoraxPhysicsManaged);
+    if (thoraxSkin) {
+      thoraxSurfaceField.applySkinPhysics(thoraxSkin, lastThoraxContact, state.playResp ? respState.insp01 : 0);
+    }
+  }
 
   // Layer 2 (Structures): NIH heart kinematics + independent Layer 2 degree transform
   const structPivot = state.anatomyPack === "heart" ? [0.8, -0.5, 0.5] : [0.2, 0, 2.7];
@@ -3823,15 +3928,28 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const showSpotsNow = state.anatomyPack === "heart" && state.showWindowSpots && state.isolatedLayer === "all";
   let worldSpots = null;
   if (showSpotsNow) {
-    worldSpots = CHEST_WINDOW_SPOTS.map((sp) => ({
-      ...sp,
-      position: state.autoAlignToSurface && hasSurfTf
-        ? transformPointByRigid(sp.position, state.surfaceTransform, surfPivot)
-        : sp.position,
-      normal: state.autoAlignToSurface && hasSurfTf
-        ? rotateDirByRigid(sp.normal, state.surfaceTransform)
-        : sp.normal,
-    }));
+    const spotInsp01 = state.playResp ? respState.insp01 : 0;
+    worldSpots = CHEST_WINDOW_SPOTS.map((sp) => {
+      const liveSurf =
+        spotInsp01 >= 0.002 ? thoraxSurfaceField.projectPoint(sp.position, spotInsp01) : null;
+      const basePos = liveSurf
+        ? [
+            liveSurf.point[0] + liveSurf.normal[0] * 0.06,
+            liveSurf.point[1] + liveSurf.normal[1] * 0.06,
+            liveSurf.point[2] + liveSurf.normal[2] * 0.06,
+          ]
+        : sp.position;
+      const baseNorm = liveSurf ? liveSurf.normal : sp.normal;
+      return {
+        ...sp,
+        position: state.autoAlignToSurface && hasSurfTf
+          ? transformPointByRigid(basePos, state.surfaceTransform, surfPivot)
+          : basePos,
+        normal: state.autoAlignToSurface && hasSurfTf
+          ? rotateDirByRigid(baseNorm, state.surfaceTransform)
+          : baseNorm,
+      };
+    });
     drawList.push(...buildWindowSpotItems(worldSpots, activeSpot ? activeSpot.id : "parasternal"));
   }
 
@@ -3985,6 +4103,30 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       el.style.top = `${Math.round(p2d.y)}px`;
     } else {
       el.style.display = "none";
+    }
+  }
+
+  // Update live Thorax Surface Recognition & Wall Physics HUD pill
+  const thoraxHudEl = $("thorax-contact-hud");
+  if (thoraxHudEl) {
+    if ((state.anatomyPack === "heart" || state.surfaceType === "thorax") && lastThoraxContact) {
+      const c = lastThoraxContact;
+      const pctContact = Math.round(c.contactRatio01 * 100);
+      const pctWin = Math.round(c.acousticWindowQuality01 * 100);
+      const indentMm = (c.effectiveIndentCm * 10).toFixed(1);
+      const statusSuffix = c.hitBoneStop
+        ? `Tope óseo (${indentMm} mm)`
+        : c.boneBlocked
+          ? `Sombra ósea · Ventana ${pctWin}%`
+          : `Ventana ${pctWin}% · Contacto ${pctContact}%`;
+      thoraxHudEl.style.display = "inline-flex";
+      thoraxHudEl.dataset.tissue = c.tissueType;
+      const textEl = $("thorax-contact-text");
+      if (textEl) {
+        textEl.textContent = `${c.tissueLabel} · ${statusSuffix}`;
+      }
+    } else {
+      thoraxHudEl.style.display = "none";
     }
   }
 }

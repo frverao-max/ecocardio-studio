@@ -954,6 +954,56 @@ input[type="range"].range-amber {
   background: var(--amber);
 }
 
+.thorax-contact-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid var(--teal-border);
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  pointer-events: none;
+  max-width: 100%;
+  transition: border-color 140ms ease;
+}
+
+.thorax-contact-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+  flex-shrink: 0;
+}
+
+.thorax-contact-hud[data-tissue="subcostal"] .thorax-contact-dot {
+  background: #14b8a6;
+  box-shadow: 0 0 8px rgba(20, 184, 166, 0.7);
+}
+
+.thorax-contact-hud[data-tissue="cartilage"] {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+.thorax-contact-hud[data-tissue="cartilage"] .thorax-contact-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+}
+
+.thorax-contact-hud[data-tissue="rib"],
+.thorax-contact-hud[data-tissue="sternum"] {
+  border-color: rgba(245, 158, 11, 0.75);
+}
+.thorax-contact-hud[data-tissue="rib"] .thorax-contact-dot,
+.thorax-contact-hud[data-tissue="sternum"] .thorax-contact-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
+}
+
 /* === ON-SCREEN VIRTUAL KEYPAD (TOUCH / S-PEN / MULTI-TOUCH) === */
 .stage-wrap.is-pad-hidden .touch-dock {
   display: none !important;
