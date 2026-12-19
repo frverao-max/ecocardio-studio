@@ -25,7 +25,9 @@ Transductor (Linear / Curvilinear / Phased)
 | `SPEC-ULTRASOUND-PHYSICS.md` | Especificación física y clínica completa (impedancias MRayl, atenuación, PSF, Rayleigh, artefactos, Doppler BART). |
 | `acoustic-physics.mjs` | **Motor físico puro sin DOM** (ES Module): catálogo de materiales acústicos, perfiles de transductor, PSF dependiente de `Focus`, Fresnel, atenuación, TGC 3 bandas, compresión logarítmica, anisotropía, LUTs Chroma/Tint y física Color Doppler BART. |
 | `bmode-engine.mjs` | **Renderizador B-Mode + Color Doppler en tiempo real**: corte de mallas 3D, rasterización de tejido, propagación física rayo-a-rayo, speckle de Rayleigh, ecotexturas tisulares diferenciadas, conversión de escaneo, HUD clínico y etiquetas inteligentes con líneas guía. |
-| `monitor-console.js` | **Consola clínica reutilizable** para controles reales de ecógrafo (`Gain`, `Depth`, `TGC Near/Mid/Far`, `Dynamic Range dB`, `Focus`, `Marker L/R`, `Chroma/Tint`, `Color Doppler`, `Freeze`, `Labels`) con cajón Pro desplegable apto para tablet/S-Pen. |
+| `monitor-console.js` | **Consola clínica reutilizable** para controles reales de ecógrafo (`Gain`, `Depth`, `TGC Near/Mid/Far`, `Dynamic Range dB`, `Focus`, `Marker L/R`, `Chroma/Tint`, `Color Doppler`, `Freeze`, `Márgenes/Puntero/Sin Etiq.`, `Calidad Std/HD/Ultra`). |
+| `dual-screen-bridge.mjs` | **Puente de 2.ª Pantalla (Pop-out)** sin servidor: abre ventana externa a resolución nativa con sincronización bidireccional en tiempo real, modos de consola (`Abajo`, `Lateral`, `Cine`) y opción `Ocultar en P1`. |
+| `dual-screen-monitor.html` | **Estación clínica de 2.ª Pantalla** (lista para arrastrar a un monitor externo o a una Galaxy Tab en modo *Segunda Pantalla* y activar `⛶ Full`). |
 | `monitor-real.css` | Estilos encapsulados bajo prefijo `.usm-*` para la consola y controles clínicos. |
 
 ## Integración rápida en otro proyecto

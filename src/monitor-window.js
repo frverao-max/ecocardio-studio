@@ -83,10 +83,10 @@ export function initFloatingMonitor({
       left = Math.max(12, vw - w - 14);
       top = topSafe;
     } else {
-      // Desktop widescreen
-      w = Math.min(450, Math.max(340, Math.round(vw * 0.31)));
-      h = Math.min(430, Math.max(330, Math.round(vh * 0.52)));
-      left = Math.max(16, vw - w - 20);
+      // Desktop widescreen — generous default size so B-mode anatomy is immediately clear
+      w = Math.min(540, Math.max(400, Math.round(vw * 0.39)));
+      h = Math.min(490, Math.max(380, Math.round(vh * 0.60)));
+      left = Math.max(16, vw - w - 18);
       top = topSafe + 6;
     }
 
@@ -157,12 +157,14 @@ export function initFloatingMonitor({
     const { vw, vh, topSafe } = getViewportMetrics();
     const minW = vw <= 900 ? 248 : 268;
     const minH = vw <= 900 || vh <= 680 ? 228 : 260;
-    const maxW = Math.min(820, vw - 24);
-    const maxH = Math.min(760, vh - topSafe - 16);
+    // Allow freely resizing up to almost the entire screen!
+    const maxW = Math.max(minW, vw - 20);
+    const maxH = Math.max(minH, vh - topSafe - 14);
     const newW = Math.max(minW, Math.min(maxW, startW + (e.clientX - startX)));
     const newH = Math.max(minH, Math.min(maxH, startH + (e.clientY - startY)));
     windowEl.style.width = `${Math.round(newW)}px`;
     windowEl.style.height = `${Math.round(newH)}px`;
+    for (const b of sizeBtns) b.classList.remove("is-active");
     clampToViewport();
     onResize?.();
   });
@@ -173,31 +175,54 @@ export function initFloatingMonitor({
   resizeHandleEl.addEventListener("pointerup", endResize);
   resizeHandleEl.addEventListener("pointercancel", endResize);
 
-  collapseBtn.addEventListener("click", () => {
-    collapsed = !collapsed;
+  const setCollapsed = (nextState) => {
+    collapsed = Boolean(nextState);
     windowEl.classList.toggle("is-collapsed", collapsed);
     collapseBtn.textContent = collapsed ? "Expand" : "Collapse";
     if (!collapsed) {
       clampToViewport();
       onResize?.();
     }
+  };
+
+  collapseBtn.addEventListener("click", () => {
+    setCollapsed(!collapsed);
   });
 
   for (const btn of sizeBtns) {
     btn.addEventListener("click", () => {
       userCustomized = true;
-      collapsed = false;
-      windowEl.classList.remove("is-collapsed");
-      collapseBtn.textContent = "Collapse";
+      setCollapsed(false);
       const { vw, vh, topSafe } = getViewportMetrics();
       const preset = btn.dataset.size;
       const isCompact = vw <= 1180 || vh <= 700;
+      const availW = vw - 24;
+      const availH = vh - topSafe - 18;
       const sizes = isCompact
-        ? { sm: [268, 242], md: [340, 310], lg: [460, 410] }
-        : { sm: [320, 310], md: [440, 420], lg: [620, 540] };
-      const [w, h] = sizes[preset] || sizes.md;
-      windowEl.style.width = `${Math.round(Math.min(w, vw - 24))}px`;
-      windowEl.style.height = `${Math.round(Math.min(h, vh - topSafe - 24))}px`;
+        ? {
+            sm: [280, 250],
+            md: [380, 340],
+            lg: [520, 440],
+            xl: [Math.round(availW * 0.94), Math.round(availH * 0.88)],
+          }
+        : {
+            sm: [340, 320],
+            md: [490, 450],
+            lg: [680, 580],
+            xl: [Math.round(availW * 0.84), Math.round(availH * 0.90)],
+          };
+      const [rawW, rawH] = sizes[preset] || sizes.md;
+      const w = Math.round(Math.min(rawW, availW));
+      const h = Math.round(Math.min(rawH, availH));
+      windowEl.style.width = `${w}px`;
+      windowEl.style.height = `${h}px`;
+      // Center XL cleanly over viewport so user gets a giant full-focus study monitor
+      if (preset === "xl") {
+        windowEl.style.left = `${Math.round(Math.max(12, (vw - w) * 0.5))}px`;
+        windowEl.style.top = `${Math.round(Math.max(topSafe, topSafe + (availH - h) * 0.35))}px`;
+        windowEl.style.right = "auto";
+      }
+      for (const b of sizeBtns) b.classList.toggle("is-active", b === btn);
       clampToViewport();
       onResize?.();
     });
@@ -225,5 +250,5 @@ export function initFloatingMonitor({
     window.visualViewport.addEventListener("resize", handleViewportChange);
   }
 
-  return { placeDefault, clampToViewport };
+  return { placeDefault, clampToViewport, setCollapsed, isCollapsed: () => collapsed };
 }

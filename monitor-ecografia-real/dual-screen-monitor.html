@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ECO 2D · Monitor Ecográfico Externo (2.ª Pantalla)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f14'/%3E%3Cpath d='M16 6 L27 25 L5 25 Z' fill='none' stroke='%232dd4bf' stroke-width='2.4'/%3E%3Ccircle cx='22' cy='10' r='3' fill='%23f59e0b'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./monitor-real.css?v=20261219i" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030508;
+      color: #f3ede4;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      user-select: none;
+    }
+
+    #usm-ext-app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: #030508;
+    }
+
+    .usm-ext-topbar {
+      height: 40px;
+      padding: 0 12px;
+      background: #11131a;
+      border-bottom: 1px solid rgba(236, 224, 210, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .usm-ext-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .usm-ext-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2dd4bf;
+      box-shadow: 0 0 8px rgba(45, 212, 191, 0.65);
+      flex-shrink: 0;
+    }
+    .usm-ext-dot.is-frozen {
+      background: #f59e0b;
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.65);
+    }
+
+    .usm-ext-context {
+      font-size: 11px;
+      font-weight: 500;
+      color: #94a3b8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .usm-ext-status {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.48);
+      color: #fde68a;
+      white-space: nowrap;
+    }
+    .usm-ext-status.is-live {
+      background: rgba(45, 212, 191, 0.16);
+      border-color: rgba(45, 212, 191, 0.52);
+      color: #99f6e4;
+    }
+
+    .usm-ext-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+
+    .usm-ext-group {
+      display: inline-flex;
+      align-items: center;
+      background: #0a0c10;
+      border: 1px solid rgba(236, 224, 210, 0.15);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    button {
+      appearance: none;
+      background: #1e202a;
+      border: 1px solid rgba(236, 224, 210, 0.16);
+      color: #f3ede4;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+      white-space: nowrap;
+    }
+    button:hover { background: #2c2f3e; }
+    button.is-active {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: rgba(45, 212, 191, 0.68);
+      color: #ccfbf1;
+    }
+    button.is-amber {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.72);
+      color: #fef3c7;
+    }
+    .usm-ext-group button {
+      border-color: transparent;
+      background: transparent;
+      padding: 3px 7px;
+      font-size: 10.5px;
+    }
+    .usm-ext-group button.is-active {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: rgba(45, 212, 191, 0.55);
+    }
+
+    .usm-ext-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      color: #cbd5e1;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .usm-ext-check input { accent-color: #2dd4bf; }
+
+    /* Main Workspace Layout Modes: bottom | side | cine */
+    .usm-ext-workspace {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    #usm-ext-app[data-layout="side"] .usm-ext-workspace {
+      flex-direction: row;
+    }
+
+    .usm-ext-stage {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+      background: #030508;
+    }
+
+    #usm-ext-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .usm-ext-console-wrap {
+      background: #12131a;
+      border-top: 1px solid rgba(236, 224, 210, 0.14);
+      padding: 8px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    #usm-ext-app[data-layout="side"] .usm-ext-console-wrap {
+      width: 310px;
+      border-top: none;
+      border-left: 1px solid rgba(236, 224, 210, 0.14);
+      overflow-y: auto;
+      justify-content: flex-start;
+    }
+    #usm-ext-app[data-layout="side"] .usm-pro-grid {
+      grid-template-columns: 1fr;
+    }
+    #usm-ext-app[data-layout="side"] .knob-pair {
+      grid-template-columns: 1fr;
+    }
+
+    #usm-ext-app[data-layout="cine"] .usm-ext-console-wrap {
+      display: none;
+    }
+
+    /* Core monitor knob styles matching main app */
+    .segmented {
+      display: inline-flex;
+      background: #0a0b0f;
+      border: 1px solid rgba(236, 224, 210, 0.16);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .segmented button {
+      border-color: transparent;
+      background: transparent;
+    }
+    .knob-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .knob-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .knob-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #b5aab8;
+    }
+    .knob-head strong { color: #f3ede4; font-weight: 600; }
+    .knob-head span { font-family: var(--font-mono); color: #2dd4bf; }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #2dd4bf;
+      cursor: pointer;
+    }
+    input[type="range"].range-amber {
+      accent-color: #f59e0b;
+    }
+    .btn-sm { padding: 4px 8px; font-size: 11px; }
+
+    .usm-ext-waiting {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(3, 5, 8, 0.92);
+      color: #cbd5e1;
+      text-align: center;
+      padding: 24px;
+      z-index: 10;
+    }
+    .usm-ext-waiting[hidden] { display: none; }
+    .usm-ext-waiting strong { font-size: 15px; color: #f8fafc; }
+    .usm-ext-waiting p { margin: 0; max-width: 440px; font-size: 12.5px; color: #94a3b8; line-height: 1.5; }
+
+    @media (max-width: 780px) {
+      .usm-ext-context, .usm-ext-check { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="usm-ext-app" data-layout="bottom">
+    <header class="usm-ext-topbar">
+      <div class="usm-ext-brand">
+        <span id="usm-ext-live-dot" class="usm-ext-dot"></span>
+        <span>ECO 2D · 2.ª PANTALLA</span>
+        <span id="usm-ext-status" class="usm-ext-status">CONECTANDO...</span>
+        <span id="usm-ext-context" class="usm-ext-context">Monitor Ecográfico Clínico</span>
+      </div>
+
+      <div class="usm-ext-tools">
+        <div class="usm-ext-group" role="group" aria-label="Disposición de consola">
+          <button type="button" data-ext-layout="bottom" class="is-active" title="Consola debajo de la ecografía">Abajo</button>
+          <button type="button" data-ext-layout="side" title="Consola a la derecha (ideal pantalla ancha)">Lateral</button>
+          <button type="button" data-ext-layout="cine" title="Solo imagen ecográfica a máxima pantalla">Cine</button>
+        </div>
+
+        <div class="usm-ext-group" role="group" aria-label="Calidad de imagen">
+          <button type="button" data-ext-quality="standard" title="Resolución estándar (máx. fluidez)">Std</button>
+          <button type="button" data-ext-quality="hd" class="is-active" title="Alta definición clínica (recomendado)">HD</button>
+          <button type="button" data-ext-quality="ultra" title="Ultra HD para monitor grande / 2.ª pantalla">Ultra</button>
+        </div>
+
+        <label class="usm-ext-check" title="Ocultar automáticamente el monitor flotante en la Pantalla 1 para dejar el 3D 100% libre">
+          <input id="chk-ext-autocollapse" type="checkbox" checked />
+          <span>Ocultar en P1</span>
+        </label>
+
+        <button id="btn-ext-fullscreen" type="button" class="is-amber" title="Pantalla Completa (tecla F)">⛶ Full</button>
+        <button id="btn-ext-close" type="button" title="Cerrar 2.ª Pantalla y volver al monitor flotante">✕</button>
+      </div>
+    </header>
+
+    <main class="usm-ext-workspace">
+      <section class="usm-ext-stage">
+        <canvas id="usm-ext-canvas"></canvas>
+        <div id="usm-ext-waiting" class="usm-ext-waiting">
+          <strong>Esperando señal de la app principal…</strong>
+          <p>Abre <strong>Eco Corazón</strong> en tu pantalla principal y pulsa <strong>↗ 2.ª</strong> en el monitor. Luego arrastra esta ventana a tu monitor externo o a tu Samsung Galaxy Tab (modo Segunda Pantalla) y presiona <strong>⛶ Full</strong>.</p>
+        </div>
+      </section>
+
+      <aside id="usm-ext-controls" class="usm-ext-console-wrap"></aside>
+    </main>
+  </div>
+
+  <script>
+    // Announce readiness over BroadcastChannel so host window attaches immediately
+    try {
+      const ch = new BroadcastChannel("ecocardio-usm-dual-v1");
+      ch.postMessage({ type: "USM_EXT_READY" });
+    } catch {}
+  </script>
+</body>
+</html>

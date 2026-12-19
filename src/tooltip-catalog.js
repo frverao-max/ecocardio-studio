@@ -220,6 +220,18 @@ export const TOOLTIPS = {
     summary: "Mapa de flujo en tiempo real (Blue Away, Red Toward). Las arterias pulsan en rojo/amarillo con aliasing sistólico; las venas muestran flujo azul continuo.",
     screenEffect: "Al presionar con [T] Compress, las venas colapsan y apagan por completo su señal Doppler azul mientras la arteria continúa pulsando en rojo.",
   },
+  ctrl_dual_screen: {
+    term: "Monitor en 2.ª Pantalla (Pop-out)",
+    badge: "Doble Pantalla · En Vivo",
+    summary: "Abre el monitor ecográfico en una ventana independiente que puedes arrastrar a un monitor externo o a tu Samsung Galaxy Tab usada como 2.ª pantalla y poner en Pantalla Completa (F).",
+    screenEffect: "Sincronización bidireccional a resolución nativa (con modos Abajo / Lateral / Cine, calidad Std/HD/Ultra y opción de ocultar el monitor en Pantalla 1).",
+  },
+  ctrl_quality: {
+    term: "Calidad de Escaneo B-Mode (Std · HD · Ultra)",
+    badge: "Personalización",
+    summary: "Permite elegir entre máxima fluidez en tablets (Estándar), alta definición equilibrada (HD) o máxima nitidez para pantallas XL y 2.ª pantalla (Ultra HD).",
+    screenEffect: "Ultra HD amplía el buffer de conversión de escaneo hasta 640×480 para máxima definición en monitores grandes.",
+  },
 
   // === 3 INDEPENDENT LAYERS ===
   layer_surface: {

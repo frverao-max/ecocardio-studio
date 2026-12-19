@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219h";
+} from "./acoustic-physics.mjs?v=20261219i";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -252,10 +252,11 @@ export class BModeUltrasoundEngine {
     // 256x256 HD coherent Rayleigh speckle field
     this.speckleField = buildRayleighSpeckleField(256);
 
-    // HD offscreen scan-conversion canvas & pixel buffer
+    // HD offscreen scan-conversion canvas & pixel buffer (bound to target window's document for Dual-Screen support!)
     this.bufW = 360;
     this.bufH = 264;
-    this.offCanvas = document.createElement("canvas");
+    const ownerDoc = canvas.ownerDocument || document;
+    this.offCanvas = ownerDoc.createElement("canvas");
     this.offCanvas.width = this.bufW;
     this.offCanvas.height = this.bufH;
     this.offCtx = this.offCanvas.getContext("2d");
@@ -332,11 +333,15 @@ export class BModeUltrasoundEngine {
     this._beamCacheKey = "";
   }
 
-  _ensureOffscreenSize(targetW, targetH, interactive = false) {
+  _ensureOffscreenSize(targetW, targetH, interactive = false, quality = "hd") {
     const minW = interactive ? 168 : 240;
     const minH = interactive ? 128 : 192;
-    const maxW = interactive ? 260 : 460;
-    const maxH = interactive ? 200 : 340;
+    const [qMaxW, qMaxH] =
+      quality === "ultra" ? [640, 480]
+      : quality === "standard" ? [320, 240]
+      : [480, 360];
+    const maxW = interactive ? Math.min(260, qMaxW) : qMaxW;
+    const maxH = interactive ? Math.min(200, qMaxH) : qMaxH;
     const w = clamp(Math.round(targetW), minW, maxW);
     const h = clamp(Math.round(targetH), minH, maxH);
     if (this.bufW === w && this.bufH === h) return;
@@ -731,9 +736,11 @@ export class BModeUltrasoundEngine {
     rockDeg = 0,
     rotateDeg = 0,
     interactive = false,
+    quality = "hd",
   }) {
     const canvas = this.canvas;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const ownerWin = canvas.ownerDocument?.defaultView || window;
+    const dpr = Math.min(ownerWin.devicePixelRatio || 1, 2);
     const cssW = Math.max(240, canvas.clientWidth || 380);
     const cssH = Math.max(180, canvas.clientHeight || 280);
     if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
@@ -915,7 +922,9 @@ export class BModeUltrasoundEngine {
     const numSamples = interactive ? Math.max(132, Math.round(profile.numSamples * 0.58)) : profile.numSamples;
     this._ensureBeamBuffers(numRays, numSamples);
     const offScale = interactive ? 0.65 : 1.0;
-    this._ensureOffscreenSize(Math.min(460, fieldW) * offScale, Math.min(340, fieldH) * offScale, interactive);
+    const capW = quality === "ultra" ? 640 : quality === "standard" ? 320 : 480;
+    const capH = quality === "ultra" ? 480 : quality === "standard" ? 240 : 360;
+    this._ensureOffscreenSize(Math.min(capW, fieldW) * offScale, Math.min(capH, fieldH) * offScale, interactive, quality);
 
     this._updateGeometryCaches({
       sectorType,

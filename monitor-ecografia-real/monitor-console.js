@@ -15,8 +15,8 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261219h";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219h";
+} from "./acoustic-physics.mjs?v=20261219i";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219i";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",
@@ -33,6 +33,7 @@ export const DEFAULT_CONSOLE_SETTINGS = {
   focusCm: 2.4,
   chroma: "gray",
   colorDoppler: false,
+  quality: "hd", // "standard" | "hd" | "ultra"
   proOpen: false,
 };
 
@@ -42,11 +43,13 @@ export class UltrasoundMonitorConsole {
     controlsHost,
     initialSettings = {},
     onChange = null,
+    onPinsChange = null,
     onRequestRender = null,
   }) {
     this.canvas = canvas;
     this.controlsHost = controlsHost;
     this.onChange = onChange;
+    this.onPinsChange = onPinsChange;
     this.onRequestRender = onRequestRender;
     this.engine = new BModeUltrasoundEngine(canvas);
 
@@ -117,6 +120,14 @@ export class UltrasoundMonitorConsole {
             </div>
           </div>
         </div>
+        <div class="usm-quality-row" data-tooltip="ctrl_quality">
+          <span class="usm-quality-label">Calidad Escaneo</span>
+          <div class="usm-quality-pills" role="group" aria-label="Calidad B-Mode">
+            <button type="button" class="usm-qual-btn" data-quality="standard" title="Estándar (máx. FPS en tablets)">Std</button>
+            <button type="button" class="usm-qual-btn is-active" data-quality="hd" title="Alta Definición clínica (recomendado)">HD</button>
+            <button type="button" class="usm-qual-btn" data-quality="ultra" title="Ultra HD para monitor XL y 2.ª Pantalla">Ultra</button>
+          </div>
+        </div>
         <div class="usm-telemetry-bar" id="usm-telemetry-bar">
           Linear 11.0 MHz · PSF 0.18×0.52 mm · PRF 14.0 kHz · MI 0.72
         </div>
@@ -131,7 +142,7 @@ export class UltrasoundMonitorConsole {
         <button id="btn-usm-chroma" type="button" class="btn-sm usm-tint-cycle" data-tooltip="ctrl_chroma" title="Cambiar mapa Chroma/Tint (Gray · Ámbar · Ice · Gold)">Gray</button>
         <button id="btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Freeze</button>
         <button id="btn-usm-labels" type="button" class="btn-sm is-active" data-tooltip="ctrl_labels_mode" title="Cambiar etiquetas 2D: Márgenes (fuera de imagen) → Puntero (solo al señalar/tocar) → Sin Etiq.">Márgenes</button>
-        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (TGC 3 bandas · Dynamic Range · Focus · Chroma)">⚙ Pro</button>
+        <button id="btn-usm-pro" type="button" class="btn-sm usm-pro-toggle" data-tooltip="ctrl_tgc" title="Abrir/Cerrar Consola Ecográfica Pro (TGC 3 bandas · Dynamic Range · Focus · Chroma · Calidad)">⚙ Pro</button>
       </div>
 
       <div class="knob-pair usm-knob-pair">
@@ -172,6 +183,7 @@ export class UltrasoundMonitorConsole {
       focusSl: q("#sl-usm-focus"),
       focusVal: q("#val-usm-focus"),
       chromaBtns: Array.from(this.controlsHost.querySelectorAll("[data-chroma]")),
+      qualityBtns: Array.from(this.controlsHost.querySelectorAll("[data-quality]")),
       telemetryBar: q("#usm-telemetry-bar"),
     };
   }
@@ -267,6 +279,12 @@ export class UltrasoundMonitorConsole {
         this._emitChange("chroma");
       });
     }
+    for (const btn of e.qualityBtns || []) {
+      btn.addEventListener("click", () => {
+        this.settings.quality = btn.dataset.quality || "hd";
+        this._emitChange("quality");
+      });
+    }
   }
 
   _bindCanvasFocusDrag() {
@@ -319,6 +337,7 @@ export class UltrasoundMonitorConsole {
         if (this.pinnedIds.size > 0) {
           this.pinnedIds.clear();
           this.syncUi();
+          this.onPinsChange?.(this.pinnedIds);
           this.onRequestRender?.();
         }
         return;
@@ -326,6 +345,7 @@ export class UltrasoundMonitorConsole {
       if (this.pinnedIds.has(hit.id)) this.pinnedIds.delete(hit.id);
       else this.pinnedIds.add(hit.id);
       this.syncUi();
+      this.onPinsChange?.(this.pinnedIds);
       this.onRequestRender?.();
     });
   }
@@ -426,6 +446,9 @@ export class UltrasoundMonitorConsole {
     for (const btn of e.chromaBtns) {
       btn.classList.toggle("is-active", btn.dataset.chroma === s.chroma);
     }
+    for (const btn of e.qualityBtns || []) {
+      btn.classList.toggle("is-active", btn.dataset.quality === (s.quality || "hd"));
+    }
   }
 
   /** Render live frame merging console settings with anatomical frame state. */
@@ -447,6 +470,7 @@ export class UltrasoundMonitorConsole {
       focusCm: frameParams.focusCm ?? s.focusCm,
       chroma: frameParams.chroma ?? s.chroma,
       colorDoppler: frameParams.colorDoppler ?? s.colorDoppler,
+      quality: frameParams.quality ?? s.quality ?? "hd",
     });
 
     if (res?.telemetry && this._els.telemetryBar) {

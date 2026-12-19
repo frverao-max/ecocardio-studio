@@ -9,13 +9,13 @@
  * - Layer 3 (Probes): Phased Array, Linear, Curvilinear — each with prominent 3D Notch indicator
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219h";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219i";
 import {
   buildRightArmSurfaceStructures,
   buildRightArmStructures,
   rightArmVolarSurfaceZ,
   rightArmCrossSection,
-} from "./right-arm-anatomy.js?v=20261219h";
+} from "./right-arm-anatomy.js?v=20261219i";
 
 export {
   buildRightArmSurfaceStructures,
