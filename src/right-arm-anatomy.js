@@ -12,7 +12,7 @@
  *   -Z = Posterior / Dorsal (Triceps, Olecranon, Extensor compartment)
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219l";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219m";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));

@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219l";
+} from "./acoustic-physics.mjs?v=20261219m";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -759,9 +759,10 @@ export class BModeUltrasoundEngine {
   }) {
     const canvas = this.canvas;
     const ownerWin = canvas.ownerDocument?.defaultView || window;
-    const dpr = Math.min(ownerWin.devicePixelRatio || 1, 2);
-    const cssW = Math.max(240, canvas.clientWidth || 380);
-    const cssH = Math.max(180, canvas.clientHeight || 280);
+    const isOffscreen = !canvas.clientWidth && Boolean(canvas._virtualWidth);
+    const dpr = isOffscreen ? (canvas._virtualDpr || 1) : Math.min(ownerWin.devicePixelRatio || 1, 2);
+    const cssW = Math.max(240, canvas.clientWidth || canvas._virtualWidth || 380);
+    const cssH = Math.max(180, canvas.clientHeight || canvas._virtualHeight || 280);
     if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
       canvas.width = Math.floor(cssW * dpr);
       canvas.height = Math.floor(cssH * dpr);

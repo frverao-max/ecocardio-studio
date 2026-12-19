@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219l";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219l";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219l";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219m";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219m";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219m";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,23 +22,23 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219l";
+} from "./mesh-builders.js?v=20261219m";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219l";
-import { Viewport3D } from "./webgl3d.js?v=20261219l";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219l";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219l";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219l";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219l";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219l";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219l";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219l";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219l";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219l";
+} from "./cardiopulmonary-kinematics.js?v=20261219m";
+import { Viewport3D } from "./webgl3d.js?v=20261219m";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219m";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219m";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219m";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219m";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219m";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219m";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219m";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219m";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219m";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1106,7 +1106,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219l",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219m",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1158,7 +1158,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219l",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219m",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {

@@ -16,8 +16,8 @@
  * Zero dependencies on Eco Corazón (`src/` or `lib/`).
  */
 
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219l";
-import { renderQrSvg } from "./qr-svg.mjs?v=20261219l";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219m";
+import { renderQrSvg } from "./qr-svg.mjs?v=20261219m";
 
 const PREFS_KEY = "ecocardio_tv_cast_prefs_v1";
 const PEERJS_URLS = [
@@ -88,6 +88,37 @@ function savePrefs(p) {
   }
 }
 
+const SAVED_TVS_KEY = "ecocardio_saved_tvs_v1";
+
+function loadSavedTvs() {
+  try {
+    const raw = localStorage.getItem(SAVED_TVS_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((t) => t && t.tvId) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSavedTvs(list) {
+  try {
+    localStorage.setItem(SAVED_TVS_KEY, JSON.stringify(list.slice(0, 8)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getHostDeviceName() {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+  if (/SM-X|SM-T|Tab/i.test(ua)) return "Eco Corazón (Galaxy Tab)";
+  if (/iPad/i.test(ua)) return "Eco Corazón (iPad)";
+  if (/Android/i.test(ua)) return "Eco Corazón (Android)";
+  if (/Mac/i.test(ua)) return "Eco Corazón (Mac)";
+  if (/Win/i.test(ua)) return "Eco Corazón (PC Windows)";
+  return "Eco Corazón";
+}
+
 function generateRoomCode() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
@@ -95,7 +126,7 @@ function generateRoomCode() {
 export class UniversalTvCastBridge {
   constructor({
     receiverPath = "./tv.html",
-    dualScreenUrl = "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219l",
+    dualScreenUrl = "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219m",
     onStatusChange = null,
     onRemoteControlChange = null,
     onRequestRender = null,
@@ -109,6 +140,12 @@ export class UniversalTvCastBridge {
     this.onOpenDualCine = onOpenDualCine;
 
     this.prefs = loadPrefs();
+    this.savedTvs = loadSavedTvs();
+    // Live wireless status per saved tvId: "idle" | "scanning" | "online" | "offline" | "inviting" | "connected" | "declined"
+    this.tvStates = new Map();
+    this._activeInvites = new Map();
+    this.hostName = getHostDeviceName();
+
     this.roomCode = generateRoomCode();
     this.peer = null;
     this.peerReady = false;
@@ -119,7 +156,7 @@ export class UniversalTvCastBridge {
     this.contextLabel = "ECO 2D · LIVE";
     this.lastSettings = {};
 
-    // Connected TV clients: peerId -> { conn, call, mode: "video"|"frames", label }
+    // Connected TV clients: peerId -> { conn, call, mode: "video"|"frames", label, tvId }
     this.clients = new Map();
     this._mediaStream = null;
     this._lastFrameSendTs = 0;
@@ -174,6 +211,11 @@ export class UniversalTvCastBridge {
 
   _applyCanvasResolution() {
     const spec = TV_RES_SPECS[this.prefs.resolution] || TV_RES_SPECS["1080p"];
+    // Render at 2x retina DPR (e.g. 640x430 logical * 2 = crisp 1280x860 physical pixels)
+    // so text, depth ruler, and margin callouts stay sharp AND legible from 3m on a Smart TV!
+    this._tvCanvas._virtualDpr = 2;
+    this._tvCanvas._virtualWidth = Math.round(spec.w / 2);
+    this._tvCanvas._virtualHeight = Math.round(spec.h / 2);
     if (this._tvCanvas.width !== spec.w || this._tvCanvas.height !== spec.h) {
       this._tvCanvas.width = spec.w;
       this._tvCanvas.height = spec.h;
@@ -207,6 +249,8 @@ export class UniversalTvCastBridge {
     this._syncModalUi();
     if (!this.isStreaming) {
       this.startSession();
+    } else if (this.peerReady) {
+      this.scanSavedTvs();
     }
   }
 
@@ -218,6 +262,168 @@ export class UniversalTvCastBridge {
   toggleModal() {
     if (this.isModalOpen) this.closeModal();
     else this.openModal();
+  }
+
+  rememberTv(tvId, tvName) {
+    if (!tvId) return;
+    const cleanId = String(tvId).replace(/[^a-z0-9_-]/gi, "").slice(0, 20);
+    if (!cleanId) return;
+    const label = String(tvName || "Smart TV").trim().slice(0, 36) || "Smart TV";
+    const existing = this.savedTvs.find((t) => t.tvId === cleanId);
+    if (existing) {
+      existing.tvName = label;
+      existing.lastSeen = Date.now();
+    } else {
+      this.savedTvs.unshift({ tvId: cleanId, tvName: label, lastSeen: Date.now() });
+    }
+    saveSavedTvs(this.savedTvs);
+    this._syncModalUi();
+  }
+
+  forgetTv(tvId) {
+    this.savedTvs = this.savedTvs.filter((t) => t.tvId !== tvId);
+    this.tvStates.delete(tvId);
+    saveSavedTvs(this.savedTvs);
+    this._syncModalUi();
+  }
+
+  scanSavedTvs() {
+    if (!this.peer || !this.peerReady || this.peer.destroyed || this.savedTvs.length === 0) {
+      this._syncModalUi();
+      return;
+    }
+    for (const tv of this.savedTvs) {
+      const targetPeerId = `ecocardio-tvdev-${tv.tvId}`;
+      // Skip if already actively streaming to this TV or waiting for user to click Accept
+      const isAlreadyConnected = Array.from(this.clients.values()).some((c) => c.tvId === tv.tvId || c.conn?.peer === targetPeerId);
+      if (isAlreadyConnected) {
+        this.tvStates.set(tv.tvId, "connected");
+        continue;
+      }
+      if (this._activeInvites.has(tv.tvId)) {
+        this.tvStates.set(tv.tvId, "inviting");
+        continue;
+      }
+
+      this.tvStates.set(tv.tvId, "scanning");
+      try {
+        const probeConn = this.peer.connect(targetPeerId, { reliable: true });
+        let settled = false;
+        const done = (state) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (this.tvStates.get(tv.tvId) === "scanning") {
+            this.tvStates.set(tv.tvId, state);
+          }
+          try { probeConn.close(); } catch { /* ignore */ }
+          this._syncModalUi();
+        };
+        const timer = setTimeout(() => done("offline"), 3400);
+        probeConn.on("open", () => {
+          try {
+            probeConn.send({ type: "ping-tv", hostName: this.hostName });
+          } catch {
+            done("offline");
+          }
+        });
+        probeConn.on("data", (msg) => {
+          if (msg?.type === "pong-tv") {
+            if (msg.tvName) this.rememberTv(tv.tvId, msg.tvName);
+            done("online");
+          }
+        });
+        probeConn.on("error", () => done("offline"));
+        probeConn.on("close", () => done("offline"));
+      } catch {
+        this.tvStates.set(tv.tvId, "offline");
+      }
+    }
+    this._syncModalUi();
+  }
+
+  sendWirelessInvite(tvId) {
+    const tv = this.savedTvs.find((t) => t.tvId === tvId);
+    if (!tv) return;
+    if (!this.peer || !this.peerReady || this.peer.destroyed) {
+      this.startSession(false);
+      return;
+    }
+
+    // Cancel any stale pending invite for this TV
+    const prev = this._activeInvites.get(tvId);
+    if (prev) {
+      try { prev.close(); } catch { /* ignore */ }
+      this._activeInvites.delete(tvId);
+    }
+
+    const targetPeerId = `ecocardio-tvdev-${tv.tvId}`;
+    this.tvStates.set(tvId, "inviting");
+    this.errorText = "";
+    this.statusText = `Enviando señal a ${tv.tvName} · Pulsa [Aceptar] en la TV…`;
+    this._emitStatus();
+
+    const conn = this.peer.connect(targetPeerId, { reliable: true });
+    this._activeInvites.set(tvId, conn);
+
+    const inviteTimeout = setTimeout(() => {
+      if (this._activeInvites.get(tvId) === conn) {
+        this._activeInvites.delete(tvId);
+        this.tvStates.set(tvId, "offline");
+        this.statusText = `${tv.tvName} no respondió. Verifica que tv.html esté abierta en la TV.`;
+        try { conn.close(); } catch { /* ignore */ }
+        this._emitStatus();
+      }
+    }, 35000);
+
+    conn.on("open", () => {
+      const spec = TV_RES_SPECS[this.prefs.resolution] || TV_RES_SPECS["1080p"];
+      conn.send({
+        type: "invite-stream",
+        hostName: this.hostName,
+        room: this.roomCode,
+        resolution: this.prefs.resolution,
+        resLabel: spec.label,
+        fps: this.prefs.fps,
+        transport: this.prefs.transport === "frames" ? "frames" : "video",
+        contextLabel: this.contextLabel,
+        settings: this.lastSettings,
+      });
+    });
+
+    conn.on("data", (msg) => {
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "invite-accepted") {
+        clearTimeout(inviteTimeout);
+        this._activeInvites.delete(tvId);
+        if (msg.tvName) this.rememberTv(tvId, msg.tvName);
+        this.tvStates.set(tvId, "connected");
+        // Promote accepted connection to active live TV client immediately!
+        this._attachActiveClient(conn, {
+          tvId,
+          label: msg.tvName || tv.tvName,
+          preferFrames: Boolean(msg.preferFrames),
+          alreadyOpen: true,
+        });
+      } else if (msg.type === "invite-declined") {
+        clearTimeout(inviteTimeout);
+        this._activeInvites.delete(tvId);
+        this.tvStates.set(tvId, "declined");
+        this.statusText = `Solicitud rechazada en ${tv.tvName}`;
+        try { conn.close(); } catch { /* ignore */ }
+        this._emitStatus();
+      }
+    });
+
+    conn.on("error", () => {
+      if (this._activeInvites.get(tvId) === conn) {
+        clearTimeout(inviteTimeout);
+        this._activeInvites.delete(tvId);
+        this.tvStates.set(tvId, "offline");
+        this.statusText = `No se encontró señal de ${tv.tvName}.`;
+        this._emitStatus();
+      }
+    });
   }
 
   async startSession(regenerateCode = false) {
@@ -232,7 +438,7 @@ export class UniversalTvCastBridge {
     this.errorText = "";
     this.isStreaming = true;
     this.peerReady = false;
-    this.statusText = "Preparando sala universal Wi-Fi…";
+    this.statusText = "Preparando señal inalámbrica…";
     this._emitStatus();
 
     try {
@@ -256,8 +462,10 @@ export class UniversalTvCastBridge {
         if (this.peer !== peer) return;
         this.peerReady = true;
         this.errorText = "";
-        this.statusText = `Listo · Esperando TV en código ${this.roomCode}`;
+        this.statusText = `Señal lista · Código ${this.roomCode}`;
         this._emitStatus();
+        // Automatically detect any remembered Smart TVs currently listening!
+        this.scanSavedTvs();
       });
 
       peer.on("connection", (conn) => {
@@ -272,6 +480,10 @@ export class UniversalTvCastBridge {
           this.roomCode = generateRoomCode();
           this.stopSession(true);
           this.startSession(false);
+          return;
+        }
+        if (err?.type === "peer-unavailable") {
+          // Expected while scanning offline saved TVs — handled per-probe cleanly
           return;
         }
         this.errorText =
@@ -301,17 +513,23 @@ export class UniversalTvCastBridge {
   }
 
   _handleIncomingTv(conn) {
+    this._attachActiveClient(conn, { alreadyOpen: false });
+  }
+
+  _attachActiveClient(conn, { tvId = null, label = "Smart TV", preferFrames = false, alreadyOpen = false } = {}) {
     const id = conn.peer;
     const entry = {
       conn,
       call: null,
-      mode: this.prefs.transport === "frames" ? "frames" : "video",
-      label: "Smart TV",
+      mode: preferFrames || this.prefs.transport === "frames" ? "frames" : "video",
+      label,
+      tvId,
     };
     this.clients.set(id, entry);
 
-    conn.on("open", () => {
+    const onReadyOpen = () => {
       this.statusText = `${this.clients.size} TV conectada${this.clients.size > 1 ? "s" : ""} en vivo`;
+      if (entry.tvId) this.tvStates.set(entry.tvId, "connected");
       this._emitStatus();
 
       // Ensure at least one fresh frame is painted on the TV canvas before starting video stream
@@ -334,12 +552,20 @@ export class UniversalTvCastBridge {
       } else {
         this._sendSingleFrameToClient(entry, true);
       }
-    });
+    };
+
+    if (alreadyOpen && conn.open) onReadyOpen();
+    else conn.on("open", onReadyOpen);
 
     conn.on("data", (msg) => {
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "tv-ready") {
-        entry.label = msg.deviceLabel || "Smart TV";
+        entry.label = msg.tvName || msg.deviceLabel || "Smart TV";
+        if (msg.tvId) {
+          entry.tvId = msg.tvId;
+          this.rememberTv(msg.tvId, entry.label);
+          this.tvStates.set(msg.tvId, "connected");
+        }
         if (msg.preferFrames) {
           entry.mode = "frames";
           this._closeCall(entry);
@@ -359,8 +585,9 @@ export class UniversalTvCastBridge {
     const cleanup = () => {
       this._closeCall(entry);
       this.clients.delete(id);
+      if (entry.tvId) this.tvStates.set(entry.tvId, "online");
       if (this.clients.size === 0 && this.peerReady) {
-        this.statusText = `Listo · Esperando TV en código ${this.roomCode}`;
+        this.statusText = `Señal lista · Código ${this.roomCode}`;
       } else if (this.clients.size > 0) {
         this.statusText = `${this.clients.size} TV conectada${this.clients.size > 1 ? "s" : ""} en vivo`;
       }
@@ -440,11 +667,16 @@ export class UniversalTvCastBridge {
   }
 
   stopSession(silent = false) {
+    for (const invConn of this._activeInvites.values()) {
+      try { invConn.close(); } catch { /* ignore */ }
+    }
+    this._activeInvites.clear();
     for (const entry of this.clients.values()) {
       this._closeCall(entry);
       try { entry.conn.close(); } catch { /* ignore */ }
     }
     this.clients.clear();
+    this.tvStates.clear();
     this._resetMediaStream();
     if (this.peer) {
       try { this.peer.destroy(); } catch { /* ignore */ }
@@ -610,23 +842,31 @@ export class UniversalTvCastBridge {
         </div>
 
         <div class="usm-tv-body" id="usm-tv-pane-wifi">
+          <div class="usm-tv-recognized-box">
+            <div class="usm-tv-rec-head">
+              <strong>📡 TVs Reconocidas (Señal inalámbrica → Aceptar en TV)</strong>
+              <button type="button" id="btn-usm-tv-scan" class="usm-tv-btn-sm" title="Buscar nuevamente TVs vinculadas en línea">↻ Buscar TVs</button>
+            </div>
+            <div id="usm-tv-rec-list" class="usm-tv-rec-list"></div>
+          </div>
+
           <div class="usm-tv-pair-grid">
             <div class="usm-tv-qr-card">
               <div id="usm-tv-qr" class="usm-tv-qr-box"></div>
               <span class="usm-tv-qr-hint">Escanea con celular/tablet o abre en el navegador de tu TV</span>
             </div>
             <div class="usm-tv-code-card">
-              <div class="usm-tv-step">1. En el navegador de tu <strong>Samsung TV</strong> (o cualquier Smart TV) abre:</div>
+              <div class="usm-tv-step">1. Primera vez en tu <strong>Samsung TV</strong> (o cualquier Smart TV): abre</div>
               <div class="usm-tv-url-row">
                 <code id="usm-tv-short-url">tv.html</code>
                 <button type="button" id="btn-usm-tv-copy" class="usm-tv-btn-sm">Copiar</button>
               </div>
-              <div class="usm-tv-step">2. Ingresa este <strong>código de sala</strong> en la TV:</div>
+              <div class="usm-tv-step">2. Ingresa este <strong>código</strong> 1 vez (después tu TV queda vinculada arriba):</div>
               <div class="usm-tv-code-row">
                 <span class="usm-tv-code" id="usm-tv-code">----</span>
                 <button type="button" id="btn-usm-tv-regen" class="usm-tv-btn-sm" title="Generar un nuevo código de 4 dígitos">↻ Nuevo</button>
               </div>
-              <div class="usm-tv-live-pill" id="usm-tv-live-pill">Preparando sala…</div>
+              <div class="usm-tv-live-pill" id="usm-tv-live-pill">Preparando señal…</div>
             </div>
           </div>
 
@@ -672,16 +912,15 @@ export class UniversalTvCastBridge {
             </div>
             <div class="usm-tv-alt-card">
               <strong>🔌 Samsung Smart View · DeX · Windows Win+K · HDMI · AirPlay</strong>
-              <p>Abre el monitor en <strong>Modo Cine TV</strong> (sin bordes) listo para proyectar directo a tu TV Samsung o pantalla externa.</p>
+              <p>Abre el monitor en <strong>Modo Cine TV</strong> (sin bordes) listo para proyectar directo a tu TV Samsung con su cartel nativo <em>Aceptar</em>.</p>
               <button type="button" id="btn-usm-tv-open-cine" class="usm-tv-btn-amber">Abrir Modo TV Cine (2.ª Pantalla)</button>
             </div>
           </div>
           <div class="usm-tv-tips">
-            <strong>Consejo rápido para Samsung TV:</strong>
+            <strong>Señal inalámbrica con "Aceptar" en tu Samsung TV:</strong>
             <ul>
-              <li><strong>Sin cables (cualquier PC/tablet):</strong> abre la app <em>Internet</em> en tu TV Samsung, entra a la dirección corta de la pestaña anterior e ingresa el código de 4 dígitos (funciona incluso en 4K a pantalla completa).</li>
-              <li><strong>Desde Windows → TV Samsung:</strong> pulsa <code>Win + K</code>, elige tu TV Samsung como pantalla extendida y haz clic en <em>Abrir Modo TV Cine</em> arriba.</li>
-              <li><strong>Desde Galaxy Tab → TV Samsung:</strong> activa <em>Smart View</em> o <em>Samsung DeX inalámbrico</em> y abre el monitor en Modo Cine.</li>
+              <li><strong>Universal desde el navegador de la TV:</strong> guarda <code>tv.html</code> en favoritos de tu TV Samsung; al abrirlo, la TV escucha la señal inalámbrica automáticamente y al pulsar <em>Enviar señal</em> aquí, te muestra el cartel gigante <strong>[ ✓ Aceptar ]</strong> (solo aprietas OK en el control).</li>
+              <li><strong>Señal inalámbrica nativa del sistema (sin abrir navegador en la TV):</strong> en Windows pulsa <code>Win + K</code> (o <em>Smart View</em> en Galaxy Tab) → elige tu TV Samsung → pulsa <strong>Aceptar</strong> en la TV → haz clic en <em>Abrir Modo TV Cine</em> arriba.</li>
             </ul>
           </div>
         </div>
@@ -704,6 +943,8 @@ export class UniversalTvCastBridge {
       doneBtn: q("#btn-usm-tv-done"),
       stopBtn: q("#btn-usm-tv-stop"),
       testTabBtn: q("#btn-usm-tv-test-tab"),
+      scanBtn: q("#btn-usm-tv-scan"),
+      recList: q("#usm-tv-rec-list"),
       tabs: Array.from(el.querySelectorAll("[data-tv-tab]")),
       paneWifi: q("#usm-tv-pane-wifi"),
       paneCast: q("#usm-tv-pane-cast"),
@@ -739,6 +980,23 @@ export class UniversalTvCastBridge {
         this._updatePref({ tab: tab.dataset.tvTab || "wifi" });
       });
     }
+
+    e.scanBtn.addEventListener("click", () => {
+      if (!this.peerReady) this.startSession(false);
+      else this.scanSavedTvs();
+    });
+
+    e.recList.addEventListener("click", (ev) => {
+      const inviteBtn = ev.target.closest("[data-tv-invite]");
+      if (inviteBtn) {
+        this.sendWirelessInvite(inviteBtn.dataset.tvInvite);
+        return;
+      }
+      const forgetBtn = ev.target.closest("[data-tv-forget]");
+      if (forgetBtn) {
+        this.forgetTv(forgetBtn.dataset.tvForget);
+      }
+    });
 
     e.copyBtn.addEventListener("click", async () => {
       const fullUrl = this.getReceiverUrl(true);
@@ -785,9 +1043,58 @@ export class UniversalTvCastBridge {
     });
   }
 
+  _renderRecognizedTvs() {
+    const listEl = this._els.recList;
+    if (!listEl) return;
+    if (this.savedTvs.length === 0) {
+      listEl.innerHTML =
+        `<div class="usm-tv-rec-empty">Vincula tu <strong>Samsung TV</strong> 1 sola vez con el código o QR de abajo; después aparecerá aquí automáticamente para enviar señal con <strong>[ ✓ Aceptar ]</strong> en la TV.</div>`;
+      return;
+    }
+
+    const esc = (str) => String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    const statusLabel = {
+      connected: "● Transmitiendo en vivo",
+      online: "● Señal lista (disponible)",
+      inviting: "Esperando [Aceptar] en la TV…",
+      scanning: "Buscando señal…",
+      declined: "Rechazada en la TV",
+      offline: "Abre tv.html en la TV para recibir",
+      idle: "Vinculada",
+    };
+
+    listEl.innerHTML = this.savedTvs
+      .map((tv) => {
+        const st = this.tvStates.get(tv.tvId) || "idle";
+        const isLive = st === "connected";
+        const isOnline = st === "online";
+        const isInviting = st === "inviting";
+        const btnText = isLive ? "En vivo ✓" : isInviting ? "Esperando TV…" : "Enviar señal";
+        const btnDisabled = isLive || isInviting || !this.peerReady ? "disabled" : "";
+        return `
+          <div class="usm-tv-rec-item is-${st}">
+            <div class="usm-tv-rec-info">
+              <span class="usm-tv-rec-dot is-${st}"></span>
+              <div class="usm-tv-rec-text">
+                <strong>📺 ${esc(tv.tvName)}</strong>
+                <span>${statusLabel[st] || "Vinculada"}</span>
+              </div>
+            </div>
+            <div class="usm-tv-rec-actions">
+              <button type="button" class="usm-tv-btn-primary ${isOnline ? "is-pulse" : ""}" data-tv-invite="${esc(tv.tvId)}" ${btnDisabled}>${btnText}</button>
+              <button type="button" class="usm-tv-btn-sm" data-tv-forget="${esc(tv.tvId)}" title="Olvidar esta TV">✕</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
   _syncModalUi() {
     const e = this._els;
     if (!e.code) return;
+
+    this._renderRecognizedTvs();
 
     const fullUrl = this.getReceiverUrl(true);
     if (this._lastQrUrl !== fullUrl) {
