@@ -8,7 +8,7 @@
  * - Compact radius & slender tube geometry scaled by user's `gizmoScale` and `gizmoOpacity` preferences
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219k";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219l";
 
 function makeGizmoMesh(positions, normals, indices) {
   const pos = new Float32Array(positions);
@@ -370,3 +370,81 @@ export function buildWindowSpotItems(spots, activeSpotId) {
   }
   return items;
 }
+
+/**
+ * Build Blender-style 3D Object Transform Gizmo (RGB Rotation Rings / XYZ Arrows)
+ * around the arm or thorax pivot whenever Brazo Libre 360° (Surface Edit) is active!
+ */
+export function buildSurfaceBlenderGizmo(center, tool = "rotate", axis = "free", radius = 5.6) {
+  const items = [];
+  const C_X = [0.95, 0.44, 0.42]; // Blender soft coral-red (+X)
+  const C_Y = [0.58, 0.88, 0.44]; // Blender soft lime-green (+Y)
+  const C_Z = [0.46, 0.70, 0.98]; // Blender soft sky-blue (+Z)
+
+  if (tool === "rotate") {
+    const specs = [
+      { id: "surf_ring_x", ax: "x", u: [0, 1, 0], v: [0, 0, 1], w: [1, 0, 0], color: C_X, rMul: 1.0 },
+      { id: "surf_ring_y", ax: "y", u: [1, 0, 0], v: [0, 0, 1], w: [0, 1, 0], color: C_Y, rMul: 1.05 },
+      { id: "surf_ring_z", ax: "z", u: [1, 0, 0], v: [0, 1, 0], w: [0, 0, 1], color: C_Z, rMul: 0.95 },
+    ];
+    for (const s of specs) {
+      const active = axis === "free" || axis === s.ax;
+      const ring = buildTorusRing(
+        center,
+        s.u,
+        s.v,
+        s.w,
+        radius * s.rMul,
+        active ? 0.15 : 0.09,
+        48,
+        10
+      );
+      items.push({
+        pickId: s.id,
+        tooltipKey: "blender_arm_free",
+        mesh: ring,
+        color3D: s.color,
+        opacity: active ? 0.96 : 0.26,
+        emissive: active ? 0.72 : 0.24,
+        visible: true,
+        noOutline: true,
+        alwaysOnTop: true,
+        priority: active ? 6 : 3,
+      });
+    }
+  } else if (tool === "grab" || tool === "scale") {
+    const len = radius * 1.15;
+    const specs = [
+      { id: "surf_axis_x", ax: "x", dir: [1, 0, 0], color: C_X },
+      { id: "surf_axis_y", ax: "y", dir: [0, 1, 0], color: C_Y },
+      { id: "surf_axis_z", ax: "z", dir: [0, 0, 1], color: C_Z },
+    ];
+    for (const s of specs) {
+      const active = axis === "free" || axis === s.ax;
+      const arrow = buildArrow3D(
+        center,
+        s.dir,
+        len,
+        active ? 0.13 : 0.08,
+        active ? 0.85 : 0.60,
+        active ? 0.34 : 0.24,
+        12
+      );
+      items.push({
+        pickId: s.id,
+        tooltipKey: "blender_arm_free",
+        mesh: arrow,
+        color3D: s.color,
+        opacity: active ? 0.96 : 0.26,
+        emissive: active ? 0.68 : 0.24,
+        visible: true,
+        noOutline: true,
+        alwaysOnTop: true,
+        priority: active ? 6 : 3,
+      });
+    }
+  }
+
+  return items;
+}
+

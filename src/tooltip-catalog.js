@@ -300,6 +300,12 @@ export const TOOLTIPS = {
     summary: "Rebana en tiempo real la anatomía 3D (brazo o corazón) exactamente por el plano luminoso del haz de ultrasonido, pelando el lado orientado hacia tu cámara.",
     screenEffect: "Te permite mirar el corte transversal abierto en 3D (arterias, venas, nervios, huesos o válvulas) en espejo exacto con la imagen 2D del monitor.",
   },
+  blender_arm_free: {
+    term: "↻ Brazo Libre 360° (Modo Blender)",
+    badge: "G · Mover / R · Rotar / S · Escalar",
+    summary: "Activa el manipulador 3D estilo Blender directamente sobre el brazo o tórax: gira 360° en cualquier eje (X rojo, Y verde, Z azul o Libre), desplaza y escala el bloque anatómico completo con la sonda siguiendo la piel.",
+    screenEffect: "Arrastra cualquier aro RGB o la pantalla para rotar/mover el brazo con libertad total, y toca ✓ Fix o ↻ Brazo Libre para fijarlo y seguir escaneando.",
+  },
 
   // === 3D & 2D ANATOMICAL STRUCTURES ===
   resp_coupling: {

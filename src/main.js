@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219k";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219k";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219k";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219l";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219l";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219l";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,23 +22,23 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219k";
+} from "./mesh-builders.js?v=20261219l";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219k";
-import { Viewport3D } from "./webgl3d.js?v=20261219k";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219k";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219k";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219k";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219k";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219k";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219k";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219k";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219k";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219k";
+} from "./cardiopulmonary-kinematics.js?v=20261219l";
+import { Viewport3D } from "./webgl3d.js?v=20261219l";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219l";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219l";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219l";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219l";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219l";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219l";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219l";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219l";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219l";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1106,7 +1106,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219k",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219l",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1158,7 +1158,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219k",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219l",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -1263,11 +1263,38 @@ const notesCaptureStudio = new NotesCaptureStudio({
 $("btn-notes")?.addEventListener("click", () => hideTooltip(true));
 $("btn-capture")?.addEventListener("click", () => hideTooltip(true));
 
-const axisGizmo = new AxisGizmo($("axis-gizmo"), (axis) => {
-  stopCamInertia();
-  state.camera.yaw = axis.yaw;
-  state.camera.pitch = axis.pitch;
-});
+function shortestAngleRad(from, to) {
+  let d = (to - from) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+const axisGizmo = new AxisGizmo(
+  $("axis-gizmo"),
+  (axis, allAxes) => {
+    stopCamInertia();
+    const nearSame =
+      Math.abs(shortestAngleRad(state.camera.yaw, axis.yaw)) < 0.18 &&
+      Math.abs(state.camera.pitch - axis.pitch) < 0.18;
+    const goal = nearSame && allAxes ? (allAxes.find((a) => a.id === axis.opp) || axis) : axis;
+    const smoothYaw = state.camera.yaw + shortestAngleRad(state.camera.yaw, goal.yaw);
+    targetCamera = {
+      yaw: smoothYaw,
+      pitch: goal.pitch,
+      distance: state.camera.distance,
+      target: [...state.camera.target],
+    };
+  },
+  {
+    onOrbitDrag: (dx, dy) => {
+      stopCamInertia();
+      targetCamera = null;
+      state.camera.yaw -= dx * 0.011;
+      state.camera.pitch = clampNum(state.camera.pitch + dy * 0.011, -1.52, 1.52);
+    },
+  }
+);
 
 // =============================================================================
 // 3D GESTURE ENGINE (TABLET TOUCH + S-PEN + MULTI-TOUCH KEYPAD + PC KEYBOARD/MOUSE)
@@ -1288,6 +1315,7 @@ const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
 let lastWorldPose = null;
 let lastWorldBasePose = null;
 let directDragAxis = null; // Temporary axis override when dragging a 3D gizmo ring or the probe directly!
+let directSurfaceAxis = null; // Temporary axis override when grabbing a 3D Blender RGB ring/arrow on the Arm/Thorax!
 
 // Smooth camera release inertia (momentum) for native-feeling tablet/S-Pen 3D navigation
 const camInertia = { yaw: 0, pitch: 0, panX: 0, panY: 0 };
@@ -1325,7 +1353,7 @@ function shapeMotionDelta(dx, dy, pointerType = "mouse") {
 
 function wrapDeg360(deg) {
   let v = ((deg + 180) % 360 + 360) % 360 - 180;
-  return Math.round(v);
+  return Math.round(v * 10) / 10;
 }
 
 function formatModeValue(mode) {
@@ -1435,25 +1463,50 @@ function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null)
   return true;
 }
 
-function applySurfaceDelta(tool, rawDx, rawDy, pointerType = "mouse") {
+function applySurfaceDelta(tool, rawDx, rawDy, pointerType = "mouse", axisOverride = null) {
   const [dx, dy] = shapeMotionDelta(rawDx, rawDy, pointerType);
   const tf = state.surfaceTransform;
-  const ax = state.surfaceAxis;
+  const ax = axisOverride || state.surfaceAxis;
+  const cam = viewport3d.lastCamBasis;
+
   if (tool === "grab") {
-    if (ax === "x") tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
-    else if (ax === "y") tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
-    else if (ax === "z") tf.tz = clampNum(tf.tz + (dx - dy) * 0.03, -10, 10);
-    else {
-      tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
-      tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
+    if (cam) {
+      const r = cam.right;
+      const u = cam.up;
+      const wx = r[0] * dx - u[0] * dy;
+      const wy = r[1] * dx - u[1] * dy;
+      const wz = r[2] * dx - u[2] * dy;
+      const scale = 0.032;
+      if (ax === "x") {
+        const vis = Math.hypot(r[0], u[0]);
+        tf.tx = clampNum(tf.tx + (vis > 0.22 ? wx / Math.max(0.45, vis) : dx) * scale, -10, 10);
+      } else if (ax === "y") {
+        const vis = Math.hypot(r[1], u[1]);
+        tf.ty = clampNum(tf.ty + (vis > 0.22 ? wy / Math.max(0.45, vis) : -dy) * scale, -10, 10);
+      } else if (ax === "z") {
+        const vis = Math.hypot(r[2], u[2]);
+        tf.tz = clampNum(tf.tz + (vis > 0.22 ? wz / Math.max(0.45, vis) : dx - dy) * scale, -10, 10);
+      } else {
+        tf.tx = clampNum(tf.tx + wx * scale, -10, 10);
+        tf.ty = clampNum(tf.ty + wy * scale, -10, 10);
+        tf.tz = clampNum(tf.tz + wz * scale, -10, 10);
+      }
+    } else {
+      if (ax === "x") tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
+      else if (ax === "y") tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
+      else if (ax === "z") tf.tz = clampNum(tf.tz + (dx - dy) * 0.03, -10, 10);
+      else {
+        tf.tx = clampNum(tf.tx + dx * 0.035, -10, 10);
+        tf.ty = clampNum(tf.ty - dy * 0.035, -10, 10);
+      }
     }
   } else if (tool === "rotate") {
-    if (ax === "x") tf.rx = wrapDeg360(tf.rx + (dy + dx) * 0.7);
-    else if (ax === "y") tf.ry = wrapDeg360(tf.ry + dx * 0.75);
-    else if (ax === "z") tf.rz = wrapDeg360(tf.rz - dx * 0.75);
+    if (ax === "x") tf.rx = wrapDeg360(tf.rx + (dy + dx * 0.45) * 0.68);
+    else if (ax === "y") tf.ry = wrapDeg360(tf.ry + dx * 0.72);
+    else if (ax === "z") tf.rz = wrapDeg360(tf.rz - (dx + dy * 0.35) * 0.72);
     else {
-      tf.ry = wrapDeg360(tf.ry + dx * 0.7);
-      tf.rx = wrapDeg360(tf.rx + dy * 0.7);
+      tf.ry = wrapDeg360(tf.ry + dx * 0.68);
+      tf.rx = wrapDeg360(tf.rx + dy * 0.68);
     }
   } else if (tool === "scale") {
     tf.scale = Number(clampNum(tf.scale + (dx - dy) * 0.005, 0.3, 2.5).toFixed(2));
@@ -1570,16 +1623,16 @@ function updateGestureHud() {
       textEl.textContent = `Surface MOVE [${ax}] (${tf.tx.toFixed(1)}, ${tf.ty.toFixed(1)}, ${tf.tz.toFixed(1)} cm)`;
     } else if (t === "rotate") {
       keyEl.textContent = "R";
-      textEl.textContent = `Surface ROTATE 360° [${ax}] (${tf.rx}°, ${tf.ry}°, ${tf.rz}°)`;
+      textEl.textContent = `Brazo Libre 360° [${ax}] (${Math.round(tf.rx)}°, ${Math.round(tf.ry)}°, ${Math.round(tf.rz)}°)`;
     } else if (t === "scale") {
       keyEl.textContent = "S";
-      textEl.textContent = `Surface SCALE (${tf.scale.toFixed(2)}×)`;
+      textEl.textContent = `Escala Brazo (${tf.scale.toFixed(2)}×)`;
     } else if (t === "pan") {
       keyEl.textContent = "H";
       textEl.textContent = `✋ Pan · Arrastra para mover encuadre`;
     } else {
       keyEl.textContent = "Y";
-      textEl.textContent = `Orbit 3D · Toca G/R/S para editar superficie`;
+      textEl.textContent = `Orbit 3D · Toca G/R/S para mover brazo libre`;
     }
     hud.classList.toggle("is-compress", t === "scale");
     canvas3d.classList.toggle("is-probe-gesture", t !== "orbit" && t !== "pan");
@@ -1644,9 +1697,13 @@ function setSurfaceEditTool(tool) {
 }
 
 function centerSurface() {
+  state.surfaceTransform.rx = 0;
+  state.surfaceTransform.ry = 0;
+  state.surfaceTransform.rz = 0;
   state.surfaceTransform.tx = 0;
   state.surfaceTransform.ty = 0;
   state.surfaceTransform.tz = 0;
+  state.surfaceTransform.scale = 1.0;
   syncUiFromState();
 }
 
@@ -2101,6 +2158,7 @@ canvas3d.addEventListener("pointerdown", (e) => {
   smoothDx = 0;
   smoothDy = 0;
   directDragAxis = null;
+  directSurfaceAxis = null;
   directDragUsedCircular = false;
   cachedCanvasRect = canvas3d.getBoundingClientRect();
 
@@ -2141,6 +2199,21 @@ canvas3d.addEventListener("pointerdown", (e) => {
     } else {
       dragStartedOnBackground = false;
     }
+  } else if (
+    activePointers.size === 1 &&
+    !state.surfaceLocked &&
+    !isSecondaryPan &&
+    !heldVirtualKey &&
+    state.surfaceEditTool !== "pan" &&
+    state.surfaceEditTool !== "orbit"
+  ) {
+    // Blender Arm/Thorax Free Mode: grabbing a specific 3D RGB ring or XYZ arrow locks drag to that exact axis!
+    const slopPx = e.pointerType === "touch" ? 16 : e.pointerType === "pen" ? 10 : 7;
+    const hitInter = viewport3d.pickInteractiveAtCss(localX, localY, slopPx);
+    if (hitInter && hitInter.pickId && (hitInter.pickId.startsWith("surf_ring_") || hitInter.pickId.startsWith("surf_axis_"))) {
+      directSurfaceAxis = hitInter.pickId.slice(-1);
+    }
+    dragStartedOnBackground = false;
   } else {
     dragStartedOnBackground = false;
   }
@@ -2157,6 +2230,7 @@ canvas3d.addEventListener("pointerdown", (e) => {
     suppressSingleAfterPinch = true;
     dragStartedOnBackground = false;
     directDragAxis = null;
+    directSurfaceAxis = null;
   }
 });
 
@@ -2254,9 +2328,25 @@ canvas3d.addEventListener("pointermove", (e) => {
 
     // BLENDER SURFACE EDIT MODE (when Layer 1 Surface is unlocked)
     if (!state.surfaceLocked && state.surfaceEditTool !== "orbit") {
-      applySurfaceDelta(state.surfaceEditTool, dx, dy, e.pointerType);
+      applySurfaceDelta(state.surfaceEditTool, dx, dy, e.pointerType, directSurfaceAxis);
       lastDragAction = "surface";
       lastDragMoveTs = nowTs;
+      const activeAx = (directSurfaceAxis || state.surfaceAxis || "free").toUpperCase();
+      const keyCh = state.surfaceEditTool === "grab" ? "G" : state.surfaceEditTool === "scale" ? "S" : "R";
+      const lbl =
+        state.surfaceEditTool === "grab"
+          ? `Mover [${activeAx}]`
+          : state.surfaceEditTool === "scale"
+            ? "Escala"
+            : `Rotar [${activeAx}]`;
+      const tf = state.surfaceTransform;
+      const valTxt =
+        state.surfaceEditTool === "grab"
+          ? `${tf.tx.toFixed(1)}, ${tf.ty.toFixed(1)}, ${tf.tz.toFixed(1)} cm`
+          : state.surfaceEditTool === "scale"
+            ? `${tf.scale.toFixed(2)}×`
+            : `${Math.round(tf.rx)}°, ${Math.round(tf.ry)}°, ${Math.round(tf.rz)}°`;
+      showScrubPill(keyCh, lbl, valTxt, curClientX, curClientY - 24, state.surfaceEditTool === "scale");
       hideTooltip();
       return;
     }
@@ -2358,6 +2448,7 @@ const releasePointer = (e) => {
   if (activePointers.size === 0) {
     suppressSingleAfterPinch = false;
     directDragAxis = null;
+    directSurfaceAxis = null;
     directDragUsedCircular = false;
     lastDragAction = null;
     if (wasDirectOrProbe) {
@@ -2604,16 +2695,22 @@ function syncUiFromState() {
   $("btn-lock-surface").classList.toggle("is-active", state.surfaceLocked);
   $("btn-lock-surface").classList.toggle("is-amber", !state.surfaceLocked);
   $("btn-lock-surface").textContent = state.surfaceLocked ? "Fixed" : "Adjusting";
+  const armBlenderBtn = $("btn-arm-blender");
+  if (armBlenderBtn) {
+    armBlenderBtn.classList.toggle("is-active", !state.surfaceLocked);
+    armBlenderBtn.classList.toggle("is-amber", !state.surfaceLocked);
+    armBlenderBtn.textContent = state.surfaceLocked ? "↻ Brazo Libre" : "✓ Fijar Brazo";
+  }
   $("surface-move-wrap").style.display = state.surfaceLocked ? "none" : "flex";
   $("thorax-toggles").style.display = state.surfaceType === "thorax" ? "flex" : "none";
   $("sl-surf-opacity").value = Math.round(state.surfaceOpacity * 100);
   $("val-surf-opacity").textContent = `${Math.round(state.surfaceOpacity * 100)}%`;
-  $("sl-surf-rx").value = state.surfaceTransform.rx;
-  $("val-surf-rx").textContent = `${state.surfaceTransform.rx}°`;
-  $("sl-surf-ry").value = state.surfaceTransform.ry;
-  $("val-surf-ry").textContent = `${state.surfaceTransform.ry}°`;
-  $("sl-surf-rz").value = state.surfaceTransform.rz;
-  $("val-surf-rz").textContent = `${state.surfaceTransform.rz}°`;
+  $("sl-surf-rx").value = Math.round(state.surfaceTransform.rx);
+  $("val-surf-rx").textContent = `${Math.round(state.surfaceTransform.rx)}°`;
+  $("sl-surf-ry").value = Math.round(state.surfaceTransform.ry);
+  $("val-surf-ry").textContent = `${Math.round(state.surfaceTransform.ry)}°`;
+  $("sl-surf-rz").value = Math.round(state.surfaceTransform.rz);
+  $("val-surf-rz").textContent = `${Math.round(state.surfaceTransform.rz)}°`;
   $("sl-surf-x").value = state.surfaceTransform.tx;
   $("val-surf-x").textContent = `${state.surfaceTransform.tx.toFixed(1)}`;
   $("sl-surf-y").value = state.surfaceTransform.ty;
@@ -2948,6 +3045,19 @@ $("btn-lock-surface").addEventListener("click", () => {
   state.surfaceLocked = !state.surfaceLocked;
   if (!state.surfaceLocked) setCardFolded("card-layer-1", false);
   syncUiFromState();
+});
+$("btn-arm-blender")?.addEventListener("click", () => {
+  hideTooltip(true);
+  if (state.surfaceLocked) {
+    state.surfaceLocked = false;
+    state.surfaceEditTool = "rotate";
+    state.surfaceAxis = "free";
+    state.autoAlignToSurface = true;
+    state.touchPadVisible = true;
+    syncUiFromState();
+  } else {
+    fixSurfaceAndReturn();
+  }
 });
 $("btn-fix-surface-done").addEventListener("click", fixSurfaceAndReturn);
 $("btn-center-surf").addEventListener("click", centerSurface);
@@ -3783,7 +3893,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     );
 
     // Blender-style 3D Transform Gizmo (isolated 1 ring per axis by default; 3-axis sphere only in Free mode!)
-    if (state.showProbeGizmo && !state.probeFixed) {
+    if (state.showProbeGizmo && !state.probeFixed && state.surfaceLocked) {
       const gizmoAxis =
         directDragAxis ||
         state.hoverAxisGizmo ||
@@ -3799,6 +3909,22 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         );
       }
     }
+  }
+
+  // Blender 3D RGB Rotation Rings / XYZ Arrows around the Arm/Thorax pivot in Brazo Libre mode!
+  if (!state.surfaceLocked && (state.surfaceEditTool === "rotate" || state.surfaceEditTool === "grab" || state.surfaceEditTool === "scale")) {
+    const tf = state.surfaceTransform;
+    const gizmoCenter = [surfPivot[0] + tf.tx, surfPivot[1] + tf.ty, surfPivot[2] + tf.tz];
+    const baseRad = state.anatomyPack === "heart" ? 8.2 : 5.4;
+    const gizmoRad = baseRad * clampNum(tf.scale || 1, 0.55, 1.8);
+    drawList.push(
+      ...buildSurfaceBlenderGizmo(
+        gizmoCenter,
+        state.surfaceEditTool,
+        directSurfaceAxis || state.surfaceAxis,
+        gizmoRad
+      )
+    );
   }
 
   // Render 3D scene
@@ -3893,7 +4019,7 @@ function computeSceneSignature() {
     `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
     `${state.visualStyle},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
-    `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
+    `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.sliceCut3D},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +

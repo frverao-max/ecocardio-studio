@@ -1219,6 +1219,7 @@ export class Viewport3D {
       Boolean(
         item.pickId &&
           (item.pickId.startsWith("gizmo_") ||
+            item.pickId.startsWith("surf_") ||
             item.pickId.startsWith("probe_") ||
             item.pickId.startsWith("winspot_"))
       );
