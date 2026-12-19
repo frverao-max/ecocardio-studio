@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219j";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219j";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219j";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219k";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219k";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219k";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,22 +22,23 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219j";
+} from "./mesh-builders.js?v=20261219k";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219j";
-import { Viewport3D } from "./webgl3d.js?v=20261219j";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219j";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219j";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219j";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219j";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219j";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219j";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219j";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219j";
+} from "./cardiopulmonary-kinematics.js?v=20261219k";
+import { Viewport3D } from "./webgl3d.js?v=20261219k";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219k";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219k";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219k";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219k";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219k";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219k";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219k";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219k";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219k";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1024,6 +1025,7 @@ const viewport3d = new Viewport3D(canvas3d);
 let isBooted = false;
 
 let dualScreenBridge = null;
+let tvCastBridge = null;
 
 function getCurrentMonitorContextLabel() {
   if (state.activeLab === "thorax") {
@@ -1104,7 +1106,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219j",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219k",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1150,6 +1152,61 @@ popoutBtn?.addEventListener("click", () => {
   if (ok === false && !dualScreenBridge.isOpen) {
     hoverReadoutEl.textContent = "Permite ventanas emergentes (pop-ups) en tu navegador para abrir la 2.ª Pantalla.";
   }
+});
+
+const tvCastBtn = $("btn-monitor-tv");
+let autoCollapsedByTv = false;
+tvCastBridge = new UniversalTvCastBridge({
+  receiverPath: "./tv.html",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219k",
+  onRemoteControlChange: (patch) => {
+    applyConsoleConfigToState(patch);
+    if (isBooted) {
+      syncUiFromState();
+      renderOnce(true);
+    }
+  },
+  onStatusChange: (status) => {
+    if (tvCastBtn) {
+      const live = status.clientCount > 0;
+      tvCastBtn.classList.toggle("is-active", live);
+      tvCastBtn.classList.toggle("is-amber", status.isStreaming && !live);
+      tvCastBtn.textContent = live ? `● TV (${status.clientCount})` : status.isStreaming ? "📺 Sala ON" : "📺 TV";
+    }
+    if (status.clientCount > 0) {
+      if (status.autoCollapseMain && !floatingMonitor.isCollapsed()) {
+        floatingMonitor.setCollapsed(true);
+        autoCollapsedByTv = true;
+      } else if (!status.autoCollapseMain && autoCollapsedByTv) {
+        floatingMonitor.setCollapsed(false);
+        autoCollapsedByTv = false;
+      }
+      if (isBooted) renderOnce(true);
+    } else if (autoCollapsedByTv) {
+      floatingMonitor.setCollapsed(false);
+      autoCollapsedByTv = false;
+    }
+  },
+  onRequestRender: () => {
+    if (isBooted) renderOnce(true);
+  },
+  onOpenDualCine: () => {
+    dualScreenBridge.setPrefs({ extLayout: "cine" });
+    dualScreenBridge.open({
+      settings: monitorConsole.getSettings(),
+      probeSpec: PROBE_SPECS[state.probeType],
+      contextLabel: getCurrentMonitorContextLabel(),
+    });
+  },
+});
+
+tvCastBtn?.addEventListener("click", () => {
+  hideTooltip(true);
+  tvCastBridge.syncState({
+    settings: monitorConsole.getSettings(),
+    contextLabel: getCurrentMonitorContextLabel(),
+  });
+  tvCastBridge.toggleModal();
 });
 
 spenLayer = new StylusOverlayLayer({
@@ -2623,6 +2680,10 @@ function syncUiFromState() {
     pinnedIds: monitorConsole.pinnedIds,
   });
   dualScreenBridge?.updateContextLabel(getCurrentMonitorContextLabel());
+  tvCastBridge?.syncState({
+    settings: monCfg,
+    contextLabel: getCurrentMonitorContextLabel(),
+  });
   updateGestureHud();
 }
 
@@ -3405,7 +3466,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
     `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
-    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0}`;
+    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}`;
   const controlsChanged = poseSig !== last2dSig;
   const isPureCameraMove = isUserInteracting && !controlsChanged && !pulseTick;
   const min2dInterval = isUserInteracting ? (state.anatomyPack === "heart" ? 45 : 34) : 33;
@@ -3486,6 +3547,9 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     }
     if (dualScreenBridge.isOpen) {
       dualScreenBridge.renderFrame(monitorFrame);
+    }
+    if (tvCastBridge?.hasConnectedTvs) {
+      tvCastBridge.renderFrame(monitorFrame);
     }
   }
 
@@ -3832,7 +3896,7 @@ function computeSceneSignature() {
     `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.sliceCut3D},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
-    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0}|` +
+    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );
 }

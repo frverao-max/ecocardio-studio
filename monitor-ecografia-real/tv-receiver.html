@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ECO 2D · Monitor Smart TV (Universal)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0e15'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%232dd4bf'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #030508;
+      --panel: #10131c;
+      --border: rgba(236, 224, 210, 0.16);
+      --text: #f3ede4;
+      --muted: #94a3b8;
+      --teal: #2dd4bf;
+      --amber: #f59e0b;
+      --blue: #60a5fa;
+      --red: #f87171;
+      --font: "Inter", system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* === PAIRING SCREEN (Samsung TV Remote + Touch Friendly) === */
+    #pair-screen {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 25%, #0f172a 0%, #05070c 60%, #020305 100%);
+    }
+    #pair-screen[hidden] { display: none; }
+
+    .pair-card {
+      width: min(560px, 96vw);
+      background: rgba(16, 19, 28, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 26px 28px 24px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .brand-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--teal);
+      text-transform: uppercase;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 12px var(--teal);
+    }
+
+    .pair-card h1 {
+      font-size: clamp(22px, 3.2vw, 30px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .pair-card p {
+      font-size: clamp(13px, 1.6vw, 15px);
+      color: var(--muted);
+      line-height: 1.45;
+      max-width: 440px;
+    }
+
+    .digit-slots {
+      display: flex;
+      gap: 12px;
+      margin: 4px 0;
+    }
+    .digit-slot {
+      width: clamp(56px, 11vw, 74px);
+      height: clamp(64px, 12vw, 82px);
+      border-radius: 14px;
+      background: #070a10;
+      border: 2px solid rgba(236, 224, 210, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: clamp(30px, 5vw, 42px);
+      font-weight: 800;
+      color: var(--text);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .digit-slot.is-filled {
+      border-color: var(--teal);
+      box-shadow: 0 0 18px rgba(45, 212, 191, 0.22);
+      color: #ccfbf1;
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(70px, 112px));
+      gap: 8px;
+      width: 100%;
+      justify-content: center;
+    }
+    .key-btn {
+      height: clamp(46px, 7vh, 58px);
+      border-radius: 12px;
+      border: 1px solid rgba(236, 224, 210, 0.16);
+      background: #171b27;
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 700;
+      font-family: var(--mono);
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .key-btn:hover, .key-btn:focus-visible {
+      outline: none;
+      background: #22283a;
+      border-color: var(--teal);
+      box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.3);
+    }
+    .key-btn:active { transform: scale(0.96); }
+    .key-btn.is-action {
+      font-family: var(--font);
+      font-size: 14px;
+      background: #1e2433;
+      color: #cbd5e1;
+    }
+    .key-btn.is-go {
+      font-family: var(--font);
+      font-size: 15px;
+      background: linear-gradient(135deg, #0d9488, #14b8a6);
+      border-color: rgba(94, 234, 212, 0.65);
+      color: #042f2e;
+      font-weight: 800;
+    }
+    .key-btn.is-go:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .pair-status {
+      min-height: 22px;
+      font-size: 13px;
+      color: var(--amber);
+      font-weight: 600;
+    }
+    .pair-status.is-error { color: var(--red); }
+    .pair-status.is-ok { color: var(--teal); }
+
+    .pair-hint {
+      font-size: 11.5px;
+      color: #64748b;
+    }
+
+    /* === LIVE FULLSCREEN TV STAGE === */
+    #tv-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #020407;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #tv-stage[hidden] { display: none; }
+
+    #tv-video, #tv-frame-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #020407;
+      display: block;
+      transition: filter 0.2s ease;
+    }
+    #tv-stage[data-fit="cover"] #tv-video,
+    #tv-stage[data-fit="cover"] #tv-frame-img {
+      object-fit: cover;
+    }
+    #tv-stage[data-room-light="bright"] #tv-video,
+    #tv-stage[data-room-light="bright"] #tv-frame-img {
+      filter: brightness(1.16) contrast(1.14);
+    }
+    #tv-stage[data-room-light="dark"] #tv-video,
+    #tv-stage[data-room-light="dark"] #tv-frame-img {
+      filter: brightness(0.92) contrast(1.08);
+    }
+
+    #tv-video[hidden], #tv-frame-img[hidden] { display: none; }
+
+    /* Auto-hiding Clinical TV HUD Bar */
+    .tv-hud {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(11, 14, 21, 0.86);
+      border: 1px solid rgba(236, 224, 210, 0.16);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      z-index: 20;
+    }
+    #tv-stage.hud-hidden .tv-hud {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+
+    .tv-hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .tv-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid rgba(45, 212, 191, 0.42);
+      color: var(--teal);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tv-live-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 10px var(--teal);
+    }
+    .tv-context {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tv-hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tv-btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(236, 224, 210, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tv-btn:hover, .tv-btn:focus-visible {
+      outline: none;
+      border-color: var(--teal);
+      background: rgba(45, 212, 191, 0.16);
+    }
+    .tv-btn.is-active {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: rgba(45, 212, 191, 0.65);
+      color: #ccfbf1;
+    }
+    .tv-btn.is-doppler {
+      background: rgba(249, 115, 22, 0.22);
+      border-color: rgba(251, 146, 60, 0.72);
+      color: #fed7aa;
+    }
+    .tv-btn.is-blue {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(96, 165, 250, 0.72);
+      color: #bfdbfe;
+    }
+    .tv-btn.is-danger {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fca5a5;
+    }
+
+    .tv-connecting-banner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(3, 5, 8, 0.86);
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+    .tv-connecting-banner[hidden] { display: none; }
+    .tv-spinner {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 3px solid rgba(45, 212, 191, 0.22);
+      border-top-color: var(--teal);
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <!-- SCREEN 1: UNIVERSAL 4-DIGIT PAIRING (Samsung TV Remote, LG, Android TV, Tablet, PC) -->
+  <main id="pair-screen">
+    <section class="pair-card" aria-label="Emparejar Monitor Ecográfico en Smart TV">
+      <div class="brand-row"><span class="brand-dot"></span>ECO 2D · RECEPTOR SMART TV</div>
+      <h1>Conectar con el Ecógrafo</h1>
+      <p>Ingresa el <strong>código de 4 dígitos</strong> que aparece al pulsar <strong>📺 TV</strong> en tu PC o tablet.</p>
+
+      <div class="digit-slots" id="digit-slots" aria-label="Código de sala de 4 dígitos">
+        <div class="digit-slot" data-slot="0">-</div>
+        <div class="digit-slot" data-slot="1">-</div>
+        <div class="digit-slot" data-slot="2">-</div>
+        <div class="digit-slot" data-slot="3">-</div>
+      </div>
+
+      <div class="keypad" id="keypad">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn is-action" data-key="back">⌫ Borrar</button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn is-go" id="btn-connect" data-key="go" disabled>Conectar</button>
+      </div>
+
+      <div class="pair-status" id="pair-status"></div>
+      <div class="pair-hint">Compatible con Samsung Tizen · LG webOS · Android/Google TV · iPad · Galaxy Tab · PC · También funciona con teclado numérico del control remoto.</div>
+    </section>
+  </main>
+
+  <!-- SCREEN 2: LIVE FULLSCREEN ULTRASOUND TV STAGE -->
+  <section id="tv-stage" data-fit="contain" data-room-light="normal" hidden>
+    <video id="tv-video" autoplay playsinline muted></video>
+    <img id="tv-frame-img" alt="ECO 2D en vivo" hidden />
+
+    <div class="tv-connecting-banner" id="tv-connecting-banner">
+      <div class="tv-spinner"></div>
+      <strong id="tv-conn-msg">Conectando con la sala…</strong>
+      <button type="button" class="tv-btn" id="btn-cancel-conn">Cambiar código</button>
+    </div>
+
+    <div class="tv-hud" id="tv-hud">
+      <div class="tv-hud-left">
+        <span class="tv-live-badge"><span class="dot"></span><span id="tv-badge-txt">EN VIVO</span></span>
+        <span class="tv-context" id="tv-context-txt">ECO 2D · LIVE</span>
+      </div>
+      <div class="tv-hud-actions">
+        <button type="button" class="tv-btn" id="btn-tv-freeze" title="Congelar / Reanudar (Espacio)">Freeze</button>
+        <button type="button" class="tv-btn" id="btn-tv-doppler" title="Activar/Desactivar Color Doppler">Color</button>
+        <button type="button" class="tv-btn" id="btn-tv-tourn" title="Torniquete Venoso">Torniquete</button>
+        <button type="button" class="tv-btn" id="btn-tv-fit" title="Cambiar encuadre (Completo / Llenar)">Ajuste: Completo</button>
+        <button type="button" class="tv-btn" id="btn-tv-light" title="Perfil de brillo para TV">Sala: Normal</button>
+        <button type="button" class="tv-btn" id="btn-tv-mode" title="Cambiar entre Video fluido y Frames universal">Video</button>
+        <button type="button" class="tv-btn" id="btn-tv-full" title="Pantalla completa (F)">⛶ Full</button>
+        <button type="button" class="tv-btn is-danger" id="btn-tv-exit" title="Desconectar y cambiar sala">Salir</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const PEERJS_URLS = [
+        "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js",
+        "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+      ];
+
+      function loadPeerJs() {
+        if (window.Peer) return Promise.resolve(window.Peer);
+        return new Promise((resolve, reject) => {
+          const next = (i) => {
+            if (i >= PEERJS_URLS.length) {
+              reject(new Error("Sin acceso a red para emparejar Smart TV."));
+              return;
+            }
+            const s = document.createElement("script");
+            s.src = PEERJS_URLS[i];
+            s.async = true;
+            s.onload = () => (window.Peer ? resolve(window.Peer) : next(i + 1));
+            s.onerror = () => { s.remove(); next(i + 1); };
+            document.head.appendChild(s);
+          };
+          next(0);
+        });
+      }
+
+      const $ = (id) => document.getElementById(id);
+      const pairScreen = $("pair-screen");
+      const tvStage = $("tv-stage");
+      const videoEl = $("tv-video");
+      const imgEl = $("tv-frame-img");
+      const connBanner = $("tv-connecting-banner");
+      const connMsg = $("tv-conn-msg");
+      const pairStatus = $("pair-status");
+      const badgeTxt = $("tv-badge-txt");
+      const contextTxt = $("tv-context-txt");
+      const btnConnect = $("btn-connect");
+      const slots = Array.from(document.querySelectorAll(".digit-slot"));
+
+      let codeDigits = "";
+      let peer = null;
+      let conn = null;
+      let activeCall = null;
+      let roomCode = "";
+      let transportMode = "video"; // "video" | "frames"
+      let videoWatchdog = null;
+      let hudTimer = null;
+      let remoteSettings = {};
+      let wakeLock = null;
+
+      function setPairStatus(msg, kind = "") {
+        pairStatus.textContent = msg || "";
+        pairStatus.className = "pair-status" + (kind ? " " + kind : "");
+      }
+
+      function renderSlots() {
+        for (let i = 0; i < 4; i++) {
+          const ch = codeDigits[i] || "-";
+          slots[i].textContent = ch;
+          slots[i].classList.toggle("is-filled", Boolean(codeDigits[i]));
+        }
+        btnConnect.disabled = codeDigits.length !== 4;
+      }
+
+      function pushDigit(d) {
+        if (codeDigits.length >= 4) return;
+        codeDigits += d;
+        renderSlots();
+        setPairStatus("");
+        if (codeDigits.length === 4) {
+          connectToRoom(codeDigits);
+        }
+      }
+
+      function popDigit() {
+        codeDigits = codeDigits.slice(0, -1);
+        renderSlots();
+        setPairStatus("");
+      }
+
+      async function requestWakeLock() {
+        try {
+          if (navigator.wakeLock?.request) {
+            wakeLock = await navigator.wakeLock.request("screen");
+          }
+        } catch {
+          // ignore unsupported TVs
+        }
+      }
+
+      function bumpHud() {
+        tvStage.classList.remove("hud-hidden");
+        clearTimeout(hudTimer);
+        hudTimer = setTimeout(() => {
+          if (connBanner.hidden) tvStage.classList.add("hud-hidden");
+        }, 3800);
+      }
+
+      function showVideoElement() {
+        transportMode = "video";
+        videoEl.hidden = false;
+        imgEl.hidden = true;
+        $("btn-tv-mode").textContent = "Video";
+      }
+
+      function showFrameElement() {
+        transportMode = "frames";
+        videoEl.hidden = true;
+        imgEl.hidden = false;
+        $("btn-tv-mode").textContent = "Frames";
+      }
+
+      function syncRemoteButtons() {
+        $("btn-tv-freeze").classList.toggle("is-active", Boolean(remoteSettings.isFrozen));
+        $("btn-tv-freeze").textContent = remoteSettings.isFrozen ? "Unfreeze" : "Freeze";
+        $("btn-tv-doppler").classList.toggle("is-doppler", Boolean(remoteSettings.colorDoppler));
+        $("btn-tv-tourn").classList.toggle("is-blue", Boolean(remoteSettings.tourniquet));
+      }
+
+      function disconnectAll(backToPair = true, statusMsg = "") {
+        clearTimeout(videoWatchdog);
+        clearTimeout(hudTimer);
+        if (activeCall) {
+          try { activeCall.close(); } catch {}
+          activeCall = null;
+        }
+        if (conn) {
+          try { conn.close(); } catch {}
+          conn = null;
+        }
+        if (peer) {
+          try { peer.destroy(); } catch {}
+          peer = null;
+        }
+        videoEl.srcObject = null;
+        if (backToPair) {
+          tvStage.hidden = true;
+          pairScreen.hidden = false;
+          connBanner.hidden = false;
+          if (statusMsg) setPairStatus(statusMsg, "is-error");
+        }
+      }
+
+      async function connectToRoom(code) {
+        roomCode = String(code).replace(/\D/g, "").slice(0, 4);
+        if (roomCode.length !== 4) return;
+
+        disconnectAll(false);
+        pairScreen.hidden = true;
+        tvStage.hidden = false;
+        connBanner.hidden = false;
+        connMsg.textContent = `Conectando a sala ${roomCode}…`;
+        badgeTxt.textContent = `SALA ${roomCode}`;
+        bumpHud();
+        requestWakeLock();
+
+        try {
+          const PeerCtor = await loadPeerJs();
+          peer = new PeerCtor({
+            debug: 0,
+            config: {
+              iceServers: [
+                { urls: "stun:stun.l.google.com:19302" },
+                { urls: "stun:stun1.l.google.com:19302" },
+                { urls: "stun:stun.cloudflare.com:3478" },
+              ],
+            },
+          });
+
+          peer.on("open", () => {
+            const hostId = `ecocardio-tv-${roomCode}`;
+            connMsg.textContent = `Buscando ecógrafo (sala ${roomCode})…`;
+            conn = peer.connect(hostId, { reliable: true });
+
+            const openTimeout = setTimeout(() => {
+              if (!conn || !conn.open) {
+                disconnectAll(true, `No se encontró la sala ${roomCode}. Verifica que "📺 TV" esté abierto en tu PC/tablet.`);
+              }
+            }, 9500);
+
+            conn.on("open", () => {
+              clearTimeout(openTimeout);
+              connMsg.textContent = "Emparejado · Iniciando imagen ecográfica…";
+              const ua = navigator.userAgent || "";
+              const label = /Tizen|SMART-TV/i.test(ua)
+                ? "Samsung Smart TV"
+                : /Web0S|LG/i.test(ua)
+                  ? "LG Smart TV"
+                  : /Android/i.test(ua)
+                    ? "Android TV / Tablet"
+                    : "Smart TV / Monitor";
+              conn.send({ type: "tv-ready", deviceLabel: label, preferFrames: false });
+
+              // Automatic fallback watchdog: if TV browser fails to decode WebRTC video in 4.5s, switch to Frames!
+              clearTimeout(videoWatchdog);
+              videoWatchdog = setTimeout(() => {
+                if (transportMode === "video" && (!videoEl.videoWidth || videoEl.readyState < 2)) {
+                  showFrameElement();
+                  try { conn?.send({ type: "fallback-frames" }); } catch {}
+                }
+              }, 4500);
+            });
+
+            conn.on("data", (msg) => {
+              if (!msg || typeof msg !== "object") return;
+              if (msg.type === "hello") {
+                if (msg.contextLabel) contextTxt.textContent = msg.contextLabel;
+                badgeTxt.textContent = `EN VIVO · ${msg.resLabel || "1080p"} · ${roomCode}`;
+                if (msg.settings) {
+                  remoteSettings = { ...remoteSettings, ...msg.settings };
+                  syncRemoteButtons();
+                }
+                if (msg.transport === "frames") showFrameElement();
+                else showVideoElement();
+              } else if (msg.type === "transport-mode") {
+                if (msg.transport === "frames") showFrameElement();
+                else showVideoElement();
+              } else if (msg.type === "state-sync") {
+                if (msg.contextLabel) contextTxt.textContent = msg.contextLabel;
+                if (msg.settings) {
+                  remoteSettings = { ...remoteSettings, ...msg.settings };
+                  syncRemoteButtons();
+                }
+              } else if (msg.type === "frame" && msg.dataUrl) {
+                showFrameElement();
+                imgEl.src = msg.dataUrl;
+                connBanner.hidden = true;
+              }
+            });
+
+            conn.on("close", () => {
+              clearTimeout(openTimeout);
+              disconnectAll(true, "La transmisión en el ecógrafo se cerró.");
+            });
+
+            conn.on("error", () => {
+              clearTimeout(openTimeout);
+              disconnectAll(true, `No se pudo conectar con la sala ${roomCode}.`);
+            });
+          });
+
+          peer.on("call", (call) => {
+            activeCall = call;
+            call.answer(); // Receive-only media stream from host canvas
+            call.on("stream", (remoteStream) => {
+              showVideoElement();
+              videoEl.srcObject = remoteStream;
+              videoEl.play().then(() => {
+                connBanner.hidden = true;
+                clearTimeout(videoWatchdog);
+                bumpHud();
+              }).catch(() => {
+                // Autoplay policy or codec fallback -> frames
+                showFrameElement();
+                try { conn?.send({ type: "fallback-frames" }); } catch {}
+              });
+            });
+            call.on("error", () => {
+              showFrameElement();
+              try { conn?.send({ type: "fallback-frames" }); } catch {}
+            });
+          });
+
+          peer.on("error", (err) => {
+            const msg =
+              err?.type === "peer-unavailable"
+                ? `La sala ${roomCode} no está activa. Revisa el código en tu PC o tablet.`
+                : `Error de conexión (${err?.type || "red"}). Intenta de nuevo.`;
+            disconnectAll(true, msg);
+          });
+        } catch (err) {
+          disconnectAll(true, err?.message || "Error al iniciar receptor TV.");
+        }
+      }
+
+      // Keypad clicks
+      $("keypad").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("[data-key]");
+        if (!btn) return;
+        const k = btn.dataset.key;
+        if (k === "back") popDigit();
+        else if (k === "go") connectToRoom(codeDigits);
+        else pushDigit(k);
+      });
+
+      // TV Remote & Keyboard navigation
+      window.addEventListener("keydown", (ev) => {
+        if (!pairScreen.hidden) {
+          if (/^[0-9]$/.test(ev.key)) {
+            ev.preventDefault();
+            pushDigit(ev.key);
+          } else if (ev.key === "Backspace") {
+            ev.preventDefault();
+            popDigit();
+          } else if (ev.key === "Enter" && codeDigits.length === 4) {
+            ev.preventDefault();
+            connectToRoom(codeDigits);
+          }
+          return;
+        }
+        bumpHud();
+        if (ev.key === "f" || ev.key === "F") toggleFullscreen();
+        else if (ev.key === " ") {
+          ev.preventDefault();
+          sendRemotePatch({ isFrozen: !remoteSettings.isFrozen });
+        } else if (ev.key === "Escape") {
+          if (document.fullscreenElement) document.exitFullscreen?.();
+        }
+      });
+
+      function sendRemotePatch(patch) {
+        remoteSettings = { ...remoteSettings, ...patch };
+        syncRemoteButtons();
+        if (conn?.open) {
+          try { conn.send({ type: "remote-cmd", patch }); } catch {}
+        }
+      }
+
+      function toggleFullscreen() {
+        const el = document.documentElement;
+        if (!document.fullscreenElement) {
+          (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+        } else {
+          (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+        }
+      }
+
+      $("btn-tv-freeze").addEventListener("click", () => sendRemotePatch({ isFrozen: !remoteSettings.isFrozen }));
+      $("btn-tv-doppler").addEventListener("click", () => sendRemotePatch({ colorDoppler: !remoteSettings.colorDoppler }));
+      $("btn-tv-tourn").addEventListener("click", () => sendRemotePatch({ tourniquet: !remoteSettings.tourniquet }));
+
+      $("btn-tv-fit").addEventListener("click", () => {
+        const next = tvStage.dataset.fit === "cover" ? "contain" : "cover";
+        tvStage.dataset.fit = next;
+        $("btn-tv-fit").textContent = next === "cover" ? "Ajuste: Llenar" : "Ajuste: Completo";
+      });
+
+      const LIGHT_MODES = [
+        { id: "normal", label: "Sala: Normal" },
+        { id: "bright", label: "Sala: Clara" },
+        { id: "dark",   label: "Sala: Oscura" },
+      ];
+      $("btn-tv-light").addEventListener("click", () => {
+        const cur = tvStage.dataset.roomLight || "normal";
+        const idx = LIGHT_MODES.findIndex((m) => m.id === cur);
+        const next = LIGHT_MODES[(idx + 1) % LIGHT_MODES.length];
+        tvStage.dataset.roomLight = next.id;
+        $("btn-tv-light").textContent = next.label;
+      });
+
+      $("btn-tv-mode").addEventListener("click", () => {
+        if (transportMode === "video") {
+          showFrameElement();
+          try { conn?.send({ type: "fallback-frames" }); } catch {}
+        } else {
+          showVideoElement();
+          // Reconnect cleanly for video call
+          connectToRoom(roomCode);
+        }
+      });
+
+      $("btn-tv-full").addEventListener("click", toggleFullscreen);
+      $("btn-tv-exit").addEventListener("click", () => disconnectAll(true));
+      $("btn-cancel-conn").addEventListener("click", () => disconnectAll(true));
+
+      tvStage.addEventListener("pointermove", bumpHud);
+      tvStage.addEventListener("click", bumpHud);
+
+      // Auto-connect if opened with ?room=XXXX (e.g. via QR scan or Cast)
+      const params = new URLSearchParams(window.location.search);
+      const initRoom = (params.get("room") || "").replace(/\D/g, "").slice(0, 4);
+      renderSlots();
+      if (initRoom.length === 4) {
+        codeDigits = initRoom;
+        renderSlots();
+        connectToRoom(initRoom);
+      }
+    })();
+  </script>
+</body>
+</html>

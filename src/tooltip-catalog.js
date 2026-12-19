@@ -226,6 +226,12 @@ export const TOOLTIPS = {
     summary: "Abre el monitor ecográfico en una ventana independiente que puedes arrastrar a un monitor externo o a tu Samsung Galaxy Tab usada como 2.ª pantalla y poner en Pantalla Completa (F).",
     screenEffect: "Sincronización bidireccional a resolución nativa (con modos Abajo / Lateral / Cine, calidad Std/HD/Ultra y opción de ocultar el monitor en Pantalla 1).",
   },
+  ctrl_tv_cast: {
+    term: "Transmitir a Smart TV (Samsung · Universal)",
+    badge: "TV en Vivo · Código + QR + Cast",
+    summary: "Envía el monitor ecográfico en tiempo real a cualquier Smart TV (Samsung Tizen, LG webOS, Android/Google TV, Chromecast, otra tablet o PC) por Wi-Fi con código de 4 dígitos + QR, Cast directo o Modo Cine para Smart View / HDMI.",
+    screenEffect: "Renderiza en resolución TV dedicada (720p / 1080p / Ultra) incluso si ocultas el monitor en Pantalla 1, con control remoto desde la TV (Freeze, Color, Torniquete).",
+  },
   ctrl_quality: {
     term: "Calidad de Escaneo B-Mode (Std · HD · Ultra)",
     badge: "Personalización",
