@@ -575,25 +575,65 @@ function selectCardiacWindow(winId, animate = true) {
 }
 
 const FOREARM_LEVEL_META = {
+  neck: {
+    label: "Cuello (VJI / Carótida)",
+    slideX: 8.2,
+    slideY: 38.5,
+    depthCm: 4.5,
+    cam: { yaw: 0.24, pitch: 0.18, distance: 31.0, target: [7.8, 37.5, 2.2] },
+    see: "M. ECM triangular en superficie, V. Yugular Interna anterolateral (colapsa con Compress), A. Carótida Común pulsátil medial, N. Vago posterior, Lóbulo Tiroideo Derecho y sombra aérea de la Tráquea (Netter Lám. 34).",
+  },
+  interscalene: {
+    label: "Interescalénico (Plexo)",
+    slideX: 5.8,
+    slideY: 38.0,
+    depthCm: 4.5,
+    cam: { yaw: 0.30, pitch: 0.18, distance: 30.5, target: [6.0, 37.2, 2.2] },
+    see: "Signo del «semáforo» (raíces C5–C6–C7 en panal de abeja) exactamente entre Escaleno Anterior y Medio, N. Frénico sobre Escaleno Anterior, ECM arriba y sombra del tubérculo anterior de C6 (Netter Lám. 31–32).",
+  },
+  supraclavicular: {
+    label: "Supraclavicular (Subclavia)",
+    slideX: 6.0,
+    slideY: 34.4,
+    depthCm: 5.0,
+    cam: { yaw: 0.28, pitch: 0.20, distance: 32.0, target: [6.0, 33.8, 2.2] },
+    see: "A. Subclavia pulsátil sobre la 1.ª Costilla (sombra ósea), Plexo Braquial en «racimo de uvas» superolateral y Cúpula Pleural con línea pleural + líneas A en el fondo (Netter Lám. 32).",
+  },
+  axilla: {
+    label: "Axila / Hombro",
+    slideX: 1.8,
+    slideY: 24.5,
+    depthCm: 5.5,
+    cam: { yaw: 0.34, pitch: 0.20, distance: 34.0, target: [1.8, 24.5, 2.2] },
+    see: "Pectoral Mayor/Menor arriba, V. Axilar compresible medial, A. Axilar pulsátil rodeada por fascículos/nervios Mediano–Cubital–Radial, N. Musculocutáneo en Coracobraquial, V. Cefálica y sombra del Húmero proximal (Lám. 412).",
+  },
   arm: {
+    label: "Brazo (PICC)",
+    slideX: 0.0,
     slideY: 11.5,
     depthCm: 6.0,
     cam: { yaw: 0.34, pitch: 0.22, distance: 33.5, target: [0.0, 9.6, 2.2] },
     see: "V. Basílica perforando fascia (PICC), A. Braquial + 2 V. Braquiales, cruce del N. Mediano, N. Cubital posterior, Bíceps, Braquial y sombra del Húmero (Netter Lám. 423).",
   },
   cubital: {
+    label: "Codo (Fosa Cubital)",
+    slideX: 0.0,
     slideY: 5.6,
     depthCm: 5.5,
     cam: { yaw: 0.30, pitch: 0.22, distance: 32.0, target: [0.0, 4.4, 2.3] },
     see: "V. Mediana Cubital sobre Aponeurosis Bicipital, regla TAN lateral→medial (Tendón Bíceps · A. Braquial · N. Mediano), Braquiorradial, Pronador Redondo y Húmero/Radio-Cúbito (Lám. 421, 434).",
   },
   mid: {
+    label: "Antebrazo Medio",
+    slideX: 0.0,
     slideY: -2.0,
     depthCm: 5.5,
     cam: { yaw: 0.32, pitch: 0.20, distance: 44.0, target: [0.0, -4.5, 2.2] },
     see: "N. Mediano en el plano exacto entre FDS y FDP, A. Radial + N. Radial bajo Braquiorradial, A./N. Cubital bajo FCU, V. Cefálica/Basílica y Radio/Cúbito + Membrana Interósea (Lám. 437).",
   },
   wrist: {
+    label: "Muñeca (Radial/Carpo)",
+    slideX: 0.0,
     slideY: -11.4,
     depthCm: 4.5,
     cam: { yaw: 0.28, pitch: 0.24, distance: 34.0, target: [0.0, -14.8, 2.8] },
@@ -601,8 +641,12 @@ const FOREARM_LEVEL_META = {
   },
 };
 
+function getSlideXRange() {
+  return state.anatomyPack === "vessels" ? [-4.5, 11.5] : [-4.5, 4.5];
+}
+
 function getSlideYRange() {
-  return state.anatomyPack === "vessels" ? [-12.5, 14.5] : [-4.5, 4.5];
+  return state.anatomyPack === "vessels" ? [-12.5, 42.5] : [-4.5, 4.5];
 }
 
 function selectForearmLevel(levelId, animate = true) {
@@ -612,10 +656,10 @@ function selectForearmLevel(levelId, animate = true) {
   state.activeDemo = null;
   state.depthCm = meta.depthCm;
   state.focusCm = Number((meta.depthCm * 0.44).toFixed(1));
-  state.targetMoves.slideX = 0;
+  state.targetMoves.slideX = meta.slideX || 0;
   state.targetMoves.slideY = meta.slideY;
   if (!animate) {
-    state.moves.slideX = 0;
+    state.moves.slideX = meta.slideX || 0;
     state.moves.slideY = meta.slideY;
   }
   if (meta.cam) {
@@ -1146,14 +1190,10 @@ function getCurrentMonitorContextLabel() {
   if (state.activeLab === "thorax") {
     return `Lab 3 · Corazón y Tórax · ${String(state.activeWindowId || "plax").toUpperCase()}`;
   }
-  const lvl =
-    state.forearmLevel === "arm" ? "Brazo (PICC)"
-    : state.forearmLevel === "cubital" ? "Codo (Fosa Cubital)"
-    : state.forearmLevel === "wrist" ? "Muñeca (Radial/Carpo)"
-    : "Antebrazo Medio";
+  const lvl = (FOREARM_LEVEL_META[state.forearmLevel] || FOREARM_LEVEL_META.mid).label;
   return state.activeLab === "compression"
     ? `Lab 2 · Compresión · ${lvl}`
-    : `Lab 1 · Brazo Derecho · ${lvl}`;
+    : `Lab 1 · Brazo → Cuello · ${lvl}`;
 }
 
 function applyConsoleConfigToState(cfg) {
@@ -1360,15 +1400,11 @@ const notesCaptureStudio = new NotesCaptureStudio({
     if (state.activeLab === "thorax") {
       return `Lab 3 · Tórax & Corazón · ${String(state.activeWindowId || "plax").toUpperCase()}`;
     }
-    const lvl =
-      state.forearmLevel === "arm" ? "Brazo (PICC)"
-      : state.forearmLevel === "cubital" ? "Codo (Fosa cubital)"
-      : state.forearmLevel === "wrist" ? "Muñeca (Radial/Carpo)"
-      : "Antebrazo medio";
+    const lvl = (FOREARM_LEVEL_META[state.forearmLevel] || FOREARM_LEVEL_META.mid).label;
     if (state.activeLab === "compression") {
       return `Lab 2 · Compresión · ${lvl}`;
     }
-    return `Lab 1 · Notch & Brazo Derecho · ${lvl}`;
+    return `Lab 1 · Notch & Brazo → Cuello · ${lvl}`;
   },
   getCaptureTargets: () => ({
     stageCanvas: canvas3d,
@@ -1503,6 +1539,7 @@ function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null)
   const dot3 = (ax, ay, az, b) => ax * b[0] + ay * b[1] + az * b[2];
 
   if (mode === "slide") {
+    const [xMin, xMax] = getSlideXRange();
     const [yMin, yMax] = getSlideYRange();
     const scaleX = 0.022 * k;
     const scaleY = (state.anatomyPack === "vessels" ? 0.045 : 0.022) * k;
@@ -1517,10 +1554,10 @@ function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null)
       const rLenY = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axisY), dot3(cam.up[0], cam.up[1], cam.up[2], axisY));
       const dX = rLenX > 0.22 ? projX / Math.max(0.45, rLenX) : dx;
       const dY = rLenY > 0.22 ? projY / Math.max(0.45, rLenY) : -dy;
-      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dX * scaleX, -4.5, 4.5);
+      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dX * scaleX, xMin, xMax);
       state.targetMoves.slideY = clampNum(state.targetMoves.slideY + dY * scaleY, yMin, yMax);
     } else {
-      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * scaleX, -4.5, 4.5);
+      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * scaleX, xMin, xMax);
       state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * scaleY, yMin, yMax);
     }
   } else if (mode === "rotate") {
@@ -1837,7 +1874,7 @@ function centerCameraView() {
     const dist = isNarrow ? meta.cam.distance + 2.5 : meta.cam.distance;
     state.camera.distance = dist;
     state.camera.target = computeSmartFreeTarget(
-      [tf.tx, meta.cam.target[1] + tf.ty, meta.cam.target[2] + tf.tz],
+      [(meta.cam.target[0] || 0) + tf.tx, meta.cam.target[1] + tf.ty, meta.cam.target[2] + tf.tz],
       dist,
       state.camera.yaw
     );
@@ -2018,7 +2055,8 @@ function nudgeActiveAxis(dir) {
   } else if (mode === "compress") {
     state.targetMoves.compress = clampNum(state.targetMoves.compress + dir * 5, 0, 100);
   } else if (mode === "slide") {
-    state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dir * 0.25, -4.5, 4.5);
+    const [xMin, xMax] = getSlideXRange();
+    state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dir * 0.25, xMin, xMax);
   }
   state.uiDirty = true;
 }
@@ -2718,9 +2756,27 @@ function syncUiFromState() {
   const showWinCard = state.anatomyPack === "heart";
   $("card-forearm-levels").style.display = showWinCard ? "none" : "flex";
   if (!showWinCard) {
-    setActiveButtons(["flevel-arm", "flevel-cubital", "flevel-mid", "flevel-wrist"], `flevel-${state.forearmLevel}`);
+    setActiveButtons(
+      [
+        "flevel-neck",
+        "flevel-interscalene",
+        "flevel-supraclavicular",
+        "flevel-axilla",
+        "flevel-arm",
+        "flevel-cubital",
+        "flevel-mid",
+        "flevel-wrist",
+      ],
+      `flevel-${state.forearmLevel}`
+    );
     const fMeta = FOREARM_LEVEL_META[state.forearmLevel] || FOREARM_LEVEL_META.mid;
     $("fg-see").textContent = fMeta.see;
+  }
+  const [sxMin, sxMax] = getSlideXRange();
+  const slSlideX = $("sl-slide-x");
+  if (Number(slSlideX.min) !== sxMin || Number(slSlideX.max) !== sxMax) {
+    slSlideX.min = String(sxMin);
+    slSlideX.max = String(sxMax);
   }
   const [syMin, syMax] = getSlideYRange();
   const slSlideY = $("sl-slide-y");
@@ -3868,11 +3924,11 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const resolveMaterialId = (s) => {
     const id = s.id || "";
     const grp = s.group || "";
+    if (id === "trachea" || id === "costal_cartilage") return 2;
+    if (id === "pleural_dome" || id === "lungs") return 8;
+    if (id === "thyroid_gland" || id === "liver" || id === "gallbladder") return 7;
     if (id === "sternum" || id === "ribs" || grp === "bones" || id === "humerus" || id === "radius" || id === "ulna") return 1;
-    if (id === "costal_cartilage") return 2;
     if (id === "diaphragm") return 9;
-    if (id === "lungs") return 8;
-    if (id === "liver" || id === "gallbladder") return 7;
     if (id === "skin" || id === "phantom" || id === "pericardium") return 6;
     if (s.isNerve || grp === "nerves") return 10;
     if (s.isTendon || id === "mitral" || id === "tricuspid" || id === "aortic_valve" || id === "pulmonary_valve") return 5;

@@ -9,23 +9,23 @@
  * Keeps all development strictly isolated inside `anatomy-atlas-v2/`.
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261219v2b";
-import { BModeUltrasoundEngine } from "../monitor-ecografia-real/bmode-engine.mjs?v=20261219v2b";
-import { applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219v2b";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261219v2b";
-import { loadAnatomyAtlasV2, cutToProbePose } from "./atlas-loader.mjs?v=20261219v2b";
+import { Viewport3D } from "../src/webgl3d.js?v=20261219v2c";
+import { BModeUltrasoundEngine } from "../monitor-ecografia-real/bmode-engine.mjs?v=20261219v2c";
+import { applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219v2c";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261219v2c";
+import { loadAnatomyAtlasV2, cutToProbePose } from "./atlas-loader.mjs?v=20261219v2c";
 import {
   REGION_DATASET_FILES,
   DOCUMENTED_DISCREPANCIES,
   MATERIAL_CONTRACT,
   getEffectiveDopplerFlow,
-} from "./atlas-contract.mjs?v=20261219v2b";
+} from "./atlas-contract.mjs?v=20261219v2c";
 import {
   auditParentAnchors,
   auditSharedNodes,
   auditHraUniones,
   auditScanPlane,
-} from "./atlas-audit.mjs?v=20261219v2b";
+} from "./atlas-audit.mjs?v=20261219v2c";
 
 const $ = (id) => document.getElementById(id);
 
@@ -50,7 +50,7 @@ const state = {
 
   activePlaneId: "supraclavicular_oblique",
   frameMode: "native", // "native" | "unified"
-  visualStyle: "hyrule",
+  visualStyle: "atlas",
 
   showProvA: true,
   showProvExt: true,
@@ -148,14 +148,17 @@ function getActiveStructuresForFrame(plane) {
     const isEnv = ENVELOPE_IDS.has(s.id);
     const visible3D = isEnv ? state.showEnvelopes : true;
     const mesh3D = state.frameMode === "unified" ? s.meshTrunk : s.meshNative;
+    const meshDisplay3D = state.frameMode === "unified"
+      ? (s.meshDisplayTrunk || s.meshTrunk)
+      : (s.meshDisplayNative || s.meshNative);
     const mesh2D = state.frameMode === "unified" ? s.meshUltrasoundTrunk : s.meshUltrasoundNative;
 
     const opacity3D = isEnv
       ? Math.min(0.24, s.opacity3D)
       : s.group === "segment"
-        ? 0.34
+        ? 0.28
         : s.group === "parenchyma"
-          ? 0.42
+          ? 0.36
           : s.opacity3D;
 
     list.push({
@@ -163,6 +166,7 @@ function getActiveStructuresForFrame(plane) {
       visible: visible3D,
       visible2D: isEnv ? (s.id === "skin" || s.id === "pericardium" || state.showEnvelopes) : true,
       mesh: mesh3D,
+      meshDisplay: meshDisplay3D,
       meshUltrasound: mesh2D,
       opacity3D,
     });
@@ -192,20 +196,21 @@ function buildProbeDrawItems(pose, probeSpec) {
       id: "probe_body",
       pickId: "probe_body",
       mesh: transformLocalToWorldMesh(model.body, pose, 1.0),
-      color3D: [0.86, 0.90, 0.94],
+      color3D: [0.25, 0.27, 0.35],
       opacity: 1.0,
-      shininess: 68,
+      shininess: 52,
       visible: true,
       isAnatomy: false,
       noOutline: false,
+      outlineScale: 0.65,
     },
     {
       id: "probe_lens",
       pickId: "probe_lens",
       mesh: transformLocalToWorldMesh(model.lens, pose, 1.0),
-      color3D: [0.22, 0.26, 0.32],
+      color3D: [0.89, 0.85, 0.77],
       opacity: 1.0,
-      shininess: 85,
+      shininess: 68,
       visible: true,
       isAnatomy: false,
       noOutline: true,
@@ -529,18 +534,20 @@ function renderFrame() {
     const drawList = [];
     for (const s of activeStructs) {
       if (!s.visible || !s.mesh) continue;
+      const isFineTube = s.materialId === 4 || s.materialId === 10 || s.isNerve || s.hollowLumen;
       drawList.push({
         id: s.id,
         pickId: s.id,
-        mesh: s.mesh,
-        color3D: s.color3D,
+        mesh: s.meshDisplay || s.mesh,
+        color3D: s.color3DRefined || s.color3D,
         opacity: s.opacity3D,
         materialId: s.materialId,
-        shininess: s.shininess,
+        shininess: s.materialId === 2 ? 62 : s.materialId === 4 ? 56 : s.materialId === 3 ? 42 : s.shininess,
         visible: true,
         isAnatomy: true,
         isThoraxCage: Boolean(s.isThoraxCage),
-        noOutline: s.opacity3D < 0.7 || s.group === "segment",
+        noOutline: s.opacity3D < 0.75 || s.group === "segment" || isFineTube,
+        outlineScale: s.isThoraxCage ? 0.50 : 0.48,
       });
     }
     const probeItems = buildProbeDrawItems(pose, probeSpec);
@@ -578,8 +585,8 @@ function renderFrame() {
       hoveredId: state.hoveredId,
       visualStyle: state.visualStyle,
       showInk: true,
-      inkWidthScale: 0.78,
-      detailStrength: 0.82,
+      inkWidthScale: 0.56,
+      detailStrength: 0.90,
       lightPreset: "anatomical",
     });
 

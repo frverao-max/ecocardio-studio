@@ -18,8 +18,9 @@
  *   4. Original JSON files are never mutated.
  */
 
-import { decodeAtlasGzip, computeBounds } from "../lib/decode-atlas.mjs?v=20261219v2b";
-import { buildStructure } from "./builders/mesh.mjs?v=20261219v2b";
+import { decodeAtlasGzip, computeBounds } from "../lib/decode-atlas.mjs?v=20261219v2c";
+import { buildStructure } from "./builders/mesh.mjs?v=20261219v2c";
+import { buildOrganicDisplayMesh, refineAtlasColor3D } from "./builders/organic-mesh.mjs?v=20261219v2c";
 import {
   REGION_DATASET_FILES,
   BILIARY_LUMEN_IDS,
@@ -28,7 +29,7 @@ import {
   CUT_DISPLAY_NAMES,
   translateMesh,
   getEffectiveDopplerFlow,
-} from "./atlas-contract.mjs?v=20261219v2b";
+} from "./atlas-contract.mjs?v=20261219v2c";
 
 const EXTERNAL_THORAX_META = [
   {
@@ -261,6 +262,7 @@ export async function loadAnatomyAtlasV2({
     const regJson = regionJsons[rIdx];
     for (const meta of regJson.structures) {
       let meshNative;
+      let meshDisplayNative;
       let meshUltrasoundNative;
 
       if (meta.geometryMode === "asset-reference") {
@@ -270,12 +272,13 @@ export async function loadAnatomyAtlasV2({
           throw new Error(`Missing audited HRA mesh '${meta.assetMeshId}' for '${meta.id}'`);
         }
         meshNative = realMesh;
+        meshDisplayNative = realMesh;
         meshUltrasoundNative = realMesh;
         aMeshCount++;
         aVertexCount += realMesh.positions.length / 3;
         aTriangleCount += realMesh.indices.length / 3;
       } else {
-        // Provenance B: exact contract builder (builders/mesh.mjs)
+        // Provenance B: exact contract builder (builders/mesh.mjs) + sculpted organic 3D display mesh
         const built = buildStructure(meta, ringSides);
         meshNative = {
           positions: built.positions,
@@ -283,6 +286,7 @@ export async function loadAnatomyAtlasV2({
           indices: built.indices,
           bounds: computeBounds(built.positions),
         };
+        meshDisplayNative = buildOrganicDisplayMesh(meta, 20) || meshNative;
         meshUltrasoundNative = meta.hollowLumen
           ? buildUltrasoundLumenShell(meta, ringSides)
           : meshNative;
@@ -294,23 +298,30 @@ export async function loadAnatomyAtlasV2({
       // Precompute trunk-frame translated meshes for `frame === "arm"` structures (apply transform ONCE)
       const meshTrunk =
         meta.frame === "arm" ? translateMesh(meshNative, -13, -21, 0) : meshNative;
+      const meshDisplayTrunk =
+        meta.frame === "arm" ? translateMesh(meshDisplayNative, -13, -21, 0) : meshDisplayNative;
       const meshUltrasoundTrunk =
         meta.frame === "arm" ? translateMesh(meshUltrasoundNative, -13, -21, 0) : meshUltrasoundNative;
 
       const acoustic = resolveAcousticAdapterProps(meta);
       const dopplerCorrected = getEffectiveDopplerFlow(meta, true);
+      const refinedColor = meta.provenance === "B" ? refineAtlasColor3D(meta) : meta.color3D;
 
       const entry = {
         ...meta,
+        color3DRefined: refinedColor,
         displayName: CARDIAC_LABEL_ES[meta.id] || meta.name,
         shortLabel: CARDIAC_LABEL_ES[meta.id] ? CARDIAC_LABEL_ES[meta.id].replace(" (HRA)", "") : meta.shortLabel,
-        // Native-frame and unified-trunk meshes
+        // Native-frame and unified-trunk meshes (contract + organic 3D display + ultrasound)
         meshNative,
         meshTrunk,
+        meshDisplayNative,
+        meshDisplayTrunk,
         meshUltrasoundNative,
         meshUltrasoundTrunk,
         // Active mesh pointers (switched by frame mode)
         mesh: meshTrunk,
+        meshDisplay: meshDisplayTrunk,
         meshUltrasound: meshUltrasoundTrunk,
         // Acoustic & Doppler adapter flags
         acousticMaterial: acoustic.acousticMaterial,

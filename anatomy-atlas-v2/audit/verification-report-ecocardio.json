@@ -1,5 +1,5 @@
 {
-  "verifiedAt": "2026-12-19T06:11:44.147Z",
+  "verifiedAt": "2026-12-19T06:25:15.042Z",
   "status": "PASS",
   "failures": [],
   "inventory": {
@@ -228,15 +228,15 @@
   "armFrameComparisonWithEcocardioStudio": {
     "existingRightArmYRangeCm": [
       -13.199999809265137,
-      18.5
+      44.5
     ],
     "atlasV2SkinYRangeCm": [
       -24,
       32
     ],
-    "existingSkinMaxZCm": 5.7,
+    "existingSkinMaxZCm": 5.968,
     "atlasV2SkinMaxZCm": 5.6,
-    "existingHumerusCenterZCm": 1.235,
+    "existingHumerusCenterZCm": 1.3,
     "atlasV2HumerusCenterZCm": -1,
     "note": "Ambos comparten el marco local del brazo (-X radial, +X cubital, +Y proximal, +Z volar) en cm; Atlas V2 extiende el brazo hasta axila/hombro (+32..+35 cm) mientras right-arm-anatomy.js cubre mano a brazo medio (-24.5..+22.5 cm)."
   }

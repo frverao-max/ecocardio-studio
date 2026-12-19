@@ -1,15 +1,18 @@
 /**
- * Real-Anatomy Right Upper Limb Builder (Netter 5th Ed. Section 6 · Plates 400–437).
- * Full anatomical right arm in supination (~43 cm: Mid/Distal Arm + Elbow/Cubital Fossa
- * + Full Forearm + Wrist/Carpal Tunnel + Anatomical Right Hand with Lateral Thumb).
+ * Real-Anatomy Right Upper Limb, Shoulder, Axilla & Right Neck Builder
+ * (Netter 5th Ed. · Plates 29, 31–34, 400–437).
+ * Full continuous anatomical model (~69 cm: Anatomical Right Hand with Lateral Thumb
+ * + Wrist/Carpal Tunnel + Full Forearm + Elbow/Cubital Fossa + Full Arm + Axilla & Shoulder
+ * + Clavicle/Infraclavicular/Supraclavicular Fossa + Right Neck with IJV, CCA, Brachial Plexus,
+ * Scalenes, SCM, Thyroid, Trachea, 1st Rib & Pleural Dome).
  *
  * Coordinate Frame (centimeters, matching ecocardio-studio):
- *   -X = Lateral / Radial (Thumb side -> LEFT on vascular ultrasound monitor)
- *   +X = Medial / Ulnar   (Pinky side -> RIGHT on vascular ultrasound monitor)
- *   +Y = Proximal (Mid-Arm +18.5 cm -> Elbow +7.0 cm -> Mid-Forearm -2.0 cm)
- *   -Y = Distal   (Wrist -11.4 cm -> Right Hand & Fingers -13.0..-24.5 cm)
- *   +Z = Anterior / Volar (Skin ~5.05..5.70 cm where the linear probe sits)
- *   -Z = Posterior / Dorsal (Triceps, Olecranon, Extensor compartment)
+ *   -X = Lateral / Radial / Deltoid (Thumb side -> LEFT on vascular ultrasound monitor)
+ *   +X = Medial / Ulnar / Neck Midline (Pinky / Trachea side -> RIGHT on vascular ultrasound monitor)
+ *   +Y = Proximal / Cephalic (Hand -24.5 -> Wrist -11.4 -> Mid-Forearm -2.0 -> Cubital +5.6
+ *        -> Mid-Arm +11.5 -> Axilla +24.5 -> Clavicle +31.5 -> Supraclavicular +34.4 -> Right Neck +38.8..+44.5 cm)
+ *   +Z = Anterior / Volar (Skin ~5.05..5.95 cm where the linear probe sits flush!)
+ *   -Z = Posterior / Dorsal (Triceps, Scapula, Cervical Spine)
  */
 
 import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219r";
@@ -240,24 +243,32 @@ function buildSheet(ny, nx, evalFn) {
 // =============================================================================
 
 /**
- * Returns { halfX, halfZ, centerZ, volarZ, dorsalZ } in cm for any Y along the right limb
- * (y = -13.0 wrist .. +18.5 mid-arm).
+ * Returns { centerX, halfX, halfZ, centerZ, volarZ, dorsalZ } in cm for any Y along the
+ * continuous Right Upper Limb -> Shoulder/Axilla -> Right Neck (y = -13.2 .. +44.5 cm).
  */
 export function rightArmCrossSection(y) {
-  const yc = clamp(y, -13.2, 18.5);
-  // Key anatomical stations [y, halfX, halfZ, centerZ] calibrated to Netter Lám. 423 & 437:
-  // Keeps anterior volar skin smoothly near Z = 5.05 (wrist) -> 5.30 (mid-forearm) -> 5.50 (cubital) -> 5.68 (mid-arm)
+  const yc = clamp(y, -13.2, 44.5);
+  // Stations [y, centerX, halfX, halfZ, centerZ] calibrated to Netter Lám. 31, 400, 423 & 437:
+  // Preserves Wrist (-13.2) -> Mid-Arm (+18.5) identically at centerX = 0, then sculpts
+  // Shoulder/Axilla (+24..+30) -> Clavicular transition (+32) -> Right Neck (+35..+44.5)!
   const stations = [
-    [-13.2, 3.05, 1.92, 3.12], // Wrist / carpal crease
-    [-11.4, 3.08, 1.98, 3.08], // Distal wrist / radial pulse (Lám. 437 distal)
-    [-6.8,  3.42, 2.38, 2.82], // Distal-mid forearm taper
-    [-2.0,  3.82, 2.75, 2.55], // Mid forearm (Lám. 437 middle)
-    [2.6,   4.36, 3.22, 2.22], // Proximal forearm flexor/brachioradialis belly (Lám. 437 proximal)
-    [5.6,   4.50, 3.55, 1.95], // Cubital fossa (Lám. 434/435)
-    [7.4,   4.68, 3.68, 1.84], // Elbow epicondyles + olecranon (Lám. 424)
-    [11.5,  4.56, 4.12, 1.48], // Distal arm / PICC zone (Lám. 423 distal-mid)
-    [15.2,  4.66, 4.35, 1.32], // Mid-arm biceps belly (Lám. 423 mid)
-    [18.5,  4.75, 4.48, 1.22], // Proximal-mid arm (Lám. 423 proximal)
+    [-13.2, 0.00, 3.05, 1.92, 3.12], // Wrist / carpal crease
+    [-11.4, 0.00, 3.08, 1.98, 3.08], // Distal wrist / radial pulse (Lám. 437 distal)
+    [-6.8,  0.00, 3.42, 2.38, 2.82], // Distal-mid forearm taper
+    [-2.0,  0.00, 3.82, 2.75, 2.55], // Mid forearm (Lám. 437 middle)
+    [2.6,   0.00, 4.36, 3.22, 2.22], // Proximal forearm flexor/brachioradialis belly
+    [5.6,   0.00, 4.50, 3.55, 1.95], // Cubital fossa (Lám. 434/435)
+    [7.4,   0.00, 4.68, 3.68, 1.84], // Elbow epicondyles + olecranon (Lám. 424)
+    [11.5,  0.00, 4.56, 4.12, 1.48], // Distal-mid arm / PICC zone (Lám. 423)
+    [15.2,  0.00, 4.66, 4.35, 1.32], // Mid-arm biceps belly
+    [18.5,  0.00, 4.75, 4.48, 1.22], // Proximal-mid arm
+    [21.6,  0.48, 5.15, 4.58, 1.15], // Upper arm -> anterior axillary fold
+    [24.8,  1.45, 5.85, 4.72, 1.08], // Axilla + lateral deltoid belly
+    [28.6,  2.95, 7.05, 4.84, 1.04], // Shoulder cap (deltoid -X) + pectoralis/infraclavicular (+X)
+    [31.8,  5.35, 6.85, 4.78, 1.05], // Clavicular ridge & trapezius slope
+    [34.6,  8.15, 5.55, 4.68, 1.04], // Supraclavicular fossa -> base of right neck
+    [38.5,  8.75, 5.20, 4.62, 1.05], // Mid right neck (IJV / CCA / Interscalene)
+    [44.5,  8.90, 5.05, 4.52, 1.08], // Upper right neck (submandibular / mastoid)
   ];
 
   let i = 0;
@@ -267,10 +278,12 @@ export function rightArmCrossSection(y) {
   const tRaw = (yc - s0[0]) / Math.max(1e-5, s1[0] - s0[0]);
   const t = tRaw * tRaw * (3 - 2 * tRaw); // C1 smoothstep interpolation
 
-  const halfX = s0[1] + (s1[1] - s0[1]) * t;
-  const halfZ = s0[2] + (s1[2] - s0[2]) * t;
-  const centerZ = s0[3] + (s1[3] - s0[3]) * t;
+  const centerX = s0[1] + (s1[1] - s0[1]) * t;
+  const halfX = s0[2] + (s1[2] - s0[2]) * t;
+  const halfZ = s0[3] + (s1[3] - s0[3]) * t;
+  const centerZ = s0[4] + (s1[4] - s0[4]) * t;
   return {
+    centerX,
     halfX,
     halfZ,
     centerZ,
@@ -280,28 +293,30 @@ export function rightArmCrossSection(y) {
 }
 
 /**
- * Exact anterior volar skin Z coordinate (cm) at any (x, y) on the right upper limb,
+ * Exact anterior volar skin Z coordinate (cm) at any (x, y) from Wrist to Upper Right Neck,
  * used to seat the linear ultrasound transducer flush on the skin at every slide position!
  */
 export function rightArmVolarSurfaceZ(y, x = 0) {
   const cs = rightArmCrossSection(y);
-  const u = clamp(x / Math.max(1.2, cs.halfX), -0.88, 0.88);
+  const u = clamp((x - cs.centerX) / Math.max(1.2, cs.halfX), -0.88, 0.88);
   const sz = Math.sqrt(Math.max(0.04, 1 - u * u));
-  // Subtle cubital fossa central dimple around y ~ +6.0 cm & flattened volar forearm face
+  // Subtle cubital fossa dimple (y ~ +6.0) & supraclavicular fossa dimple (y ~ +34.2, x ~ +5.8)
   const cubitalDip = Math.exp(-Math.pow((y - 6.0) / 1.9, 2)) * Math.exp(-u * u * 3.0) * 0.14;
+  const supraclavDip =
+    Math.exp(-Math.pow((y - 34.0) / 1.8, 2)) * Math.exp(-Math.pow((x - 5.8) / 2.2, 2)) * 0.22;
   const volarFlat = Math.pow(sz, 0.84);
-  return cs.centerZ + volarFlat * cs.halfZ - cubitalDip;
+  return cs.centerZ + volarFlat * cs.halfZ - cubitalDip - supraclavDip;
 }
 
 // =============================================================================
-// LAYER 1: RIGHT UPPER LIMB SKIN + RIGHT HAND (SUPINATION) + DEEP FASCIA
+// LAYER 1: RIGHT UPPER LIMB + SHOULDER + RIGHT NECK SKIN & DEEP FASCIA
 // =============================================================================
 
 function buildRightArmSkinSleeve() {
   const yMin = -13.2;
-  const yMax = 18.5;
-  const ny = 54;
-  const segs = 36;
+  const yMax = 44.5;
+  const ny = 96;
+  const segs = 38;
   const pos = [];
   const idx = [];
 
@@ -310,26 +325,25 @@ function buildRightArmSkinSleeve() {
     const y = yMin + v * (yMax - yMin);
     const cs = rightArmCrossSection(y);
 
-    // Subtle real surface anatomy reliefs (Netter Lám. 400):
-    // - Medial epicondyle prominence (+X, y ~ +7.5)
-    // - Olecranon prominence (-Z, y ~ +7.4)
-    // - Biceps anterior contour (y ~ +11..+18) & medial bicipital sulcus (+X)
-    // - Brachioradialis lateral bulge (-X, y ~ +1..+7)
+    // Subtle real surface anatomy reliefs (Netter Lám. 31, 400):
     const epicMedBump = Math.exp(-Math.pow((y - 7.5) / 1.4, 2)) * 0.28;
     const epicLatBump = Math.exp(-Math.pow((y - 7.4) / 1.3, 2)) * 0.16;
     const olecranonBump = Math.exp(-Math.pow((y - 7.4) / 1.5, 2)) * 0.34;
     const cubitalDip = Math.exp(-Math.pow((y - 6.0) / 1.9, 2)) * 0.14;
     const brBulge = Math.exp(-Math.pow((y - 3.0) / 3.8, 2)) * 0.22;
-    const bicepsSulcus = smoothstep(8.5, 13.0, y) * 0.16;
+    const bicepsSulcus = smoothstep(8.5, 13.0, y) * (1 - smoothstep(18.5, 23.0, y)) * 0.16;
+    const deltoidCap = Math.exp(-Math.pow((y - 27.6) / 3.2, 2)) * 0.42;
+    const clavRidge = Math.exp(-Math.pow((y - 31.8) / 1.15, 2)) * 0.20;
+    const supraclavDip = Math.exp(-Math.pow((y - 34.0) / 1.8, 2)) * 0.22;
 
     for (let s = 0; s < segs; s++) {
       const ang = (s / segs) * Math.PI * 2;
       const cx = Math.cos(ang);
       const sz = Math.sin(ang);
 
-      let x = cx * cs.halfX;
+      let x = cs.centerX + cx * cs.halfX;
       if (cx > 0) x += Math.pow(cx, 3) * epicMedBump;
-      if (cx < 0) x -= Math.pow(-cx, 3) * (epicLatBump + brBulge);
+      if (cx < 0) x -= Math.pow(-cx, 3) * (epicLatBump + brBulge + deltoidCap);
       // Slight medial bicipital groove in the arm (+X, slightly anterior)
       if (cx > 0.35 && sz > -0.15 && sz < 0.65) {
         x -= bicepsSulcus * Math.sin(((sz + 0.15) / 0.8) * Math.PI);
@@ -337,7 +351,11 @@ function buildRightArmSkinSleeve() {
 
       const volarCurve = sz >= 0 ? Math.pow(sz, 0.84) : -Math.pow(-sz, 0.96);
       let z = cs.centerZ + volarCurve * cs.halfZ;
-      if (sz > 0.3) z -= cubitalDip * Math.pow(sz, 2) * Math.exp(-cx * cx * 3.0);
+      if (sz > 0.3) {
+        z -= cubitalDip * Math.pow(sz, 2) * Math.exp(-cx * cx * 3.0);
+        z += clavRidge * Math.pow(sz, 2) * Math.exp(-Math.pow((x - 5.2) / 5.0, 2));
+        z -= supraclavDip * Math.pow(sz, 2) * Math.exp(-Math.pow((x - 5.8) / 2.2, 2));
+      }
       if (sz < -0.4) z -= olecranonBump * Math.pow(-sz, 3) * Math.exp(-cx * cx * 3.5);
 
       pos.push(x, y, z);
@@ -355,10 +373,10 @@ function buildRightArmSkinSleeve() {
     }
   }
 
-  // Cap proximal arm end cleanly
+  // Cap proximal upper-neck end cleanly
   const topCenter = pos.length / 3;
   const topCs = rightArmCrossSection(yMax);
-  pos.push(0, yMax, topCs.centerZ);
+  pos.push(topCs.centerX, yMax, topCs.centerZ);
   const topBase = ny * segs;
   for (let s = 0; s < segs; s++) {
     idx.push(topCenter, topBase + s, topBase + ((s + 1) % segs));
@@ -529,16 +547,18 @@ function buildRightHandSupination() {
  * + Flexor Retinaculum (Carpal Tunnel roof) — Netter Lám. 421, 423, 434, 437.
  */
 function buildDeepFasciaAndAponeurosis() {
-  // Main anterior deep fascia separating subcutaneous superficial veins from deep muscles/vessels
-  const fasciaSheet = buildSheet(32, 18, (vx, vy) => {
-    const y = -12.6 + vy * 30.2; // -12.6 .. +17.6
+  // Main anterior deep fascia extending continuously from wrist through shoulder & superficial cervical fascia
+  const fasciaSheet = buildSheet(48, 20, (vx, vy) => {
+    const y = -12.6 + vy * 55.6; // -12.6 .. +43.0
     const cs = rightArmCrossSection(y);
     const u = vx * 2 - 1; // -1..+1
-    const halfX = cs.halfX * 0.86;
-    const x = u * halfX;
-    // Authentic adult subcutaneous fat thickness (PMC12064190 / PMC9406830):
-    // ~6.2 mm at wrist -> ~7.6 mm mid-forearm -> ~8.5 mm cubital -> ~9.2 mm mid-arm
-    const subqThick = 0.62 + 0.30 * smoothstep(-12.0, 12.0, y);
+    const halfX = cs.halfX * 0.84;
+    const x = cs.centerX + u * halfX;
+    // Authentic subcutaneous fat depth: ~6.2 mm wrist -> ~9.0 mm arm -> ~6.8 mm anterior neck
+    const subqThick =
+      0.62 +
+      0.30 * smoothstep(-12.0, 12.0, y) -
+      0.26 * smoothstep(30.0, 37.0, y);
     const z = rightArmVolarSurfaceZ(y, x) - subqThick;
     return [x, y, z];
   });
@@ -574,7 +594,7 @@ export function buildRightArmSurfaceStructures() {
   return [
     {
       id: "skin",
-      name: "Piel y subcutáneo · Brazo y Antebrazo Derecho (supinación · Netter Lám. 400)",
+      name: "Piel y subcutáneo · Miembro Superior Derecho, Hombro y Cuello Derecho (Netter Lám. 31, 400)",
       shortLabel: "Piel / Subcut.",
       layer: "surface",
       color3D: [0.92, 0.76, 0.64],
@@ -634,8 +654,11 @@ export function buildRightArmSurfaceStructures() {
 // =============================================================================
 
 function buildSkeletalStructures() {
-  // --- 1. DISTAL HUMERUS (Netter Lám. 423, 424, 425) ---
+  // --- 1. FULL HUMERUS (Head, Tubercles, Full Shaft, Epicondyles, Trochlea · Netter Lám. 405, 423–425) ---
   const humShaftPts = sampleSpline([
+    [-0.25, 27.6, 1.32], // Surgical neck below humeral head
+    [-0.18, 24.5, 1.35], // Axillary / deltoid tuberosity level
+    [-0.06, 21.0, 1.24], // Upper-mid shaft
     [0.05, 18.5, 1.15],
     [0.02, 14.5, 1.25],
     [-0.02, 10.8, 1.32],
@@ -644,28 +667,46 @@ function buildSkeletalStructures() {
   ], 6);
   const humShaft = buildTubeWithCenters(
     humShaftPts,
-    (u) => 1.10 + 0.16 * (1 - u) + 1.22 * Math.pow(smoothstep(0.62, 1.0, u), 1.35),
-    (u) => 1.06 - 0.26 * smoothstep(0.62, 1.0, u),
+    (u) => {
+      const proxFlare = 0.34 * Math.pow(1 - smoothstep(0.0, 0.22, u), 1.4);
+      const distFlare = 1.22 * Math.pow(smoothstep(0.74, 1.0, u), 1.35);
+      return 1.12 + proxFlare + distFlare;
+    },
+    (u) => {
+      const proxFlare = 0.26 * Math.pow(1 - smoothstep(0.0, 0.22, u), 1.4);
+      return 1.06 + proxFlare - 0.26 * smoothstep(0.74, 1.0, u);
+    },
     22,
     true,
     (ca, sa, ang, u) => {
-      // Subtle medial supracondylar ridge flare toward the epitrochlea (+X) near distal humerus
-      const ridge = smoothstep(0.68, 0.96, u);
+      const ridge = smoothstep(0.78, 0.97, u);
       const medFlare = ca > 0 ? ridge * 0.28 * Math.min(1, ca / 1.8) : 0;
       return [ca + medFlare, sa];
     }
   );
-  // Medial Epicondyle (Epitróclea, blended smoothly into medial supracondylar ridge) & Lateral Epicondyle (-X)
+  // Sculpted Humeral Head (facing medially into glenoid) + Greater & Lesser Tubercles (bicipital groove!)
+  const humeralHead = buildEllipsoid([0.55, 28.65, 1.30], [1.65, 1.60, 1.52], 14, 18);
+  const greaterTubercle = buildEllipsoid([-1.22, 28.15, 1.32], [0.85, 0.92, 0.88], 10, 14);
+  const lesserTubercle = buildEllipsoid([0.12, 27.55, 2.15], [0.58, 0.65, 0.56], 8, 12);
+  // Medial Epicondyle (Epitróclea) & Lateral Epicondyle (-X)
   const medEpicondyle = buildEllipsoid([2.24, 7.52, 1.16], [0.78, 0.62, 0.56], 10, 14, (p, ux, uy) => [
     p[0] - Math.max(0, uy) * 0.24,
     p[1] + Math.max(0, ux) * 0.14,
     p[2],
   ]);
   const latEpicondyle = buildEllipsoid([-2.16, 7.46, 1.18], [0.64, 0.56, 0.54], 10, 14);
-  // Capitellum (lateral, articulates with radial head) & Trochlea (medial, articulates with ulna)
   const capitellum = buildEllipsoid([-1.46, 6.82, 1.32], [0.76, 0.68, 0.76], 10, 14);
   const trochlea = buildEllipsoid([0.72, 6.72, 1.22], [1.05, 0.72, 0.80], 10, 16);
-  const humerusMesh = mergeMeshes([humShaft, medEpicondyle, latEpicondyle, capitellum, trochlea]);
+  const humerusMesh = mergeMeshes([
+    humShaft,
+    humeralHead,
+    greaterTubercle,
+    lesserTubercle,
+    medEpicondyle,
+    latEpicondyle,
+    capitellum,
+    trochlea,
+  ]);
 
   // --- 2. RADIUS (Lateral / Thumb side -X · Netter Lám. 424, 425, 437) ---
   const radiusPts = sampleSpline([
@@ -729,10 +770,93 @@ function buildSkeletalStructures() {
     return [x, y, z];
   });
 
+  // --- 5. RIGHT CLAVICLE (Authentic S-curve over Subclavian Vessels · Netter Lám. 405) ---
+  const claviclePts = sampleSpline([
+    [-1.85, 30.8, 2.25], // Acromial end (lateral)
+    [0.85,  31.2, 3.05], // Lateral posterior-concave bend
+    [4.45,  31.8, 4.15], // Midshaft anterior convexity (over subclavian vessels!)
+    [8.20,  31.7, 4.45], // Medial anterior convexity
+    [11.20, 31.3, 4.28], // Sternoclavicular end
+  ], 6);
+  const clavicleMesh = buildTubeWithCenters(
+    claviclePts,
+    (u) => 0.56 + 0.18 * Math.exp(-Math.pow((u - 0.95) / 0.12, 2)) + 0.12 * Math.exp(-Math.pow(u / 0.12, 2)),
+    (u) => 0.48 + 0.16 * Math.exp(-Math.pow((u - 0.95) / 0.12, 2)),
+    18,
+    true
+  );
+
+  // --- 6. RIGHT SCAPULA (Glenoid, Coracoid Process, Acromion & Scapular Blade · Netter Lám. 405–406) ---
+  const glenoid = buildEllipsoid([2.25, 28.4, 0.85], [0.78, 1.48, 0.95], 10, 14);
+  const coracoid = buildTubeWithCenters(
+    sampleSpline([
+      [2.55, 29.3, 1.45],
+      [3.15, 29.8, 2.35],
+      [3.35, 29.3, 3.15], // Coracoid tip (Pec Minor & Coracobrachialis insertion)
+    ], 4),
+    0.42,
+    0.36,
+    12,
+    true
+  );
+  const acromion = buildTubeWithCenters(
+    sampleSpline([
+      [3.80, 29.8, -1.65], // Scapular spine
+      [0.45, 30.4, -1.25],
+      [-2.15, 30.6, 0.65], // Acromion arch over humeral head
+      [-2.05, 30.7, 1.85],
+    ], 5),
+    0.55,
+    0.38,
+    14,
+    true
+  );
+  const scapularBlade = buildEllipsoid([4.6, 25.2, -2.05], [2.85, 4.4, 0.58], 10, 16);
+  const scapulaMesh = mergeMeshes([glenoid, coracoid, acromion, scapularBlade]);
+
+  // --- 7. RIGHT FIRST RIB (Classic Supraclavicular Ultrasound Floor under Subclavian A. · Netter Lám. 32) ---
+  const firstRibPts = sampleSpline([
+    [8.8,  34.0, -0.85], // Posterior T1 articulation
+    [5.2,  33.9, 0.95],  // Lateral curve
+    [5.55, 33.8, 2.08],  // Directly beneath Brachial Plexus & Subclavian A. at y = 34.4!
+    [7.20, 33.4, 2.32],  // Beneath Subclavian Vein
+    [10.4, 31.8, 3.55],  // Anterior sternal insertion
+  ], 6);
+  const firstRibMesh = buildTubeWithCenters(firstRibPts, 0.44, 0.24, 16, true);
+
+  // --- 8. CERVICAL SPINE C4–C7 (Bodies + Transverse Processes / Chassaignac C6 · Netter Lám. 18, 34) ---
+  const vertParts = [];
+  for (let idxV = 0; idxV < 4; idxV++) {
+    const vy = 42.6 - idxV * 2.25; // C4 (42.6), C5 (40.35), C6 (38.1), C7 (35.85)
+    // Vertebral body + right transverse process (posterior neck shadow!)
+    vertParts.push(buildEllipsoid([10.35, vy, 0.72], [1.22, 0.82, 0.98], 10, 14));
+    vertParts.push(buildEllipsoid([8.45, vy, 0.85], [0.85, 0.36, 0.52], 8, 12));
+    // Prominent C6 anterior tubercle (Chassaignac's tubercle, classic interscalene landmark!)
+    if (idxV === 2) {
+      vertParts.push(buildEllipsoid([7.75, vy, 1.38], [0.42, 0.34, 0.42], 8, 10));
+    }
+  }
+  const cervicalVertMesh = mergeMeshes(vertParts);
+
+  // --- 9. TRACHEA (Anterior cartilaginous rings + bright air reverberation at neck midline · Netter Lám. 31, 34) ---
+  const tracheaPts = sampleSpline([
+    [11.75, 31.6, 2.95],
+    [11.78, 35.5, 3.12],
+    [11.78, 39.5, 3.22],
+    [11.75, 43.8, 3.28],
+  ], 6);
+  const tracheaMesh = buildTubeWithCenters(tracheaPts, 0.92, 0.84, 20, true);
+
+  // --- 10. RIGHT PLEURAL DOME (Apical lung pleura beneath 1st Rib -> Pleural Line + A-lines!) ---
+  const pleuralDomeMesh = buildEllipsoid([6.85, 32.8, 0.55], [2.45, 2.25, 1.18], 12, 18);
+
+  // --- 11. RIGHT THYROID LOBE (Homogeneous mid-echogenic gland medial to CCA · Netter Lám. 34, 74) ---
+  const thyroidMesh = buildEllipsoid([10.22, 38.2, 3.55], [0.82, 2.45, 0.95], 12, 16);
+
   return [
     {
       id: "humerus",
-      name: "Húmero Distal (diáfisis, epicóndilos medial/lateral, tróclea y cóndilo · Netter Lám. 423–425)",
+      name: "Húmero Completo (cabeza humeral, troquíter, diáfisis, epicóndilos y tróclea · Netter Lám. 405, 423–425)",
       shortLabel: "Húmero",
       layer: "structures",
       group: "bones",
@@ -745,6 +869,123 @@ function buildSkeletalStructures() {
       compressible: false,
       restPositions: new Float32Array(humerusMesh.positions),
       mesh: humerusMesh,
+    },
+    {
+      id: "clavicle",
+      name: "Clavícula Derecha (curvatura en S sobre vasos subclavios y plexo · Netter Lám. 405)",
+      shortLabel: "Clavícula",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.94, 0.90, 0.80],
+      opacity3D: 1.0,
+      echogenicity: 0.96,
+      wallEchogenicity: 0.99,
+      acousticImpedance: 0.98,
+      acousticShadow: true,
+      compressible: false,
+      restPositions: new Float32Array(clavicleMesh.positions),
+      mesh: clavicleMesh,
+    },
+    {
+      id: "scapula",
+      name: "Escápula Derecha (glena, apófisis coracoides, acromion y espina · Netter Lám. 405–406)",
+      shortLabel: "Escápula",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.90, 0.86, 0.76],
+      opacity3D: 1.0,
+      echogenicity: 0.95,
+      wallEchogenicity: 0.98,
+      acousticImpedance: 0.98,
+      acousticShadow: true,
+      compressible: false,
+      restPositions: new Float32Array(scapulaMesh.positions),
+      mesh: scapulaMesh,
+    },
+    {
+      id: "first_rib",
+      name: "Primera Costilla Derecha (suelo óseo protector bajo A. Subclavia y Plexo Braquial · Netter Lám. 32)",
+      shortLabel: "1.ª Costilla",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.92, 0.88, 0.77],
+      opacity3D: 1.0,
+      echogenicity: 0.96,
+      wallEchogenicity: 0.99,
+      acousticImpedance: 0.98,
+      acousticShadow: true,
+      compressible: false,
+      restPositions: new Float32Array(firstRibMesh.positions),
+      mesh: firstRibMesh,
+    },
+    {
+      id: "cervical_vertebrae",
+      name: "Columna Cervical C4–C7 (cuerpos vertebrales y tubérculo anterior de C6 / Chassaignac · Netter Lám. 18)",
+      shortLabel: "Vértebras C4–C7",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.91, 0.87, 0.78],
+      opacity3D: 1.0,
+      echogenicity: 0.95,
+      wallEchogenicity: 0.99,
+      acousticImpedance: 0.98,
+      acousticShadow: true,
+      compressible: false,
+      restPositions: new Float32Array(cervicalVertMesh.positions),
+      mesh: cervicalVertMesh,
+    },
+    {
+      id: "trachea",
+      name: "Tráquea Cervical (anillos cartilaginosos y sombra aérea en línea media · Netter Lám. 34)",
+      shortLabel: "Tráquea",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.72, 0.84, 0.90],
+      opacity3D: 0.92,
+      echogenicity: 0.92,
+      wallEchogenicity: 0.98,
+      acousticImpedance: 0.0004,
+      acousticShadow: true,
+      isAirArtifact: true,
+      compressible: false,
+      restPositions: new Float32Array(tracheaMesh.positions),
+      mesh: tracheaMesh,
+    },
+    {
+      id: "pleural_dome",
+      name: "Cúpula Pleural Derecha (vértice pulmonar bajo 1.ª costilla · línea pleural y líneas A · Netter Lám. 32)",
+      shortLabel: "Cúpula Pleural",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.82, 0.56, 0.58],
+      opacity3D: 0.68,
+      echogenicity: 0.94,
+      wallEchogenicity: 0.99,
+      acousticImpedance: 0.0004,
+      acousticShadow: false,
+      isAirArtifact: true,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(pleuralDomeMesh.positions),
+      mesh: pleuralDomeMesh,
+    },
+    {
+      id: "thyroid_gland",
+      name: "Lóbulo Tiroideo Derecho (parénquima homogéneo medial a A. Carótida y lateral a Tráquea · Netter Lám. 34, 74)",
+      shortLabel: "Tiroides Der.",
+      layer: "structures",
+      group: "bones",
+      acousticMaterial: "liver",
+      color3D: [0.78, 0.44, 0.46],
+      opacity3D: 0.78,
+      echogenicity: 0.56,
+      wallEchogenicity: 0.72,
+      acousticImpedance: 0.65,
+      acousticShadow: false,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(thyroidMesh.positions),
+      mesh: thyroidMesh,
     },
     {
       id: "radius",
@@ -799,21 +1040,38 @@ function buildSkeletalStructures() {
 }
 
 function buildMuscleAndTendonStructures() {
-  // --- 1. BICEPS BRACHII (belly in arm, Lám. 419, 423) + DISTAL BICEPS TENDON (Lám. 421, 434 — "T" of TAN!) ---
+  // --- 1. BICEPS BRACHII (Long + Short heads to shoulder & belly in arm, Lám. 419, 423) + DISTAL BICEPS TENDON ---
   const bicepsBellyPts = sampleSpline([
+    [-0.18, 25.5, 3.35],
+    [-0.15, 21.5, 3.62],
     [-0.15, 18.4, 3.65],
     [-0.22, 14.5, 3.88],
     [-0.32, 11.2, 3.92],
     [-0.48, 8.6, 3.80],
     [-0.68, 7.1, 3.68],
   ], 5);
-  const bicepsMesh = buildTubeWithCenters(
-    bicepsBellyPts,
-    (u) => 2.25 * (1 - 0.65 * Math.pow(u, 1.8)) + 0.35 * Math.sin(u * Math.PI),
-    (u) => 1.08 * (1 - 0.62 * Math.pow(u, 1.8)) + 0.16 * Math.sin(u * Math.PI),
-    18,
-    true
-  );
+  const bicepsShortHeadPts = sampleSpline([
+    [3.15, 29.1, 3.15], // Coracoid process origin
+    [1.35, 25.8, 3.45],
+    [0.45, 22.0, 3.68],
+    [-0.10, 18.4, 3.65],
+  ], 5);
+  const bicepsLongTendonPts = sampleSpline([
+    [-0.55, 28.4, 2.35], // Bicipital groove
+    [-0.65, 26.2, 2.75],
+    [-0.35, 23.0, 3.45],
+  ], 4);
+  const bicepsMesh = mergeMeshes([
+    buildTubeWithCenters(
+      bicepsBellyPts,
+      (u) => 2.15 * (1 - 0.58 * Math.pow(u, 1.8)) + 0.35 * Math.sin(u * Math.PI),
+      (u) => 1.04 * (1 - 0.56 * Math.pow(u, 1.8)) + 0.16 * Math.sin(u * Math.PI),
+      18,
+      true
+    ),
+    buildTubeWithCenters(bicepsShortHeadPts, (u) => 0.45 + 0.48 * u, (u) => 0.36 + 0.34 * u, 14, true),
+    buildTubeWithCenters(bicepsLongTendonPts, 0.24, 0.20, 12, true),
+  ]);
 
   // Distal Biceps Tendon diving from distal biceps belly -> radial tuberosity (-X, lateral to Brachial Artery!)
   const bicepsTendonPts = sampleSpline([
@@ -846,8 +1104,10 @@ function buildMuscleAndTendonStructures() {
     true
   );
 
-  // --- 3. TRICEPS BRACHII (posterior arm compartment · Lám. 420, 423) ---
+  // --- 3. TRICEPS BRACHII (posterior full-arm compartment to infraglenoid · Lám. 420, 423) ---
   const tricepsPts = sampleSpline([
+    [1.15, 26.8, -0.85],
+    [0.45, 22.5, -1.05],
     [0.08, 18.4, -0.95],
     [0.05, 14.0, -0.78],
     [0.12, 10.2, -0.45],
@@ -855,8 +1115,8 @@ function buildMuscleAndTendonStructures() {
   ], 5);
   const tricepsMesh = buildTubeWithCenters(
     tricepsPts,
-    (u) => 3.15 * (1 - 0.56 * Math.pow(u, 1.6)),
-    (u) => 1.32 * (1 - 0.55 * Math.pow(u, 1.6)),
+    (u) => 2.95 * (1 - 0.52 * Math.pow(u, 1.6)) + 0.25 * Math.sin(u * Math.PI),
+    (u) => 1.28 * (1 - 0.50 * Math.pow(u, 1.6)),
     18,
     true
   );
@@ -985,6 +1245,92 @@ function buildMuscleAndTendonStructures() {
     18,
     true
   );
+
+  // --- 11. DELTOID CAP (lateral shoulder muscle wrapping proximal humerus · Netter Lám. 409) ---
+  const deltoidPts = sampleSpline([
+    [-1.45, 30.6, 1.75], // Lateral clavicle / acromion origin
+    [-2.85, 28.4, 1.65], // Rounded lateral shoulder cap
+    [-3.15, 25.2, 1.60], // Broad deltoid belly
+    [-2.45, 21.8, 1.55],
+    [-1.35, 18.8, 1.52], // Deltoid tuberosity insertion
+  ], 5);
+  const deltoidMesh = buildTubeWithCenters(
+    deltoidPts,
+    (u) => 0.85 + 0.72 * Math.sin(u * Math.PI),
+    (u) => 1.45 + 1.15 * Math.sin(u * Math.PI) - 0.55 * Math.pow(u, 2),
+    18,
+    true
+  );
+
+  // --- 12. CORACOBRACHIALIS (pierced by Musculocutaneous Nerve in Axilla! · Netter Lám. 419) ---
+  const coracobrachPts = sampleSpline([
+    [3.20, 29.2, 3.05], // Coracoid process
+    [1.65, 25.8, 3.25], // Axillary level (lateral to axillary artery, pierced by MCN!)
+    [0.95, 22.4, 3.10],
+    [0.85, 18.6, 2.35], // Mid-medial humeral shaft
+  ], 5);
+  const coracobrachMesh = buildTubeWithCenters(
+    coracobrachPts,
+    (u) => 0.45 + 0.34 * Math.sin(u * Math.PI),
+    (u) => 0.42 + 0.28 * Math.sin(u * Math.PI),
+    14,
+    true
+  );
+
+  // --- 13. PECTORALIS MAJOR & MINOR (Anterior Axillary Fold & Infraclavicular Roof · Netter Lám. 409, 412) ---
+  const pecMajorPts = sampleSpline([
+    [0.65, 25.4, 3.85], // Humeral insertion
+    [3.10, 26.8, 4.65], // Anterior axillary fold over axillary neurovascular bundle
+    [6.15, 28.4, 4.78], // Broad infraclavicular chest belly
+    [9.40, 29.5, 4.68], // Sternal/clavicular origin
+  ], 5);
+  const pecMinorPts = sampleSpline([
+    [3.25, 29.2, 3.25], // Coracoid insertion
+    [4.85, 27.6, 3.72], // Roof over 2nd part of Axillary Artery & Cords!
+    [6.85, 25.4, 3.85], // Ribs 3–5 origin
+  ], 5);
+  const pectoralisMesh = mergeMeshes([
+    buildTubeWithCenters(pecMajorPts, (u) => 0.65 + 0.48 * Math.sin(u * Math.PI), (u) => 1.65 + 1.25 * u, 16, true),
+    buildTubeWithCenters(pecMinorPts, (u) => 0.38 + 0.16 * Math.sin(u * Math.PI), (u) => 0.85 + 0.55 * u, 14, true),
+  ]);
+
+  // --- 14. STERNOCLEIDOMASTOID (SCM — Iconic Triangular Roof over IJV & CCA! · Netter Lám. 29, 34) ---
+  const scmSternalPts = sampleSpline([
+    [5.85, 44.2, 2.85], // Mastoid origin
+    [7.25, 41.2, 4.18],
+    [8.25, 38.5, 4.68], // Classic superficial triangular cap right over IJV at y=38.5!
+    [9.45, 35.2, 4.75],
+    [10.85, 32.0, 4.62], // Sternal manubrium insertion
+  ], 6);
+  const scmClavicularPts = sampleSpline([
+    [5.85, 44.2, 2.85],
+    [6.35, 40.6, 3.92],
+    [6.75, 37.8, 4.38], // Clavicular head roofing interscalene/lateral IJV
+    [7.45, 34.8, 4.55],
+    [8.45, 32.0, 4.48], // Medial third of clavicle
+  ], 6);
+  const scmMesh = mergeMeshes([
+    buildTubeWithCenters(scmSternalPts, (u) => 0.72 + 0.28 * Math.sin(u * Math.PI), (u) => 0.36 + 0.12 * Math.sin(u * Math.PI), 16, true),
+    buildTubeWithCenters(scmClavicularPts, (u) => 0.68 + 0.26 * Math.sin(u * Math.PI), (u) => 0.32 + 0.10 * Math.sin(u * Math.PI), 16, true),
+  ]);
+
+  // --- 15. ANTERIOR & MIDDLE SCALENES (Interscalene Groove sandwiching C5–C7 Roots! · Netter Lám. 31, 32) ---
+  const scaleneAntPts = sampleSpline([
+    [7.70, 42.2, 2.05], // C3–C6 anterior tubercles
+    [7.25, 39.8, 2.45],
+    [6.75, 38.0, 2.82], // Medial border of interscalene groove (Phrenic Nerve on its anterior face!)
+    [6.65, 35.8, 2.85],
+    [7.05, 33.6, 2.55], // Scalene tubercle of 1st rib (separates Subclavian Vein anterior from Artery posterior!)
+  ], 6);
+  const scaleneMidPts = sampleSpline([
+    [6.45, 42.5, 1.55], // C2–C7 posterior tubercles
+    [5.65, 40.0, 1.98],
+    [4.92, 38.0, 2.48], // Lateral wall of interscalene groove!
+    [4.82, 35.6, 2.45],
+    [5.25, 33.8, 2.18], // 1st rib posterior to subclavian groove
+  ], 6);
+  const scaleneAntMesh = buildTubeWithCenters(scaleneAntPts, (u) => 0.52 + 0.22 * Math.sin(u * Math.PI), (u) => 0.44 + 0.18 * Math.sin(u * Math.PI), 16, true);
+  const scaleneMidMesh = buildTubeWithCenters(scaleneMidPts, (u) => 0.56 + 0.24 * Math.sin(u * Math.PI), (u) => 0.48 + 0.20 * Math.sin(u * Math.PI), 16, true);
 
   const muscleBase = {
     layer: "structures",
@@ -1125,6 +1471,66 @@ function buildMuscleAndTendonStructures() {
       restPositions: new Float32Array(extensorMesh.positions),
       mesh: extensorMesh,
     },
+    {
+      ...muscleBase,
+      id: "deltoid_m",
+      name: "Músculo Deltoides (casquete lateral del hombro · Netter Lám. 409)",
+      shortLabel: "Deltoides",
+      color3D: [0.80, 0.35, 0.34],
+      opacity3D: 0.30,
+      restPositions: new Float32Array(deltoidMesh.positions),
+      mesh: deltoidMesh,
+    },
+    {
+      ...muscleBase,
+      id: "coracobrachialis_m",
+      name: "Músculo Coracobraquial (atravesado por el N. Musculocutáneo en axila · Netter Lám. 419)",
+      shortLabel: "Coracobraquial",
+      color3D: [0.76, 0.33, 0.33],
+      opacity3D: 0.34,
+      restPositions: new Float32Array(coracobrachMesh.positions),
+      mesh: coracobrachMesh,
+    },
+    {
+      ...muscleBase,
+      id: "pectoralis_m",
+      name: "Pectoral Mayor y Menor (pliegue axilar anterior y techo infraclavicular · Netter Lám. 409, 412)",
+      shortLabel: "Pectoral May./Men.",
+      color3D: [0.81, 0.37, 0.35],
+      opacity3D: 0.28,
+      restPositions: new Float32Array(pectoralisMesh.positions),
+      mesh: pectoralisMesh,
+    },
+    {
+      ...muscleBase,
+      id: "scm_m",
+      name: "Esternocleidomastoideo (ECM · cabezas esternal y clavicular · techo triangular sobre VJI · Netter Lám. 29, 34)",
+      shortLabel: "M. ECM",
+      color3D: [0.82, 0.38, 0.36],
+      opacity3D: 0.34,
+      restPositions: new Float32Array(scmMesh.positions),
+      mesh: scmMesh,
+    },
+    {
+      ...muscleBase,
+      id: "scalene_ant_m",
+      name: "Músculo Escaleno Anterior (pared medial del surco interescalénico · N. Frénico anterior · Netter Lám. 31)",
+      shortLabel: "Escaleno Ant.",
+      color3D: [0.74, 0.33, 0.34],
+      opacity3D: 0.38,
+      restPositions: new Float32Array(scaleneAntMesh.positions),
+      mesh: scaleneAntMesh,
+    },
+    {
+      ...muscleBase,
+      id: "scalene_mid_m",
+      name: "Músculo Escaleno Medio (pared lateral del surco interescalénico · Netter Lám. 31, 32)",
+      shortLabel: "Escaleno Medio",
+      color3D: [0.71, 0.32, 0.34],
+      opacity3D: 0.36,
+      restPositions: new Float32Array(scaleneMidMesh.positions),
+      mesh: scaleneMidMesh,
+    },
   ];
 }
 
@@ -1140,41 +1546,56 @@ function buildNeurovascularStructures() {
     ]);
 
   // --- 1. SUPERFICIAL VENOUS NETWORK (Subcutaneous "Egyptian eye" compartment -> ULTRA-COMPRESSIBLE! · PMC12064190 / Netter Lám. 403, 404, 423, 437) ---
-  // Cephalic Vein: lateral subcutaneous compartment (~2.3–3.8 mm anterior wall depth, 3.3–4.2 mm adult width)
-  const cephalicPts = sampleSubqSpline([
-    [-2.04, -13.0, 0.36], // Distal wrist lateral (anterior wall ~2.3 mm below skin, above 6.2 mm fascia)
-    [-2.14, -8.5,  0.41], // Distal-mid forearm
-    [-2.24, -2.0,  0.46], // Mid-forearm (~3.1 mm anterior wall, cleanly inside subcutis over Brachioradialis fascia)
-    [-2.48,  4.0,  0.48], // Lateral cubital fossa (joins Median Cubital V.)
-    [-2.56,  7.2,  0.50], // Elbow lateral
-    [-2.74, 11.5,  0.53], // Distal-mid arm lateral (~3.7 mm anterior wall)
-    [-2.68, 15.5,  0.55], // Mid-arm lateral to biceps
-    [-2.42, 18.4,  0.56], // Proximal arm heading toward deltopectoral groove
-  ], 7);
+  // Cephalic Vein: lateral subcutaneous forearm/arm -> DELTOPECTORAL GROOVE -> arches into Axillary Vein!
+  const cephalicPts = [
+    ...sampleSubqSpline([
+      [-2.04, -13.0, 0.36],
+      [-2.14, -8.5,  0.41],
+      [-2.24, -2.0,  0.46],
+      [-2.48,  4.0,  0.48],
+      [-2.56,  7.2,  0.50],
+      [-2.74, 11.5,  0.53],
+      [-2.68, 15.5,  0.55],
+      [-2.32, 18.8,  0.56],
+      [-1.78, 23.0,  0.60], // Deltopectoral groove
+      [-0.65, 27.2,  0.68], // Arching medially below clavicle
+    ], 7),
+    ...sampleSpline([
+      [-0.65, 27.2, rightArmVolarSurfaceZ(27.2, -0.65) - 0.68],
+      [1.85,  29.2, 4.15],
+      [4.95,  29.8, 3.45], // Piercing clavipectoral fascia into Axillary Vein!
+    ], 5).slice(1),
+  ];
   const cephalicMesh = buildTubeWithCenters(
     cephalicPts,
-    (u) => 0.165 + 0.045 * u, // 3.3 mm -> 4.2 mm resting width
-    (u) => 0.125 + 0.038 * u, // 2.5 mm -> 3.3 mm resting AP height (natural gentle oval)
+    (u) => 0.165 + 0.065 * u,
+    (u) => 0.125 + 0.052 * u,
     18,
     true
   );
 
-  // Basilic Vein: subcutaneous medial forearm (~2.4–3.5 mm anterior wall) -> PIERCES deep brachial fascia at mid-arm (y ~ +11..+14 cm)
-  // descending alongside the medial brachial neurovascular bundle (authentic PICC ultrasound window · Netter Lám. 403, 423!)
-  const basilicPts = sampleSubqSpline([
-    [1.92, -12.8, 0.37], // Distal wrist medial
-    [1.98,  -8.0, 0.42], // Distal-mid forearm medial
-    [2.04,  -2.0, 0.47], // Mid-forearm medial (~3.2 mm anterior wall)
-    [2.14,   4.5, 0.50], // Medial cubital
-    [2.12,   7.6, 0.54], // Proximal cubital (about to pierce fascia)
-    [1.86,  11.5, 0.96], // Piercing brachial fascia inside linear probe window (PICC view · ~7.8 mm deep!)
-    [1.82,  15.0, 1.18], // Deep medial alongside brachial veins/artery (~10 mm deep)
-    [1.78,  18.4, 1.28],
-  ], 7);
+  // Basilic Vein: medial forearm -> pierces brachial fascia at mid-arm (PICC) -> merges into Axillary Vein!
+  const basilicPts = [
+    ...sampleSubqSpline([
+      [1.92, -12.8, 0.37],
+      [1.98,  -8.0, 0.42],
+      [2.04,  -2.0, 0.47],
+      [2.14,   4.5, 0.50],
+      [2.12,   7.6, 0.54],
+      [1.86,  11.5, 0.96], // PICC zone
+      [1.82,  15.0, 1.18],
+      [1.84,  18.4, 1.28],
+    ], 7),
+    ...sampleSpline([
+      [1.84, 18.4, rightArmVolarSurfaceZ(18.4, 1.84) - 1.28],
+      [2.18, 21.5, 4.05],
+      [2.68, 24.2, 3.76], // Seamless confluence into Axillary Vein!
+    ], 5).slice(1),
+  ];
   const basilicMesh = buildTubeWithCenters(
     basilicPts,
-    (u) => 0.175 + 0.065 * u, // 3.5 mm -> 4.8 mm in arm PICC zone
-    (u) => 0.135 + 0.055 * u, // 2.7 mm -> 3.8 mm AP
+    (u) => 0.175 + 0.095 * u,
+    (u) => 0.135 + 0.075 * u,
     18,
     true
   );
@@ -1315,6 +1736,170 @@ function buildNeurovascularStructures() {
     buildTubeWithCenters(radialMainAndSupPts, (u) => 0.25 - 0.08 * smoothstep(0.35, 0.9, u), (u) => 0.18 - 0.05 * smoothstep(0.35, 0.9, u), 16, true),
     buildTubeWithCenters(radialDeepBranchPts, 0.16, 0.13, 12, true),
   ]);
+
+  // --- 5. PROXIMAL CONTINUATION: AXILLARY / SUBCLAVIAN / RIGHT NECK VASCULATURE & BRACHIAL PLEXUS ---
+  // (Netter Lám. 29, 31, 32, 34, 412, 416)
+
+  // Right Subclavian -> Axillary Artery (seamlessly welded to proximal Brachial Artery at [1.82, 18.4, 3.38])
+  const axSubclavianAPts = sampleSpline([
+    [8.75, 31.4, 2.72], // Brachiocephalic bifurcation
+    [7.45, 33.4, 2.98], // Medial subclavian arch
+    [6.65, 34.4, 3.10], // Supraclavicular fossa directly over 1st Rib (depth ~2.3 cm!)
+    [5.65, 32.5, 3.05], // Passing posteriorly beneath Clavicle
+    [4.45, 29.5, 3.05], // Infraclavicular 2nd part (under Pec Minor!)
+    [2.85, 26.6, 3.20], // Proximal axilla
+    [1.85, 24.5, 3.25], // Mid-axilla (depth ~2.5 cm, wrapped by cords!)
+    [1.82, 21.2, 3.34],
+    [1.82, 18.4, 3.38], // Continuous handoff to Brachial Artery!
+  ], 7);
+  const profundaAPts = sampleSpline([
+    [1.82, 21.8, 3.32],
+    [1.25, 20.0, 2.45],
+    [-0.45, 18.2, 0.85],
+    [-1.45, 14.5, 0.65],
+  ], 5);
+  const axSubclavianAMesh = mergeMeshesWithCenters([
+    buildTubeWithCenters(axSubclavianAPts, (u) => 0.46 - 0.21 * u, (u) => 0.44 - 0.19 * u, 20, true),
+    buildTubeWithCenters(profundaAPts, 0.15, 0.14, 12, true),
+  ]);
+
+  // Right Common Carotid Artery (round, pulsatile, medial-deep to IJV, lateral to Thyroid · Netter Lám. 34)
+  const ccaPts = sampleSpline([
+    [8.75, 31.4, 2.72], // Brachiocephalic origin
+    [8.78, 34.8, 3.02],
+    [8.78, 38.5, 3.24], // Mid-neck carotid ultrasound plane (depth ~2.4 cm, 7.2 mm diam!)
+    [8.75, 41.8, 3.32],
+    [8.70, 44.4, 3.35],
+  ], 6);
+  const ccaMesh = buildTubeWithCenters(ccaPts, 0.36, 0.36, 20, true);
+
+  // Right Subclavian -> Axillary Vein (anterior-medial to artery, compressible · receives Basilic, Cephalic & Brachial!)
+  const axSubclavianVPts = sampleSpline([
+    [7.85, 31.6, 3.65], // Pirogoff venous angle (meets IJV!)
+    [6.75, 32.8, 3.72], // Subclavian vein anterior to Anterior Scalene!
+    [5.20, 29.8, 3.62], // Infraclavicular (receives Cephalic arch!)
+    [3.55, 26.8, 3.72],
+    [2.72, 24.5, 3.76], // Axilla medial & slightly anterior to Axillary A. (depth ~2.0 cm, collapsible!)
+    [2.45, 21.5, 3.72],
+    [2.18, 18.4, 3.45], // Meets brachial venae comitantes!
+  ], 7);
+  const axSubclavianVMesh = buildTubeWithCenters(
+    axSubclavianVPts,
+    (u) => 0.56 - 0.22 * u,
+    (u) => 0.42 - 0.16 * u,
+    20,
+    true
+  );
+
+  // Right Internal Jugular Vein (IJV — iconic large oval compressible vein under SCM, anterolateral to CCA · Netter Lám. 34)
+  const ijvPts = sampleSpline([
+    [7.85, 31.6, 3.65], // Venous angle
+    [7.68, 35.0, 3.84],
+    [7.48, 38.5, 3.96], // Mid-neck jugular window (depth ~1.7 cm, 12.4 × 8.8 mm oval, ULTRA-COMPRESSIBLE!)
+    [7.35, 41.8, 3.92],
+    [7.28, 44.4, 3.85],
+  ], 6);
+  const ijvMesh = buildTubeWithCenters(
+    ijvPts,
+    (u) => 0.64 - 0.10 * u, // 12.8 -> 10.8 mm width
+    (u) => 0.44 - 0.06 * u, // 8.8 -> 7.6 mm AP oval
+    20,
+    true
+  );
+
+  // Right External Jugular Vein (superficial over SCM draining to Subclavian Vein · Netter Lám. 29)
+  const ejvPts = sampleSubqSpline([
+    [6.85, 43.2, 0.42],
+    [6.35, 39.2, 0.44],
+    [6.15, 35.5, 0.48],
+    [6.65, 32.8, 0.72],
+  ], 6);
+  const ejvMesh = buildTubeWithCenters(ejvPts, 0.20, 0.15, 14, true);
+
+  // --- BRACHIAL PLEXUS (C5–T1 Roots in Interscalene "Traffic Light" -> Supraclavicular "Cluster of Grapes"
+  //     -> Infraclavicular/Axillary Cords -> Continuous handoff into Median, Ulnar, Radial & Musculocutaneous!) ---
+  // Root C5 -> Superior Trunk -> Lateral Cord -> Median + Musculocutaneous
+  const bpC5LatPts = sampleSpline([
+    [7.55, 40.4, 2.35], // C5 foramen
+    [5.75, 38.0, 3.35], // Interscalene groove TOP "semáforo" (depth ~1.6 cm!)
+    [5.48, 35.6, 3.55], // Superior Trunk
+    [5.40, 34.4, 3.62], // Supraclavicular "racimo de uvas" superolateral to Subclavian A.!
+    [4.45, 31.2, 3.55],
+    [3.65, 29.2, 3.50], // Lateral Cord (lateral/anterior to Axillary A.)
+    [1.42, 24.5, 3.65], // Axillary Median origin (~11 o'clock on Axillary A.)
+    [1.35, 21.4, 3.74],
+    [1.35, 18.4, 3.76], // Seamless weld to Median Nerve!
+  ], 6);
+
+  // Root C6 -> Superior/Middle Trunk -> Lateral/Posterior division
+  const bpC6MidPts = sampleSpline([
+    [7.65, 38.6, 2.02], // C6 foramen
+    [5.75, 38.0, 2.88], // Interscalene groove MIDDLE "semáforo" (depth ~2.1 cm!)
+    [5.55, 35.5, 3.25], // Middle Trunk
+    [5.65, 34.4, 3.36], // Supraclavicular "racimo de uvas" center!
+    [4.55, 31.0, 3.12],
+    [3.85, 29.0, 2.65], // Posterior Cord (posterior to Axillary A.)
+    [1.75, 24.5, 2.65], // Axilla 6 o'clock (Radial origin behind Axillary A.!)
+    [0.35, 21.5, 1.55], // Entering spiral groove behind proximal humerus
+    [-1.45, 18.4, 0.25], // Seamless weld to Radial Nerve!
+  ], 6);
+
+  // Root C7 -> Inferior/Medial Cord -> Ulnar Nerve
+  const bpC7MedPts = sampleSpline([
+    [7.70, 36.8, 1.72], // C7 foramen
+    [5.75, 38.0, 2.42], // Interscalene groove BOTTOM "semáforo" (depth ~2.5 cm!)
+    [5.85, 35.4, 2.98], // Inferior Trunk
+    [5.88, 34.4, 3.14], // Supraclavicular "racimo de uvas" corner pocket (right next to Subclavian A. & 1st Rib!)
+    [4.85, 30.8, 2.92],
+    [4.75, 28.8, 3.25], // Medial Cord (medial to Axillary A.)
+    [2.32, 24.5, 3.28], // Axilla 2 o'clock (Ulnar origin between Axillary A. & V.!)
+    [2.34, 21.4, 3.12],
+    [2.32, 18.4, 2.95], // Seamless weld to Ulnar Nerve!
+  ], 6);
+
+  // Root C8/T1 merging into Inferior Trunk in the classic supraclavicular "corner pocket"
+  const bpC8T1Pts = sampleSpline([
+    [7.75, 35.2, 1.55], // C8/T1
+    [6.25, 34.8, 2.62],
+    [5.88, 34.4, 3.14], // Joins Inferior Trunk at corner pocket
+  ], 5);
+
+  // Musculocutaneous Nerve (branching from Lateral Cord and piercing Coracobrachialis at y=24.5!)
+  const musculocutPts = sampleSpline([
+    [3.65, 29.2, 3.50], // Lateral cord
+    [2.15, 26.8, 3.42],
+    [0.85, 24.5, 3.35], // Piercing Coracobrachialis (classic axillary ultrasound target!)
+    [0.45, 21.2, 3.25], // Between Biceps and Brachialis
+    [-0.15, 17.8, 3.20],
+  ], 5);
+
+  const brachialPlexusMesh = mergeMeshesWithCenters([
+    buildTubeWithCenters(bpC5LatPts, 0.21, 0.17, 14, true),
+    buildTubeWithCenters(bpC6MidPts, 0.21, 0.17, 14, true),
+    buildTubeWithCenters(bpC7MedPts, 0.20, 0.17, 14, true),
+    buildTubeWithCenters(bpC8T1Pts, 0.17, 0.15, 12, true),
+    buildTubeWithCenters(musculocutPts, 0.16, 0.14, 12, true),
+  ]);
+
+  // Right Vagus Nerve (X) inside Carotid Sheath posteriorly between IJV & CCA · Netter Lám. 34
+  const vagusPts = sampleSpline([
+    [8.20, 32.0, 2.52],
+    [8.15, 35.2, 2.65],
+    [8.12, 38.5, 2.75], // Exact carotid sheath triangle behind IJV/CCA!
+    [8.10, 41.8, 2.80],
+    [8.08, 44.2, 2.82],
+  ], 5);
+  const vagusMesh = buildTubeWithCenters(vagusPts, 0.13, 0.12, 12, true);
+
+  // Right Phrenic Nerve descending anterior surface of Anterior Scalene · Netter Lám. 31, 32
+  const phrenicPts = sampleSpline([
+    [7.25, 42.0, 2.88],
+    [6.82, 39.8, 3.22],
+    [6.48, 38.0, 3.45], // Right on anterior face of Anterior Scalene!
+    [6.55, 35.6, 3.42],
+    [7.15, 32.8, 3.15],
+  ], 5);
+  const phrenicMesh = buildTubeWithCenters(phrenicPts, 0.10, 0.09, 12, true);
 
   return [
     {
@@ -1515,6 +2100,149 @@ function buildNeurovascularStructures() {
       compressible: false,
       restPositions: new Float32Array(radialNMesh.positions),
       mesh: radialNMesh,
+    },
+    {
+      id: "ijv_v",
+      name: "Vena Yugular Interna Derecha (VJI · anterolateral a A. Carótida bajo ECM · muy compresible · Netter Lám. 34)",
+      shortLabel: "V. Yugular Int.",
+      layer: "structures",
+      group: "superficial_veins",
+      color3D: [0.22, 0.54, 0.94],
+      opacity3D: 1.0,
+      echogenicity: 0.07,
+      wallEchogenicity: 0.74,
+      acousticImpedance: 0.70,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressibleVein: true,
+      compressible: true,
+      restPositions: new Float32Array(ijvMesh.positions),
+      mesh: ijvMesh,
+    },
+    {
+      id: "ejv_v",
+      name: "Vena Yugular Externa Derecha (superficial sobre ECM hacia V. Subclavia · Netter Lám. 29)",
+      shortLabel: "V. Yugular Ext.",
+      layer: "structures",
+      group: "superficial_veins",
+      color3D: [0.28, 0.60, 0.94],
+      opacity3D: 1.0,
+      echogenicity: 0.08,
+      wallEchogenicity: 0.72,
+      acousticImpedance: 0.68,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressibleVein: true,
+      compressible: true,
+      restPositions: new Float32Array(ejvMesh.positions),
+      mesh: ejvMesh,
+    },
+    {
+      id: "axillary_subclavian_v",
+      name: "Vena Axilar y Subclavia Derecha (recibe Basílica, Cefálica y Braquiales · anterior al Escaleno Ant. · Netter Lám. 412)",
+      shortLabel: "V. Axilar/Subcl.",
+      layer: "structures",
+      group: "superficial_veins",
+      color3D: [0.20, 0.48, 0.88],
+      opacity3D: 1.0,
+      echogenicity: 0.07,
+      wallEchogenicity: 0.74,
+      acousticImpedance: 0.70,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressibleVein: true,
+      compressible: true,
+      restPositions: new Float32Array(axSubclavianVMesh.positions),
+      mesh: axSubclavianVMesh,
+    },
+    {
+      id: "cca_a",
+      name: "Arteria Carótida Común Derecha (pulsátil, no compresible, medial a VJI y lateral a Tiroides · Netter Lám. 34)",
+      shortLabel: "A. Carótida",
+      layer: "structures",
+      group: "arteries",
+      color3D: [0.94, 0.26, 0.28],
+      opacity3D: 1.0,
+      echogenicity: 0.06,
+      wallEchogenicity: 0.95,
+      acousticImpedance: 0.90,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressible: false,
+      pulsatileArtery: true,
+      pulsatile: true,
+      restPositions: new Float32Array(ccaMesh.positions),
+      mesh: ccaMesh,
+    },
+    {
+      id: "axillary_subclavian_a",
+      name: "Arteria Subclavia y Axilar Derecha (sobre 1.ª costilla → infraclavicular → axila → A. Braquial · Netter Lám. 32, 412)",
+      shortLabel: "A. Subcl./Axilar",
+      layer: "structures",
+      group: "arteries",
+      color3D: [0.92, 0.28, 0.29],
+      opacity3D: 1.0,
+      echogenicity: 0.06,
+      wallEchogenicity: 0.95,
+      acousticImpedance: 0.90,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressible: false,
+      pulsatileArtery: true,
+      pulsatile: true,
+      restPositions: new Float32Array(axSubclavianAMesh.positions),
+      mesh: axSubclavianAMesh,
+    },
+    {
+      id: "brachial_plexus_n",
+      name: "Plexo Braquial Derecho (Raíces C5–T1 «semáforo» → Troncos «racimo de uvas» → Fascículos axilares · Netter Lám. 32, 416)",
+      shortLabel: "Plexo Braquial",
+      layer: "structures",
+      group: "nerves",
+      color3D: [0.97, 0.83, 0.28],
+      opacity3D: 1.0,
+      echogenicity: 0.84,
+      wallEchogenicity: 0.92,
+      acousticImpedance: 0.80,
+      acousticShadow: false,
+      isNerve: true,
+      compressible: false,
+      restPositions: new Float32Array(brachialPlexusMesh.positions),
+      mesh: brachialPlexusMesh,
+    },
+    {
+      id: "vagus_n",
+      name: "Nervio Vago Derecho (X · en la vaina carotídea posterior entre VJI y A. Carótida · Netter Lám. 34)",
+      shortLabel: "N. Vago (X)",
+      layer: "structures",
+      group: "nerves",
+      color3D: [0.95, 0.80, 0.34],
+      opacity3D: 1.0,
+      echogenicity: 0.80,
+      wallEchogenicity: 0.90,
+      acousticImpedance: 0.78,
+      acousticShadow: false,
+      isNerve: true,
+      compressible: false,
+      restPositions: new Float32Array(vagusMesh.positions),
+      mesh: vagusMesh,
+    },
+    {
+      id: "phrenic_n",
+      name: "Nervio Frénico Derecho (desciende sobre la cara anterior del Escaleno Anterior · Netter Lám. 31, 32)",
+      shortLabel: "N. Frénico",
+      layer: "structures",
+      group: "nerves",
+      color3D: [0.95, 0.82, 0.38],
+      opacity3D: 1.0,
+      echogenicity: 0.78,
+      wallEchogenicity: 0.88,
+      acousticImpedance: 0.76,
+      acousticShadow: false,
+      isNerve: true,
+      compressible: false,
+      restPositions: new Float32Array(phrenicMesh.positions),
+      mesh: phrenicMesh,
     },
   ];
 }

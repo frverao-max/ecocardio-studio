@@ -226,20 +226,24 @@
         <button id="btn-fold-all-layers" type="button" class="btn-sm" title="Plegar o desplegar todas las capas del panel">▾ Abrir todo</button>
       </div>
 
-      <!-- RIGHT ARM ANATOMICAL LEVELS (NETTER LÁM. 400-437 · SHOWN IN LAB 1 & LAB 2) -->
+      <!-- FULL RIGHT ARM -> SHOULDER -> RIGHT NECK ANATOMICAL LEVELS (NETTER LÁM. 29–34, 400–437) -->
       <section id="card-forearm-levels" class="panel-card windows-card" data-tooltip="forearm_levels">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot l2"></span>Brazo Derecho (Netter)</h2>
-          <span style="font-size:10px;color:var(--teal);font-weight:700;">Supinación</span>
+          <h2 class="panel-title"><span class="layer-dot l2"></span>Brazo Derecho → Cuello</h2>
+          <span style="font-size:10px;color:var(--teal);font-weight:700;">8 Niveles</span>
         </div>
-        <div class="segmented segmented-2x2" role="group" aria-label="Right Arm Anatomical Levels">
+        <div class="segmented segmented-2x2" role="group" aria-label="Right Arm to Neck Anatomical Levels">
+          <button id="flevel-neck" type="button" data-flevel="neck">Cuello VJI</button>
+          <button id="flevel-interscalene" type="button" data-flevel="interscalene">Interesc.</button>
+          <button id="flevel-supraclavicular" type="button" data-flevel="supraclavicular">Supraclav.</button>
+          <button id="flevel-axilla" type="button" data-flevel="axilla">Axila</button>
           <button id="flevel-arm" type="button" data-flevel="arm">Brazo</button>
           <button id="flevel-cubital" type="button" data-flevel="cubital">Codo</button>
           <button id="flevel-mid" type="button" class="is-active" data-flevel="mid">Antebrazo</button>
           <button id="flevel-wrist" type="button" data-flevel="wrist">Muñeca</button>
         </div>
         <div id="forearm-guide-box" class="window-guide-box">
-          <div class="wg-row"><span class="wg-tag">Notch</span><span style="color:var(--amber-text);font-weight:600;">Lateral / Radial (pulgar → izq. pantalla)</span></div>
+          <div class="wg-row"><span class="wg-tag">Notch</span><span style="color:var(--amber-text);font-weight:600;">Lateral / Radial (izq. pantalla) · Medial / Tráquea (der.)</span></div>
           <div class="wg-row"><span class="wg-tag">Qué ver 2D</span><span id="fg-see">N. Mediano entre FDS y FDP, A. Radial bajo Braquiorradial, A./N. Ulnar bajo FCU, V. Cefálica/Basílica y Radio/Cúbito.</span></div>
         </div>
       </section>
@@ -353,11 +357,11 @@
             <div class="dual-sliders">
               <div class="sub-slider">
                 <div class="sub-slider-head"><span>Lateral</span><span id="val-slide-x">0.0 cm</span></div>
-                <input id="sl-slide-x" type="range" min="-4.5" max="4.5" step="0.1" value="0" />
+                <input id="sl-slide-x" type="range" min="-4.5" max="11.5" step="0.1" value="0" />
               </div>
               <div class="sub-slider">
                 <div class="sub-slider-head"><span>Superior</span><span id="val-slide-y">0.0 cm</span></div>
-                <input id="sl-slide-y" type="range" min="-12.5" max="14.5" step="0.1" value="-2" />
+                <input id="sl-slide-y" type="range" min="-12.5" max="42.5" step="0.1" value="-2" />
               </div>
             </div>
           </div>
@@ -545,7 +549,7 @@
         </div>
 
         <div class="segmented" role="group" aria-label="Anatomy Pack">
-          <button id="anat-vessels" type="button" class="is-active" data-tooltip="forearm_levels">Right Arm (Netter)</button>
+          <button id="anat-vessels" type="button" class="is-active" data-tooltip="forearm_levels">Brazo → Cuello (Netter)</button>
           <button id="anat-heart" type="button" data-tooltip="struct_lv">Heart + Thorax (Netter)</button>
         </div>
 
