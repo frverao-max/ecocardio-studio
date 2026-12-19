@@ -2,6 +2,16 @@
    COACH CLÍNICO A5C SOBRE CORAZÓN 3D REAL (AISLADO · COMPATIBLE 6 TEMAS)
    ============================================================================ */
 
+/* Keep all 6 lab tabs clean without overlap on desktop/laptop screens <= 1650px */
+@media (max-width: 1650px) {
+  .lab-bar .lab-full {
+    display: none;
+  }
+  .lab-bar .lab-short {
+    display: inline;
+  }
+}
+
 .a5c-coach-trigger {
   width: 100%;
   margin-top: 6px;
@@ -68,7 +78,44 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
+}
+
+.a5c-win-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.a5c-struct-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.a5c-probe-place {
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--text-muted);
+}
+
+.a5c-probe-place strong {
+  color: var(--amber-text);
+}
+
+.a5c-struct-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text);
 }
 
 .a5c-verdict-box {

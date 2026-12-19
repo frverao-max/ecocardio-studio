@@ -1,33 +1,102 @@
 /**
- * Coach A5C — Pure Real-3D Probe-to-Image Quality & Clinical Guidance Engine (ES Module, Zero DOM).
+ * Coach Clínico ETT (3D Real) — Pure Real-3D Probe-to-Image Quality & Guidance Engine.
  *
- * Evaluates in real time whether the 3D transducer on the real Netter/NIH Thorax & Heart
- * achieves an ASE/EACVI "Excellent A5C Image" for LVOT VTI & Cardiac Output measurement.
- * Strictly isolated so it can be reused for PLAX, PSAX, A4C, and Subcostal coaches later.
+ * Works directly with the REAL 3D NIH Heart + REAL Thorax + REAL ECO 2D · LIVE B-Mode Monitor
+ * (ZERO cartoon drawings) across A5C, PLAX, A4C, and Subx VCI.
  */
+
+export const COACH_WINDOWS_META = {
+  a5c: {
+    id: "a5c",
+    short: "A5C",
+    title: "Apical 5 Cámaras (VTI / GC / Ao)",
+    probePlace: "4to–5to EIC izquierdo, LMC/LAA · Notch a las 3 h · Tilt anterior 10–20° desde A4C.",
+    structures: [
+      "Ápex del VI (arriba, fino y fijo)",
+      "Cavidad del VI y Septo Interventricular",
+      "TSVI (túnel central vertical)",
+      "Válvula Aórtica y Raíz Aórtica (5ta cámara)",
+      "Valva Mitral Anterior (continuidad mitro-aórtica)",
+      "VD y AD a la izquierda del sector",
+    ],
+    idealFreeze: "Doppler Color y PW SIEMPRE en vivo; FREEZE al final sobre el espectro PW para trazar VTI.",
+    idealDepth: [13, 19],
+    idealMarker: "right",
+  },
+  plax: {
+    id: "plax",
+    short: "PLAX",
+    title: "Paraesternal Eje Largo (D_TSVI / VI / Ao)",
+    probePlace: "3er–4to EIC paraesternal izquierdo · Notch hacia el hombro derecho (10–11 h).",
+    structures: [
+      "TSVD proximal arriba (anterior)",
+      "Septo Interventricular horizontal (90° al haz)",
+      "TSVI y Válvula Aórtica (medir D_TSVI en Mesosístole)",
+      "Válvula Mitral (valva anterior y posterior)",
+      "Aurícula Izquierda y Seno Coronario",
+      "Aorta Descendente (separa derrame pericárdico de pleural)",
+    ],
+    idealFreeze: "SÍ hacer FREEZE en 2D y buscar Mesosístole (máxima apertura aórtica) para D_TSVI, o Fin de Diástole para DDVI/SIVd.",
+    idealDepth: [12, 18],
+    idealMarker: "right",
+  },
+  a4c: {
+    id: "a4c",
+    short: "A4C",
+    title: "Apical 4 Cámaras (FEVI / E/e' / TAPSE)",
+    probePlace: "4to–5to EIC apical (punto de impulso máximo) · Notch a las 3 h · Sin escorzar ápex.",
+    structures: [
+      "Ápex verdadero del VI arriba (sin redondearse)",
+      "VI (derecha) y VD (izquierda) lado a lado",
+      "Septo Interventricular vertical al centro",
+      "Válvula Mitral (puntas para PW E/A; anillo para TDI e')",
+      "Válvula Tricúspide (anillo lateral para TAPSE y CW IT)",
+      "AI y AD abajo (medir LAVI en Fin de Sístole)",
+    ],
+    idealFreeze: "FREEZE en 2D para Simpson (FD/FS) y LAVI; Doppler PW Mitral, TDI y CW IT en vivo y luego FREEZE sobre el espectro.",
+    idealDepth: [13, 19],
+    idealMarker: "right",
+  },
+  subx_ivc: {
+    id: "subx_ivc",
+    short: "Subx VCI",
+    title: "Subcostal Vena Cava Inferior (PAD / Fluidos)",
+    probePlace: "Bajo apófisis xifoides, sonda acostada 15–30°, Notch a las 12 h (cabeza) usando el hígado como ventana.",
+    structures: [
+      "Parénquima Hepático arriba (ventana acústica)",
+      "Vena Cava Inferior (VCI) tubular longitudinal",
+      "Desembocadura de VCI en Aurícula Derecha (AD)",
+      "Vena Suprahepática entrando justo antes del diafragma",
+      "Punto de medición: 1.5–2.0 cm caudal a la unión VCI-AD",
+    ],
+    idealFreeze: "Observar 1–2 ciclos respiratorios en vivo (colapso espontáneo vs distensión en VM) y congelar en D_max y D_min.",
+    idealDepth: [12, 20],
+    idealMarker: "right",
+  },
+};
 
 export const A5C_COACH_STEPS = [
   {
     id: 1,
     short: "1. Posición 2D",
-    title: "Paso 1 · Apoyar sonda en el tórax 3D y lograr A5C perfecta (EN VIVO)",
+    title: "Paso 1 · Apoyar sonda en el tórax 3D y ver estructuras reales en ECO 2D",
     freezeRule: "SIN FREEZE (2D en vivo)",
     actionText:
-      "Apoya el transductor Phased Array en el 4to–5to EIC izquierdo (línea medioclavicular/axilar anterior), Notch hacia las 3 h (izquierda del paciente). Desde A4C, baja la cola 10–20° (Tilt anterior) hasta ver abrir la válvula aórtica en el centro.",
+      "Coloca la sonda Phased Array en el tórax 3D y verifica en el monitor ECO 2D · LIVE (a tu derecha) que las cámaras, válvulas y paredes reales estén centradas y libres de sombra costal.",
     why:
-      "Si el ápex queda cortado en diagonal (escorzado) o el TSVI sale inclinado (> 20°), todo cálculo posterior de VTI y Gasto Cardíaco saldrá subestimado.",
-    actionBtnLabel: "Ir a A5C óptima",
-    actionKey: "snap_a5c",
+      "Si el corte 2D real está escorzado u oblicuo (> 20°), cualquier medición de diámetro o Doppler saldrá distorsionada.",
+    actionBtnLabel: "Centrar ventana óptima",
+    actionKey: "snap_window",
   },
   {
     id: 2,
     short: "2. Color (En vivo)",
-    title: "Paso 2 · Encender Doppler Color en el monitor ECO 2D · LIVE (SIN FREEZE)",
+    title: "Paso 2 · Activar Doppler Color REAL en ECO 2D · LIVE (SIN FREEZE)",
     freezeRule: "SIN FREEZE (Color en vivo)",
     actionText:
-      "NO hagas Freeze todavía. Activa Doppler Color sobre el TSVI y la válvula aórtica: debes ver una columna azul laminar alejándose del ápex en sístole, sin aliasing pre-valvular ni jet diastólico rojo de insuficiencia aórtica.",
+      "NO hagas Freeze todavía. Enciende el Doppler Color real del monitor para confirmar dirección del flujo (azul alejándose en TSVI en A5C; rojo entrando en mitral) y descartar regurgitación o aliasing.",
     why:
-      "El Doppler Color revela la dirección real del flujo sanguíneo en 3D para alinear tu haz coaxialmente (< 15–20°) y avisa si hay obstrucción dinámica del TSVI o insuficiencia aórtica.",
+      "El Color te confirma hacia dónde viaja la sangre en 3D para alinear tu haz Doppler a < 15–20° antes de medir.",
     actionBtnLabel: "Activar Doppler Color real",
     actionKey: "enable_color",
   },
@@ -37,33 +106,33 @@ export const A5C_COACH_STEPS = [
     title: "Paso 3 · Colocar señal Doppler Pulsado (PW) a -5 mm en TSVI (SIN FREEZE)",
     freezeRule: "SIN FREEZE (PW en vivo)",
     actionText:
-      "Usa Doppler Pulsado (PW) con Gate de 3–5 mm en el centro del TSVI, exactamente 5 mm proximal a la válvula aórtica (mismo nivel donde se mide D_TSVI en PLAX). Ajusta con 'walking the sample volume' hasta ver ventana oscura hueca + clic de cierre aórtico.",
+      "Usa PW (Gate 3–5 mm) 5 mm proximal a la válvula aórtica ('walking the sample volume' hasta ver ventana oscura hueca + clic de cierre). Usa CW solo si Vmax > 1.5 m/s o Estenosis Aórtica.",
     why:
-      "Si acercas demasiado el Gate (-1 a +2 mm) aparecen doble clic y aliasing que sobreestiman el VTI (+25%). Si lo metes muy profundo (-12 mm) desaparece el clic de cierre y subestimas el gasto. Cambia a CW solo si Vmax > 1.5 m/s o sospechas Estenosis Aórtica.",
-    actionBtnLabel: "Colocar Gate óptimo (-5 mm)",
+      "Gate muy pegado a la válvula (-1 a +2 mm) = doble clic y aliasing (sobreestima VTI). Gate muy profundo (-12 mm) = sin clic de cierre (subestima).",
+    actionBtnLabel: "Gate óptimo (-5 mm)",
     actionKey: "optimal_gate",
   },
   {
     id: 4,
-    short: "4. Freeze + VTI",
-    title: "Paso 4 · AHORA SÍ: Freeze en el espectro PW y medir VTI -> VS -> GC",
-    freezeRule: "CON FREEZE (sobre trazado PW)",
+    short: "4. Freeze + Medir",
+    title: "Paso 4 · AHORA SÍ: Freeze en el momento exacto del ciclo cardíaco",
+    freezeRule: "CON FREEZE",
     actionText:
-      "Con el trazado PW limpio a 100 mm/s, presiona FREEZE. Traza el borde denso brillante de la envolvente sistólica (excluyendo 'pelos' por exceso de ganancia). Promedia 3 latidos en ritmo sinusal (5–10 en FA).",
+      "Pulsa FREEZE real sobre el espectro PW limpio a 100 mm/s (para trazar VTI -> VS -> GC) o sobre el 2D en Mesosístole (PLAX D_TSVI) / Fin de Diástole (DDVI). Promedia 3 latidos en sinusal (5–10 en FA).",
     why:
-      "El Freeze se hace DESPUÉS de adquirir un espectro PW limpio (para medir VTI), o en 2D en PLAX en el cuadro de Mesosístole (máxima apertura de cúspides aórticas) para medir D_TSVI.",
+      "El Freeze se hace DESPUÉS de lograr una imagen y espectro limpios en vivo, nunca antes de encender el Doppler.",
     actionBtnLabel: "Hacer Freeze real ahora",
     actionKey: "toggle_freeze",
   },
   {
     id: 5,
-    short: "5. Validar 100%",
-    title: "Paso 5 · Auditoría final: ¿Cómo sé que obtuve una excelente imagen?",
-    freezeRule: "VERIFICACIÓN ASE",
+    short: "5. Practicar",
+    title: "Paso 5 · Prueba real: desalinear la sonda 3D y corregirla tú mismo",
+    freezeRule: "AUDITORÍA ASE",
     actionText:
-      "Revisa el semáforo de 6 requisitos en vivo (debe estar >= 85% en verde). Prueba pulsar 'Desalinear sonda' y luego corrígela tú mismo usando las teclas Q (Slide), W (Rotate), E (Tilt) y R (Rock) hasta volver a verde.",
+      "Pulsa 'Desalinear sonda' (y opcionalmente oculta las etiquetas en ECO 2D). Luego usa Q (Slide), W (Rotate), E (Tilt) y R (Rock) hasta recuperar >= 85% y reconocer las estructuras reales en la ecografía.",
     why:
-      "Un buen ecografista nunca confía en un número aislado sin auditar primero ventana intercostal, ángulo < 20°, ventana espectral hueca y fase correcta del ciclo.",
+      "Así entrenas el ojo real sobre la ecografía B-mode y sabes exactamente cómo se ve una imagen excelente frente a un mal corte.",
     actionBtnLabel: "Desalinear sonda (practicar)",
     actionKey: "misalign_practice",
   },
@@ -77,77 +146,75 @@ export const A5C_INFO_POPUPS = {
       {
         heading: "1. Pre-requisitos antes de apoyar la sonda",
         items: [
-          "Transductor Phased Array (1–4 MHz): huella cuadrada pequeña que entra entre las costillas sin crear sombra ósea sobre el TSVI.",
-          "Marcador en pantalla a la DERECHA (Marker: R, convención cardiológica) y Notch físico apuntando a las 3 horas (izquierda del paciente).",
-          "Profundidad (Depth) entre 14 y 18 cm con el foco ubicado a la altura de la válvula aórtica (~9–11 cm).",
-          "Paciente en decúbito lateral izquierdo (si es posible) y trazado de ECG II activo para ubicar Fin de Diástole y Mesosístole.",
+          "Transductor Phased Array (1–4 MHz): huella pequeña que entra entre costillas sin sombra ósea sobre el TSVI.",
+          "Marker en pantalla a la DERECHA (Marker: R, cardiología) y Notch físico a las 3 horas.",
+          "Profundidad (Depth) 14–18 cm con foco en la válvula aórtica (~9–11 cm).",
+          "Trazado ECG II activo para saber exactamente si estás en Fin de Diástole, Mesosístole o Fin de Sístole.",
         ],
       },
       {
-        heading: "2. Los 5 Requisitos de una Excelente Imagen A5C en pantalla",
+        heading: "2. Los 5 Requisitos de una Excelente Imagen A5C en ECO 2D · LIVE",
         items: [
-          "Ápex del VI fino y puntiagudo arriba en el vértice (sin escorzamiento ni movimiento brusco hacia abajo).",
-          "Espacio intercostal despejado sin costilla cruzando el tracto de salida.",
-          "TSVI y raíz aórtica verticales y paralelos a la línea central del haz (ángulo menor a 15–20 grados).",
-          "Cúspides de la válvula aórtica visibles abriendo y cerrando nítidamente en el centro (la '5ta cámara').",
-          "Continuidad septal-aórtica y valva mitral anterior claras, sin cortar tangencialmente el septum basal.",
+          "Ápex del VI fino y puntiagudo arriba (sin escorzamiento).",
+          "Espacio intercostal despejado sin sombra costal bloqueando las cavidades.",
+          "TSVI y raíz aórtica verticales en el centro (ángulo con el haz < 15–20 grados).",
+          "Válvula aórtica abriendo y cerrando nítidamente en el centro (la 5ta cámara).",
+          "Continuidad septo-aórtica y valva mitral anterior claras.",
         ],
       },
       {
-        heading: "3. ¿Por qué importa tanto? (Física real)",
+        heading: "3. Por qué es tan estricto (Física del coseno)",
         items: [
-          "El Doppler mide V_medida = V_real x cos(angulo). A 30 grados ya pierdes 13.4% de velocidad y 25% del gradiente de Bernoulli.",
-          "Nunca uses corrección electrónica de ángulo (60 grados) en cardiología: alinea físicamente la sonda en el tórax 3D.",
+          "V_medida = V_real x cos(angulo). A 30° pierdes 13.4% de velocidad y 25% del gradiente de Bernoulli.",
+          "No uses corrección electrónica de 60° en cardiología: corrige la sonda físicamente en el tórax 3D.",
         ],
       },
     ],
   },
   freeze_cycle: {
     title: "¿Cuándo Hacer Freeze y en Qué Momento del Ciclo Cardíaco?",
-    badge: "Sincronización ECG + Cine Loop",
+    badge: "ECG + Cine Loop",
     sections: [
       {
-        heading: "Regla de Oro: ¿Freeze antes o después del Doppler?",
+        heading: "¿Freeze antes o después del Doppler?",
         items: [
-          "NO congelas el 2D para encender Doppler: el Doppler Color y el Doppler Pulsado (PW) SIEMPRE se adquieren CON EL CORAZÓN EN VIVO.",
-          "Solo presionas FREEZE en dos momentos exactos: (1) sobre el 2D cuando vas a medir un diámetro/área (como D_TSVI en PLAX o Simpson en A4C), o (2) sobre el espectro PW/CW ya grabado cuando vas a trazar el VTI o Vmax.",
+          "NUNCA hagas Freeze en 2D antes de encender Doppler: Color, PW y CW se adquieren SIEMPRE con el corazón latiendo en vivo.",
+          "Haces FREEZE solo al final: (a) en 2D para medir diámetros/áreas (D_TSVI en PLAX, Simpson en A4C, VCI), o (b) sobre el espectro PW/CW ya grabado para trazar el VTI.",
         ],
       },
       {
-        heading: "En qué cuadro exacto del ciclo cardíaco medir",
+        heading: "Cuadro exacto del ciclo cardíaco",
         items: [
-          "Mesosístole (12%–28% del R-R, máxima apertura de cúspides aórticas): obligatorio para Diámetro del TSVI (D_TSVI) en PLAX con HD Zoom, borde interno a borde interno.",
-          "Fin de Diástole (cierre mitral / inicio-pico QRS): diámetros DDVI, SIVd, PPd, RVD1, VFD Simpson y raíz aórtica.",
-          "Fin de Sístole (cuadro previo a apertura mitral / cavidad mínima): DSVI, VFS Simpson y Volumen Auricular (LAVI).",
-          "Espectro PW del TSVI en A5C: se mide la envolvente sistólica completa (entre el inicio eyectivo post-QRS y el clic de cierre aórtico) a barrido de 100 mm/s.",
+          "Mesosístole (12–28% R-R, máxima apertura aórtica): obligatorio para D_TSVI en PLAX con HD Zoom (inner-to-inner).",
+          "Fin de Diástole (cierre mitral / QRS): DDVI, SIVd, PPd, RVD1, VFD Simpson y raíz aórtica.",
+          "Fin de Sístole (antes de abrir mitral): DSVI, VFS Simpson y LAVI.",
+          "Espectro PW A5C: envolvente sistólica completa hasta el clic de cierre aórtico a 100 mm/s.",
         ],
       },
     ],
   },
   doppler_choice: {
-    title: "¿Qué Doppler Usar en A5C y Dónde Poner la Señal?",
+    title: "¿Qué Doppler Usar y Dónde Poner la Señal?",
     badge: "Color -> PW -> CW",
     sections: [
       {
         heading: "1. Doppler Color (primero, en vivo)",
         items: [
-          "Caja estrecha cubriendo VI medio, TSVI y raíz aórtica (escala 50–65 cm/s).",
-          "Sirve para ver la dirección exacta del flujo azul laminar en sístole y descartar aceleración pre-valvular (SAM) o jet rojo diastólico de Insuficiencia Aórtica.",
+          "Enciéndelo sobre el TSVI en ECO 2D · LIVE (escala 50–65 cm/s) para ver flujo azul laminar en sístole y descartar IAo roja o aliasing pre-valvular.",
         ],
       },
       {
-        heading: "2. Doppler Pulsado — PW (el estándar para VTI y Gasto Cardíaco)",
+        heading: "2. Doppler Pulsado — PW (reina para VTI y Gasto Cardíaco)",
         items: [
-          "Dónde poner la señal (Gate de 3 a 5 mm): en el centro del TSVI, exactamente 5 mm proximal al plano de inserción de las cúspides aórticas.",
-          "Técnica 'Walking the Sample Volume': avanza hacia la válvula hasta ver aliasing/doble clic y retrocede 2–4 mm hasta lograr ventana oscura hueca + clic fino de cierre aórtico (sin clic fuerte de apertura).",
-          "Valores normales: VTI_TSVI = 18 a 22 cm | Vmax_TSVI = 0.8 a 1.2 m/s | VS = Area_TSVI x VTI_TSVI (60–100 mL).",
+          "Dónde poner la señal (Gate 3–5 mm): centro del TSVI, 5 mm proximal a la válvula aórtica.",
+          "Firma de buena colocación: ventana oscura hueca en el centro + clic fino de cierre aórtico (sin clic fuerte de apertura).",
+          "Valores normales: VTI 18–22 cm | Vmax 0.8–1.2 m/s | VS = Area_TSVI x VTI (60–100 mL).",
         ],
       },
       {
-        heading: "3. Doppler Continuo — CW (cuándo cambiar obligatoriamente)",
+        heading: "3. Doppler Continuo — CW",
         items: [
-          "Úsalo siempre que Vmax supere 1.5 m/s, haya aliasing en PW o sospeches Estenosis Aórtica / obstrucción dinámica del TSVI / Insuficiencia Aórtica (PHT).",
-          "Mide velocidad máxima sin límite de Nyquist (EAo severa: Vmax >= 4.0 m/s, G_medio >= 40 mmHg, AVA < 1.0 cm2, DVI < 0.25).",
+          "Obligatorio si Vmax > 1.5 m/s, hay aliasing en PW o sospechas Estenosis Aórtica / Insuficiencia Aórtica / IT (PSAP).",
         ],
       },
     ],
@@ -157,14 +224,14 @@ export const A5C_INFO_POPUPS = {
     badge: "Checklist de 6 Puntos",
     sections: [
       {
-        heading: "Confirmación objetiva antes de aceptar el VTI y Gasto Cardíaco",
+        heading: "Verificación antes de confiar en la medición",
         items: [
-          "1. Sonda y pantalla: Phased Array + Marker R + Depth 14–18 cm.",
-          "2. Sin sombra costal: espacio intercostal libre (>= 70%) y buen contacto con piel.",
-          "3. Sin escorzamiento: ápex puntiagudo fijo arriba (no redondeado ni descendiendo).",
-          "4. Aorta desplegada y vertical: TSVI y cúspides aórticas alineadas a < 20° del haz.",
-          "5. Espectro PW de libro: envolvente triangular limpia, centro negro hueco ('Mentón de Feigenbaum') y clic fino de cierre aórtico sin clic de apertura ni 'pelos' por exceso de ganancia.",
-          "6. Reproducibilidad: 3 latidos consistentes en ritmo sinusal (5–10 en FA), y D_TSVI validado en PLAX con HD Zoom (1.8–2.3 cm).",
+          "1. Sonda Phased Array + Marker R + profundidad adecuada (14–18 cm).",
+          "2. Espacio intercostal libre (>= 70%) y contacto limpio con la piel.",
+          "3. Ápex puntiagudo y quieto arriba (sin escorzamiento).",
+          "4. Estructuras objetivo nítidas en el monitor ECO 2D · LIVE.",
+          "5. Eje del flujo alineado a < 20° del haz ultrasónico.",
+          "6. Espectro PW con ventana hueca + clic de cierre aórtico (3 latidos en sinusal o 5–10 en FA).",
         ],
       },
     ],
@@ -173,20 +240,18 @@ export const A5C_INFO_POPUPS = {
 
 export function describeCardiacPhase(phase01) {
   const t = ((phase01 % 1) + 1) % 1;
-  if (t < 0.07) return { code: "FD", label: "Fin de Diástole / CIV (QRS)", idealFor: "DDVI / VFD / Raíz Ao" };
-  if (t < 0.28) return { code: "MS", label: "Mesosístole · Eyección Ao", idealFor: "D_TSVI (PLAX) y flujo PW A5C" };
+  if (t < 0.07) return { code: "FD", label: "Fin de Diástole (QRS)", idealFor: "DDVI / VFD / Raíz Ao" };
+  if (t < 0.28) return { code: "MS", label: "Mesosístole · Apertura Ao", idealFor: "D_TSVI (PLAX) y flujo PW A5C" };
   if (t < 0.40) return { code: "FS", label: "Fin de Sístole (Cierre Ao)", idealFor: "DSVI / VFS / LAVI" };
   if (t < 0.48) return { code: "RIV", label: "Relajación Isovolumétrica", idealFor: "TRIV (70–90 ms)" };
-  if (t < 0.72) return { code: "E", label: "Diástole · Llenado Rápido (E)", idealFor: "PW Mitral (Onda E) / e'" };
-  return { code: "A", label: "Telediástole · Sístole Auricular (A)", idealFor: "Onda A mitral" };
+  if (t < 0.72) return { code: "E", label: "Diástole · Onda E", idealFor: "PW Mitral / e'" };
+  return { code: "A", label: "Telediástole · Onda A", idealFor: "Sístole Auricular" };
 }
 
-/**
- * Evaluate live 3D probe & monitor snapshot against strict ASE A5C quality criteria.
- */
-export function evaluateA5cLiveQuality(snap) {
+export function evaluateLiveWindowQuality(snap) {
   const {
-    activeWindowId = "plax",
+    targetWindowId = "a5c",
+    activeWindowId = "a5c",
     probeType = "phased",
     markerSide = "right",
     depthCm = 16,
@@ -201,91 +266,85 @@ export function evaluateA5cLiveQuality(snap) {
     stepId = 1,
   } = snap;
 
-  // 1. Pre-requisites: Phased Array + Marker R + Depth 13..19 cm
-  const okProbe = probeType === "phased" && markerSide === "right" && depthCm >= 12.5 && depthCm <= 20;
+  const meta = COACH_WINDOWS_META[targetWindowId] || COACH_WINDOWS_META.a5c;
+  const okProbe =
+    probeType === "phased" &&
+    markerSide === meta.idealMarker &&
+    depthCm >= meta.idealDepth[0] - 1 &&
+    depthCm <= meta.idealDepth[1] + 2;
 
-  // 2. Anatomical window position (A5C direct OR A4C tilted anteriorly +8..+24 deg!)
-  const isA5cDirect = activeWindowId === "a5c";
-  const isA4cOpenedToA5c = activeWindowId === "a4c" && moves.tilt >= 8 && moves.tilt <= 26;
-  const inApicalZone = isA5cDirect || isA4cOpenedToA5c;
+  const isTargetDirect = activeWindowId === targetWindowId;
+  const isA4cOpenedToA5c = targetWindowId === "a5c" && activeWindowId === "a4c" && moves.tilt >= 8 && moves.tilt <= 26;
+  const inRightWindow = isTargetDirect || isA4cOpenedToA5c;
 
   const slideDist = Math.hypot(moves.slideX || 0, moves.slideY || 0);
-  const okApexNoForeshort = inApicalZone && slideDist <= 1.35;
-
-  // 3. Intercostal acoustic window clear of rib shadow
+  const okPosition = inRightWindow && slideDist <= 1.35;
   const okIntercostal = ribClearance01 >= 0.68 && contact01 >= 0.75;
 
-  // 4. Effective coaxial angle with LVOT (deg)
-  const targetTilt = activeWindowId === "a4c" ? 15 : 0;
+  const targetTilt = isA4cOpenedToA5c ? 15 : 0;
   const tiltErr = Math.abs((moves.tilt || 0) - targetTilt);
   const rockErr = Math.abs(moves.rock || 0);
   const rotErr = Math.abs(moves.rotate || 0);
+
   const effAngleDeg = Math.min(
     55,
     Math.round(
-      (inApicalZone ? 5 : 34) +
+      (inRightWindow ? 5 : 34) +
         rockErr * 0.85 +
         tiltErr * 0.55 +
         rotErr * 0.35 +
         slideDist * 4.5
     )
   );
-  const okAngle = inApicalZone && effAngleDeg <= 20;
-
-  // 5. 5th Chamber (Aortic Valve + LVOT) clearly deployed
-  const okAorticDeployed = (isA5cDirect && tiltErr <= 11 && rotErr <= 22) || (isA4cOpenedToA5c && rotErr <= 22);
-
-  // 6. Doppler Gate positioning (for PW)
+  const okAngle = inRightWindow && effAngleDeg <= 20;
+  const okStructuresOpen = inRightWindow && tiltErr <= 11 && rotErr <= 22;
   const okGate = dopplerMode === "CW" || (gateMm >= -8.0 && gateMm <= -2.5);
 
   const checks = [
     {
       id: "prereq",
       ok: okProbe,
-      label: "Pre-requisito: Phased Array + Marker R + Depth 14–18 cm",
+      label: `Pre-requisito: Phased Array + Marker R + Depth ${meta.idealDepth[0]}–${meta.idealDepth[1]} cm`,
       fix:
         probeType !== "phased"
           ? "Cambia a sonda Phased Array."
           : markerSide !== "right"
           ? "Pon Marker: R (convención cardiológica)."
-          : "Ajusta Depth entre 14 y 18 cm.",
+          : `Ajusta Depth entre ${meta.idealDepth[0]} y ${meta.idealDepth[1]} cm.`,
     },
     {
-      id: "apex",
-      ok: okApexNoForeshort,
-      label: "Posición en el cuerpo: Ápex verdadero (sin escorzamiento)",
-      fix: !inApicalZone
-        ? "Selecciona A5C (o A4C + Tilt anterior) en 4to–5to EIC apical."
-        : `Corrige con [Q] Slide (desvío actual ${slideDist.toFixed(1)} cm) hacia el ápex verdadero.`,
+      id: "pos",
+      ok: okPosition,
+      label: `Posición en el cuerpo: ${meta.short} centrada (sin escorzamiento)`,
+      fix: !inRightWindow
+        ? `Pulsa ${meta.short} arriba para apoyar la sonda en la zona anatómica correcta.`
+        : `Corrige con [Q] Slide (desvío ${slideDist.toFixed(1)} cm) hacia el centro.`,
     },
     {
       id: "rib",
       ok: okIntercostal,
-      label: `Espacio intercostal despejado (${Math.round(ribClearance01 * 100)}% libre de costilla)`,
-      fix: "Mueve suavemente [Q] Slide 0.5 cm para salir de la sombra costal.",
+      label: `Ventana acústica despejada (${Math.round(ribClearance01 * 100)}% libre de costilla)`,
+      fix: "Desliza suavemente [Q] Slide 0.5 cm para salir de la sombra costal.",
     },
     {
-      id: "valve",
-      ok: okAorticDeployed,
-      label: "5ta Cámara abierta: Válvula Aórtica y TSVI visibles en el centro",
-      fix:
-        activeWindowId === "a4c"
-          ? "Inclina con [E] Tilt anterior (+12° a +18°) para desplegar la aorta."
-          : `Ajusta [E] Tilt (${(moves.tilt || 0).toFixed(0)}°) y [W] Rotate (${(moves.rotate || 0).toFixed(0)}°) al centro.`,
+      id: "struct",
+      ok: okStructuresOpen,
+      label: `Estructuras clave de ${meta.short} visibles en ECO 2D · LIVE`,
+      fix: `Ajusta [E] Tilt (${(moves.tilt || 0).toFixed(0)}°) y [W] Rotate (${(moves.rotate || 0).toFixed(0)}°) al plano óptimo.`,
     },
     {
       id: "angle",
       ok: okAngle,
-      label: `Alineación coaxial del haz con TSVI: ${effAngleDeg}° (meta < 20°)`,
-      fix: `Ángulo alto (${effAngleDeg}°): endereza con [R] Rock (${(moves.rock || 0).toFixed(0)}°) y [E] Tilt para acercarte a 0°.`,
+      label: `Alineación coaxial del haz: ${effAngleDeg}° (meta < 20°)`,
+      fix: `Ángulo alto (${effAngleDeg}°): endereza con [R] Rock (${(moves.rock || 0).toFixed(0)}°) y [E] Tilt.`,
     },
     {
       id: "gate",
       ok: okGate,
       label:
         dopplerMode === "PW"
-          ? `Señal PW Gate en TSVI: ${gateMm.toFixed(1)} mm (meta -3 a -7 mm)`
-          : "Señal CW transaórtica centrada en válvula",
+          ? `Señal PW Gate: ${gateMm.toFixed(1)} mm (meta -3 a -7 mm)`
+          : "Señal CW alineada en la válvula",
       fix:
         gateMm > -2.5
           ? "Gate muy pegado a válvula (aliasing/doble clic): retrocede a -5 mm."
@@ -299,7 +358,6 @@ export function evaluateA5cLiveQuality(snap) {
     if (c.ok) score += weights[idx];
   });
 
-  // Live cosine-coupled VTI & CO readout from the real 3D probe alignment
   const cosA = Math.cos((effAngleDeg * Math.PI) / 180);
   let gateMult = 1.0;
   let gateStatus = "Ventana hueca + clic cierre (Óptimo)";
@@ -316,35 +374,36 @@ export function evaluateA5cLiveQuality(snap) {
   }
 
   const dTsviCm = 2.04;
-  const areaTsvi = 0.7854 * dTsviCm * dTsviCm; // 3.27 cm2
-  const vtiTrue = 20.2;
-  const vtiLive = okAorticDeployed ? vtiTrue * cosA * gateMult : vtiTrue * cosA * 0.55;
+  const areaTsvi = 0.7854 * dTsviCm * dTsviCm;
+  const vtiLive = okStructuresOpen ? 20.2 * cosA * gateMult : 20.2 * cosA * 0.55;
   const svLive = areaTsvi * vtiLive;
   const coLive = (svLive * 72) / 1000;
 
-  let verdict = "SUBÓPTIMA · Corrige la sonda antes de medir";
+  let verdict = `SUBÓPTIMA (${meta.short}) · Corrige la sonda 3D antes de medir`;
   let verdictLevel = "danger";
   if (score >= 85) {
-    verdict = "EXCELENTE IMAGEN A5C · Lista para medir VTI / GC";
+    verdict = `EXCELENTE IMAGEN ${meta.short} · Lista para medir`;
     verdictLevel = "ok";
   } else if (score >= 60) {
-    verdict = "IMAGEN MEJORABLE · Ajusta el punto en ámbar/rojo";
+    verdict = `IMAGEN MEJORABLE (${meta.short}) · Ajusta puntos en rojo`;
     verdictLevel = "warn";
   }
 
-  const nextFix = checks.find((c) => !c.ok)?.fix || "Alineación perfecta: activa Color -> PW (-5 mm) -> Freeze y traza VTI.";
+  const nextFix =
+    checks.find((c) => !c.ok)?.fix ||
+    `Imagen ${meta.short} óptima en ECO 2D · LIVE: sigue los pasos Color -> PW (-5 mm) -> Freeze.`;
 
-  // Freeze contextual reminder
   let freezeAdvice = "";
   if (stepId <= 3 && isFrozen) {
-    freezeAdvice = "⚠️ Tienes FREEZE activado: quítalo para ajustar 2D / Color / PW en vivo.";
+    freezeAdvice = "⚠️ Tienes FREEZE activado: quítalo para ver 2D / Color / PW en vivo.";
   } else if (stepId === 4 && !isFrozen) {
-    freezeAdvice = "▶ Pulsa FREEZE ahora para congelar el espectro PW y medir el VTI.";
+    freezeAdvice = "▶ Pulsa FREEZE ahora para congelar el espectro/cuadro y medir.";
   } else if (stepId === 4 && isFrozen) {
-    freezeAdvice = "✓ FREEZE activo sobre espectro PW: listo para trazar VTI -> VS -> GC.";
+    freezeAdvice = "✓ FREEZE activo: listo para tomar la medición en pantalla.";
   }
 
   return {
+    meta,
     score,
     verdict,
     verdictLevel,
@@ -356,8 +415,6 @@ export function evaluateA5cLiveQuality(snap) {
     vtiLive,
     svLive,
     coLive,
-    areaTsvi,
-    dTsviCm,
     colorDoppler,
     isFrozen,
     phaseInfo: describeCardiacPhase(cyclePhase),

@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219x";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219x";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219x";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219y";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219y";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219y";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,35 +22,33 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219x";
+} from "./mesh-builders.js?v=20261219y";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219x";
-import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219x";
-import { Viewport3D } from "./webgl3d.js?v=20261219x";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219x";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219x";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219x";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219x";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219x";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219x";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219x";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219x";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219x";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219x";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219x";
-import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219x";
-import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219x";
-import { initTteLabView } from "../mediciones-ett/tte-lab-view.js?v=20261219x";
-import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261219x";
+} from "./cardiopulmonary-kinematics.js?v=20261219y";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219y";
+import { Viewport3D } from "./webgl3d.js?v=20261219y";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219y";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219y";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219y";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219y";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219y";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219y";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219y";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219y";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219y";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219y";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219y";
+import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219y";
+import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219y";
+import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261219y";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
 let lungLabController = null;
-let tteLabController = null;
 let a5cCoachController = null;
 let lastThoraxContact = null;
 let rawAcousticWindowsList = [];
@@ -1511,7 +1509,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219x",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219y",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1563,7 +1561,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219x",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219y",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -3009,20 +3007,20 @@ function syncUiFromState() {
     mechMMode: state.mechMMode,
   }, true);
 
-  // Labs, Right Forearm Levels Card, Cardiac Windows Card, Unified Atlas 252 Card, Lung Lab 5 & TTE Lab 6
+  // Labs, Right Forearm Levels Card, Cardiac Windows Card, Unified Atlas 252 Card, Lung Lab 5 & Real-3D Coach Lab 6
   setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax", "lab-atlas", "lab-lung", "lab-tte"], `lab-${state.activeLab}`);
   const isLungLab = state.activeLab === "lung";
-  const isTteLab = state.activeLab === "tte";
   document.body.classList.toggle("is-lung-lab", isLungLab);
-  document.body.classList.toggle("is-tte-lab", isTteLab);
+  document.body.classList.remove("is-tte-lab");
   if (lungLabController) {
     lungLabController.setActive(isLungLab);
   }
-  if (tteLabController) {
-    tteLabController.setActive(isTteLab);
-  }
-  if (a5cCoachController && state.activeLab !== "thorax") {
+  if (a5cCoachController && state.activeLab !== "thorax" && state.activeLab !== "tte") {
     a5cCoachController.setOpen(false);
+  }
+  const hudCoachBtn = $("btn-hud-coach");
+  if (hudCoachBtn) {
+    hudCoachBtn.style.display = state.anatomyPack === "heart" ? "inline-flex" : "none";
   }
   const showWinCard = state.anatomyPack === "heart";
   const showAtlasCard = state.anatomyPack === "atlas";
@@ -3358,10 +3356,16 @@ function applyLabPreset(labId) {
     syncUiFromState();
     return;
   } else if (labId === "tte") {
-    if (!tteLabController) {
-      tteLabController = initTteLabView($("tte-lab-workspace"));
-    }
-    syncUiFromState();
+    // Lab 6 uses the REAL 3D Thorax + REAL NIH Heart + REAL ECO 2D · LIVE monitor + Left-docked Coach!
+    state.surfaceType = "thorax";
+    state.anatomyPack = "heart";
+    state.probeType = "phased";
+    state.markerSide = "right";
+    state.gain = 1.05;
+    state.isFrozen = false;
+    selectCardiacWindow("a5c", false);
+    ensureA5cCoachController();
+    a5cCoachController.setOpen(true, "a5c");
     return;
   }
   syncUiFromState();
@@ -3374,71 +3378,90 @@ $("lab-orientation").addEventListener("click", () => applyLabPreset("orientation
 $("lab-compression").addEventListener("click", () => applyLabPreset("compression"));
 $("lab-thorax").addEventListener("click", () => applyLabPreset("thorax"));
 $("lab-atlas")?.addEventListener("click", () => applyLabPreset("atlas"));
-$("lab-lung")?.addEventListener("click", () => applyLabPreset("lung"));
-$("lab-tte")?.addEventListener("click", () => applyLabPreset("tte"));
-$("btn-open-a5c-coach")?.addEventListener("click", () => {
-  if (!a5cCoachController) {
-    a5cCoachController = initA5cCoach({
-      getSnapshot: () => ({
-        activeLab: state.activeLab,
-        activeWindowId: state.activeWindowId,
-        probeType: state.probeType,
-        markerSide: state.markerSide,
-        depthCm: state.depthCm,
-        moves: state.moves,
-        colorDoppler: state.colorDoppler,
-        isFrozen: state.isFrozen,
-        cyclePhase: state.cyclePhase,
-        ribClearance01: lastThoraxContact?.ribClearance ?? 1.0,
-        contact01: lastThoraxContact?.contact ?? 1.0,
-      }),
-      actions: {
-        snapOptimalA5c: () => {
-          if (state.activeLab !== "thorax") applyLabPreset("thorax");
-          state.probeType = "phased";
-          state.markerSide = "right";
-          state.isFrozen = false;
-          selectCardiacWindow("a5c", true);
-        },
-        setColorDoppler: (on) => {
-          state.colorDoppler = Boolean(on);
-          syncUiFromState();
-        },
-        setFrozen: (on) => {
-          state.isFrozen = Boolean(on);
-          syncUiFromState();
-        },
-        toggleFreeze: () => {
-          state.isFrozen = !state.isFrozen;
-          syncUiFromState();
-        },
-        misalignForPractice: () => {
-          if (state.activeLab !== "thorax") applyLabPreset("thorax");
-          if (state.activeWindowId !== "a5c") selectCardiacWindow("a5c", false);
-          state.isFrozen = false;
-          state.targetMoves.slideX = 1.65;
-          state.targetMoves.tilt = -16;
-          state.targetMoves.rock = 19;
-          state.moves.slideX = 1.65;
-          state.moves.tilt = -16;
-          state.moves.rock = 19;
-          syncUiFromState();
-        },
-        onCoachToggle: (open) => {
-          $("btn-open-a5c-coach")?.classList.toggle("is-active", open);
-        },
+function ensureA5cCoachController() {
+  if (a5cCoachController) return a5cCoachController;
+  a5cCoachController = initA5cCoach({
+    getSnapshot: () => ({
+      activeLab: state.activeLab,
+      activeWindowId: state.activeWindowId,
+      probeType: state.probeType,
+      markerSide: state.markerSide,
+      depthCm: state.depthCm,
+      moves: state.moves,
+      colorDoppler: state.colorDoppler,
+      showLabels2D: state.showLabels2D,
+      isFrozen: state.isFrozen,
+      cyclePhase: state.cyclePhase,
+      ribClearance01: lastThoraxContact?.ribClearance ?? 1.0,
+      contact01: lastThoraxContact?.contact ?? 1.0,
+    }),
+    actions: {
+      snapToWindow: (winId) => {
+        if (state.anatomyPack !== "heart") {
+          state.surfaceType = "thorax";
+          state.anatomyPack = "heart";
+        }
+        state.probeType = "phased";
+        state.markerSide = "right";
+        state.isFrozen = false;
+        selectCardiacWindow(winId || "a5c", true);
       },
-    });
-  }
+      setColorDoppler: (on) => {
+        state.colorDoppler = Boolean(on);
+        syncUiFromState();
+      },
+      toggleLabels2D: () => {
+        state.showLabels2D = !state.showLabels2D;
+        state.labelMode2D = state.showLabels2D ? "margin" : "off";
+        syncUiFromState();
+      },
+      setFrozen: (on) => {
+        state.isFrozen = Boolean(on);
+        syncUiFromState();
+      },
+      toggleFreeze: () => {
+        state.isFrozen = !state.isFrozen;
+        syncUiFromState();
+      },
+      misalignForPractice: (winId) => {
+        if (state.anatomyPack !== "heart") applyLabPreset("thorax");
+        if (state.activeWindowId !== (winId || "a5c")) selectCardiacWindow(winId || "a5c", false);
+        state.isFrozen = false;
+        state.targetMoves.slideX = 1.65;
+        state.targetMoves.tilt = -16;
+        state.targetMoves.rock = 19;
+        state.moves.slideX = 1.65;
+        state.moves.tilt = -16;
+        state.moves.rock = 19;
+        syncUiFromState();
+      },
+      onCoachToggle: (open) => {
+        $("btn-open-a5c-coach")?.classList.toggle("is-active", open);
+        $("btn-hud-coach")?.classList.toggle("is-active", open);
+      },
+    },
+  });
+  return a5cCoachController;
+}
+
+function toggleRealCoachPanel() {
+  ensureA5cCoachController();
   const willOpen = !a5cCoachController.isOpen();
   if (willOpen) {
-    if (state.activeLab !== "thorax") applyLabPreset("thorax");
-    if (state.activeWindowId !== "a5c" && state.activeWindowId !== "a4c") {
+    if (state.anatomyPack !== "heart") applyLabPreset("thorax");
+    if (!["a5c", "plax", "a4c", "subx_ivc"].includes(state.activeWindowId)) {
       selectCardiacWindow("a5c", true);
     }
+    a5cCoachController.setOpen(true, state.activeWindowId);
+  } else {
+    a5cCoachController.setOpen(false);
   }
-  a5cCoachController.setOpen(willOpen);
-});
+}
+
+$("lab-lung")?.addEventListener("click", () => applyLabPreset("lung"));
+$("lab-tte")?.addEventListener("click", () => applyLabPreset("tte"));
+$("btn-open-a5c-coach")?.addEventListener("click", toggleRealCoachPanel);
+$("btn-hud-coach")?.addEventListener("click", toggleRealCoachPanel);
 for (const btn of document.querySelectorAll("[data-acut]")) {
   btn.addEventListener("click", () => {
     if (state.anatomyPack !== "atlas") applyLabPreset("atlas");
