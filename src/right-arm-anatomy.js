@@ -15,7 +15,7 @@
  *   -Z = Posterior / Dorsal (Triceps, Scapula, Cervical Spine)
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219y";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219z";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));

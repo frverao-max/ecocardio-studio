@@ -12,6 +12,25 @@
   }
 }
 
+@media (max-width: 1380px) {
+  .topbar {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .brand-level,
+  .brand-sub {
+    display: none !important;
+  }
+  .brand h1 {
+    font-size: 13.5px;
+  }
+  .lab-bar button,
+  .topbar-actions button {
+    padding: 4px 7px;
+    font-size: 11.5px;
+  }
+}
+
 .a5c-coach-trigger {
   width: 100%;
   margin-top: 6px;

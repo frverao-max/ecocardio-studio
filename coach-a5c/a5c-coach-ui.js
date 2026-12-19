@@ -8,7 +8,7 @@ import {
   A5C_COACH_STEPS,
   A5C_INFO_POPUPS,
   evaluateLiveWindowQuality,
-} from "./a5c-coach-engine.mjs?v=20261219y";
+} from "./a5c-coach-engine.mjs?v=20261219z";
 
 export function initA5cCoach({ getSnapshot, actions }) {
   const panel = document.createElement("aside");
@@ -217,6 +217,8 @@ export function initA5cCoach({ getSnapshot, actions }) {
       targetWindowId = btn.dataset.cwin;
       renderWindowMeta();
       actions.snapToWindow?.(targetWindowId);
+      frameCounter = 4; // instant repaint, zero lag
+      updateLive();
     });
   });
 
@@ -241,8 +243,11 @@ export function initA5cCoach({ getSnapshot, actions }) {
     if (st.actionKey === "snap_window") {
       actions.snapToWindow?.(targetWindowId);
     } else if (st.actionKey === "enable_color") {
-      actions.setColorDoppler?.(true);
+      const snapNow = getSnapshot();
+      actions.setColorDoppler?.(!snapNow?.colorDoppler);
       actions.setFrozen?.(false);
+      frameCounter = 4;
+      updateLive();
     } else if (st.actionKey === "optimal_gate") {
       dopplerMode = "PW";
       gateMm = -5.0;
@@ -417,6 +422,12 @@ export function initA5cCoach({ getSnapshot, actions }) {
     const lblBtn = $p("#a5c-btn-exam-labels");
     lblBtn.textContent = snap.showLabels2D ? "👁 Ocultar Etiquetas" : "👁 Revelar Etiquetas";
     lblBtn.classList.toggle("is-amber", !snap.showLabels2D);
+
+    if (stepId === 2) {
+      $p("#a5c-step-btn").textContent = snap.colorDoppler
+        ? "Doppler Color: ACTIVO (apagar)"
+        : "Activar Doppler Color real";
+    }
 
     const fAdv = $p("#a5c-freeze-advice");
     if (res.freezeAdvice) {

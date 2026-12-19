@@ -15,16 +15,16 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261219v";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219v";
+} from "./acoustic-physics.mjs?v=20261219z";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219z";
 import {
   TE7_PRESET_LIST,
   getTe7Preset,
-} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261219v";
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261219z";
 import {
   createFlatTgc8,
   tgc8To3Band,
-} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261219v";
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261219z";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",

@@ -35,22 +35,22 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219v";
+} from "./acoustic-physics.mjs?v=20261219z";
 import {
   computeTe7BioTelemetry,
   drawTe7BioOverlay,
-} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261219v";
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261219z";
 import {
   CineLoopBuffer,
   drawClinicalEcgStrip,
-} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261219v";
+} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261219z";
 import {
   evaluateTgc8Spline,
   applyTe7ImageFilters,
   computeITouchBMode,
   createFlatTgc8,
-} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261219v";
-import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261219v";
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261219z";
+import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261219z";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -246,13 +246,14 @@ const CRITICAL_LABEL_IDS = new Set([
   "median_n", "ulnar_n", "radial_n", "biceps_tendon",
   "humerus", "radius", "ulna",
   "lv", "rv", "septum", "la", "ra", "mitral", "aortic_valve", "tricuspid", "coronary_sinus", "moderator_band",
+  "aorta", "desc_aorta", "ivc",
   "portal_vein", "hepatic_vein_left", "gallbladder",
 ]);
 
 const SECONDARY_LABEL_IDS = new Set([
   "biceps_m", "brachialis_m", "brachioradialis_m",
   "pronator_teres_m", "flexor_sup_m", "flexor_deep_m", "fcu_m", "flexor_tendons", "extensor_comp_m",
-  "diaphragm", "pericardium", "liver", "ribs", "sternum", "lungs", "aorta", "ivc",
+  "diaphragm", "pericardium", "liver", "ribs", "sternum", "lungs",
   "hepatic_artery", "bile_duct",
 ]);
 
@@ -614,8 +615,15 @@ export class BModeUltrasoundEngine {
         // Superficial veins (cephalic, basilic, median cubital) sit inside the thin echogenic
         // superficial fascia ("Egyptian eye" / compartimento fascial superficial · PMC9406830).
         const isSuperficialVein = structure.group === "superficial_veins";
-        const wallStrength = structure.pulsatileArtery ? 0.96 : isSuperficialVein ? 0.74 : 0.64;
-        amp = cosInc > 0.34 ? wallStrength * Math.pow((cosInc - 0.30) / 0.70, 1.32) : 0.04;
+        const isCardiacWall = mat.id === "cardiac_wall";
+        const wallStrength = structure.pulsatileArtery
+          ? 0.94
+          : isCardiacWall
+          ? 0.42
+          : isSuperficialVein
+          ? 0.72
+          : 0.62;
+        amp = cosInc > 0.34 ? wallStrength * Math.pow((cosInc - 0.30) / 0.70, 1.32) : 0.03;
       } else if (structure.isNerve) {
         // Bright continuous hyperechoic epineural rim
         amp = 0.52 * (0.45 + 0.55 * Math.pow(cosInc, 1.2)) * aniso;
@@ -742,8 +750,9 @@ export class BModeUltrasoundEngine {
 
     if (tex === "myocardium") {
       const baseEcho = structItem.structure.echogenicity ?? mat.backscatter;
-      const grain = 0.80 + 0.20 * valueNoise2D(latCm * 5.2, depCm * 5.8);
-      return (0.07 + baseEcho * 0.26) * grain * rayleigh * anisoFactor;
+      const grain = 0.78 + 0.22 * valueNoise2D(latCm * 5.2, depCm * 5.8);
+      // Calibrated mid-gray clinical myocardium so black anechoic chambers & bright valves stand out crisply
+      return (0.024 + baseEcho * 0.102) * grain * rayleigh * anisoFactor;
     }
 
     return (0.06 + (structItem.structure.echogenicity ?? mat.backscatter) * 0.20) * rayleigh;
@@ -1249,9 +1258,19 @@ export class BModeUltrasoundEngine {
       }
     }
 
-    // Lab 3 Cardiac Color Doppler flow inside heart cavities
+    // Lab 3 Cardiac Color Doppler flow: phase-accurate valve-anchored jets masked strictly against solid tissue
     if (colorDoppler && sectorType !== "linear") {
-      this._injectCardiacCavityDoppler(sliced, cyclePhase, pulse01, tiltDeg, numRays, numSamples);
+      this._injectCardiacCavityDoppler(
+        sliced,
+        cyclePhase,
+        pulse01,
+        tiltDeg,
+        numRays,
+        numSamples,
+        minGridLat,
+        invSpanLat,
+        invDepth
+      );
     }
 
     // 5. DEPTH-DEPENDENT LATERAL PSF SHAPING + 3-BAND TGC + LOG COMPRESSION (Dynamic Range dB)
@@ -1690,57 +1709,173 @@ export class BModeUltrasoundEngine {
     return computeITouchBMode(meta.lumaBuf, meta.numRays, meta.numSamples, currentGain, currentTgc8);
   }
 
-  _injectCardiacCavityDoppler(sliced, cyclePhase, pulse01, tiltDeg, numRays, numSamples) {
-    const flowTargets = [];
-    for (const item of sliced) {
-      const id = item.structure.id;
-      if (id === "lv" || id === "rv" || id === "la" || id === "ra" || id === "aorta" || id === "ivc") {
-        flowTargets.push({
-          id,
-          lat: item.centroid[0],
-          dep: item.centroid[1],
-          rx: clamp(item.radLat * 0.58, 0.45, 2.2),
-          ry: clamp(item.radDep * 0.58, 0.45, 2.2),
-          flowType: id === "aorta" ? "artery" : id === "ivc" ? "vein" : "cardiac",
-        });
+  _injectCardiacCavityDoppler(sliced, cyclePhase, pulse01, tiltDeg, numRays, numSamples, minLat, invSpanLat, invDepth) {
+    const byId = new Map();
+    for (let i = 0; i < sliced.length; i++) {
+      byId.set(sliced[i].structure.id, { item: sliced[i], idx: i });
+    }
+
+    const isSystole = cyclePhase >= 0.05 && cyclePhase <= 0.39;
+    const isDiastole = cyclePhase >= 0.43 && cyclePhase <= 0.95;
+
+    // Build streamlined directional jet corridors anchored between real sliced valves and chambers:
+    //  - Systole: LVOT -> Aortic Valve -> Aorta (blue outflow in apical views), NEVER balls in LA/RA/Liver!
+    //  - Diastole: Mitral -> LV and Tricuspid -> RV (red/orange inflow jets toward apex)!
+    const jets = [];
+
+    const addJet = (ax, ay, bx, by, halfWidthCm, flowType, structureId) => {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.35) return;
+      jets.push({
+        ax,
+        ay,
+        ux: dx / len,
+        uy: dy / len,
+        len,
+        halfW: halfWidthCm,
+        flowType,
+        structureId,
+      });
+    };
+
+    const lv = byId.get("lv")?.item;
+    const rv = byId.get("rv")?.item;
+    const la = byId.get("la")?.item;
+    const ra = byId.get("ra")?.item;
+    const aoV = byId.get("aortic_valve")?.item;
+    const aorta = byId.get("aorta")?.item;
+    const mitral = byId.get("mitral")?.item;
+    const tricuspid = byId.get("tricuspid")?.item;
+    const pulmV = byId.get("pulmonary_valve")?.item;
+    const pulm = byId.get("pulmonary")?.item;
+    const ivcEntry = byId.get("ivc");
+
+    if (isSystole) {
+      if (aoV && lv) {
+        // LVOT outflow stream leading cleanly from mid-LV through Aortic Valve into proximal Aorta
+        const startX = lv.centroid[0] * 0.48 + aoV.centroid[0] * 0.52;
+        const startY = lv.centroid[1] * 0.48 + aoV.centroid[1] * 0.52;
+        const endX = aorta ? aoV.centroid[0] * 0.55 + aorta.centroid[0] * 0.45 : aoV.centroid[0] + (aoV.centroid[0] - startX) * 0.55;
+        const endY = aorta ? aoV.centroid[1] * 0.55 + aorta.centroid[1] * 0.45 : aoV.centroid[1] + (aoV.centroid[1] - startY) * 0.55;
+        addJet(startX, startY, endX, endY, 0.72, "cardiac", "aortic_valve");
+      } else if (aoV && aorta) {
+        addJet(aoV.centroid[0], aoV.centroid[1], aorta.centroid[0], aorta.centroid[1], 0.68, "cardiac", "aortic_valve");
+      }
+      if (pulmV && rv) {
+        const endX = pulm ? pulm.centroid[0] : pulmV.centroid[0] + (pulmV.centroid[0] - rv.centroid[0]) * 0.45;
+        const endY = pulm ? pulm.centroid[1] : pulmV.centroid[1] + (pulmV.centroid[1] - rv.centroid[1]) * 0.45;
+        addJet(
+          rv.centroid[0] * 0.45 + pulmV.centroid[0] * 0.55,
+          rv.centroid[1] * 0.45 + pulmV.centroid[1] * 0.55,
+          endX,
+          endY,
+          0.62,
+          "cardiac",
+          "pulmonary_valve"
+        );
       }
     }
-    if (!flowTargets.length) return;
+
+    if (isDiastole) {
+      if (mitral && lv) {
+        const startX = la ? mitral.centroid[0] * 0.75 + la.centroid[0] * 0.25 : mitral.centroid[0];
+        const startY = la ? mitral.centroid[1] * 0.75 + la.centroid[1] * 0.25 : mitral.centroid[1];
+        const endX = mitral.centroid[0] * 0.28 + lv.centroid[0] * 0.72;
+        const endY = mitral.centroid[1] * 0.28 + lv.centroid[1] * 0.72;
+        addJet(startX, startY, endX, endY, 0.78, "cardiac", "mitral");
+      }
+      if (tricuspid && rv) {
+        const startX = ra ? tricuspid.centroid[0] * 0.75 + ra.centroid[0] * 0.25 : tricuspid.centroid[0];
+        const startY = ra ? tricuspid.centroid[1] * 0.75 + ra.centroid[1] * 0.25 : tricuspid.centroid[1];
+        const endX = tricuspid.centroid[0] * 0.30 + rv.centroid[0] * 0.70;
+        const endY = tricuspid.centroid[1] * 0.30 + rv.centroid[1] * 0.70;
+        addJet(startX, startY, endX, endY, 0.74, "cardiac", "tricuspid");
+      }
+    }
+
+    if (!jets.length && !ivcEntry) return;
 
     const dopR = this.dopR;
     const dopG = this.dopG;
     const dopB = this.dopB;
     const dopA = this.dopA;
     const rfBuf = this.rfBuf;
+    const gw = this.gridW;
+    const gh = this.gridH;
+    const idGrid = this.structIdGrid;
+    const ivcIdx = ivcEntry ? ivcEntry.idx : -999;
+
+    // Never allow Color Doppler bleed onto solid organs/walls
+    const blockedIds = new Set(["liver", "diaphragm", "ribs", "sternum", "lungs", "pericardium", "septum", "papillary"]);
 
     for (let r = 0; r < numRays; r++) {
       const base = r * numSamples;
       for (let s = 0; s < numSamples; s++) {
         const k = base + s;
-        if (dopA[k] > 0 || rfBuf[k] > 0.14) continue;
+        if (dopA[k] > 0 || rfBuf[k] > 0.082) continue;
+
         const lat = this.rayLatCm[k];
         const dep = this.rayDepCm[k];
-        for (let t = 0; t < flowTargets.length; t++) {
-          const ft = flowTargets[t];
-          const dx = (lat - ft.lat) / ft.rx;
-          const dy = (dep - ft.dep) / ft.ry;
-          const rn = Math.hypot(dx, dy);
-          if (rn < 0.95) {
+        const gx = clamp(Math.floor((lat - minLat) * invSpanLat * gw), 0, gw - 1);
+        const gy = clamp(Math.floor(dep * invDepth * gh), 0, gh - 1);
+        const sIdx = idGrid[gy * gw + gx];
+        if (sIdx >= 0) {
+          const sid = sliced[sIdx]?.structure?.id;
+          if (blockedIds.has(sid)) continue;
+        }
+
+        // Venous flow strictly inside rasterized IVC lumen
+        if (sIdx === ivcIdx && ivcEntry) {
+          const dop = evaluateColorDoppler({
+            flowType: "vein",
+            rNorm: 0.35,
+            cyclePhase,
+            pulse01,
+            compression01: 0,
+            tiltDeg,
+            nyquistCms: 42,
+            structureId: "ivc",
+          });
+          if (dop) {
+            dopR[k] = dop.r;
+            dopG[k] = dop.g;
+            dopB[k] = dop.b;
+            dopA[k] = Math.round(dop.alpha * 195);
+          }
+          continue;
+        }
+
+        // Streamlined capsule-shaped directional valve/outflow jet
+        for (let t = 0; t < jets.length; t++) {
+          const j = jets[t];
+          const px = lat - j.ax;
+          const py = dep - j.ay;
+          const along = px * j.ux + py * j.uy;
+          if (along < -0.25 || along > j.len + 0.25) continue;
+          const perp = Math.abs(px * -j.uy + py * j.ux);
+          // Taper jet gently at entrance/exit for smooth laminar plume
+          const uLen = clamp(along / j.len, 0, 1);
+          const taper = 0.65 + 0.35 * Math.sin(Math.PI * uLen);
+          const rn = perp / Math.max(0.18, j.halfW * taper);
+          if (rn < 0.96) {
             const dop = evaluateColorDoppler({
-              flowType: ft.flowType,
+              flowType: j.flowType,
               rNorm: rn,
               cyclePhase,
               pulse01,
               compression01: 0,
               tiltDeg,
               nyquistCms: 54,
-              structureId: ft.id,
+              structureId: j.structureId,
             });
             if (dop) {
+              const fade = Math.sin(Math.PI * clamp((along + 0.25) / (j.len + 0.5), 0.05, 0.95));
               dopR[k] = dop.r;
               dopG[k] = dop.g;
               dopB[k] = dop.b;
-              dopA[k] = Math.round(dop.alpha * 225);
+              dopA[k] = Math.round(dop.alpha * 210 * (0.45 + 0.55 * fade));
             }
             break;
           }

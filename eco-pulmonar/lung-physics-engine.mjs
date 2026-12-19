@@ -345,7 +345,7 @@ export class LungUltrasoundSimulation {
       xFrontCm: 2.6,
     };
 
-    this.prefill(1.6);
+    this.prefill(this.mCols);
   }
 
   _rebuildZAxis() {
@@ -365,7 +365,7 @@ export class LungUltrasoundSimulation {
     this.rrOverride = null;
     this.volumeL = 0;
     this.mBuffer.fill(0);
-    this.prefill(1.4);
+    this.prefill(this.mCols);
   }
 
   setVentMode(mode) {
@@ -374,9 +374,9 @@ export class LungUltrasoundSimulation {
     this.volumeL = 0;
   }
 
-  prefill(seconds = 1.5) {
-    const dt = 0.02;
-    const steps = Math.round(seconds / dt);
+  prefill(stepsCount = 320) {
+    const dt = 0.016;
+    const steps = Math.max(1, Math.round(stepsCount));
     for (let k = 0; k < steps; k++) {
       this.step(dt);
     }

@@ -13,7 +13,7 @@
  *   - Gallbladder: piriform anechoic sac in vesicular fossa between Couinaud IVb & V.
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219y";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219z";
 
 function makeMesh(positions, indices) {
   const pos = positions instanceof Float32Array ? positions : new Float32Array(positions);

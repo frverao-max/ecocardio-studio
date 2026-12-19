@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219y";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219y";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219y";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219z";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219z";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219z";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,29 +22,29 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219y";
+} from "./mesh-builders.js?v=20261219z";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219y";
-import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219y";
-import { Viewport3D } from "./webgl3d.js?v=20261219y";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219y";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219y";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219y";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219y";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219y";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219y";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219y";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219y";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219y";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219y";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219y";
-import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219y";
-import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219y";
-import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261219y";
+} from "./cardiopulmonary-kinematics.js?v=20261219z";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219z";
+import { Viewport3D } from "./webgl3d.js?v=20261219z";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219z";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219z";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219z";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219z";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219z";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219z";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219z";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219z";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219z";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219z";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219z";
+import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219z";
+import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219z";
+import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261219z";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -750,7 +750,8 @@ function selectCardiacWindow(winId, animate = true) {
   const meta = WINDOW_GUIDE_META[winId];
   state.depthCm = meta.depthCm;
   state.focusCm = Number((meta.depthCm * 0.52).toFixed(1));
-  if (meta.showLiver) state.showLiver = true;
+  state.showLiver = Boolean(meta.showLiver);
+  state.showLiverVeins = Boolean(meta.showLiverVeins);
 
   if (cardiacWindowPoses.has(winId)) {
     targetHeartBasePose = cardiacWindowPoses.get(winId);
@@ -1509,7 +1510,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219y",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219z",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1561,7 +1562,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219y",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219z",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
