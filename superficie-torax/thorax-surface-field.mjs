@@ -10,8 +10,8 @@
  * Units: cm. Coordinate frame: +X patient left, +Y superior (head), +Z anterior (chest).
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220f";
-import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220f";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220g";
+import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220g";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -585,9 +585,9 @@ export class ThoraxSurfaceField {
     } else if (isSubcostalZone) {
       type = "subcostal";
       label = "Epigastrio / Subxifoideo";
-      stiffness01 = 0.18;
-      maxCompressCm = 0.85;
-      acousticWindowQuality01 = 0.94;
+      stiffness01 = 0.16;
+      maxCompressCm = 1.15;
+      acousticWindowQuality01 = 0.96;
     } else {
       // Smoothly modulate intercostal compliance near rib/cartilage margins
       const rigidMix = clamp(Math.max(boneCov, cart * 0.65), 0, 1);
@@ -1077,7 +1077,8 @@ export class ThoraxSurfaceField {
    *  3. True skin-contact pivot for `Rotate / Tilt / Rock` + compression bounded by cortical bone collision guard.
    *  4. Real-time clinical palpation landmark & acoustic window proximity recognition.
    */
-  solveProbeOnThorax(basePose, moves, probeSpec, insp01 = 0) {
+  solveProbeOnThorax(basePose, moves, probeSpec, insp01 = 0, opts = null) {
+    const useGel = opts?.useGel !== false;
     const slideArcX = moves.slideX || 0;
     const slideY = moves.slideY || 0;
     const compress01 = clamp((moves.compress || 0) / 100, 0, 1);
@@ -1125,12 +1126,16 @@ export class ThoraxSurfaceField {
         curSample = nextSample;
       }
 
-      // When gliding freely away from a preset (> 1.2 cm), smoothly relax any extreme preset-only
-      // oblique tilt (e.g. Subxiphoid 55 deg angle) back toward natural perpendicular skin contact
-      // so the operator glides cleanly over ribs and then uses Tilt/Rock in place at the destination!
-      const relax = smoothstep(1.2, 4.8, totalSlideDist) * 0.88;
+      // Smooth natural-angle relaxation toward perpendicular skin contact when exploring far from a preset,
+      // plus gentle ergonomic seating along steep lateral curves (Apical/Axillary) and soft subxiphoid pocket!
+      const relax = smoothstep(1.2, 4.4, totalSlideDist) * 0.90;
       if (relax > 0.002) {
-        const natBeam = [-curSample.normal[0], -curSample.normal[1], -curSample.normal[2]];
+        let natBeam = [-curSample.normal[0], -curSample.normal[1], -curSample.normal[2]];
+        // In soft subxiphoid fossa, gently encourage ergonomic cephalad aim under the costal arch as user presses in
+        if (curSample.tissue.type === "subcostal") {
+          const tuckW = 0.22 + 0.26 * compress01;
+          natBeam = norm3([natBeam[0] * 0.92, natBeam[1] + tuckW, natBeam[2]]);
+        }
         const blendedBeam = norm3([
           curBeam[0] * (1 - relax) + natBeam[0] * relax,
           curBeam[1] * (1 - relax) + natBeam[1] * relax,
@@ -1169,9 +1174,11 @@ export class ThoraxSurfaceField {
     }
 
     // Prevent extreme Tilt/Rock from pointing the probe beam out into open air
+    // (soft subxiphoid epigastrium allows steeper cephalad angulation under the xiphoid process!)
+    const minInward = curSample.tissue.type === "subcostal" ? -0.07 : -0.14;
     const finalInward = dot3(beamDir, curSample.normal);
-    if (finalInward > -0.14) {
-      const clampedBeam = norm3(add3(beamDir, scale3(curSample.normal, -0.14 - finalInward)));
+    if (finalInward > minInward) {
+      const clampedBeam = norm3(add3(beamDir, scale3(curSample.normal, minInward - finalInward)));
       markDir = norm3(transportVector(markDir, beamDir, clampedBeam));
       beamDir = clampedBeam;
       markDir = norm3(sub3(markDir, scale3(beamDir, dot3(markDir, beamDir))));
@@ -1196,11 +1203,13 @@ export class ThoraxSurfaceField {
 
     // Physical compression along -surfaceNormal with hard cortical bone collision guard!
     const boneGuardMaxCm =
-      boneCovFootprint > 0.42
-        ? Math.max(0.14, minBoneClearance - 0.16)
-        : Math.max(0.32, minBoneClearance - 0.12);
+      cT.type === "subcostal"
+        ? cT.maxCompressCm
+        : boneCovFootprint > 0.42
+          ? Math.max(0.14, minBoneClearance - 0.16)
+          : Math.max(0.32, minBoneClearance - 0.12);
     const maxAllowedIndentCm = Math.min(cT.maxCompressCm, boneGuardMaxCm);
-    const requestedIndentCm = compress01 * 0.72;
+    const requestedIndentCm = compress01 * (cT.type === "subcostal" ? 1.05 : 0.72);
     const effectiveIndentCm = Math.min(requestedIndentCm, maxAllowedIndentCm);
     const hitBoneStop = compress01 > 0.25 && requestedIndentCm > maxAllowedIndentCm + 0.03 && boneCovFootprint > 0.35;
 
@@ -1214,8 +1223,8 @@ export class ThoraxSurfaceField {
     const rightEdgeProj = this.projectPoint(rightEdgePt, insp01);
 
     // If either lens edge would dig deep into rigid bone, react smoothly outward along surfaceNormal
-    const leftMaxPen = -(leftEdgeProj.tissue.boneBlocked ? Math.max(0.16, leftEdgeProj.boneClearanceCm - 0.14) : 0.75);
-    const rightMaxPen = -(rightEdgeProj.tissue.boneBlocked ? Math.max(0.16, rightEdgeProj.boneClearanceCm - 0.14) : 0.75);
+    const leftMaxPen = -(leftEdgeProj.tissue.boneBlocked ? Math.max(0.16, leftEdgeProj.boneClearanceCm - 0.14) : 0.85);
+    const rightMaxPen = -(rightEdgeProj.tissue.boneBlocked ? Math.max(0.16, rightEdgeProj.boneClearanceCm - 0.14) : 0.85);
     let liftOut = 0;
     if (leftEdgeProj.signedDistanceCm < leftMaxPen) {
       liftOut = Math.max(liftOut, leftMaxPen - leftEdgeProj.signedDistanceCm);
@@ -1227,17 +1236,59 @@ export class ThoraxSurfaceField {
       finalOrigin = add3(finalOrigin, scale3(curSample.normal, liftOut));
     }
 
-    // Recompute acoustic gel contact metrics across the footprint (gel bridges gaps up to ~2.5 mm)
-    const maxEdgeGapCm = Math.max(
-      0,
-      leftEdgeProj.signedDistanceCm + liftOut - 0.06,
-      rightEdgeProj.signedDistanceCm + liftOut - 0.06
-    );
-    const airGapMm = +(maxEdgeGapCm * 10).toFixed(1);
-    const contactRatio01 = clamp(1.0 - Math.max(0, maxEdgeGapCm - 0.18) / 0.95, 0.25, 1.0);
+    // 6. 9-Point Physical Lens Aperture Profile (calibrated to sim_tx_torax_fisica.py):
+    //    Measures exact air gap, gel bridging (<= 0.35 cm, Z_gel=1.48), air drop-out (R=0.999),
+    //    and underlying costal/sternal bone coverage across u in [-1, +1] along `markDir`.
+    const N_FP = 9;
+    if (!this._fpGaps) {
+      this._fpGaps = new Float32Array(N_FP);
+      this._fpTrans = new Float32Array(N_FP);
+      this._fpBone = new Float32Array(N_FP);
+    }
+    const maxBridgeCm = useGel ? 0.35 : 0.045;
+    let maxGapCm = 0;
+    let airDropCount = 0;
+    let transSum = 0;
+
+    for (let k = 0; k < N_FP; k++) {
+      const u = (k / (N_FP - 1)) * 2 - 1; // -1 (opposite notch) .. +1 (notch side)
+      const pt = [
+        finalOrigin[0] + markDir[0] * (u * halfFoot),
+        finalOrigin[1] + markDir[1] * (u * halfFoot),
+        finalOrigin[2] + markDir[2] * (u * halfFoot),
+      ];
+      const pr = this.projectPoint(pt, insp01);
+      // Local skin compliance around center indentation softens small contact gaps near probe center
+      const indentRelief = effectiveIndentCm * (1 - 0.55 * u * u);
+      const rawGap = Math.max(0, pr.signedDistanceCm - 0.04 - indentRelief * 0.35);
+      this._fpGaps[k] = rawGap;
+      this._fpBone[k] = pr.tissue.boneCoverage;
+      if (rawGap > maxGapCm) maxGapCm = rawGap;
+
+      let trans = 1.0;
+      if (rawGap > maxBridgeCm) {
+        // Air gap exceeds acoustic coupling bridge -> R = 0.999 drop-out!
+        trans = 0.0;
+        airDropCount++;
+      } else if (rawGap > 0.02) {
+        // Bridged by acoustic gel (Z_gel = 1.48 -> Z_tissue = 1.63)
+        const frac = rawGap / maxBridgeCm;
+        trans = useGel ? 0.996 * (1.0 - 0.16 * frac) : 0.65 * (1.0 - frac);
+      }
+      this._fpTrans[k] = trans;
+      transSum += trans;
+    }
+
+    const airGapMm = +(maxGapCm * 10).toFixed(1);
+    const airDropoutPct = Math.round((airDropCount / N_FP) * 100);
+    const contactRatio01 = clamp(transSum / N_FP, 0.0, 1.0);
 
     const landmark = this.getAnatomicalLandmarkAt(curSample.theta, curSample.y, cT);
     const nearbyWindow = this.detectNearbyWindow(curSample.theta, curSample.y, cT);
+    const phaseStage =
+      nearbyWindow && nearbyWindow.inWindow && !cT.boneBlocked && airDropoutPct < 20
+        ? "afinar"
+        : "posicionar";
 
     return {
       pose: {
@@ -1260,6 +1311,12 @@ export class ThoraxSurfaceField {
         tissueLabel: cT.label,
         landmark,
         nearbyWindow,
+        phaseStage,
+        useGel,
+        airDropoutPct,
+        footprintGapsCm: this._fpGaps,
+        footprintTrans: this._fpTrans,
+        footprintBone: this._fpBone,
         stiffness01: cT.stiffness01,
         acousticWindowQuality01: cT.acousticWindowQuality01,
         boneBlocked: cT.boneBlocked,

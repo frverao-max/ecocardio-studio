@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220f";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220f";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220f";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220g";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220g";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220g";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,31 +22,31 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261220f";
+} from "./mesh-builders.js?v=20261220g";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261220f";
-import { Viewport3D } from "./webgl3d.js?v=20261220f";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261220f";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261220f";
+} from "./cardiopulmonary-kinematics.js?v=20261220g";
+import { Viewport3D } from "./webgl3d.js?v=20261220g";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261220g";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261220g";
 import {
   buildProbeGizmoItems,
   buildWindowSpotItems,
   buildSurfaceBlenderGizmo,
   buildThoraxContactHaloItem,
-} from "./probe-gizmo.js?v=20261220f";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220f";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220f";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220f";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220f";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220f";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220f";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220f";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220f";
-import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220f";
+} from "./probe-gizmo.js?v=20261220g";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220g";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220g";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220g";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220g";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220g";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220g";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220g";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220g";
+import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220g";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -184,6 +184,7 @@ const state = {
   chroma: "gray", // gray | amber | ice | gold
   colorDoppler: false,
   tourniquet: false,
+  useGel: true,
   monitorQuality: "hd", // standard | hd | ultra
 
   // Camera
@@ -783,7 +784,8 @@ function getActiveProbePose() {
       base,
       state.moves,
       PROBE_SPECS[state.probeType],
-      insp01
+      insp01,
+      { useGel: state.useGel }
     );
     lastThoraxContact = solved.contact;
     return solved.pose;
@@ -1371,7 +1373,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220f",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220g",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1423,7 +1425,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220f",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220g",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -3064,6 +3066,13 @@ function syncUiFromState() {
     hudReliefBtn.style.display = state.anatomyPack === "heart" ? "inline-flex" : "none";
     hudReliefBtn.classList.toggle("is-active", state.thoraxReliefView);
   }
+  const hudGelBtn = $("btn-hud-gel");
+  if (hudGelBtn) {
+    hudGelBtn.style.display = state.anatomyPack === "heart" ? "inline-flex" : "none";
+    hudGelBtn.classList.toggle("is-active", state.useGel);
+    hudGelBtn.classList.toggle("is-warning", !state.useGel);
+    hudGelBtn.textContent = state.useGel ? "💧 Gel: SÍ" : "⚠ Sin Gel";
+  }
   const showWinCard = state.anatomyPack === "heart";
   $("card-forearm-levels").style.display = !showWinCard ? "flex" : "none";
   if (!showWinCard) {
@@ -3094,6 +3103,11 @@ function syncUiFromState() {
     }
     if ($("btn-thorax-relief")) {
       $("btn-thorax-relief").classList.toggle("is-active", state.thoraxReliefView);
+    }
+    if ($("btn-thorax-gel")) {
+      $("btn-thorax-gel").classList.toggle("is-active", state.useGel);
+      $("btn-thorax-gel").classList.toggle("is-warning", !state.useGel);
+      $("btn-thorax-gel").textContent = state.useGel ? "💧 Gel" : "⚠ Sin Gel";
     }
     const expProgEl = $("explore-progress");
     if (expProgEl) {
@@ -3754,6 +3768,13 @@ for (const btnId of ["btn-thorax-relief", "btn-hud-relief"]) {
     toggleThoraxReliefView();
   });
 }
+for (const btnId of ["btn-thorax-gel", "btn-hud-gel"]) {
+  $(btnId)?.addEventListener("click", () => {
+    hideTooltip(true);
+    state.useGel = !state.useGel;
+    syncUiFromState();
+  });
+}
 
 // Layer 1 Surface controls & Blender 360° / Move XYZ / Scale / Center
 for (const type of ["phantom", "neck", "thorax"]) {
@@ -4353,7 +4374,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   const poseSig =
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
-    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
+    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.useGel ? 1 : 0},${state.hoveredId || ""}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.showCenterLine ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
     `${mcSig?.pwActive ? 1 : 0},${mcSig?.pwMode || "PW"},${(mcSig?.pwGateAngleDeg ?? 0).toFixed(1)},${(mcSig?.pwGateDepthCm ?? 0).toFixed(2)},${mcSig?.pwSvGateMm ?? 4},${mcSig?.pwScaleCms ?? 140},${(mcSig?.pwBaselineShift ?? 0).toFixed(2)},${mcSig?.pwScenario || "normal"},${mcSig?.pwInvert ? 1 : 0}`;
   const controlsChanged = poseSig !== last2dSig;
@@ -4436,6 +4457,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
       mechTgc8Filters: state.mechTgc8Filters,
       mechMMode: state.mechMMode,
       heartRateBpm: state.bpm || 72,
+      thoraxContact: lastThoraxContact,
     };
     if (!floatingMonitor.isCollapsed() || forceMonitor) {
       monitor2d.render(monitorFrame);
@@ -4881,7 +4903,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     }
   }
 
-  // Update live Thorax Surface Recognition, Anatomical Relief Landmarks & Window Discovery HUD pill
+  // Update live Thorax Surface Recognition, 2-Step Operator Flow (Paso 1: Apoyar/Recorrer -> Paso 2: Afinar) & Air Drop-out HUD
   const thoraxHudEl = $("thorax-contact-hud");
   if (thoraxHudEl) {
     if ((state.anatomyPack === "heart" || state.surfaceType === "thorax") && lastThoraxContact) {
@@ -4889,6 +4911,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
       const pctContact = Math.round(c.contactRatio01 * 100);
       const pctWin = Math.round(c.acousticWindowQuality01 * 100);
       const indentMm = (c.effectiveIndentCm * 10).toFixed(1);
+      const airPct = Math.round(c.airDropoutPct || 0);
       const landmarkTag = c.landmark?.shortTag || c.tissueLabel;
       const nw = c.nearbyWindow;
 
@@ -4897,24 +4920,33 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         state.uiDirty = true;
       }
 
-      const statusSuffix = c.hitBoneStop
-        ? `Tope óseo (${indentMm} mm)`
-        : c.boneBlocked
-          ? `${c.tissueLabel} · Sombra ósea`
-          : nw && nw.inWindow
-            ? `✓ Ventana ${nw.label} (${pctWin}%) · ${nw.hint}`
-            : `Ventana ${pctWin}% · Contacto ${pctContact}%`;
+      const hasAirAlert = airPct >= 18;
+      let statusSuffix;
+      if (hasAirAlert) {
+        const fixHint = c.useGel ? "T Compr. o centra" : "💧 Gel o T Compr.";
+        statusSuffix = `Paso 1 · ⚠ Aire ${airPct}% (${fixHint})`;
+      } else if (c.hitBoneStop) {
+        statusSuffix = `Paso 1 · Tope óseo (${indentMm} mm) · Desliza Q al espacio intercostal`;
+      } else if (c.boneBlocked) {
+        statusSuffix = `Paso 1 · ${c.tissueLabel} (Sombra) · Desliza Q al espacio intercostal`;
+      } else if (c.phaseStage === "afinar" && nw) {
+        statusSuffix = `✓ Paso 2 · Afinar en ${nw.label} (${pctWin}%) · ${nw.hint}`;
+      } else {
+        const gelTag = c.useGel ? "" : " · Sin Gel";
+        statusSuffix = `Paso 1 · Ventana ${pctWin}% · Contacto ${pctContact}%${gelTag}`;
+      }
 
       thoraxHudEl.style.display = "inline-flex";
       thoraxHudEl.dataset.tissue = c.tissueType;
-      thoraxHudEl.classList.toggle("is-in-window", Boolean(nw && nw.inWindow));
+      thoraxHudEl.classList.toggle("is-air-dropout", hasAirAlert);
+      thoraxHudEl.classList.toggle("is-in-window", !hasAirAlert && c.phaseStage === "afinar" && Boolean(nw));
       const textEl = $("thorax-contact-text");
       if (textEl) {
         textEl.textContent = `${landmarkTag} · ${statusSuffix}`;
       }
     } else {
       thoraxHudEl.style.display = "none";
-      thoraxHudEl.classList.remove("is-in-window");
+      thoraxHudEl.classList.remove("is-in-window", "is-air-dropout");
     }
   }
 }
@@ -4949,7 +4981,7 @@ function computeSceneSignature() {
     `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
     `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
     `${state.visualStyle},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
-    `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
+    `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.useGel ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +

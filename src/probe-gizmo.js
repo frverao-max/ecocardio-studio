@@ -8,7 +8,7 @@
  * - Compact radius & slender tube geometry scaled by user's `gizmoScale` and `gizmoOpacity` preferences
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220f";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220g";
 
 function makeGizmoMesh(positions, normals, indices) {
   const pos = new Float32Array(positions);
@@ -477,25 +477,28 @@ export function buildThoraxContactHaloItem(contact, rigScale = 1.0) {
     contact.surfacePoint[2] + n[2] * lift,
   ];
 
-  let color3D = [0.14, 0.80, 0.56]; // clean intercostal / subcostal acoustic window
+  let color3D = contact.useGel !== false ? [0.12, 0.84, 0.72] : [0.22, 0.76, 0.54]; // clean gel / intercostal contact
   let radius = 1.25 * rigScale;
-  if (contact.boneBlocked) {
-    color3D = [0.92, 0.34, 0.30]; // rib or sternum acoustic shadow
+  if ((contact.airDropoutPct || 0) >= 20) {
+    color3D = [0.98, 0.32, 0.18]; // live air-gap drop-out warning!
+    radius = 1.04 * rigScale;
+  } else if (contact.boneBlocked) {
+    color3D = [0.94, 0.44, 0.24]; // rib or sternum acoustic shadow
     radius = 1.12 * rigScale;
   } else if (contact.tissueType === "cartilage") {
     color3D = [0.92, 0.68, 0.18]; // costal cartilage
     radius = 1.18 * rigScale;
   } else if (contact.nearbyWindow && contact.nearbyWindow.inWindow) {
-    color3D = [0.10, 0.90, 0.68]; // inside an echocardiographic acoustic window!
-    radius = 1.42 * rigScale;
+    color3D = [0.08, 0.94, 0.68]; // inside an echocardiographic acoustic window with full contact!
+    radius = 1.44 * rigScale;
   }
 
-  const ring = buildTorusRing(center, u, v, n, radius, 0.068 * rigScale, 32, 8);
+  const ring = buildTorusRing(center, u, v, n, radius, 0.072 * rigScale, 32, 8);
   return {
     mesh: ring,
     color3D,
-    opacity: contact.nearbyWindow?.inWindow ? 0.94 : 0.78,
-    emissive: contact.nearbyWindow?.inWindow ? 0.68 : 0.48,
+    opacity: (contact.airDropoutPct || 0) >= 20 ? 0.96 : contact.nearbyWindow?.inWindow ? 0.94 : 0.78,
+    emissive: (contact.airDropoutPct || 0) >= 20 ? 0.76 : contact.nearbyWindow?.inWindow ? 0.68 : 0.48,
     visible: true,
     noOutline: true,
     isSurfaceOverlay: true,

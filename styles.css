@@ -1023,10 +1023,31 @@ input[type="range"].range-amber {
   box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.28), 0 4px 14px rgba(16, 185, 129, 0.18);
 }
 
+.thorax-contact-hud.is-air-dropout {
+  border-color: rgba(251, 113, 133, 0.92);
+  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.34), 0 4px 14px rgba(244, 63, 94, 0.22);
+}
+
+.thorax-contact-hud.is-air-dropout .thorax-contact-dot {
+  background: #fb7185;
+  box-shadow: 0 0 9px rgba(251, 113, 133, 0.85);
+}
+
+button.btn-sm.is-warning {
+  background: #e11d48;
+  border-color: #fb7185;
+  color: #ffffff;
+  font-weight: 700;
+}
+button.btn-sm.is-warning:hover {
+  background: #be123c;
+  border-color: #fda4af;
+}
+
 .explore-strip {
   display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 6px;
+  grid-template-columns: 1.25fr 0.95fr 0.8fr;
+  gap: 5px;
 }
 
 .explore-btn {

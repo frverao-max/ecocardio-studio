@@ -6,11 +6,11 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261220f" />
-  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220f" />
-  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220f" />
-  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261220f" />
-  <link rel="stylesheet" href="./coach-a5c/a5c-coach.css?v=20261220f" />
+  <link rel="stylesheet" href="./styles.css?v=20261220g" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220g" />
+  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220g" />
+  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261220g" />
+  <link rel="stylesheet" href="./coach-a5c/a5c-coach.css?v=20261220g" />
 </head>
 <body>
   <header class="topbar">
@@ -282,10 +282,13 @@
 
         <div class="explore-strip">
           <button id="btn-thorax-explore" type="button" class="btn-sm explore-btn" title="Recorre libremente todo el tórax desde el ángulo de Louis hasta llegar por ti solo a las ventanas">
-            🧭 Explorar Tórax (Libre)
+            🧭 Explorar
           </button>
           <button id="btn-thorax-relief" type="button" class="btn-sm" title="Resaltar relieves anatómicos de la piel torácica (clavículas, esternón, costillas, surcos intercostales y fosa subxifoidea)">
-            👤 Relieves Piel
+            👤 Relieves
+          </button>
+          <button id="btn-thorax-gel" type="button" class="btn-sm is-active" title="Activar o quitar gel acústico (Z = 1.48 MRayl) para ver desacoplamiento por aire en vivo">
+            💧 Gel
           </button>
         </div>
 
@@ -664,6 +667,7 @@
             <button id="btn-hud-coach" type="button" class="btn-sm is-amber" data-tooltip="hud_coach" title="Abrir Coach Clínico &amp; Mediciones sobre el Corazón 3D Real y ECO 2D · LIVE">🎯 Coach 3D</button>
             <button id="btn-hud-explore" type="button" class="btn-sm" style="display:none;" title="Ejercicio de recorrido libre 1:1 sobre el tórax para encontrar ventanas por sí solo">🧭 Explorar</button>
             <button id="btn-hud-relief" type="button" class="btn-sm" style="display:none;" title="Resaltar relieves anatómicos de la superficie torácica">👤 Relieves</button>
+            <button id="btn-hud-gel" type="button" class="btn-sm is-active" style="display:none;" title="Activar o quitar gel acústico (Z = 1.48 MRayl) para ver desacoplamiento por aire en tiempo real">💧 Gel: SÍ</button>
             <button id="cam-front" type="button" class="btn-sm is-active" data-tooltip="cam_presets">Front</button>
             <button id="cam-oblique" type="button" class="btn-sm" data-tooltip="cam_presets">Oblique</button>
             <button id="cam-side" type="button" class="btn-sm" data-tooltip="cam_presets">Side</button>
@@ -890,6 +894,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261220f"></script>
+  <script type="module" src="./src/main.js?v=20261220g"></script>
 </body>
 </html>

@@ -35,28 +35,28 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261220f";
+} from "./acoustic-physics.mjs?v=20261220g";
 import {
   computeTe7BioTelemetry,
   drawTe7BioOverlay,
-} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220f";
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220g";
 import {
   CineLoopBuffer,
   drawClinicalEcgStrip,
-} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261220f";
+} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261220g";
 import {
   evaluateTgc8Spline,
   applyTe7ImageFilters,
   computeITouchBMode,
   createFlatTgc8,
-} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220f";
-import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261220f";
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220g";
+import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261220g";
 import {
   SpectralDopplerEngine,
   CARDIAC_FLOW_LANDMARKS,
   CLINICAL_DOPPLER_SCENARIOS,
-} from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220f";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220f";
+} from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220g";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220g";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -839,6 +839,7 @@ export class BModeUltrasoundEngine {
     pwDragging = false,
     pwHovered = false,
     lvotDiamCm = 2.04,
+    thoraxContact = null,
   }) {
     const canvas = this.canvas;
     const ownerWin = canvas.ownerDocument?.defaultView || window;
@@ -1128,6 +1129,10 @@ export class BModeUltrasoundEngine {
     }
 
     let shadowedRays = 0;
+    let airDroppedRays = 0;
+    const fpTrans = thoraxContact?.footprintTrans || null;
+    const fpBone = thoraxContact?.footprintBone || null;
+    const fpLen = fpTrans ? fpTrans.length : 0;
 
     // Precompute per-depth PSF focal gain, lateral blur, and TGC (8-band Mindray TE7 or classic 3-band)
     const useTgc8 = Boolean(mechTgc8Filters && tgcMode === "8band" && Array.isArray(tgc8Bands) && tgc8Bands.length === 8);
@@ -1152,6 +1157,42 @@ export class BModeUltrasoundEngine {
       const base = r * numSamples;
       const spRayBase = r * spRayStep;
       let rayEnergy = 1.0;
+      let surfaceBoneCov = 0.0;
+      let rayAirDropout = false;
+
+      // Live surface-coupling physics (air drop-out vs gel film Z=1.48 vs costal/sternal shadow)
+      if (fpLen >= 2) {
+        const endLat = this.rayLatCm[base + numSamples - 1];
+        const uMark = clamp(endLat / Math.max(0.5, halfSpanCm), -1, 1);
+        const fIdx = (uMark * 0.5 + 0.5) * (fpLen - 1);
+        const i0 = Math.min(fpLen - 2, Math.max(0, Math.floor(fIdx)));
+        const frac = fIdx - i0;
+        const couplingTrans = fpTrans[i0] + (fpTrans[i0 + 1] - fpTrans[i0]) * frac;
+        surfaceBoneCov = fpBone ? fpBone[i0] + (fpBone[i0 + 1] - fpBone[i0]) * frac : 0;
+
+        if (couplingTrans < 0.08) {
+          // Air gap drop-out (R = 0.999): jet-black vertical band from lens face (depth = 0)
+          rayAirDropout = true;
+          airDroppedRays++;
+          for (let s = 0; s < numSamples; s++) {
+            const k = base + s;
+            const depCm = this.rayDepCm[k];
+            if (depCm < 0.28) {
+              const spX = ((spRayBase + 64) | 0) & spMask;
+              const spY = ((s * spSampStep) | 0) & spMask;
+              const rayleigh = spData[(spY << 8) | spX];
+              // Faint probe-air ringdown artifact right at the crystal face
+              rfBuf[k] = 0.14 * (1 - depCm / 0.28) * rayleigh;
+            } else {
+              rfBuf[k] = 0;
+            }
+          }
+          continue;
+        }
+        // Round-trip transmission across gel-skin interface (T^2)
+        rayEnergy *= couplingTrans * couplingTrans;
+      }
+
       let prevIdx = -1;
       let prevZ = bgMat.Z;
       let inBoneShadow = false;
@@ -1161,6 +1202,7 @@ export class BModeUltrasoundEngine {
       let rayShadowCounted = false;
       let enteredBody = false;
       let skinEntryDepthCm = -1;
+      let surfaceCortexHit = false;
 
       for (let s = 0; s < numSamples; s++) {
         const k = base + s;
@@ -1206,6 +1248,25 @@ export class BModeUltrasoundEngine {
           dermisFlash = 0.52 * (0.78 + 0.22 * rayleigh);
         } else if (hasClosedBodyEnvelope && enteredBody && depCm - skinEntryDepthCm < 0.14) {
           dermisFlash = 0.36 * (1 - (depCm - skinEntryDepthCm) / 0.14) * (0.75 + 0.25 * rayleigh);
+        }
+
+        // 1b. PHYSICAL SURFACE COSTAL/STERNAL CORTEX + ACOUSTIC SHADOW (from ThoraxSurfaceField)
+        // Guarantees immediate, unmistakable rib/sternum cortical arc + posterior shadow while gliding!
+        if (surfaceBoneCov > 0.58 && !inBoneShadow && !surfaceCortexHit && depCm >= 0.82 && depCm <= 1.25) {
+          surfaceCortexHit = true;
+          const boneStrength = clamp((surfaceBoneCov - 0.52) / 0.42, 0.35, 1.0);
+          rfBuf[k] = Math.min(1.8, (1.15 * boneStrength) * rayEnergy * (0.82 + 0.18 * rayleigh));
+          if (!rayShadowCounted) {
+            shadowedRays++;
+            rayShadowCounted = true;
+          }
+          if (boneStrength > 0.70) {
+            inBoneShadow = true;
+            boneShadowSamples = 0;
+          } else {
+            rayEnergy *= (1.0 - 0.82 * boneStrength);
+          }
+          continue;
         }
 
         // 2. CORTICAL BONE SHADOW (PURE JET-BLACK BEHIND CORTEX!)
@@ -1753,6 +1814,14 @@ export class BModeUltrasoundEngine {
     if (isFrozen) {
       statusText = "❄ FROZEN";
       statusColor = "#f59e0b";
+    } else if (airDroppedRays > numRays * 0.14) {
+      const airPct = Math.round((airDroppedRays / Math.max(1, numRays)) * 100);
+      statusText = isNarrowHud
+        ? `⚠ AIRE ${airPct}%`
+        : thoraxContact && thoraxContact.useGel === false
+          ? `SIN GEL · AIRE ${airPct}%`
+          : `⚠ AIRE ${airPct}%`;
+      statusColor = "#fb7185";
     } else if (showSpectralNow) {
       statusText =
         pwMode === "CW"
@@ -1773,6 +1842,9 @@ export class BModeUltrasoundEngine {
           ? "SHADOW"
           : hasLimbBone ? "BONE SHADOW" : "RIB SHADOW";
       statusColor = "#fbbf24";
+    } else if (thoraxContact && thoraxContact.useGel === false) {
+      statusText = isNarrowHud ? "SIN GEL" : "SIN GEL · CONTACTO SECO";
+      statusColor = "#fb923c";
     } else if (colorDoppler) {
       statusText = cssW < 450 ? "CFM LIVE" : "COLOR DOPPLER";
       statusColor = "#f97316";

@@ -10,8 +10,8 @@
  * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
-import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220f";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220f";
+import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220g";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220g";
 
 const VERT_SRC = `#version 300 es
 precision highp float;
