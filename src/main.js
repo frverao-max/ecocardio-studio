@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219c";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219c";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219c";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219d";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219d";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219d";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,21 +22,21 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219c";
+} from "./mesh-builders.js?v=20261219d";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219c";
-import { Viewport3D } from "./webgl3d.js?v=20261219c";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219c";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219c";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219c";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219c";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219c";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219c";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219c";
+} from "./cardiopulmonary-kinematics.js?v=20261219d";
+import { Viewport3D } from "./webgl3d.js?v=20261219d";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219d";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219d";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219d";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219d";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219d";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219d";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219d";
 
 const $ = (id) => document.getElementById(id);
 
@@ -877,20 +877,50 @@ function showTooltip(keyOrObj, clientX, clientY, source = "ui", pointerType = "m
 
   // Only reposition while visible and not mid-fade
   if (!tooltipEl.classList.contains("is-fading")) {
-    const pad = 14;
+    const pad = 12;
     const rect = tooltipEl.getBoundingClientRect();
-    if (spenLayer && spenLayer.shouldUseHandSafePopups(pointerType)) {
+    const tw = rect.width || 290;
+    const th = rect.height || 140;
+
+    // Never cover the live 2D ultrasound monitor when hovering inside it!
+    const monEl = $("monitor-window");
+    const monRect = monEl && !monEl.classList.contains("is-collapsed") ? monEl.getBoundingClientRect() : null;
+    const insideMonitor =
+      monRect &&
+      clientX >= monRect.left - 4 &&
+      clientX <= monRect.right + 4 &&
+      clientY >= monRect.top - 4 &&
+      clientY <= monRect.bottom + 4;
+
+    if (insideMonitor) {
+      let x;
+      let y = Math.max(pad, Math.min(window.innerHeight - th - pad, clientY - th * 0.4));
+      if (monRect.left - tw - 12 >= pad) {
+        x = monRect.left - tw - 12;
+      } else if (monRect.right + 12 + tw <= window.innerWidth - pad) {
+        x = monRect.right + 12;
+      } else {
+        x = Math.max(pad, Math.min(window.innerWidth - tw - pad, monRect.left));
+        if (monRect.bottom + 10 + th <= window.innerHeight - pad) {
+          y = monRect.bottom + 10;
+        } else {
+          y = Math.max(pad, monRect.top - th - 10);
+        }
+      }
+      tooltipEl.style.left = `${Math.round(x)}px`;
+      tooltipEl.style.top = `${Math.round(y)}px`;
+    } else if (spenLayer && spenLayer.shouldUseHandSafePopups(pointerType)) {
       // Hand-safe placement: UP-LEFT for right-handed S-Pen users, UP-RIGHT for left-handed!
-      const safe = spenLayer.computeSafePopupPosition(clientX, clientY, rect.width || 290, rect.height || 140, { gap: 22, pad });
+      const safe = spenLayer.computeSafePopupPosition(clientX, clientY, tw, th, { gap: 22, pad });
       tooltipEl.style.left = `${safe.x}px`;
       tooltipEl.style.top = `${safe.y}px`;
     } else {
       let x = clientX + 16;
       let y = clientY + 16;
-      if (x + rect.width > window.innerWidth - pad) x = Math.max(pad, clientX - rect.width - 16);
-      if (y + rect.height > window.innerHeight - pad) y = Math.max(pad, clientY - rect.height - 16);
-      tooltipEl.style.left = `${x}px`;
-      tooltipEl.style.top = `${y}px`;
+      if (x + tw > window.innerWidth - pad) x = Math.max(pad, clientX - tw - 16);
+      if (y + th > window.innerHeight - pad) y = Math.max(pad, clientY - th - 16);
+      tooltipEl.style.left = `${Math.round(x)}px`;
+      tooltipEl.style.top = `${Math.round(y)}px`;
     }
   }
 }

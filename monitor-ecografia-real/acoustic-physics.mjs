@@ -32,14 +32,14 @@ export const TRANSDUCER_PROFILES = {
     freqLabel: "11.0 MHz",
     wavelengthMm: 1.54 / 11.0, // 0.14 mm
     pulseCycles: 2.5,
-    axialResMm: (2.5 * (1.54 / 11.0)) * 0.5, // ~0.18..0.28 mm effective
-    focalLateralMm: 0.52,
-    rayleighRangeCm: 2.1, // tight near/mid focus depth-of-field
+    axialResMm: (2.5 * (1.54 / 11.0)) * 0.5, // ~0.18 mm
+    focalLateralMm: 0.48,
+    rayleighRangeCm: 2.0,
     defaultFocusRatio: 0.44,
-    speckleScaleLat: 1.55,
-    speckleScaleAx: 1.85,
-    numRays: 184,
-    numSamples: 176,
+    speckleScaleLat: 1.45,
+    speckleScaleAx: 1.65,
+    numRays: 340,
+    numSamples: 256,
     mechanicalIndex: 0.72,
     thermalIndex: 0.3,
   },
@@ -52,13 +52,13 @@ export const TRANSDUCER_PROFILES = {
     wavelengthMm: 1.54 / 3.5, // 0.44 mm
     pulseCycles: 3.0,
     axialResMm: (3.0 * (1.54 / 3.5)) * 0.5, // ~0.66 mm
-    focalLateralMm: 1.65,
+    focalLateralMm: 1.55,
     rayleighRangeCm: 4.8,
     defaultFocusRatio: 0.50,
-    speckleScaleLat: 1.05,
-    speckleScaleAx: 1.22,
-    numRays: 152,
-    numSamples: 172,
+    speckleScaleLat: 1.12,
+    speckleScaleAx: 1.28,
+    numRays: 240,
+    numSamples: 232,
     mechanicalIndex: 0.94,
     thermalIndex: 0.5,
   },
@@ -71,13 +71,13 @@ export const TRANSDUCER_PROFILES = {
     wavelengthMm: 1.54 / 2.5, // 0.616 mm
     pulseCycles: 3.2,
     axialResMm: (3.2 * (1.54 / 2.5)) * 0.5, // ~0.99 mm
-    focalLateralMm: 2.15,
+    focalLateralMm: 2.05,
     rayleighRangeCm: 5.5,
     defaultFocusRatio: 0.52,
-    speckleScaleLat: 0.90,
-    speckleScaleAx: 1.08,
-    numRays: 144,
-    numSamples: 172,
+    speckleScaleLat: 0.96,
+    speckleScaleAx: 1.12,
+    numRays: 232,
+    numSamples: 232,
     mechanicalIndex: 1.08,
     thermalIndex: 0.6,
   },
@@ -350,10 +350,24 @@ export function fresnelReflectionAmp(z1, z2) {
  * Physically: A_dB = 2 * alpha * f * dz ; linear = 10^(-A_dB / 20).
  */
 export function twoWayAttenuationFactor(attenDbCmMhz, freqMhz, deltaDepthCm) {
-  // Moderate effective frequency scaling so 11 MHz linear remains readable to 6-8 cm like real clinical probes
-  const effFreq = freqMhz > 6 ? 4.2 + (freqMhz - 6) * 0.34 : freqMhz * 0.92;
+  const effFreq = freqMhz > 6 ? 4.0 + (freqMhz - 6) * 0.30 : freqMhz * 0.92;
   const db = 2 * attenDbCmMhz * effFreq * Math.max(0, deltaDepthCm);
   return Math.pow(10, -db / 20);
+}
+
+/**
+ * Scanner-preamp-compensated differential attenuation step along a ray:
+ * Modern ultrasound receivers apply an internal analog baseline TGC ramp (~0.76 dB/cm·MHz)
+ * so healthy muscle stays readable down to full depth while:
+ *  - Low-attenuation fluid/blood (0.16 dB/cm·MHz) gains relative energy -> genuine Posterior Acoustic Enhancement!
+ *  - High-attenuation tendon/fibrous tissue loses slightly more energy -> subtle posterior shadowing!
+ */
+export function differentialAttenuationStep(attenDbCmMhz, freqMhz, deltaDepthCm, baselineAlpha = 0.78) {
+  const effFreq = freqMhz > 6 ? 2.6 : freqMhz * 0.72;
+  // Mild residual depth roll-off (~0.65 dB/cm) in normal tissue so Far TGC remains meaningful
+  const residualDbPerCm = 0.65;
+  const diffDb = (2 * (attenDbCmMhz - baselineAlpha) * effFreq + residualDbPerCm) * Math.max(0, deltaDepthCm);
+  return Math.pow(10, -diffDb / 20);
 }
 
 /**
@@ -378,43 +392,42 @@ export function computeAnisotropyFactor(material, tiltDeg = 0, rockDeg = 0) {
 
 /**
  * Smooth 3-band Time Gain Compensation (Near 0%, Mid 50%, Far 100%).
- * Each slider value is in [0.40 .. 1.80] where 1.0 = neutral clinical curve.
+ * Each slider value is in [0.45 .. 1.65] where 1.0 = neutral 0 dB flat curve.
  */
 export function evaluateTgc3Band(depthCm, maxDepthCm, { tgcNear = 1.0, tgcMid = 1.0, tgcFar = 1.0 } = {}) {
   const u = clamp(depthCm / Math.max(0.5, maxDepthCm), 0, 1);
-  // Natural baseline depth compensation built into modern scanners (partial TGC preamp)
-  const autoBase = 1.0 + 0.62 * u + 0.38 * u * u;
-  let userBand;
   if (u <= 0.5) {
     const t = smoothstep(0, 0.5, u);
-    userBand = tgcNear + (tgcMid - tgcNear) * t;
-  } else {
-    const t = smoothstep(0.5, 1.0, u);
-    userBand = tgcMid + (tgcFar - tgcMid) * t;
+    return tgcNear + (tgcMid - tgcNear) * t;
   }
-  return autoBase * userBand;
+  const t = smoothstep(0.5, 1.0, u);
+  return tgcMid + (tgcFar - tgcMid) * t;
 }
 
 /**
  * True RF Envelope Logarithmic Compression controlled by Dynamic Range (35–80 dB).
- * Maps linear RF echo envelope -> normalized display luminance [0..1].
+ * Calibrated to clinical B-mode contrast:
+ *   - Pure air / cortical bone shadow (rf <= 0.0005) -> 0.0 (velvety diagnostic black)
+ *   - Anechoic blood lumen (rf ~ 0.0025) -> near-black unless Gain > 130%
+ *   - Hypoechoic muscle (rf ~ 0.06..0.11) -> rich dark-mid clinical gray
+ *   - Specular fascia / intima-media / bone cortex (rf ~ 0.70..1.35) -> crisp luminous white
  */
 export function compressRfLog(rfEnvelope, dynamicRangeDb = 55, gain = 1.0) {
+  if (rfEnvelope <= 0.0004) return 0;
   const dr = clamp(dynamicRangeDb, 35, 80);
   const g = clamp(gain, 0.25, 1.85);
-  const amp = Math.max(1e-5, rfEnvelope * g);
-  // Reference 0 dB = peak bone/specular echo (~1.35)
-  const db = 20 * Math.log10(amp / 1.35);
-  // Display window: [-dr .. 0] dB (shifted subtly by gain)
+  // Gain maps logarithmically (~+/- 12 dB over slider range)
+  const amp = Math.max(1e-6, rfEnvelope * Math.pow(g, 1.85));
+  const db = 20 * Math.log10(amp / 1.25);
   const norm = (db + dr) / dr;
   if (norm <= 0) return 0;
   if (norm >= 1) return 1;
-  // Subtle clinical S-curve post-processing (preserves true black lumen + crisp specular white)
-  return norm * norm * (3 - 2 * norm) * 0.22 + norm * 0.78;
+  // Clinical contrast gamma: deepens darks for velvety black lumens/shadows while keeping crisp mid-bright detail
+  return Math.pow(norm, 1.24);
 }
 
 // =============================================================================
-// 4. COHERENT RAYLEIGH SPECKLE FIELD (PRECOMPUTED ZERO-GC TEXTURE)
+// 4. COHERENT RAYLEIGH SPECKLE FIELD (PRECOMPUTED ZERO-GC HD TEXTURE)
 // =============================================================================
 
 function hashU32(x, y, seed = 1337) {
@@ -426,16 +439,15 @@ function hashU32(x, y, seed = 1337) {
 
 /**
  * Build a tileable 2D coherent Rayleigh speckle field:
- * Generates complex Gaussian scatterers (Re + i*Im), filters them with an anisotropic
- * Gaussian PSF kernel, and takes magnitude sqrt(Re^2 + Im^2) -> TRUE Rayleigh statistics!
+ * Generates complex Gaussian scatterers (Re + i*Im), filters them with a fine
+ * anisotropic PSF kernel, and takes magnitude sqrt(Re^2 + Im^2) -> TRUE Rayleigh statistics!
  */
-export function buildRayleighSpeckleField(size = 128) {
+export function buildRayleighSpeckleField(size = 256) {
   const n = size * size;
   const re0 = new Float32Array(n);
   const im0 = new Float32Array(n);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      // Box-Muller transform for zero-mean unit-variance complex Gaussian phasors
       const u1 = Math.max(1e-6, hashU32(x, y, 17));
       const u2 = hashU32(x, y, 53);
       const r = Math.sqrt(-2 * Math.log(u1));
@@ -446,20 +458,20 @@ export function buildRayleighSpeckleField(size = 128) {
     }
   }
 
-  // Separable PSF correlation filter (slightly wider laterally than axially, matching real ultrasound speckle!)
+  // Tighter clinical 3-tap lateral x 3-tap axial PSF correlation for silky high-frequency grain
   const tmpRe = new Float32Array(n);
   const tmpIm = new Float32Array(n);
-  const kx = [0.12, 0.24, 0.28, 0.24, 0.12]; // 5-tap lateral PSF correlation
-  const ky = [0.22, 0.56, 0.22];             // 3-tap axial PSF correlation
+  const kx = [0.24, 0.52, 0.24];
+  const ky = [0.18, 0.64, 0.18];
   const mask = size - 1;
 
   for (let y = 0; y < size; y++) {
     const row = y * size;
     for (let x = 0; x < size; x++) {
       let sr = 0, si = 0;
-      for (let k = -2; k <= 2; k++) {
+      for (let k = -1; k <= 1; k++) {
         const j = row + ((x + k) & mask);
-        const w = kx[k + 2];
+        const w = kx[k + 1];
         sr += re0[j] * w;
         si += im0[j] * w;
       }
@@ -486,10 +498,9 @@ export function buildRayleighSpeckleField(size = 128) {
     }
   }
   mean /= Math.max(1, n);
-  // Normalize around mean = 1.0 with authentic Rayleigh contrast (~0.25..2.1)
   const invMean = 1 / Math.max(1e-4, mean);
   for (let i = 0; i < n; i++) {
-    out[i] = clamp(out[i] * invMean, 0.18, 2.25);
+    out[i] = clamp(out[i] * invMean, 0.24, 2.05);
   }
   return { size, mask, data: out };
 }

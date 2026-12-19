@@ -1,20 +1,22 @@
 /**
- * Real-Time Clinical B-Mode & Color Doppler Ultrasound Engine.
+ * Real-Time Clinical HD B-Mode & Color Doppler Ultrasound Engine.
  * Portable ES Module (Zero Eco Corazón dependencies, pure Canvas2D).
  *
- * Pipeline:
+ * Authentic Clinical Signal Chain:
  *   1. 3D Mesh Plane Slicing -> 2D Segments & Closed Loops (zero-GC)
- *   2. Even-Odd Scanline Tissue Rasterization + Specular Interface Splatting
+ *   2. HD Even-Odd Scanline Tissue Rasterization (360x280) + Specular Interface Splatting
  *   3. Beam-Space (ray, sample) A-Line Propagation:
- *      - Real MRayl Fresnel interfaces & lateral edge refraction shadowing
- *      - Depth & frequency attenuation (dB/cm·MHz) -> natural Posterior Acoustic Enhancement
- *      - Cortical bone shadowing & Pleural A-line reverberations
- *      - Coherent Rayleigh speckle & anatomical echotextures (Fat lobules, Starry-Night vs Long-Axis Muscle,
- *        Honeycomb Nerve, Anisotropic Tendon, Intima-Media Vessel Walls, Myocardium/Liver)
+ *      - Pure black air dropout outside body envelope + crisp anterior dermis/skin coupling line
+ *      - Pre-compensated differential attenuation (dB/cm·MHz) -> genuine Posterior Acoustic Enhancement
+ *      - Jet-black cortical bone acoustic shadows (Radio/Cúbito/Húmero/Costillas/Esternón)
+ *      - Pleural line + A-line reverberations + dirty air curtain behind lung pleura
+ *      - Subtle lateral edge refraction shadows on curved vessel walls
+ *      - Organic muscle compartments (no artificial wireframe circles), starry-night short-axis
+ *        morphing to pennate fibrillar long-axis at Rotate 90°, honeycomb nerves, anisotropic tendons
  *   4. Depth-Dependent Lateral PSF Shaping driven by Focus Zone
  *   5. 3-Band TGC (Near/Mid/Far) + Gain + Logarithmic Compression (Dynamic Range dB)
- *   6. Cached Scan Conversion -> Chroma/Tint LUT + Color Doppler BART (Aliasing & Venous Cutoff)
- *   7. High-DPI Clinical HUD, Depth Ruler, Focus Carat, Doppler Bar & Smart Leader-Line Labels
+ *   6. Cached HD Scan Conversion -> Chroma/Tint LUT + Color Doppler BART (Aliasing & Venous Cutoff)
+ *   7. High-DPI Clinical HUD, Depth Ruler, Focus Carat, Doppler Bar & Clean Leader-Line Labels
  */
 
 import {
@@ -25,7 +27,7 @@ import {
   classifyStructureMaterial,
   ACOUSTIC_MATERIALS,
   fresnelReflectionAmp,
-  twoWayAttenuationFactor,
+  differentialAttenuationStep,
   computeAnisotropyFactor,
   evaluateTgc3Band,
   compressRfLog,
@@ -33,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219c";
+} from "./acoustic-physics.mjs?v=20261219d";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -220,6 +222,7 @@ const SKIP_LABEL_IDS = new Set([
   "phantom",
   "fascia",
   "interosseous_mem",
+  "deep_veins",
 ]);
 
 const CRITICAL_LABEL_IDS = new Set([
@@ -231,13 +234,13 @@ const CRITICAL_LABEL_IDS = new Set([
 ]);
 
 const SECONDARY_LABEL_IDS = new Set([
-  "deep_veins", "biceps_m", "brachialis_m", "brachioradialis_m",
-  "pronator_teres_m", "flexor_sup_m", "flexor_deep_m", "fcu_m", "flexor_tendons",
+  "biceps_m", "brachialis_m", "brachioradialis_m",
+  "pronator_teres_m", "flexor_sup_m", "flexor_deep_m", "fcu_m", "flexor_tendons", "extensor_comp_m",
   "diaphragm", "pericardium", "liver", "ribs", "sternum", "lungs", "aorta", "ivc",
 ]);
 
 // =============================================================================
-// REAL B-MODE & COLOR DOPPLER ULTRASOUND ENGINE
+// REAL HD B-MODE & COLOR DOPPLER ULTRASOUND ENGINE
 // =============================================================================
 export class BModeUltrasoundEngine {
   constructor(canvas) {
@@ -246,32 +249,31 @@ export class BModeUltrasoundEngine {
     this.lastSlices = [];
     this.lastTransform = null;
 
-    // Coherent Rayleigh speckle LUT (128x128 tileable)
-    this.speckleField = buildRayleighSpeckleField(128);
+    // 256x256 HD coherent Rayleigh speckle field
+    this.speckleField = buildRayleighSpeckleField(256);
 
-    // Offscreen scan-conversion canvas & pixel buffer
-    this.bufW = 240;
-    this.bufH = 192;
+    // HD offscreen scan-conversion canvas & pixel buffer
+    this.bufW = 360;
+    this.bufH = 264;
     this.offCanvas = document.createElement("canvas");
     this.offCanvas.width = this.bufW;
     this.offCanvas.height = this.bufH;
     this.offCtx = this.offCanvas.getContext("2d");
     this.offImg = this.offCtx.createImageData(this.bufW, this.bufH);
 
-    // Acoustic tissue Cartesian lookup grid (fast scanline rasterization)
-    this.gridW = 192;
-    this.gridH = 160;
+    // HD acoustic tissue Cartesian lookup grid (360 x 280 for razor-sharp vessels & nerves)
+    this.gridW = 360;
+    this.gridH = 280;
     const gridN = this.gridW * this.gridH;
     this.structIdGrid = new Int16Array(gridN);
     this.edgeAmpGrid = new Float32Array(gridN);
     this.edgeStructGrid = new Int16Array(gridN);
     this.edgeGrazeGrid = new Float32Array(gridN);
 
-    // Beam-space (ray, sample) RF matrices (resized on demand)
+    // Beam-space (ray, sample) RF matrices
     this.numRays = 0;
     this.numSamples = 0;
     this.rfBuf = new Float32Array(0);
-    this.rfPsfBuf = new Float32Array(0);
     this.lumaBuf = new Float32Array(0);
     this.dopR = new Uint8Array(0);
     this.dopG = new Uint8Array(0);
@@ -282,8 +284,6 @@ export class BModeUltrasoundEngine {
     this._beamCacheKey = "";
     this.rayLatCm = new Float32Array(0);
     this.rayDepCm = new Float32Array(0);
-    this.rayDirX = new Float32Array(0);
-    this.rayDirY = new Float32Array(0);
 
     this._scanCacheKey = "";
     this.scanPixIdx = new Int32Array(0);
@@ -298,7 +298,6 @@ export class BModeUltrasoundEngine {
     this.numSamples = numSamples;
     const n = numRays * numSamples;
     this.rfBuf = new Float32Array(n);
-    this.rfPsfBuf = new Float32Array(n);
     this.lumaBuf = new Float32Array(n);
     this.dopR = new Uint8Array(n);
     this.dopG = new Uint8Array(n);
@@ -306,14 +305,12 @@ export class BModeUltrasoundEngine {
     this.dopA = new Uint8Array(n);
     this.rayLatCm = new Float32Array(n);
     this.rayDepCm = new Float32Array(n);
-    this.rayDirX = new Float32Array(numRays);
-    this.rayDirY = new Float32Array(numRays);
     this._beamCacheKey = "";
   }
 
   _ensureOffscreenSize(targetW, targetH) {
-    const w = clamp(Math.round(targetW), 176, 304);
-    const h = clamp(Math.round(targetH), 144, 240);
+    const w = clamp(Math.round(targetW), 240, 460);
+    const h = clamp(Math.round(targetH), 192, 340);
     if (this.bufW === w && this.bufH === h) return;
     this.bufW = w;
     this.bufH = h;
@@ -323,10 +320,6 @@ export class BModeUltrasoundEngine {
     this._scanCacheKey = "";
   }
 
-  /**
-   * Build cached (ray, sample) physical coordinates AND cached scan-conversion mapping
-   * from offscreen Cartesian pixels -> (rayF, sampleF).
-   */
   _updateGeometryCaches(geom) {
     const {
       sectorType,
@@ -350,7 +343,7 @@ export class BModeUltrasoundEngine {
       const virtualTopOffset = sectorType === "curvilinear" ? virtualR * Math.cos(halfAng) : 0;
 
       for (let r = 0; r < numRays; r++) {
-        const u = (r + 0.5) / numRays; // 0..1 across probe field
+        const u = (r + 0.5) / numRays;
         let rx0 = 0, ry0 = 0, dx = 0, dy = 1;
         if (sectorType === "linear") {
           rx0 = -halfSpanCm + u * (halfSpanCm * 2);
@@ -364,15 +357,12 @@ export class BModeUltrasoundEngine {
           rx0 = virtualR * dx;
           ry0 = virtualR * dy - virtualTopOffset;
         } else {
-          // Phased Array fan from origin (0, 0)
           const ang = -halfAng + u * (halfAng * 2);
           dx = Math.sin(ang);
           dy = Math.cos(ang);
           rx0 = 0;
           ry0 = 0;
         }
-        this.rayDirX[r] = dx;
-        this.rayDirY[r] = dy;
         const base = r * numSamples;
         for (let s = 0; s < numSamples; s++) {
           const dist = ((s + 0.5) / numSamples) * depthCm;
@@ -406,7 +396,6 @@ export class BModeUltrasoundEngine {
       for (let py = 0; py < H; py++) {
         const depCm = ((py + 0.5) / H) * depthCm;
         for (let px = 0; px < W; px++) {
-          // Screen-x mapped back into anatomical lateral cm (respecting markerSide!)
           const screenLatCm = ((px + 0.5) / W * 2 - 1) * viewHalfLat;
           const latCm = screenLatCm * lateralSign;
 
@@ -445,15 +434,13 @@ export class BModeUltrasoundEngine {
   }
 
   /**
-   * Even-odd scanline rasterizer for all loops of a sliced structure into structIdGrid.
-   * Handles annular heart chambers (epicardium + endocardium) without filling blood cavities!
+   * HD Even-odd scanline rasterizer for all loops of a sliced structure into structIdGrid.
    */
   _rasterizeStructureLoops(loops, structIndex, minLat, invSpanLat, invDepth) {
     const gw = this.gridW;
     const gh = this.gridH;
     const grid = this.structIdGrid;
 
-    // Collect vertical bounds across all loops of this structure
     let yMin = gh;
     let yMax = -1;
     for (let l = 0; l < loops.length; l++) {
@@ -493,7 +480,6 @@ export class BModeUltrasoundEngine {
       }
 
       if (hitCount < 2) continue;
-      // Fast insertion sort (typically 2-6 intersections)
       for (let i = 1; i < hitCount; i++) {
         const key = _scanXs[i];
         let j = i - 1;
@@ -516,7 +502,10 @@ export class BModeUltrasoundEngine {
   }
 
   /**
-   * Splat all sliced segments into specular interface & lateral edge-refraction grids.
+   * Splat physically directional specular interfaces:
+   *  - Muscles: ONLY subtle horizontal epimysial planes (cosInc > 0.58) -> ZERO cartoon wireframe circles!
+   *  - Vessels: Crisp bright anterior/posterior intima-media walls + grazing lateral edge refraction shadow!
+   *  - Bones/Air: Blazing smooth cortical arc / pleural line!
    */
   _splatSegments(segs, structIndex, mat, structure, minLat, invSpanLat, invDepth, sectorType, tiltDeg, rockDeg) {
     const gw = this.gridW;
@@ -526,9 +515,13 @@ export class BModeUltrasoundEngine {
     const grazeGrid = this.edgeGrazeGrid;
 
     const aniso = computeAnisotropyFactor(mat, tiltDeg, rockDeg);
-    const baseWall = (structure.wallEchogenicity ?? mat.wallSpecular ?? 0.72) * aniso;
     const isBoneOrAir = mat.isBone || mat.isAir;
+    const isMuscle = Boolean(structure.isMuscle);
+    const isSkin = structure.id === "skin" || structure.id === "phantom" || structure.id === "right_hand";
     const isVesselWall = Boolean(structure.hollowLumen) || mat.id === "cardiac_wall";
+    const isFasciaSheet = OPEN_SHEET_IDS.has(structure.id);
+
+    const baseWall = (structure.wallEchogenicity ?? mat.wallSpecular ?? 0.68) * aniso;
 
     for (let i = 0; i < segs.length; i++) {
       const seg = segs[i];
@@ -537,7 +530,6 @@ export class BModeUltrasoundEngine {
       const gx1 = (seg.bx - minLat) * invSpanLat * gw;
       const gy1 = seg.by * invDepth * gh;
 
-      // Incidence angle against local ultrasound ray
       let rdx = 0, rdy = 1;
       if (sectorType !== "linear") {
         const midLat = (seg.ax + seg.bx) * 0.5;
@@ -547,18 +539,35 @@ export class BModeUltrasoundEngine {
         rdy = midDep * invL;
       }
       const cosInc = Math.min(1, Math.abs(seg.nx * rdx + seg.ny * rdy));
-      // Specular Fresnel directivity: perpendicular walls shine brightest
-      const spec = isBoneOrAir
-        ? 0.55 + 0.45 * Math.pow(cosInc, 0.9)
-        : 0.22 + 0.78 * Math.pow(cosInc, 1.75);
-      // Intima-media double highlight boost on perpendicular vessel walls
-      const intimaBoost = isVesselWall && cosInc > 0.62 ? 1.24 : 1.0;
-      const amp = baseWall * spec * intimaBoost;
 
-      // Grazing incidence on curved vessel/cyst lateral walls -> lateral edge refraction shadow!
-      const graze = isVesselWall && cosInc < 0.36 ? (0.36 - cosInc) / 0.36 : 0;
+      let amp = 0;
+      if (isBoneOrAir) {
+        amp = 1.25 * (0.65 + 0.35 * cosInc);
+      } else if (isSkin) {
+        // Only the anterior epidermis/dermis facing the transducer shines brightly (not lateral air sides)
+        amp = cosInc > 0.55 ? 0.68 * Math.pow((cosInc - 0.55) / 0.45, 1.2) : 0;
+      } else if (isMuscle) {
+        // Real MSK ultrasound: ONLY perpendicular horizontal epimysium reflects; vertical edges fade organically!
+        amp = cosInc > 0.62 ? 0.34 * Math.pow((cosInc - 0.62) / 0.38, 1.55) * aniso : 0;
+      } else if (isFasciaSheet) {
+        amp = baseWall * (0.28 + 0.72 * Math.pow(cosInc, 1.5)) * 0.78;
+      } else if (isVesselWall) {
+        // Authentic arterial/venous wall: crisp bright anterior & posterior walls, drops out laterally!
+        const wallStrength = structure.pulsatileArtery ? 0.96 : 0.64;
+        amp = cosInc > 0.36 ? wallStrength * Math.pow((cosInc - 0.32) / 0.68, 1.35) : 0.04;
+      } else if (structure.isNerve) {
+        // Bright continuous hyperechoic epineural rim
+        amp = 0.52 * (0.45 + 0.55 * Math.pow(cosInc, 1.2)) * aniso;
+      } else if (structure.isTendon) {
+        amp = 0.62 * (0.42 + 0.58 * Math.pow(cosInc, 1.3)) * aniso;
+      } else {
+        amp = baseWall * (0.14 + 0.86 * Math.pow(cosInc, 1.8)) * 0.62;
+      }
 
-      const steps = Math.max(1, Math.ceil(Math.hypot(gx1 - gx0, gy1 - gy0) * 1.4));
+      const graze = isVesselWall && cosInc < 0.34 ? (0.34 - cosInc) / 0.34 : 0;
+      if (amp <= 0.01 && graze <= 0.01 && !isBoneOrAir) continue;
+
+      const steps = Math.max(1, Math.ceil(Math.hypot(gx1 - gx0, gy1 - gy0) * 1.45));
       for (let st = 0; st <= steps; st++) {
         const f = st / steps;
         const gx = Math.round(gx0 + (gx1 - gx0) * f);
@@ -572,10 +581,10 @@ export class BModeUltrasoundEngine {
         if (graze > grazeGrid[idx]) {
           grazeGrid[idx] = graze;
         }
-        // Cortical bone / pleural lines & anterior intima-media get slight axial thickness (1 px neighbor)
-        if ((isBoneOrAir || (isVesselWall && cosInc > 0.72)) && gy + 1 < gh) {
+        // Subtle 2-px axial thickness for cortical bone, pleural line, and anterior arterial intima-media double wall
+        if ((isBoneOrAir || (structure.pulsatileArtery && cosInc > 0.76)) && gy + 1 < gh) {
           const idx2 = (gy + 1) * gw + gx;
-          const amp2 = amp * (isBoneOrAir ? 0.85 : 0.48);
+          const amp2 = amp * (isBoneOrAir ? 0.90 : 0.44);
           if (amp2 > ampGrid[idx2]) {
             ampGrid[idx2] = amp2;
             idGrid[idx2] = structIndex;
@@ -586,82 +595,82 @@ export class BModeUltrasoundEngine {
   }
 
   /**
-   * Evaluate authentic anatomical tissue echotexture at physical coordinates (latCm, depCm).
+   * Evaluate authentic high-resolution anatomical tissue echotexture calibrated to real clinical dB levels.
    */
   _evalTissueEchotexture(mat, structItem, latCm, depCm, rayleigh, longAxisBlend, anisoFactor) {
     const tex = mat.texture;
     if (tex === "lumen") {
-      // Anechoic blood lumen: near-zero backscatter (tiny speckle floor only visible if Gain is cranked up!)
-      return 0.012 * rayleigh;
+      // Pure velvety black anechoic blood lumen (tiny noise floor only shows if Gain > 135%)
+      return 0.0022 * rayleigh;
     }
 
     if (tex === "fat") {
-      // Subcutaneous fat: hypoechoic oval lobules + curved bright fibrous connective septa!
-      const lobule = valueNoise2D(latCm * 2.8 + 4.1, depCm * 5.2 + 1.7);
-      const septumWave = Math.sin(depCm * 14.5 + Math.sin(latCm * 2.4) * 1.6);
-      const septum = septumWave > 0.88 ? ((septumWave - 0.88) / 0.12) * 0.42 : 0;
-      const base = (0.14 + 0.16 * lobule + septum) * rayleigh;
-      return base;
+      // Subcutaneous fat: dark hypoechoic oval lobules interlaced with delicate bright curved fibrous septa!
+      const lobule = valueNoise2D(latCm * 3.1 + 4.1, depCm * 6.0 + 1.7);
+      const septumPhase = Math.sin(depCm * 16.5 + Math.sin(latCm * 2.2) * 1.8 + lobule * 1.5);
+      const septum = septumPhase > 0.87 ? Math.pow((septumPhase - 0.87) / 0.13, 1.3) * 0.28 : 0;
+      return (0.038 + 0.044 * lobule + septum) * rayleigh;
     }
 
     if (tex === "muscle") {
-      // Skeletal muscle:
-      // Short-axis (longAxisBlend ~ 0): "cielo estrellado / starry night" hypoechoic myofibers + bright perimysial flecks!
-      // Long-axis (longAxisBlend -> 1): parallel/oblique pennate fibrillar bands!
-      const fine = valueNoise2D(latCm * 6.5 + 13.2, depCm * 7.8 - 5.1);
-      const fleckCell = hash2Fast(Math.floor(latCm * 16 + 200), Math.floor(depCm * 18 + 200));
-      const starryFleck = fleckCell > 0.905 ? ((fleckCell - 0.905) / 0.095) * 0.58 : 0;
-      const shortAxisVal = 0.18 + 0.14 * fine + starryFleck;
+      // Authentic MSK skeletal muscle:
+      // Short-axis: dark hypoechoic myofibers + crisp tiny scattered bright perimysial flecks ("cielo estrellado")!
+      // Long-axis (Rotate ~90°): smooth pennate oblique fibrillar perimysial striations!
+      const fine = valueNoise2D(latCm * 7.5 + 13.2, depCm * 9.0 - 5.1);
+      const bundle = valueNoise2D(latCm * 3.4 - 2.1, depCm * 4.0 + 7.3);
+      // Crisp small starry-night perimysial fibroadipose flecks & short curved arcs
+      const fleckCell = hash2Fast(Math.floor(latCm * 24 + 400), Math.floor(depCm * 28 + 400));
+      const starryFleck = fleckCell > 0.925 ? Math.pow((fleckCell - 0.925) / 0.075, 1.1) * 0.34 : 0;
+      const microSeptum = Math.sin(depCm * 26.0 + latCm * 8.5 + bundle * 4.5);
+      const sepEcho = microSeptum > 0.93 ? ((microSeptum - 0.93) / 0.07) * 0.16 : 0;
+      const shortAxisVal = 0.052 + 0.042 * fine + starryFleck + sepEcho;
 
-      // Long-axis pennate fibrillar striation (oblique parallel perimysial sheets)
-      const fiberPhase = Math.sin((depCm * 17.0 + latCm * 4.2) + valueNoise2D(latCm * 2.2, depCm * 2.5) * 1.4);
-      const fibril = fiberPhase > 0.55 ? ((fiberPhase - 0.55) / 0.45) * 0.48 : 0;
-      const longAxisVal = 0.20 + 0.12 * fine + fibril;
+      // Long-axis pennate fibrillar bands
+      const fiberWave = Math.sin(depCm * 21.0 + latCm * 4.8 + bundle * 1.6);
+      const fibril = fiberWave > 0.58 ? Math.pow((fiberWave - 0.58) / 0.42, 1.25) * 0.28 : 0;
+      const longAxisVal = 0.058 + 0.036 * fine + fibril;
 
       const blended = shortAxisVal * (1 - longAxisBlend) + longAxisVal * longAxisBlend;
       return blended * rayleigh * anisoFactor;
     }
 
     if (tex === "tendon") {
-      // Dense hyperechoic fibrillar tendon — strongly modulated by Tilt anisotropy!
-      const stria = 0.5 + 0.5 * Math.sin(depCm * 24.0 + latCm * 3.5);
-      const base = (0.58 + 0.34 * stria) * (0.65 + 0.35 * rayleigh) * anisoFactor;
-      return base;
+      // Dense hyperechoic fibrillar tendon — dramatic Tilt anisotropy!
+      const stria = 0.5 + 0.5 * Math.sin(depCm * 30.0 + latCm * 4.5);
+      return (0.28 + 0.24 * stria) * (0.65 + 0.35 * rayleigh) * anisoFactor;
     }
 
     if (tex === "nerve") {
-      // Peripheral nerve: classic "honeycomb / panal de abeja"!
-      // Hyperechoic epineurium/perineurium mesh surrounding dark hypoechoic rounded fascicles
+      // Crisp HD "honeycomb / panal de abeja": bright epineurium/perineurium mesh + dark rounded fascicles
       const cLat = structItem.centroid[0];
       const cDep = structItem.centroid[1];
-      const rx = (latCm - cLat) * 8.2;
-      const ry = (depCm - cDep) * 10.5;
-      // Hexagonal honeycomb lattice of dark fascicular pockets
+      const rx = (latCm - cLat) * 9.5;
+      const ry = (depCm - cDep) * 12.0;
       const gx = rx + 0.5 * Math.floor(ry);
       const fx = gx - Math.floor(gx) - 0.5;
       const fy = ry - Math.floor(ry) - 0.5;
       const dFasc = Math.hypot(fx, fy);
-      const isFascicleCore = dFasc < 0.28;
-      const base = isFascicleCore ? 0.14 : 0.72 + 0.20 * (1 - smoothstep(0.28, 0.48, dFasc));
+      const isFascicle = dFasc < 0.29;
+      const base = isFascicle ? 0.024 : 0.34 + 0.18 * (1 - smoothstep(0.29, 0.48, dFasc));
       return base * (0.72 + 0.28 * rayleigh) * anisoFactor;
     }
 
     if (tex === "fibrous") {
-      return 0.78 * (0.7 + 0.3 * rayleigh) * anisoFactor;
+      return 0.48 * (0.72 + 0.28 * rayleigh) * anisoFactor;
     }
 
     if (tex === "parenchyma") {
       const baseEcho = structItem.structure.echogenicity ?? mat.backscatter;
-      return baseEcho * 0.88 * rayleigh;
+      return (0.08 + baseEcho * 0.24) * rayleigh;
     }
 
     if (tex === "myocardium") {
       const baseEcho = structItem.structure.echogenicity ?? mat.backscatter;
-      const grain = 0.84 + 0.16 * valueNoise2D(latCm * 4.5, depCm * 5.0);
-      return baseEcho * 0.92 * grain * rayleigh * anisoFactor;
+      const grain = 0.80 + 0.20 * valueNoise2D(latCm * 5.2, depCm * 5.8);
+      return (0.07 + baseEcho * 0.26) * grain * rayleigh * anisoFactor;
     }
 
-    return (structItem.structure.echogenicity ?? mat.backscatter) * 0.75 * rayleigh;
+    return (0.06 + (structItem.structure.echogenicity ?? mat.backscatter) * 0.20) * rayleigh;
   }
 
   /**
@@ -678,7 +687,6 @@ export class BModeUltrasoundEngine {
     isFrozen = false,
     compression01 = 0,
     hoveredId = null,
-    // New real ultrasound console parameters (all with clinical defaults)
     tgcNear = 1.0,
     tgcMid = 1.0,
     tgcFar = 1.0,
@@ -705,7 +713,7 @@ export class BModeUltrasoundEngine {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Pure clinical ultrasound bezel background
+    // Pure diagnostic black CRT background
     ctx.fillStyle = "#030508";
     ctx.fillRect(0, 0, cssW, cssH);
 
@@ -717,11 +725,10 @@ export class BModeUltrasoundEngine {
       Math.max(0.8, depthCm - 0.4)
     );
 
-    // Responsive margins maximizing usable B-mode area (zero wasted black margins on Linear!)
-    const padTop = 28;
-    const padBot = 19;
-    const padLeft = colorDoppler ? 22 : 8;
-    const padRight = 28; // Depth ruler + Focus carat
+    const padTop = 26;
+    const padBot = 18;
+    const padLeft = colorDoppler ? 24 : 8;
+    const padRight = 32; // Generous clearance for depth ruler, focus carat & right HUD badge!
     const drawW = Math.max(150, cssW - padLeft - padRight);
     const drawH = Math.max(110, cssH - padTop - padBot);
 
@@ -732,15 +739,13 @@ export class BModeUltrasoundEngine {
     let scaleY;
 
     if (sectorType === "linear") {
-      // Full-width isotropic linear field for Right Arm (Labs 1-2): uses 100% of drawW with 1:1 circularity!
       scaleY = drawH / depthCm;
       const isoHalfCm = (drawW / scaleY) * 0.5;
       halfSpanCm = clamp(isoHalfCm, halfFootprint, 4.75);
       viewHalfLatCm = halfSpanCm;
       scaleX = drawW / (halfSpanCm * 2);
-      // Keep aspect near-isotropic if monitor is ultra-wide
-      if (scaleX > scaleY * 1.15) {
-        scaleX = scaleY * 1.15;
+      if (scaleX > scaleY * 1.12) {
+        scaleX = scaleY * 1.12;
       }
     } else if (sectorType === "curvilinear") {
       const halfAng = ((probeSpec.apertureDeg * 0.5) * Math.PI) / 180;
@@ -786,11 +791,15 @@ export class BModeUltrasoundEngine {
 
     // 1. SLICE ALL VISIBLE 3D MESHES AGAINST PROBE PLANE
     const sliced = [];
+    let hasClosedBodyEnvelope = false;
     for (const s of structures) {
       if (!s.visible || !s.mesh) continue;
       const segs = sliceMeshTo2DSegments(s.mesh, pose, depthCm);
       if (!segs.length) continue;
       const loops = OPEN_SHEET_IDS.has(s.id) ? [] : chainSegments(segs);
+      if ((s.id === "skin" || s.id === "phantom") && loops.length > 0 && sectorType === "linear") {
+        hasClosedBodyEnvelope = true;
+      }
       let sx = 0, sy = 0, n = 0;
       let minLat = Infinity, maxLat = -Infinity, minDep = Infinity, maxDep = -Infinity;
       for (let i = 0; i < segs.length; i++) {
@@ -820,7 +829,7 @@ export class BModeUltrasoundEngine {
       });
     }
 
-    // Anatomical draw priority: skin/fat -> muscles -> parenchyma/myocardium -> tendons -> nerves -> blood vessels -> thin fascia/valves -> bone/air
+    // Anatomical priority order
     const orderRank = (item) => {
       const s = item.structure;
       const m = item.material;
@@ -838,7 +847,7 @@ export class BModeUltrasoundEngine {
     sliced.sort((a, b) => orderRank(a) - orderRank(b));
     this.lastSlices = sliced;
 
-    // 2. RASTERIZE SLICED STRUCTURES INTO ACOUSTIC MATERIAL & INTERFACE GRIDS
+    // 2. HD RASTERIZATION INTO ACOUSTIC MATERIAL & INTERFACE GRIDS (360 x 280)
     const minGridLat = -Math.max(halfSpanCm, viewHalfLatCm) - 0.25;
     const spanGridLat = Math.max(1.0, Math.abs(minGridLat) * 2);
     const invSpanLat = 1 / spanGridLat;
@@ -868,11 +877,11 @@ export class BModeUltrasoundEngine {
       );
     }
 
-    // 3. PREPARE BEAM-SPACE BUFFERS & CACHED SCAN CONVERSION
+    // 3. HD BEAM BUFFERS & CACHED SCAN CONVERSION
     const numRays = profile.numRays;
     const numSamples = profile.numSamples;
     this._ensureBeamBuffers(numRays, numSamples);
-    this._ensureOffscreenSize(Math.min(288, fieldW * 0.85), Math.min(224, fieldH * 0.85));
+    this._ensureOffscreenSize(Math.min(460, fieldW), Math.min(340, fieldH));
 
     this._updateGeometryCaches({
       sectorType,
@@ -886,7 +895,7 @@ export class BModeUltrasoundEngine {
       numSamples,
     });
 
-    // 4. TRUE TOP-TO-BOTTOM A-LINE ACOUSTIC PROPAGATION (RAY BY RAY)
+    // 4. TRUE TOP-TO-BOTTOM A-LINE ACOUSTIC PROPAGATION (CALIBRATED dB PHYSICS!)
     const gw = this.gridW;
     const gh = this.gridH;
     const sIdGrid = this.structIdGrid;
@@ -901,19 +910,15 @@ export class BModeUltrasoundEngine {
     const dopA = this.dopA;
     if (colorDoppler) dopA.fill(0);
 
-    const spSize = this.speckleField.size;
-    const spMask = this.speckleField.mask;
+    const spMask = this.speckleField.mask; // 255
     const spData = this.speckleField.data;
-    const spLatScale = profile.speckleScaleLat * 14.0;
-    const spAxScale = profile.speckleScaleAx * 16.0;
+    const spLatScale = profile.speckleScaleLat * 22.0;
+    const spAxScale = profile.speckleScaleAx * 24.0;
 
-    // Long-axis vs Short-axis muscle texture blend from Rotate angle!
     const rotRad = (rotateDeg * Math.PI) / 180;
     const longAxisBlend = Math.abs(Math.sin(rotRad));
     const deltaDepCm = depthCm / numSamples;
-    const refAtten = twoWayAttenuationFactor(0.66, profile.freqMhz, deltaDepCm);
 
-    // Precompute per-structure anisotropy & material tables
     const nStruct = sliced.length;
     const structAniso = new Float32Array(nStruct);
     for (let i = 0; i < nStruct; i++) {
@@ -921,10 +926,9 @@ export class BModeUltrasoundEngine {
     }
 
     let shadowedRays = 0;
-    const hasSkinOrSoftBg = sectorType === "linear";
     const bgMat = ACOUSTIC_MATERIALS.background_soft;
 
-    // Precompute per-depth PSF focal gain and TGC
+    // Precompute per-depth PSF focal gain, lateral blur, and 3-band TGC
     const depthTgc = new Float32Array(numSamples);
     const depthBlur = new Float32Array(numSamples);
     for (let s = 0; s < numSamples; s++) {
@@ -938,13 +942,15 @@ export class BModeUltrasoundEngine {
     for (let r = 0; r < numRays; r++) {
       const base = r * numSamples;
       let rayEnergy = 1.0;
-      let refEnergy = 1.0; // Reference soft-tissue ray energy to compute genuine relative enhancement!
       let prevIdx = -1;
       let prevZ = bgMat.Z;
       let inBoneShadow = false;
+      let boneShadowSamples = 0;
       let inAirShadow = false;
       let pleuralDepthCm = -1;
       let rayShadowCounted = false;
+      let enteredBody = false;
+      let skinEntryDepthCm = -1;
 
       for (let s = 0; s < numSamples; s++) {
         const k = base + s;
@@ -966,33 +972,56 @@ export class BModeUltrasoundEngine {
           graze = eGrazeGrid[gOff];
         }
 
-        // Sample coherent Rayleigh speckle tied to physical probe-beam coordinates
-        const spX = Math.floor(r * profile.speckleScaleLat * 0.92 + (latCm + 12) * spLatScale * 0.12) & spMask;
-        const spY = Math.floor(s * profile.speckleScaleAx * 0.92 + depCm * spAxScale * 0.14) & spMask;
-        const rayleigh = spData[(spY << 7) | spX];
+        // Coherent 256x256 micro-grain Rayleigh speckle tied to physical probe-beam coordinates
+        const spX = Math.floor(r * profile.speckleScaleLat * 0.72 + (latCm + 12) * spLatScale * 0.14) & spMask;
+        const spY = Math.floor(s * profile.speckleScaleAx * 0.72 + depCm * spAxScale * 0.16) & spMask;
+        const rayleigh = spData[(spY << 8) | spX];
 
-        // Edge refraction shadow along lateral walls of curved vessels/chambers
-        if (graze > 0.25 && !inBoneShadow && !inAirShadow) {
-          rayEnergy *= 1 - 0.14 * graze;
-        }
-
-        // Handle active cortical bone shadow or pleural air curtain + A-lines!
-        if (inBoneShadow) {
-          rfBuf[k] = 0.008 * rayleigh;
+        // 1. PURE BLACK AIR OUTSIDE CLOSED ARM/PHANTOM BODY ENVELOPE!
+        if (hasClosedBodyEnvelope && curIdx < 0 && edgeIdx < 0) {
+          rfBuf[k] = 0;
           continue;
         }
+
+        // Track anterior dermis/skin entry for realistic probe-gel coupling & lateral curvature roll-off
+        let dermisFlash = 0;
+        if (hasClosedBodyEnvelope && !enteredBody && curIdx >= 0) {
+          enteredBody = true;
+          skinEntryDepthCm = depCm;
+          // Gentle natural coupling drop-off at far curved flanks where linear face loses flat skin pressure
+          if (skinEntryDepthCm > 0.55) {
+            const flankDrop = Math.exp(-Math.pow((skinEntryDepthCm - 0.55) / 0.85, 2));
+            rayEnergy *= 0.25 + 0.75 * flankDrop;
+          }
+          dermisFlash = 0.52 * (0.78 + 0.22 * rayleigh);
+        } else if (hasClosedBodyEnvelope && enteredBody && depCm - skinEntryDepthCm < 0.14) {
+          dermisFlash = 0.36 * (1 - (depCm - skinEntryDepthCm) / 0.14) * (0.75 + 0.25 * rayleigh);
+        }
+
+        // 2. CORTICAL BONE SHADOW (PURE JET-BLACK BEHIND CORTEX!)
+        if (inBoneShadow) {
+          boneShadowSamples++;
+          // Ultra-brief 2-sample cortical reverberation fade right behind white bone surface, then PURE BLACK (0.0)
+          if (boneShadowSamples <= 2) {
+            rfBuf[k] = (boneShadowSamples === 1 ? 0.28 : 0.045) * rayEnergy * rayleigh;
+          } else {
+            rfBuf[k] = 0; // -infinity dB -> TRUE JET-BLACK SHADOW under Radius, Ulna, Humerus, Ribs, Sternum!
+          }
+          continue;
+        }
+
+        // 3. PLEURAL AIR SHADOW + HORIZONTAL A-LINE REVERBERATIONS!
         if (inAirShadow) {
-          // Dirty gray air shadow behind pleura + authentic horizontal A-Line reverberations at 2d, 3d, 4d!
-          let airSignal = 0.10 * rayleigh * Math.exp(-0.08 * Math.max(0, depCm - pleuralDepthCm));
+          let airSignal = 0.032 * rayleigh * Math.exp(-0.10 * Math.max(0, depCm - pleuralDepthCm));
           if (pleuralDepthCm > 0.35) {
             const mult = depCm / pleuralDepthCm;
             const nearestK = Math.round(mult);
             if (nearestK >= 2 && nearestK <= 5) {
               const distToALineCm = Math.abs(depCm - nearestK * pleuralDepthCm);
-              if (distToALineCm < 0.18) {
-                const aLineEnv = Math.exp(-Math.pow(distToALineCm / 0.075, 2));
-                const decay = Math.pow(0.56, nearestK - 1);
-                airSignal += 1.05 * decay * aLineEnv * (0.78 + 0.22 * rayleigh);
+              if (distToALineCm < 0.16) {
+                const aLineEnv = Math.exp(-Math.pow(distToALineCm / 0.068, 2));
+                const decay = Math.pow(0.55, nearestK - 1);
+                airSignal += 0.92 * decay * aLineEnv * (0.78 + 0.22 * rayleigh);
               }
             }
           }
@@ -1000,7 +1029,12 @@ export class BModeUltrasoundEngine {
           continue;
         }
 
-        // Check bone / lung air entry on either interior or edge hit
+        // Edge refraction shadow along lateral grazing walls of circular vessels/chambers
+        if (graze > 0.22) {
+          rayEnergy *= 1 - 0.12 * graze;
+        }
+
+        // 4. DETECT BONE CORTEX OR LUNG PLEURA ENTRY
         const hitItem =
           edgeIdx >= 0 && (sliced[edgeIdx].material.isBone || sliced[edgeIdx].material.isAir)
             ? sliced[edgeIdx]
@@ -1015,12 +1049,13 @@ export class BModeUltrasoundEngine {
           }
           if (hitItem.material.isAir) {
             pleuralDepthCm = Math.max(0.4, depCm);
-            rfBuf[k] = 1.68 * rayEnergy * (0.85 + 0.15 * rayleigh);
+            rfBuf[k] = 1.42 * rayEnergy * (0.88 + 0.12 * rayleigh);
             inAirShadow = true;
           } else {
-            // Blazing bright cortical anterior rim -> immediate jet-black acoustic shadow behind!
-            rfBuf[k] = 1.72 * rayEnergy * (0.88 + 0.12 * rayleigh);
+            // Blazing smooth bright white cortical bone rim -> immediate jet-black acoustic shadow!
+            rfBuf[k] = 1.48 * rayEnergy * (0.90 + 0.10 * rayleigh);
             inBoneShadow = true;
+            boneShadowSamples = 0;
           }
           continue;
         }
@@ -1028,11 +1063,11 @@ export class BModeUltrasoundEngine {
         const curItem = curIdx >= 0 ? sliced[curIdx] : null;
         const curMat = curItem ? curItem.material : bgMat;
 
-        // Genuine Fresnel impedance reflection at any tissue boundary transition
+        // Subtle Fresnel impedance transition echo (avoids cartoon double-outlines around soft muscles)
         let fresnelEcho = 0;
         if (curIdx !== prevIdx) {
           const rAmp = fresnelReflectionAmp(prevZ, curMat.Z);
-          fresnelEcho = Math.pow(rAmp, 0.55) * 0.52;
+          fresnelEcho = rAmp > 0.04 ? Math.pow(rAmp, 0.72) * 0.22 : 0;
           prevIdx = curIdx;
           prevZ = curMat.Z;
         }
@@ -1050,23 +1085,16 @@ export class BModeUltrasoundEngine {
             structAniso[curIdx]
           );
         } else {
-          // Near-field skin/gel coupling band + soft ambient tissue in linear / dark blood pool in heart
-          const nearRing = depCm < 0.28 ? (1 - depCm / 0.28) * 0.24 : 0;
-          tissueEcho = (hasSkinOrSoftBg ? 0.055 : 0.024) * rayleigh + nearRing;
+          // Heart chamber blood pool / dark ambient background in Lab 3 (pure black-near-zero anechoic blood!)
+          tissueEcho = 0.004 * rayleigh;
         }
 
         // Specular wall / intima-media / fascia / valve reflection
-        const specEcho = edgeAmp > 0 ? edgeAmp * 0.92 * (0.78 + 0.22 * rayleigh) : 0;
+        const specEcho = edgeAmp > 0 ? edgeAmp * 0.76 * (0.82 + 0.18 * rayleigh) : 0;
 
-        // Relative enhancement ratio (rayEnergy / refEnergy) gives genuine Posterior Acoustic Enhancement
-        // behind anechoic blood vessels where alpha_blood << alpha_tissue!
-        const enhancementBoost = clamp(rayEnergy / Math.max(0.05, refEnergy), 0.35, 1.55);
-        // Subtle extra brightness behind vessels without blowing out speculars
-        const effectiveEnergy = rayEnergy * (enhancementBoost > 1.03 ? 1 + (enhancementBoost - 1) * 0.72 : 1);
+        rfBuf[k] = (tissueEcho + fresnelEcho + specEcho + dermisFlash) * rayEnergy;
 
-        rfBuf[k] = (tissueEcho + fresnelEcho + specEcho) * effectiveEnergy;
-
-        // Color Doppler BART evaluation inside blood vessels (or hollow lumens)
+        // Color Doppler BART inside blood lumens
         if (colorDoppler && curItem && curMat.isFluid && curMat.flowType) {
           const dx = (latCm - curItem.centroid[0]) / curItem.radLat;
           const dy = (depCm - curItem.centroid[1]) / curItem.radDep;
@@ -1091,32 +1119,31 @@ export class BModeUltrasoundEngine {
           }
         }
 
-        // Advance physical two-way attenuation along ray
-        const stepAtten = twoWayAttenuationFactor(curMat.attenDbCmMhz, profile.freqMhz, deltaDepCm);
-        rayEnergy *= stepAtten;
-        refEnergy *= refAtten;
+        // Pre-compensated differential attenuation:
+        //  - Normal muscle stays readable to full depth (~-0.65 dB/cm)
+        //  - Blood lumens (alpha 0.16 < 0.78) boost rayEnergy -> genuine Posterior Acoustic Enhancement!
+        const stepMul = differentialAttenuationStep(curMat.attenDbCmMhz, profile.freqMhz, deltaDepCm);
+        rayEnergy = clamp(rayEnergy * stepMul, 0.28, 1.78);
       }
     }
 
-    // Lab 3 Cardiac Color Doppler flow inside heart cavities (blood pool surrounded by myocardial walls)
+    // Lab 3 Cardiac Color Doppler flow inside heart cavities
     if (colorDoppler && sectorType !== "linear") {
       this._injectCardiacCavityDoppler(sliced, cyclePhase, pulse01, tiltDeg, numRays, numSamples);
     }
 
-    // 5. DEPTH-DEPENDENT LATERAL PSF SHAPING (SHARPEST AT FOCUS, BROADER IN FAR FIELD)
-    const rfPsf = this.rfPsfBuf;
+    // 5. DEPTH-DEPENDENT LATERAL PSF SHAPING + 3-BAND TGC + LOG COMPRESSION (Dynamic Range dB)
     const lumaBuf = this.lumaBuf;
     for (let s = 0; s < numSamples; s++) {
       const blur = depthBlur[s];
       const tgcScale = depthTgc[s];
-      // Lateral blur weight: 0 at exact focus, smoothly increases away from focus
-      const wSide = blur * 0.28;
+      // Subtle lateral PSF smoothing away from focal zone (keeps focal zone razor-sharp!)
+      const wSide = blur * 0.24;
       const wCenter = 1 - 2 * wSide;
 
       if (wSide < 0.015) {
         for (let r = 0; r < numRays; r++) {
           const idx = r * numSamples + s;
-          rfPsf[idx] = rfBuf[idx];
           lumaBuf[idx] = compressRfLog(rfBuf[idx] * tgcScale, dynamicRangeDb, gain);
         }
       } else {
@@ -1125,16 +1152,14 @@ export class BModeUltrasoundEngine {
           const rL = r > 0 ? idx - numSamples : idx;
           const rR = r < numRays - 1 ? idx + numSamples : idx;
           const val = rfBuf[rL] * wSide + rfBuf[idx] * wCenter + rfBuf[rR] * wSide;
-          rfPsf[idx] = val;
           lumaBuf[idx] = compressRfLog(val * tgcScale, dynamicRangeDb, gain);
         }
       }
     }
 
-    // 6. CACHED SCAN CONVERSION -> CHROMA/TINT LUT + COLOR DOPPLER COMPOSITE
+    // 6. CACHED HD SCAN CONVERSION -> CHROMA/TINT LUT + COLOR DOPPLER COMPOSITE
     const data = this.offImg.data;
     data.fill(0);
-    // Pure black alpha=255 outside sector
     for (let p = 3; p < data.length; p += 4) data[p] = 255;
 
     const lut = getChromaLut(chroma);
@@ -1153,11 +1178,10 @@ export class BModeUltrasoundEngine {
       const i00 = r0 * numSamples + s0;
       const i10 = i00 + numSamples;
 
-      // Bilinear scan conversion from polar/beam space -> Cartesian screen pixel
       const v0 = lumaBuf[i00] + (lumaBuf[i00 + 1] - lumaBuf[i00]) * fs;
       const v1 = lumaBuf[i10] + (lumaBuf[i10 + 1] - lumaBuf[i10]) * fs;
       const luma = v0 + (v1 - v0) * fr;
-      const lutIdx = (clamp((luma * 255 + 0.5) | 0, 0, 255)) * 3;
+      const lutIdx = clamp((luma * 255 + 0.5) | 0, 0, 255) * 3;
 
       let cr = lut[lutIdx];
       let cg = lut[lutIdx + 1];
@@ -1183,20 +1207,20 @@ export class BModeUltrasoundEngine {
 
     this.offCtx.putImageData(this.offImg, 0, 0);
 
-    // Draw scan-converted clinical B-mode image onto high-DPI display canvas
+    // Draw scan-converted HD B-mode image onto high-DPI display canvas
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(this.offCanvas, fieldX0, topY, fieldW, fieldH);
     ctx.restore();
 
-    // Highlight hovered 2D structure softly if user hovers in monitor or 3D
+    // Subtle clinical hover highlight ring on hovered 2D structure
     if (hoveredId) {
       const hItem = sliced.find((it) => it.structure.id === hoveredId);
       if (hItem) {
         ctx.save();
-        ctx.strokeStyle = "rgba(45, 212, 191, 0.92)";
-        ctx.lineWidth = 2.0;
+        ctx.strokeStyle = "rgba(45, 212, 191, 0.90)";
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         for (const seg of hItem.segs) {
           const [x1, y1] = toPx(seg.ax, seg.ay);
@@ -1212,12 +1236,12 @@ export class BModeUltrasoundEngine {
     // 7. CRISP SECTOR BORDER
     ctx.save();
     this._traceSectorBorder(ctx, sectorType, cx, topY, halfSpanCm, halfFootprint, depthCm, probeSpec.apertureDeg || 0, scaleX, scaleY, fieldX0, fieldW, fieldH);
-    ctx.strokeStyle = "rgba(148, 163, 184, 0.24)";
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+    ctx.lineWidth = 1.0;
     ctx.stroke();
     ctx.restore();
 
-    // 8. SMART NON-OCCLUDING ANATOMICAL LABELS WITH LEADER LINES
+    // 8. SMART NON-OCCLUDING ANATOMICAL LABELS WITH CLEAN LEADER LINES
     if (showLabels) {
       this._drawSmartLeaderLabels(ctx, sliced, toPx, {
         cssW,
@@ -1238,10 +1262,10 @@ export class BModeUltrasoundEngine {
     const markerY = topY + 11;
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
-    ctx.arc(markerX, markerY, 5, 0, Math.PI * 2);
+    ctx.arc(markerX, markerY, 4.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "#fef3c7";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
 
     ctx.font = '700 9.5px "Inter", system-ui, sans-serif';
@@ -1268,7 +1292,7 @@ export class BModeUltrasoundEngine {
       tgcFar,
     });
 
-    // 12. TOP CLINICAL HUD & BOTTOM ORIENTATION BAR (zero-collision measured layout!)
+    // 12. TOP CLINICAL HUD & BOTTOM ORIENTATION BAR (ZERO-CLIPPING, ZERO-OVERLAP!)
     const telemetry = computeAcousticTelemetry(depthCm, probeSpec, effFocusCm);
     const isNarrowHud = cssW < 385;
     ctx.font = isNarrowHud
@@ -1276,13 +1300,12 @@ export class BModeUltrasoundEngine {
       : '600 9.5px ui-monospace, "JetBrains Mono", monospace';
     ctx.textBaseline = "middle";
 
-    // Determine right-aligned status badge first so left telemetry NEVER collides with it!
     let statusText = isNarrowHud ? "B-MODE" : "LIVE B-MODE";
     let statusColor = "#2dd4bf";
     if (isFrozen) {
       statusText = "❄ FROZEN";
       statusColor = "#38bdf8";
-    } else if (shadowedRays > numRays * 0.22) {
+    } else if (shadowedRays > numRays * 0.18) {
       const hasLimbBone = sliced.some((it) => it.structure.id === "humerus" || it.structure.id === "radius" || it.structure.id === "ulna");
       const hasAir = sliced.some((it) => it.material.isAir);
       statusText = hasAir ? "A-LINES" : hasLimbBone ? "BONE SHADOW" : "RIB SHADOW";
@@ -1292,8 +1315,9 @@ export class BModeUltrasoundEngine {
       statusColor = "#f97316";
     }
 
+    const rightPad = 14; // Generous right padding so last letter ("W") NEVER clips!
     const statusW = ctx.measureText(statusText).width;
-    const availLeftW = Math.max(80, cssW - statusW - 26);
+    const availLeftW = Math.max(80, cssW - statusW - rightPad - 20);
     const shortProbe = probeSpec.name.split(" ")[0].toUpperCase();
 
     const hudCandidates = [
@@ -1312,15 +1336,15 @@ export class BModeUltrasoundEngine {
 
     ctx.fillStyle = "#94a3b8";
     ctx.textAlign = "left";
-    ctx.fillText(hudLeft, 8, 14);
+    ctx.fillText(hudLeft, 8, 13);
 
     ctx.fillStyle = statusColor;
     ctx.textAlign = "right";
-    ctx.fillText(statusText, cssW - 8, 14);
+    ctx.fillText(statusText, cssW - rightPad, 13);
 
-    // Bottom status line (Marker convention + active Tilt anisotropy / Rotation axis hint)
+    // Bottom orientation status bar
     ctx.font = isNarrowHud ? '500 9px "Inter", system-ui, sans-serif' : '500 9.5px "Inter", system-ui, sans-serif';
-    ctx.fillStyle = "rgba(148, 163, 184, 0.82)";
+    ctx.fillStyle = "rgba(148, 163, 184, 0.84)";
     ctx.textAlign = "center";
     const axisTag =
       sectorType === "linear"
@@ -1372,8 +1396,7 @@ export class BModeUltrasoundEngine {
       const base = r * numSamples;
       for (let s = 0; s < numSamples; s++) {
         const k = base + s;
-        // Only paint Doppler inside low-echo blood cavity (not over bright myocardial wall!)
-        if (dopA[k] > 0 || rfBuf[k] > 0.24) continue;
+        if (dopA[k] > 0 || rfBuf[k] > 0.14) continue;
         const lat = this.rayLatCm[k];
         const dep = this.rayDepCm[k];
         for (let t = 0; t < flowTargets.length; t++) {
@@ -1427,13 +1450,13 @@ export class BModeUltrasoundEngine {
   _drawDopplerBar(ctx, x, y, h, nyquistCms) {
     const w = 8;
     const grad = ctx.createLinearGradient(0, y, 0, y + h);
-    grad.addColorStop(0.0, "#fef08a"); // +Nyquist yellow
-    grad.addColorStop(0.22, "#ef4444"); // Red toward
+    grad.addColorStop(0.0, "#fef08a");
+    grad.addColorStop(0.22, "#ef4444");
     grad.addColorStop(0.46, "#7f1d1d");
-    grad.addColorStop(0.50, "#05070a"); // Baseline 0
+    grad.addColorStop(0.50, "#05070a");
     grad.addColorStop(0.54, "#1e3a8a");
-    grad.addColorStop(0.78, "#2563eb"); // Blue away
-    grad.addColorStop(1.0, "#38bdf8"); // -Nyquist cyan
+    grad.addColorStop(0.78, "#2563eb");
+    grad.addColorStop(1.0, "#38bdf8");
     ctx.fillStyle = grad;
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
@@ -1450,7 +1473,7 @@ export class BModeUltrasoundEngine {
 
   _drawDepthRulerAndFocus(ctx, { cssW, topY, fieldH, depthCm, scaleY, focusCm, tgcNear, tgcMid, tgcFar }) {
     const tickStep = depthCm <= 7 ? 1 : depthCm <= 14 ? 2 : 4;
-    const rulerX = cssW - 5;
+    const rulerX = cssW - 7;
 
     ctx.font = '500 9.5px ui-monospace, "JetBrains Mono", monospace';
     ctx.textAlign = "right";
@@ -1466,16 +1489,15 @@ export class BModeUltrasoundEngine {
       ctx.lineTo(rulerX, y);
       ctx.stroke();
       if (d > 0) {
-        ctx.fillStyle = "rgba(148, 163, 184, 0.78)";
+        ctx.fillStyle = "rgba(148, 163, 184, 0.80)";
         ctx.fillText(`${d}`, rulerX - 9, y);
       }
     }
 
-    // Subtle 3-band TGC curve profile along the right edge when user adjusts TGC
     const tgcNonFlat = Math.abs(tgcNear - 1) > 0.03 || Math.abs(tgcMid - 1) > 0.03 || Math.abs(tgcFar - 1) > 0.03;
     if (tgcNonFlat) {
       ctx.save();
-      ctx.strokeStyle = "rgba(98, 196, 166, 0.55)";
+      ctx.strokeStyle = "rgba(98, 196, 166, 0.58)";
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       const steps = 18;
@@ -1484,7 +1506,7 @@ export class BModeUltrasoundEngine {
         const val = u <= 0.5
           ? tgcNear + (tgcMid - tgcNear) * smoothstep(0, 0.5, u)
           : tgcMid + (tgcFar - tgcMid) * smoothstep(0.5, 1, u);
-        const x = cssW - 14 + clamp(val - 1, -0.6, 0.8) * 10;
+        const x = rulerX - 10 + clamp(val - 1, -0.55, 0.65) * 9;
         const y = topY + u * fieldH;
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
@@ -1493,7 +1515,6 @@ export class BModeUltrasoundEngine {
       ctx.restore();
     }
 
-    // Crisp clinical Focus Carat (◁) at focusCm on the right depth ruler
     const fy = topY + clamp(focusCm, 0.4, depthCm - 0.2) * scaleY;
     ctx.fillStyle = "#f59e0b";
     ctx.beginPath();
@@ -1505,8 +1526,8 @@ export class BModeUltrasoundEngine {
   }
 
   /**
-   * Smart non-occluding anatomical labels with crisp leader lines:
-   * NEVER places a label pill on top of an artery, vein, nerve, or tendon!
+   * Clean, crisp, non-occluding clinical labels with short leader lines:
+   * NEVER overlaps arteries, veins, nerves, or tendons!
    */
   _drawSmartLeaderLabels(ctx, sliced, toPx, layout) {
     const { cssW, topY, fieldX0, fieldW, fieldH, markerSide, compression01, hoveredId, colorDoppler } = layout;
@@ -1515,14 +1536,14 @@ export class BModeUltrasoundEngine {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    // 1. Build protected anatomy exclusion zones (arteries, veins, nerves, tendons)
+    // Build protected exclusion zones around arteries, veins, nerves, and tendons
     const protectedZones = [];
     for (const item of sliced) {
       const s = item.structure;
       if (s.pulsatileArtery || s.compressibleVein || s.isNerve || s.isTendon) {
         const [x0, y0] = toPx(item.bounds2D.minLat, item.bounds2D.minDep);
         const [x1, y1] = toPx(item.bounds2D.maxLat, item.bounds2D.maxDep);
-        const pad = 6;
+        const pad = 5;
         protectedZones.push({
           id: s.id,
           x0: Math.min(x0, x1) - pad,
@@ -1533,7 +1554,6 @@ export class BModeUltrasoundEngine {
       }
     }
 
-    // Reserve Notch badge + Doppler bar areas
     const placedBoxes = [
       markerSide === "right"
         ? { x0: fieldX0 + fieldW - 76, y0: topY, x1: fieldX0 + fieldW, y1: topY + 24 }
@@ -1547,23 +1567,23 @@ export class BModeUltrasoundEngine {
     const ordered = [...sliced].sort((a, b) => rankLabel(a.structure.id) - rankLabel(b.structure.id));
 
     const minX = Math.max(6, fieldX0 + 2);
-    const maxX = Math.min(cssW - 28, fieldX0 + fieldW - 2);
-    const minY = topY + 11;
+    const maxX = Math.min(cssW - 32, fieldX0 + fieldW - 2);
+    const minY = topY + 10;
     const maxY = topY + fieldH - 10;
 
     const boxesOverlap = (a, b) => !(a.x1 < b.x0 || a.x0 > b.x1 || a.y1 < b.y0 || a.y0 > b.y1);
 
     const drawn = new Set();
+    // Prefer tight, short adjacent offsets so leader lines stay crisp and never sprawl across the image!
     const candidates = [
-      // Radial ring of clean offset positions around the target (never centered directly on top of a vessel/nerve!)
-      [0, -24], [0, 24],
-      [-38, -20], [38, -20],
-      [-38, 20], [38, 20],
-      [-56, 0], [56, 0],
-      [0, -40], [0, 40],
-      [-58, -32], [58, -32],
-      [-58, 32], [58, 32],
-      [0, -56], [0, 56],
+      [0, -21], [0, 21],
+      [-32, -16], [32, -16],
+      [-32, 16], [32, 16],
+      [-46, 0], [46, 0],
+      [0, -34], [0, 34],
+      [-48, -26], [48, -26],
+      [-48, 26], [48, 26],
+      [-64, 0], [64, 0],
     ];
 
     for (const item of ordered) {
@@ -1577,15 +1597,14 @@ export class BModeUltrasoundEngine {
         s.compressibleVein && compression01 > 0.70
           ? `${s.shortLabel} (Colap.)`
           : s.shortLabel;
-      const tw = ctx.measureText(label).width + 10;
+      const tw = ctx.measureText(label).width + 11;
       const th = 15;
       const isProtectedSelf = Boolean(s.pulsatileArtery || s.compressibleVein || s.isNerve || s.isTendon);
       const isCritical = CRITICAL_LABEL_IDS.has(s.id);
 
-      // Muscles & large bones can sit on themselves if clean, whereas vessels/nerves/tendons MUST offset with a leader line!
       const offsetsToTry = isProtectedSelf
         ? candidates
-        : [[0, 0], [0, -18], [0, 18], [-32, 0], [32, 0]];
+        : [[0, 0], [0, -16], [0, 16], [-28, 0], [28, 0]];
 
       let bestPos = null;
       let bestScore = Infinity;
@@ -1601,10 +1620,8 @@ export class BModeUltrasoundEngine {
           y1: cyLbl + th * 0.5 + 2,
         };
 
-        // Never overlap any already-placed label pill
         if (placedBoxes.some((b) => boxesOverlap(box, b))) continue;
 
-        // Heavy penalty for overlapping ANY protected artery, vein, nerve, or tendon!
         let hitsProtected = 0;
         for (let z = 0; z < protectedZones.length; z++) {
           if (boxesOverlap(box, protectedZones[z])) hitsProtected++;
@@ -1612,16 +1629,15 @@ export class BModeUltrasoundEngine {
         if (hitsProtected > 0 && !isCritical) continue;
 
         const dist = Math.hypot(cxLbl - ax, cyLbl - ay);
-        const score = hitsProtected * 10000 + dist + c * 2;
+        const score = hitsProtected * 10000 + dist + c * 1.5;
         if (score < bestScore) {
           bestScore = score;
           bestPos = { cxLbl, cyLbl, box, dist, hitsProtected };
-          if (hitsProtected === 0 && dist < 34) break;
+          if (hitsProtected === 0 && dist < 28) break;
         }
       }
 
       if (!bestPos) continue;
-      // Strict rule: never occlude arteries, veins, or nerves even for critical labels unless zero alternatives exist
       if (bestPos.hitsProtected > 0 && !isProtectedSelf) continue;
 
       placedBoxes.push(bestPos.box);
@@ -1630,62 +1646,63 @@ export class BModeUltrasoundEngine {
       const { cxLbl, cyLbl, dist } = bestPos;
       const accentColor =
         hoveredId === s.id ? "#2dd4bf"
-        : s.pulsatileArtery ? "rgba(248, 113, 113, 0.85)"
-        : s.compressibleVein ? "rgba(96, 165, 250, 0.85)"
-        : s.isNerve ? "rgba(250, 204, 21, 0.88)"
-        : s.isTendon ? "rgba(226, 232, 240, 0.78)"
-        : "rgba(203, 213, 225, 0.45)";
+        : s.pulsatileArtery ? "#f87171"
+        : s.compressibleVein ? "#60a5fa"
+        : s.isNerve ? "#facc15"
+        : s.isTendon ? "#e2e8f0"
+        : s.acousticShadow ? "#fbbf24"
+        : "#94a3b8";
 
-      // Draw crisp thin leader line + anchor dot when label is offset from structure
+      // Short crisp leader line + target dot
       if (dist > 10) {
         const dx = cxLbl - ax;
         const dy = cyLbl - ay;
         const inv = 1 / Math.max(1, dist);
-        // Stop leader line cleanly at edge of pill box
         const endX = cxLbl - dx * inv * Math.min(dist * 0.45, tw * 0.42);
         const endY = cyLbl - dy * inv * Math.min(dist * 0.45, th * 0.5);
 
         ctx.save();
-        ctx.strokeStyle = "rgba(4, 7, 11, 0.78)";
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = "rgba(3, 5, 8, 0.85)";
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(endX, endY);
         ctx.stroke();
 
         ctx.strokeStyle = accentColor;
-        ctx.lineWidth = 1.05;
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 1.0;
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(endX, endY);
         ctx.stroke();
 
-        // Tiny crisp target dot right on the structure edge/center
+        ctx.globalAlpha = 1;
         ctx.fillStyle = accentColor;
         ctx.beginPath();
-        ctx.arc(ax, ay, 2.2, 0, Math.PI * 2);
+        ctx.arc(ax, ay, 2.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // Label pill
+      // Sleek high-contrast clinical label pill
       const rx = cxLbl - tw * 0.5;
       const ry = cyLbl - th * 0.5;
-      ctx.fillStyle = "rgba(8, 11, 16, 0.86)";
+      ctx.fillStyle = "rgba(6, 9, 14, 0.90)";
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(rx, ry, tw, th, 4);
       else ctx.rect(rx, ry, tw, th);
       ctx.fill();
 
-      ctx.strokeStyle = accentColor;
+      ctx.strokeStyle = hoveredId === s.id ? "#2dd4bf" : `${accentColor}aa`;
       ctx.lineWidth = hoveredId === s.id ? 1.4 : 0.95;
       ctx.stroke();
 
       ctx.fillStyle =
-        s.acousticShadow ? "#fde68a"
+        s.acousticShadow ? "#fef08a"
         : s.isNerve ? "#fef08a"
         : s.pulsatileArtery ? "#fecaca"
-        : s.compressibleVein ? "#bfdbfe"
+        : s.compressibleVein ? "#dbeafe"
         : "#f1f5f9";
       ctx.fillText(label, cxLbl, cyLbl + 0.5);
     }
@@ -1695,7 +1712,7 @@ export class BModeUltrasoundEngine {
   hitTestFocusRuler(cssX, cssY) {
     if (!this.lastTransform) return null;
     const { cssW, topY, fieldH, depthCm, scaleY } = this.lastTransform;
-    if (cssX >= cssW - 30 && cssY >= topY - 8 && cssY <= topY + fieldH + 8) {
+    if (cssX >= cssW - 32 && cssY >= topY - 8 && cssY <= topY + fieldH + 8) {
       return clamp((cssY - topY) / Math.max(1, scaleY), 0.5, Math.max(0.8, depthCm - 0.4));
     }
     return null;
