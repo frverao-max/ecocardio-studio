@@ -270,6 +270,12 @@ export const TOOLTIPS = {
     summary: "Abre tu cuaderno flotante donde puedes escribir con teclado, dibujar apuntes a mano con S-Pen (palma protegida) y pegar capturas anotadas.",
     screenEffect: "Todo queda guardado en privado dentro de tu tablet (IndexedDB) y puedes exportar en .MD (legible por IA), .PNG o respaldo .JSON.",
   },
+  slice_cut_3d: {
+    term: "✂ Corte 3D (Sección en Vivo por el Haz)",
+    badge: "Plano de Corte Real",
+    summary: "Rebana en tiempo real la anatomía 3D (brazo o corazón) exactamente por el plano luminoso del haz de ultrasonido, pelando el lado orientado hacia tu cámara.",
+    screenEffect: "Te permite mirar el corte transversal abierto en 3D (arterias, venas, nervios, huesos o válvulas) en espejo exacto con la imagen 2D del monitor.",
+  },
 
   // === 3D & 2D ANATOMICAL STRUCTURES ===
   resp_coupling: {

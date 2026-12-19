@@ -34,22 +34,32 @@ layout(location = 1) in vec3 aNormal;
 uniform mat4 uViewProj;
 uniform vec3 uCamPos;
 uniform float uOutlineWidth;
+out vec3 vWorldPos;
 
 void main() {
   float dist = length(uCamPos - aPosition);
   float w = uOutlineWidth * clamp(dist / 24.0, 0.42, 2.25);
   vec3 n = length(aNormal) > 0.0001 ? normalize(aNormal) : vec3(0.0, 1.0, 0.0);
   vec3 extruded = aPosition + n * w;
+  vWorldPos = extruded;
   gl_Position = uViewProj * vec4(extruded, 1.0);
 }
 `;
 
 const OUTLINE_FRAG_SRC = `#version 300 es
 precision highp float;
+in vec3 vWorldPos;
 uniform vec3 uInkColor;
+uniform vec3 uBeamOrigin;
+uniform vec3 uBeamNormal;
+uniform float uClipSide;
 out vec4 outColor;
 
 void main() {
+  if (uClipSide != 0.0) {
+    float pd = dot(vWorldPos - uBeamOrigin, uBeamNormal);
+    if (pd * uClipSide > 0.04) discard;
+  }
   outColor = vec4(uInkColor, 1.0);
 }
 `;
@@ -64,13 +74,27 @@ uniform vec4 uColor;
 uniform float uEmissive;
 uniform float uHighlight;
 uniform float uShininess;
-uniform int uStyleMode;       // 0 = anime, 1 = paper, 2 = soft
+uniform int uStyleMode;       // 0 = anime, 1 = paper, 2 = soft, 3 = hyrule
 uniform vec3 uInkColor;
 uniform float uInkStrength;   // 0..1 silhouette crease ink
+
+// Real-time 3D Ultrasound Scan Plane Intersection Glow & Live 3D Cross-Section Clipping
+uniform vec3 uBeamOrigin;
+uniform vec3 uBeamNormal;
+uniform vec3 uBeamDir;
+uniform vec3 uBeamMark;
+uniform vec4 uBeamParams;     // x=halfWidthTop, y=spreadSlope, z=depthCm, w=cutBandHalfThick
+uniform float uBeamSliceGlow; // 1.0 for anatomy when beam is active, 0.0 for probe/beam/gizmos
+uniform float uClipSide;      // 0.0=off, +1.0 or -1.0=peel camera-facing half along beam plane
 
 out vec4 outColor;
 
 void main() {
+  float planeDist = dot(vWorldPos - uBeamOrigin, uBeamNormal);
+  if (uClipSide != 0.0 && planeDist * uClipSide > 0.04) {
+    discard;
+  }
+
   vec3 N = normalize(vNormal);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(uCamPos - vWorldPos);
@@ -174,6 +198,25 @@ void main() {
 
   lit += base * uEmissive;
   lit = mix(lit, vec3(1.0, 0.96, 0.88), uHighlight * 0.30);
+
+  // Luminous 3D laser cut contour right where the ultrasound plane slices each anatomical structure
+  if (uBeamSliceGlow > 0.5) {
+    float dep = dot(vWorldPos - uBeamOrigin, uBeamDir);
+    float lat = dot(vWorldPos - uBeamOrigin, uBeamMark);
+    float latLimit = uBeamParams.x + max(dep, 0.0) * uBeamParams.y + 0.16;
+    if (dep >= -0.05 && dep <= uBeamParams.z + 0.18 && abs(lat) <= latLimit) {
+      float absD = abs(planeDist);
+      float bandW = uBeamParams.w;
+      float core = 1.0 - smoothstep(0.025, bandW, absD);
+      float halo = (1.0 - smoothstep(bandW, bandW * 2.8, absD)) * 0.30;
+      float notchSide = smoothstep(latLimit * 0.25, latLimit * 0.88, lat);
+      vec3 cutCol = mix(vec3(0.14, 0.98, 0.86), vec3(1.0, 0.78, 0.20), notchSide);
+      lit = mix(lit, cutCol, clamp(core * 0.90 + halo, 0.0, 0.94));
+      if (uClipSide != 0.0 && !gl_FrontFacing) {
+        lit = mix(lit, cutCol * 0.85, 0.22);
+      }
+    }
+  }
 
   outColor = vec4(clamp(lit, 0.0, 1.0), uColor.a);
 }
@@ -296,45 +339,50 @@ const STYLE_CONFIG = {
     clear: [0.842, 0.896, 0.872, 1.0],      // Sunlit Hyrule celadon-sky mist (BotW/TotK daylight)
     ink: [0.145, 0.185, 0.165],             // Deep forest-charcoal ink
     outlineWidth: 0.084,
-    beamFan: [0.10, 0.64, 0.56, 0.18],      // Luminous Zonai jade-teal scan plane
-    beamNotch: [0.86, 0.60, 0.14, 0.96],    // Hylian antique gold Notch edge
-    beamFar: [0.10, 0.64, 0.56, 0.58],
+    beamFan: [0.06, 0.72, 0.62, 0.30],      // Luminous Zonai jade-teal scan plane
+    beamNotch: [0.95, 0.64, 0.12, 0.98],    // Hylian antique gold Notch edge
+    beamFar: [0.08, 0.78, 0.68, 0.82],
+    beamTick: [0.76, 0.99, 0.94, 0.68],
   },
   zonai: {
     mode: 0,
     clear: [0.094, 0.132, 0.128, 1.0],      // Ancient Zonai obsidian-jade twilight (TotK Temple)
     ink: [0.042, 0.068, 0.064],             // Deep obsidian-jade ink
     outlineWidth: 0.086,
-    beamFan: [0.24, 0.86, 0.74, 0.18],      // Glowing Zonai turquoise scan plane
-    beamNotch: [0.94, 0.74, 0.24, 0.96],    // Zonai antique gold Notch edge
-    beamFar: [0.24, 0.86, 0.74, 0.58],
+    beamFan: [0.18, 0.92, 0.80, 0.32],      // Glowing Zonai turquoise scan plane
+    beamNotch: [1.0, 0.78, 0.22, 0.98],     // Zonai antique gold Notch edge
+    beamFar: [0.22, 0.96, 0.84, 0.84],
+    beamTick: [0.78, 1.0, 0.95, 0.72],
   },
   paper: {
     mode: 1,
     clear: [0.949, 0.925, 0.878, 1.0],      // Warm anatomical-plate ivory paper
     ink: [0.135, 0.105, 0.088],             // Classic espresso-sepia ink
     outlineWidth: 0.092,
-    beamFan: [0.16, 0.52, 0.46, 0.18],
-    beamNotch: [0.86, 0.43, 0.08, 0.95],
-    beamFar: [0.16, 0.52, 0.46, 0.62],
+    beamFan: [0.10, 0.62, 0.54, 0.28],
+    beamNotch: [0.92, 0.46, 0.08, 0.98],
+    beamFar: [0.10, 0.64, 0.56, 0.80],
+    beamTick: [0.85, 0.97, 0.94, 0.65],
   },
   anime: {
     mode: 0,
     clear: [0.102, 0.096, 0.124, 1.0],      // Warm studio graphite-plum
     ink: [0.065, 0.052, 0.095],             // Rich indigo-charcoal manga ink
     outlineWidth: 0.088,
-    beamFan: [0.36, 0.78, 0.68, 0.17],
-    beamNotch: [0.95, 0.61, 0.18, 0.94],
-    beamFar: [0.36, 0.78, 0.68, 0.56],
+    beamFan: [0.26, 0.88, 0.76, 0.30],
+    beamNotch: [0.98, 0.66, 0.18, 0.98],
+    beamFar: [0.30, 0.92, 0.80, 0.82],
+    beamTick: [0.82, 0.99, 0.95, 0.70],
   },
   soft: {
     mode: 2,
     clear: [0.112, 0.118, 0.132, 1.0],      // Warm neutral studio slate
     ink: [0.08, 0.08, 0.10],
     outlineWidth: 0.0,
-    beamFan: [0.34, 0.75, 0.66, 0.16],
-    beamNotch: [0.94, 0.62, 0.20, 0.92],
-    beamFar: [0.34, 0.75, 0.66, 0.52],
+    beamFan: [0.24, 0.86, 0.76, 0.30],
+    beamNotch: [0.98, 0.68, 0.20, 0.96],
+    beamFar: [0.28, 0.90, 0.80, 0.80],
+    beamTick: [0.82, 0.98, 0.94, 0.68],
   },
 };
 
@@ -361,6 +409,13 @@ export class Viewport3D {
       uStyleMode: gl.getUniformLocation(this.program, "uStyleMode"),
       uInkColor: gl.getUniformLocation(this.program, "uInkColor"),
       uInkStrength: gl.getUniformLocation(this.program, "uInkStrength"),
+      uBeamOrigin: gl.getUniformLocation(this.program, "uBeamOrigin"),
+      uBeamNormal: gl.getUniformLocation(this.program, "uBeamNormal"),
+      uBeamDir: gl.getUniformLocation(this.program, "uBeamDir"),
+      uBeamMark: gl.getUniformLocation(this.program, "uBeamMark"),
+      uBeamParams: gl.getUniformLocation(this.program, "uBeamParams"),
+      uBeamSliceGlow: gl.getUniformLocation(this.program, "uBeamSliceGlow"),
+      uClipSide: gl.getUniformLocation(this.program, "uClipSide"),
     };
 
     this.outlineProgram = linkProgram(gl, OUTLINE_VERT_SRC, OUTLINE_FRAG_SRC);
@@ -369,6 +424,9 @@ export class Viewport3D {
       uCamPos: gl.getUniformLocation(this.outlineProgram, "uCamPos"),
       uOutlineWidth: gl.getUniformLocation(this.outlineProgram, "uOutlineWidth"),
       uInkColor: gl.getUniformLocation(this.outlineProgram, "uInkColor"),
+      uBeamOrigin: gl.getUniformLocation(this.outlineProgram, "uBeamOrigin"),
+      uBeamNormal: gl.getUniformLocation(this.outlineProgram, "uBeamNormal"),
+      uClipSide: gl.getUniformLocation(this.outlineProgram, "uClipSide"),
     };
 
     // Per-mesh GPU buffer cache (avoids re-uploading 330k+ triangles twice per frame!)
@@ -545,7 +603,7 @@ export class Viewport3D {
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
 
-  /** Build the 3D ultrasound scan plane fan/rectangle + colored Notch/Opposite edges. */
+  /** Build the 3D ultrasound scan plane fan/rectangle + colored Notch/Opposite/Distal edges + 1cm depth ticks. */
   buildBeamMeshes(pose, probeSpec, depthCm) {
     const [ox, oy, oz] = pose.origin;
     const [mx, my, mz] = pose.markDir;
@@ -559,25 +617,33 @@ export class Viewport3D {
     ];
 
     const halfW = probeSpec.footprintWidthCm * 0.5;
+    let halfTop = halfW;
+    let spreadSlope = 0.0;
     let topL, topR, botL, botR;
 
     if (probeSpec.sectorType === "linear") {
+      halfTop = halfW;
+      spreadSlope = 0.0;
       topL = pt(-halfW, 0.05);
       topR = pt(halfW, 0.05);
       botL = pt(-halfW, depthCm);
       botR = pt(halfW, depthCm);
     } else if (probeSpec.sectorType === "curvilinear") {
       const halfAng = ((probeSpec.apertureDeg * 0.5) * Math.PI) / 180;
-      const spread = halfW + Math.tan(halfAng) * depthCm * 0.65;
+      halfTop = halfW;
+      spreadSlope = Math.tan(halfAng) * 0.65;
+      const spread = halfW + spreadSlope * depthCm;
       topL = pt(-halfW, 0.05);
       topR = pt(halfW, 0.05);
       botL = pt(-spread, depthCm);
       botR = pt(spread, depthCm);
     } else {
       const halfAng = ((probeSpec.apertureDeg * 0.5) * Math.PI) / 180;
-      const spread = Math.tan(halfAng) * depthCm;
-      topL = pt(-0.35, 0.05);
-      topR = pt(0.35, 0.05);
+      halfTop = 0.35;
+      spreadSlope = Math.tan(halfAng);
+      const spread = halfTop + spreadSlope * depthCm;
+      topL = pt(-halfTop, 0.05);
+      topR = pt(halfTop, 0.05);
       botL = pt(-spread, depthCm);
       botR = pt(spread, depthCm);
     }
@@ -603,7 +669,7 @@ export class Viewport3D {
       },
     };
 
-    const makeEdgeRibbon = (pA, pB, w = 0.11) => {
+    const makeEdgeRibbon = (pA, pB, w = 0.14) => {
       const p0 = [pA[0] + nx * w, pA[1] + ny * w, pA[2] + nz * w];
       const p1 = [pA[0] - nx * w, pA[1] - ny * w, pA[2] - nz * w];
       const p2 = [pB[0] - nx * w, pB[1] - ny * w, pB[2] - nz * w];
@@ -615,10 +681,40 @@ export class Viewport3D {
       };
     };
 
+    // Build crisp 1 cm depth guide strips across the beam plane (every 1 cm for linear, every 2 cm for deep heart)
+    const tickStep = depthCm > 10 ? 2 : 1;
+    const tPos = [];
+    const tNorm = [];
+    const tIdx = [];
+    let vBase = 0;
+    const thick = 0.045;
+    for (let d = tickStep; d < depthCm - 0.35; d += tickStep) {
+      const wLat = halfTop + spreadSlope * d;
+      const a0 = pt(-wLat, d - thick);
+      const a1 = pt(wLat, d - thick);
+      const a2 = pt(wLat, d + thick);
+      const a3 = pt(-wLat, d + thick);
+      tPos.push(...a0, ...a1, ...a2, ...a3);
+      tNorm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      tIdx.push(vBase, vBase + 1, vBase + 2, vBase, vBase + 2, vBase + 3);
+      vBase += 4;
+    }
+
     return {
       fan,
-      notchEdge: makeEdgeRibbon(topR, botR, 0.12),
-      farEdge: makeEdgeRibbon(topL, botL, 0.08),
+      halfTop,
+      spreadSlope,
+      notchEdge: makeEdgeRibbon(topR, botR, 0.17),
+      farEdge: makeEdgeRibbon(topL, botL, 0.11),
+      distalEdge: makeEdgeRibbon(botL, botR, 0.10),
+      depthTicks:
+        tIdx.length > 0
+          ? {
+              positions: new Float32Array(tPos),
+              normals: new Float32Array(tNorm),
+              indices: new Uint32Array(tIdx),
+            }
+          : null,
     };
   }
 
@@ -629,6 +725,7 @@ export class Viewport3D {
     probeSpec,
     depthCm,
     showBeam,
+    sliceCut3D = false,
     hoveredId,
     visualStyle = "hyrule",
     showInk = true,
@@ -661,6 +758,22 @@ export class Viewport3D {
       else transparent.push(item);
     }
 
+    // Prepare real-time beam plane & optional 3D slice clipping parameters
+    const hasBeam = Boolean((showBeam || sliceCut3D) && beamPose && probeSpec);
+    const beam = hasBeam ? this.buildBeamMeshes(beamPose, probeSpec, depthCm) : null;
+    const bOrig = beamPose ? beamPose.origin : [0, 0, 0];
+    const bNorm = beamPose ? beamPose.planeNormal : [0, 1, 0];
+    const bDir = beamPose ? beamPose.beamDir : [0, 0, -1];
+    const bMark = beamPose ? beamPose.markDir : [-1, 0, 0];
+    let activeClipSide = 0.0;
+    if (sliceCut3D && beamPose) {
+      const camDot =
+        (eye[0] - bOrig[0]) * bNorm[0] +
+        (eye[1] - bOrig[1]) * bNorm[1] +
+        (eye[2] - bOrig[2]) * bNorm[2];
+      activeClipSide = camDot >= 0 ? 1.0 : -1.0;
+    }
+
     // 1. Inverted-Hull Ink Outline Pass (back-face extruded silhouettes for solid meshes)
     const baseOutlineW = style.outlineWidth * inkWidthScale;
     const skipDenseOutline = fastOutlineMode || this.isSoftwareGpu;
@@ -673,22 +786,37 @@ export class Viewport3D {
       gl.uniformMatrix4fv(this.outlineLoc.uViewProj, false, viewProj);
       gl.uniform3f(this.outlineLoc.uCamPos, eye[0], eye[1], eye[2]);
       gl.uniform3f(this.outlineLoc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
+      gl.uniform3f(this.outlineLoc.uBeamOrigin, bOrig[0], bOrig[1], bOrig[2]);
+      gl.uniform3f(this.outlineLoc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
 
       for (const item of opaque) {
         if (item.noOutline) continue;
         if (skipDenseOutline && item.mesh.indices.length > 12000) continue;
+        gl.uniform1f(this.outlineLoc.uClipSide, item.isAnatomy ? activeClipSide : 0.0);
         const scale = item.outlineScale ?? 1.0;
         this.drawOutlineMesh(item.mesh, baseOutlineW * scale);
       }
       gl.disable(gl.CULL_FACE);
     }
 
-    // 2. Main Opaque Pass (Anime Cel / Atlas Papel / Studio Soft)
+    // 2. Main Opaque Pass (Anime Cel / Atlas Papel / Studio Soft + Luminous 3D Cut Contours)
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.loc.uViewProj, false, viewProj);
     gl.uniform3f(this.loc.uCamPos, eye[0], eye[1], eye[2]);
     gl.uniform1i(this.loc.uStyleMode, style.mode);
     gl.uniform3f(this.loc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
+    gl.uniform3f(this.loc.uBeamOrigin, bOrig[0], bOrig[1], bOrig[2]);
+    gl.uniform3f(this.loc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
+    gl.uniform3f(this.loc.uBeamDir, bDir[0], bDir[1], bDir[2]);
+    gl.uniform3f(this.loc.uBeamMark, bMark[0], bMark[1], bMark[2]);
+    const bandHalfThick = sliceCut3D ? 0.24 : 0.16;
+    gl.uniform4f(
+      this.loc.uBeamParams,
+      beam ? beam.halfTop : 2.0,
+      beam ? beam.spreadSlope : 0.0,
+      depthCm || 6.0,
+      bandHalfThick
+    );
 
     gl.disable(gl.BLEND);
     gl.depthMask(true);
@@ -696,6 +824,10 @@ export class Viewport3D {
     for (const item of opaque) {
       const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
       const inkS = useInk && !item.noOutline ? (item.inkStrength ?? 0.85) : 0.0;
+      const allowGlow = hasBeam && item.isAnatomy ? 1.0 : 0.0;
+      const itemClip = item.isAnatomy ? activeClipSide : 0.0;
+      gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
+      gl.uniform1f(this.loc.uClipSide, itemClip);
       this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS);
     }
 
@@ -715,16 +847,28 @@ export class Viewport3D {
     for (const item of transparent) {
       const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
       const inkS = useInk && !item.noOutline && item.opacity >= 0.68 ? 0.55 : 0.0;
+      const allowGlow = hasBeam && item.isAnatomy ? 1.0 : 0.0;
+      const itemClip = item.isAnatomy ? activeClipSide : 0.0;
+      gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
+      gl.uniform1f(this.loc.uClipSide, itemClip);
       this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS);
     }
 
-    // 4. Ultrasound Beam Fan + Warm Notch Edge Ribbon
-    if (showBeam && beamPose && probeSpec) {
-      const beam = this.buildBeamMeshes(beamPose, probeSpec, depthCm);
+    // 4. Luminous Ultrasound Beam Fan + Depth Ticks + Bold Notch/Opposite/Distal Edges
+    gl.uniform1f(this.loc.uBeamSliceGlow, 0.0);
+    gl.uniform1f(this.loc.uClipSide, 0.0);
+    if (showBeam && beam) {
       const hiBeam = hoveredId === "beam" ? 1.0 : 0.0;
-      this.drawMesh(beam.fan, style.beamFan, 0.35, hiBeam, 12, 0.0);
-      this.drawMesh(beam.notchEdge, style.beamNotch, 0.72, hoveredId === "probe_notch" ? 1 : 0, 12, 0.0);
-      this.drawMesh(beam.farEdge, style.beamFar, 0.42, 0, 12, 0.0);
+      const fanRgba = sliceCut3D
+        ? [style.beamFan[0], style.beamFan[1], style.beamFan[2], style.beamFan[3] * 0.55]
+        : style.beamFan;
+      this.drawMesh(beam.fan, fanRgba, 0.55, hiBeam, 12, 0.0);
+      if (beam.depthTicks) {
+        this.drawMesh(beam.depthTicks, style.beamTick || [0.78, 0.99, 0.95, 0.68], 0.75, 0, 12, 0.0);
+      }
+      this.drawMesh(beam.notchEdge, style.beamNotch, 0.92, hoveredId === "probe_notch" ? 1 : 0, 12, 0.0);
+      this.drawMesh(beam.farEdge, style.beamFar, 0.65, 0, 12, 0.0);
+      this.drawMesh(beam.distalEdge, style.beamFar, 0.65, 0, 12, 0.0);
       this.pickables.push({ pickId: "beam", tooltipKey: "struct_beam", mesh: beam.fan, priority: -1 });
     }
 

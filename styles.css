@@ -364,6 +364,22 @@ button:disabled {
   border-radius: 3px;
 }
 
+.sidebar-fold-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 2px 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.sidebar-fold-bar button.btn-sm {
+  padding: 2px 7px;
+  font-size: 10.5px;
+  flex-shrink: 0;
+}
+
 .panel-card {
   background: var(--surface-card);
   border: 1.5px solid var(--border);
@@ -372,6 +388,11 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.panel-card.is-folded {
+  padding: 8px 11px;
+  gap: 0;
 }
 
 .panel-card.is-folded > :not(.panel-head) {
@@ -386,8 +407,34 @@ button:disabled {
   gap: 6px 8px;
 }
 
-.panel-head .panel-title {
+.sidebar .panel-card .panel-title {
   cursor: pointer;
+  padding: 2px 4px 2px 0;
+  border-radius: 6px;
+  transition: color 140ms ease;
+}
+
+.sidebar .panel-card .panel-title::before {
+  content: "▾";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--teal);
+  transition: transform 160ms ease;
+  flex-shrink: 0;
+}
+
+.sidebar .panel-card.is-folded .panel-title::before {
+  transform: rotate(-90deg);
+  color: var(--text-muted);
+}
+
+.sidebar .panel-card .panel-title:hover {
+  color: var(--teal-text);
 }
 
 .panel-title {

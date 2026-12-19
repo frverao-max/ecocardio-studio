@@ -105,6 +105,7 @@ const state = {
   // Layer 3: Probe & Movements (English names)
   showProbe: true,
   showBeam: true,
+  sliceCut3D: false,
   showNotchPin: true,
   probeType: "linear", // linear | phased | curvilinear
   probeFixed: false,
@@ -1750,14 +1751,74 @@ $("btn-toggle-sidebar").addEventListener("click", () => {
 $("btn-sidebar-close").addEventListener("click", () => setSidebarHidden(true));
 $("sidebar-backdrop").addEventListener("click", () => setSidebarHidden(true));
 
-// Collapsible panel cards inside sidebar (tap card title to fold/unfold cleanly on tablets)
-for (const titleEl of document.querySelectorAll(".sidebar .panel-card .panel-title")) {
+// Collapsible panel cards inside sidebar (clear chevron ▾/▸ + localStorage memory + Fold/Unfold All)
+const FOLD_STORAGE_KEY = "eco_sidebar_folded_v1";
+const DEFAULT_FOLDED_CARDS = new Set(["card-layer-1", "card-layer-2"]);
+const sidebarCards = [...document.querySelectorAll(".sidebar .panel-card")];
+
+function loadFoldedCardSet() {
+  try {
+    const raw = localStorage.getItem(FOLD_STORAGE_KEY);
+    if (!raw) return new Set(DEFAULT_FOLDED_CARDS);
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr) : new Set(DEFAULT_FOLDED_CARDS);
+  } catch {
+    return new Set(DEFAULT_FOLDED_CARDS);
+  }
+}
+
+function saveFoldedCardSet() {
+  try {
+    const folded = sidebarCards
+      .filter((c) => c.id && c.classList.contains("is-folded"))
+      .map((c) => c.id);
+    localStorage.setItem(FOLD_STORAGE_KEY, JSON.stringify(folded));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function syncFoldAllButton() {
+  const btn = $("btn-fold-all-layers");
+  if (!btn) return;
+  const visibleCards = sidebarCards.filter((c) => c.style.display !== "none");
+  const anyFolded = visibleCards.some((c) => c.classList.contains("is-folded"));
+  btn.textContent = anyFolded ? "▾ Abrir todo" : "▸ Plegar todo";
+}
+
+function setCardFolded(cardId, folded) {
+  const card = $(cardId);
+  if (!card) return;
+  card.classList.toggle("is-folded", Boolean(folded));
+  saveFoldedCardSet();
+  syncFoldAllButton();
+}
+
+const initialFolded = loadFoldedCardSet();
+for (const card of sidebarCards) {
+  if (card.id && initialFolded.has(card.id)) {
+    card.classList.add("is-folded");
+  }
+  const titleEl = card.querySelector(".panel-title");
+  if (!titleEl) continue;
   titleEl.title = "Toca para plegar/desplegar esta sección";
   titleEl.addEventListener("click", () => {
-    const card = titleEl.closest(".panel-card");
-    if (card) card.classList.toggle("is-folded");
+    card.classList.toggle("is-folded");
+    saveFoldedCardSet();
+    syncFoldAllButton();
   });
 }
+
+$("btn-fold-all-layers")?.addEventListener("click", () => {
+  const visibleCards = sidebarCards.filter((c) => c.style.display !== "none");
+  const anyFolded = visibleCards.some((c) => c.classList.contains("is-folded"));
+  for (const c of visibleCards) {
+    c.classList.toggle("is-folded", !anyFolded);
+  }
+  saveFoldedCardSet();
+  syncFoldAllButton();
+});
+syncFoldAllButton();
 
 // Keyboard shortcuts (PC):
 // - When Surface is unlocked (Blender Edit): G=Move, R=Rotate 360°, S=Scale, C=Center, H=Hand Pan, X/Z=Axis, Y=Orbit, Enter=Fix
@@ -2301,8 +2362,14 @@ function syncUiFromState() {
   setActiveButtons(["probe-linear", "probe-phased", "probe-curvilinear"], `probe-${state.probeType}`);
   $("chk-layer-probe").checked = state.showProbe;
   $("chk-show-beam").checked = state.showBeam;
+  if ($("chk-slice-cut-3d")) $("chk-slice-cut-3d").checked = state.sliceCut3D;
+  if ($("btn-slice-cut-3d")) {
+    $("btn-slice-cut-3d").classList.toggle("is-amber", state.sliceCut3D);
+    $("btn-slice-cut-3d").classList.toggle("is-active", state.sliceCut3D);
+  }
   $("chk-notch-pin").checked = state.showNotchPin;
   $("chk-probe-gizmo").checked = state.showProbeGizmo;
+  syncFoldAllButton();
   $("btn-fix-probe").classList.toggle("is-amber", state.probeFixed);
   $("btn-fix-probe").textContent = state.probeFixed ? "Fixed" : "Fix Probe";
   $("btn-restore-pose").disabled = !state.savedProbePose;
@@ -2562,6 +2629,13 @@ $("chk-layer-probe").addEventListener("change", (e) => {
   syncUiFromState();
 });
 $("chk-show-beam").addEventListener("change", (e) => { state.showBeam = e.target.checked; });
+function setSliceCut3D(enabled) {
+  state.sliceCut3D = Boolean(enabled);
+  if (state.sliceCut3D) state.showBeam = true;
+  syncUiFromState();
+}
+$("chk-slice-cut-3d")?.addEventListener("change", (e) => setSliceCut3D(e.target.checked));
+$("btn-slice-cut-3d")?.addEventListener("click", () => setSliceCut3D(!state.sliceCut3D));
 $("chk-notch-pin").addEventListener("change", (e) => { state.showNotchPin = e.target.checked; });
 $("chk-probe-gizmo").addEventListener("change", (e) => { state.showProbeGizmo = e.target.checked; });
 
@@ -2672,6 +2746,7 @@ $("chk-layer-surface").addEventListener("change", (e) => {
 });
 $("btn-lock-surface").addEventListener("click", () => {
   state.surfaceLocked = !state.surfaceLocked;
+  if (!state.surfaceLocked) setCardFolded("card-layer-1", false);
   syncUiFromState();
 });
 $("btn-fix-surface-done").addEventListener("click", fixSurfaceAndReturn);
@@ -2835,7 +2910,11 @@ $("chk-layer-structures").addEventListener("change", (e) => {
   state.isolatedLayer = "all";
   syncUiFromState();
 });
-$("btn-lock-struct").addEventListener("click", () => { state.structLocked = !state.structLocked; syncUiFromState(); });
+$("btn-lock-struct").addEventListener("click", () => {
+  state.structLocked = !state.structLocked;
+  if (!state.structLocked) setCardFolded("card-layer-2", false);
+  syncUiFromState();
+});
 $("btn-reset-struct-tf").addEventListener("click", () => {
   state.structTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0 };
   syncUiFromState();
@@ -3279,6 +3358,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         color3D: s.color3D,
         opacity: s.opacity3D,
         visible: true,
+        isAnatomy: true,
         noOutline: Boolean(s.noOutline),
         outlineScale: s.outlineScale ?? 1.0,
         priority: s.acousticShadow ? 0.5 : -0.5,
@@ -3298,6 +3378,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
           color3D: s.color3D,
           opacity: s.opacity3D,
           visible: true,
+          isAnatomy: true,
           noOutline: Boolean(s.noOutline),
           outlineScale: s.outlineScale ?? 0.9,
           priority:
@@ -3319,6 +3400,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
             color3D: s.color3D,
             opacity: s.opacity3D,
             visible: true,
+            isAnatomy: true,
             noOutline: Boolean(s.noOutline),
             outlineScale: s.outlineScale ?? 0.85,
             priority: 1,
@@ -3334,6 +3416,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
           color3D: s.color3D,
           opacity: s.opacity3D,
           visible: true,
+          isAnatomy: true,
           noOutline: Boolean(s.noOutline),
           outlineScale: s.outlineScale ?? 0.9,
           priority: s.id === "pericardium" || s.id === "lungs" ? 0.15 : 0.85,
@@ -3447,6 +3530,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     probeSpec: scaledBeamSpec,
     depthCm: state.depthCm * rigScale,
     showBeam: state.showProbe && state.showBeam,
+    sliceCut3D: state.showProbe && state.sliceCut3D,
     hoveredId: state.hoveredId,
     visualStyle: state.visualStyle,
     showInk: state.showInk,
@@ -3526,7 +3610,7 @@ function computeSceneSignature() {
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
-    `${state.showProbe},${state.showBeam},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
+    `${state.showProbe},${state.showBeam},${state.sliceCut3D},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );

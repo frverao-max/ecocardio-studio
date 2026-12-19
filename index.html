@@ -162,6 +162,10 @@
       <div id="lab-status" class="lab-status">
         <strong>Tip:</strong> En PC usa <strong>Q/W/E/R/T/H/Y</strong> + mouse. En tablet toca o mantén las <strong>teclas en pantalla</strong> mientras arrastras con dedo/S-Pen, o desliza directo sobre cada letra.
       </div>
+      <div class="sidebar-fold-bar">
+        <span>Toca el título de cada capa para plegar</span>
+        <button id="btn-fold-all-layers" type="button" class="btn-sm" title="Plegar o desplegar todas las capas del panel">▾ Abrir todo</button>
+      </div>
 
       <!-- RIGHT ARM ANATOMICAL LEVELS (NETTER LÁM. 400-437 · SHOWN IN LAB 1 & LAB 2) -->
       <section id="card-forearm-levels" class="panel-card windows-card" data-tooltip="forearm_levels">
@@ -250,6 +254,10 @@
           <label class="check-pill" data-tooltip="struct_beam">
             <input id="chk-show-beam" type="checkbox" checked />
             <span>Beam</span>
+          </label>
+          <label class="check-pill" data-tooltip="slice_cut_3d">
+            <input id="chk-slice-cut-3d" type="checkbox" />
+            <span>✂ Corte 3D</span>
           </label>
           <label class="check-pill" data-tooltip="probe_notch">
             <input id="chk-notch-pin" type="checkbox" checked />
@@ -548,6 +556,7 @@
             <button id="cam-oblique" type="button" class="btn-sm">Oblique</button>
             <button id="cam-side" type="button" class="btn-sm">Side</button>
             <button id="cam-slice" type="button" class="btn-sm">Align Beam</button>
+            <button id="btn-slice-cut-3d" type="button" class="btn-sm" data-tooltip="slice_cut_3d">✂ Corte 3D</button>
           </div>
         </div>
         <div id="gesture-hud" class="gesture-hud">
