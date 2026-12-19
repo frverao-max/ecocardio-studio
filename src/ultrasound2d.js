@@ -4,7 +4,7 @@
  * `monitor-ecografia-real/` module.
  */
 
-import { BModeUltrasoundEngine } from "../monitor-ecografia-real/bmode-engine.mjs?v=20261219s";
+import { BModeUltrasoundEngine } from "../monitor-ecografia-real/bmode-engine.mjs?v=20261219t";
 
 export class UltrasoundMonitor2D extends BModeUltrasoundEngine {
   constructor(canvas) {

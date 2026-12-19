@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219s";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219s";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219s";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219t";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219t";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219t";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,26 +22,27 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219s";
+} from "./mesh-builders.js?v=20261219t";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219s";
-import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219s";
-import { Viewport3D } from "./webgl3d.js?v=20261219s";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219s";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219s";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219s";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219s";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219s";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219s";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219s";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219s";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219s";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219s";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219s";
+} from "./cardiopulmonary-kinematics.js?v=20261219t";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219t";
+import { Viewport3D } from "./webgl3d.js?v=20261219t";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219t";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219t";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219t";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219t";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219t";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219t";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219t";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219t";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219t";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219t";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219t";
+import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219t";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -52,9 +53,19 @@ let rawAcousticWindowsList = [];
 // APPLICATION STATE
 // =============================================================================
 const state = {
-  activeLab: "orientation", // orientation | compression | thorax
+  activeLab: "orientation", // orientation | compression | thorax | atlas
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
   forearmLevel: "mid", // arm | cubital | mid | wrist
+  atlasCutId: "supraclavicular_oblique",
+  atlasRegions: {
+    neck: true,
+    arm: true,
+    liver: true,
+    vasc: true,
+    heart: true,
+    thorax: true,
+    couinaud: true,
+  },
   isolatedLayer: "all", // all | l1 | l2 | l3
 
   // Visual Style & Personalization (Atlas HD + Hyrule + 4 more palettes, saved in localStorage)
@@ -223,6 +234,192 @@ const extraHeartStructures = [
 ];
 let nihHeartStructures = [];
 let nihKinematicsData = null;
+let atlasV2Bundle = null;
+let atlasV2Promise = null;
+
+const ATLAS_ENVELOPE_IDS = new Set([
+  "skin", "subcutis", "brachial_fascia", "antebrachial_fascia",
+  "cervical_fascia", "carotid_sheath", "pericardium", "serous_pericardium", "clavipectoral",
+]);
+
+const ATLAS_CUT_META = {
+  supraclavicular_oblique: {
+    title: "Supraclavicular oblicuo (Plexo + Subclavia)",
+    see: "Arteria subclavia, troncos del plexo braquial («racimo de uvas»), escalenos, ECM y cúpula pleural (líneas A).",
+    probe: "linear",
+    depthCm: 10.0,
+    doppler: true,
+    cam: { yaw: 0.36, pitch: 0.18, distance: 26.0, target: [-4.5, 13.5, 0.5] },
+  },
+  interscalene: {
+    title: "Cuello C6 · Interescalénico",
+    see: "Raíces C5–C6–C7 en «semáforo» entre escaleno anterior y medio, carótida común, VJI, ECM y tiroides derecha.",
+    probe: "linear",
+    depthCm: 8.5,
+    doppler: true,
+    cam: { yaw: 0.34, pitch: 0.14, distance: 24.0, target: [-3.5, 19.0, 0.5] },
+  },
+  jugular: {
+    title: "Cuello Medio · VJI y Carótida Común",
+    see: "Vena yugular interna (lateral-anterior, compresible) sobre arteria carótida común pulsátil, nervio vago, ECM y tráquea.",
+    probe: "linear",
+    depthCm: 8.0,
+    doppler: true,
+    cam: { yaw: 0.28, pitch: 0.14, distance: 24.0, target: [-3.2, 18.5, 1.0] },
+  },
+  infraclavicular: {
+    title: "Región Infraclavicular (3 Fascículos)",
+    see: "Pectoral mayor y menor sobre arteria y vena axilar rodeadas por fascículos lateral, posterior y medial del plexo.",
+    probe: "linear",
+    depthCm: 9.5,
+    doppler: true,
+    cam: { yaw: 0.36, pitch: 0.16, distance: 27.0, target: [-8.0, 10.5, 1.5] },
+  },
+  axilla: {
+    title: "Axila Proximal (Bloqueo Axilar)",
+    see: "Arteria axilar con nervios mediano, cubital, radial y musculocutáneo (en coracobraquial) + venas axilares/basílica.",
+    probe: "linear",
+    depthCm: 7.5,
+    doppler: true,
+    cam: { yaw: 0.32, pitch: 0.18, distance: 25.0, target: [0.0, 26.0, 1.5] },
+  },
+  hepatic: {
+    title: "Hígado · Confluencia 3 Venas Suprahepáticas",
+    see: "Venas hepáticas derecha, media e izquierda (pared fina) convergiendo hacia la VCI retrohepática y segmentos II–VIII.",
+    probe: "curvilinear",
+    depthCm: 14.0,
+    doppler: true,
+    cam: { yaw: 0.24, pitch: 0.22, distance: 31.0, target: [-4.5, -7.5, 0.0] },
+  },
+  portal: {
+    title: "Hígado · Bifurcación Portal y Tríada",
+    see: "Vena porta principal + ramas derecha/izquierda con pared brillante de Glisson, arteria hepática, colédoco y vesícula biliar.",
+    probe: "curvilinear",
+    depthCm: 13.5,
+    doppler: true,
+    cam: { yaw: 0.26, pitch: 0.22, distance: 31.0, target: [-5.0, -9.5, 0.5] },
+  },
+  ruq_oblique: {
+    title: "Cuadrante Superior Derecho · Morison (FAST-RUQ)",
+    see: "Lóbulo hepático derecho, espacio hepatorrenal de Morison, riñón derecho, vesícula biliar y venas portales/suprahepáticas.",
+    probe: "curvilinear",
+    depthCm: 15.0,
+    doppler: false,
+    cam: { yaw: -0.45, pitch: 0.18, distance: 32.0, target: [-7.5, -10.5, -1.0] },
+  },
+};
+
+async function ensureAtlasV2Loaded() {
+  if (atlasV2Bundle) return atlasV2Bundle;
+  if (atlasV2Promise) return atlasV2Promise;
+  if ($("atlas-load-badge")) $("atlas-load-badge").textContent = "Cargando…";
+  atlasV2Promise = loadAnatomyAtlasV2({
+    basePath: "./anatomy-atlas-v2",
+    ecocardioRoot: ".",
+    ringSides: 20,
+  })
+    .then((bundle) => {
+      atlasV2Bundle = bundle;
+      if ($("atlas-load-badge")) $("atlas-load-badge").textContent = "PASS · 252";
+      if (state.anatomyPack === "atlas") {
+        selectAtlasCut(state.atlasCutId, false);
+        renderOnce(true);
+      }
+      return bundle;
+    })
+    .catch((err) => {
+      console.error("Error loading Anatomy Atlas V2:", err);
+      if ($("atlas-load-badge")) $("atlas-load-badge").textContent = "Error";
+      atlasV2Promise = null;
+      return null;
+    });
+  return atlasV2Promise;
+}
+
+function getActiveAtlasCut() {
+  if (!atlasV2Bundle) return null;
+  return atlasV2Bundle.scanPlanesById.get(state.atlasCutId) || atlasV2Bundle.scanPlanes[0] || null;
+}
+
+function getActiveAtlasV2Items() {
+  if (!atlasV2Bundle) return [];
+  const cut = getActiveAtlasCut();
+  const targetFrame = cut ? cut.frame : "trunk";
+  const r = state.atlasRegions;
+  const regMap = {
+    "neck-brachial-plexus": r.neck,
+    "right-arm-shoulder": r.arm,
+    "liver-complete-vasculature": r.liver,
+    "systemic-arteries-veins": r.vasc,
+    "heart-great-vessels-anchors": r.heart,
+  };
+  const out = [];
+  for (const s of atlasV2Bundle.structures) {
+    if (regMap[s.region] === false) continue;
+    if (!r.couinaud && s.couinaudSegment && s.group === "segment") continue;
+    if (s.frame !== targetFrame) continue;
+    const isEnv = ATLAS_ENVELOPE_IDS.has(s.id);
+    const mesh3D = s.meshDisplayNative || s.meshNative;
+    const mesh2D = s.meshUltrasoundNative || s.meshNative;
+    const opacity3D = isEnv
+      ? Math.min(0.22, s.opacity3D)
+      : s.group === "segment"
+        ? 0.26
+        : s.group === "parenchyma"
+          ? 0.34
+          : s.opacity3D;
+    out.push({
+      ...s,
+      visible3D: !isEnv,
+      visible2D: !isEnv || s.id === "skin" || s.id === "pericardium",
+      meshDisplay: mesh3D,
+      meshUltrasound: mesh2D,
+      opacity3D,
+    });
+  }
+  if (r.thorax && targetFrame === "trunk") {
+    for (const ext of atlasV2Bundle.externalThorax) {
+      out.push({
+        ...ext,
+        visible3D: true,
+        visible2D: true,
+        meshDisplay: ext.meshTrunk,
+        meshUltrasound: ext.meshUltrasoundTrunk,
+      });
+    }
+  }
+  return out;
+}
+
+function selectAtlasCut(cutId, animate = true) {
+  const meta = ATLAS_CUT_META[cutId] || ATLAS_CUT_META.supraclavicular_oblique;
+  state.atlasCutId = cutId;
+  state.activeDemo = null;
+  state.probeType = meta.probe || "linear";
+  state.depthCm = meta.depthCm || 10.0;
+  state.focusCm = Number((state.depthCm * 0.48).toFixed(1));
+  state.colorDoppler = Boolean(meta.doppler);
+  state.markerSide = state.probeType === "phased" ? "right" : "left";
+  state.moves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
+  state.targetMoves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
+  if (meta.cam) {
+    const isNarrow = window.innerWidth <= 900;
+    const dist = isNarrow ? meta.cam.distance + 3.0 : meta.cam.distance;
+    const camTarget = {
+      yaw: meta.cam.yaw,
+      pitch: meta.cam.pitch,
+      distance: dist,
+      target: computeSmartFreeTarget(meta.cam.target, dist, meta.cam.yaw),
+    };
+    if (animate) targetCamera = camTarget;
+    else {
+      state.camera = camTarget;
+      targetCamera = null;
+    }
+  }
+  syncUiFromState();
+  renderOnce(true);
+}
 
 const probeModels = {
   linear: buildProbeModel("linear"),
@@ -599,6 +796,14 @@ const FOREARM_LEVEL_META = {
     cam: { yaw: 0.28, pitch: 0.20, distance: 32.0, target: [6.1, 33.6, 2.2] },
     see: "A. Subclavia pulsátil sobre la 1.ª Costilla (sombra ósea), Plexo Braquial en «racimo de uvas» superolateral y Cúpula Pleural con línea pleural + líneas A en el fondo (Netter Lám. 32).",
   },
+  infraclavicular: {
+    label: "Infraclavicular (Fascículos)",
+    slideX: 4.4,
+    slideY: 29.2,
+    depthCm: 5.5,
+    cam: { yaw: 0.30, pitch: 0.20, distance: 33.0, target: [4.2, 29.0, 2.2] },
+    see: "Pectoral Mayor y Menor como techo, A. Axilar (2.ª porción) rodeada por Fascículos Lateral, Posterior y Medial del Plexo Braquial, V. Axilar medial recibiendo V. Cefálica y sombra de Coracoides (Netter Lám. 412).",
+  },
   axilla: {
     label: "Axila / Hombro",
     slideX: 1.8,
@@ -682,6 +887,11 @@ function selectForearmLevel(levelId, animate = true) {
 
 // Base probe poses anchored cleanly to each anatomy/surface configuration
 function getBaseProbePose() {
+  if (state.anatomyPack === "atlas") {
+    const cut = getActiveAtlasCut();
+    if (cut) return cutToProbePose(cut);
+    return currentHeartBasePose;
+  }
   if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
     return currentHeartBasePose;
   }
@@ -699,6 +909,18 @@ function getBaseProbePose() {
 
 function getActiveProbePose() {
   const base = getBaseProbePose();
+  if (state.anatomyPack === "atlas") {
+    lastThoraxContact = null;
+    const indentCm = (state.moves.compress / 100) * 0.55;
+    return applyProbeControls(base, {
+      slideMarkCm: state.moves.slideX,
+      slideElevCm: state.moves.slideY,
+      slideDepthCm: indentCm,
+      rotationDeg: state.moves.rotate,
+      tiltDeg: state.moves.tilt,
+      rockDeg: state.moves.rock,
+    });
+  }
   if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
     const respState = evaluateRespiration(state.respPhase);
     const insp01 = state.playResp ? respState.insp01 : 0;
@@ -1263,7 +1485,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219s",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219t",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1315,7 +1537,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219s",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219t",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -2751,16 +2973,30 @@ function syncUiFromState() {
   $("cust-show-gizmo").checked = state.showProbeGizmo;
   $("cust-show-spots").checked = state.showWindowSpots;
 
-  // Labs, Right Forearm Levels Card & Interactive 6 Cardiac Windows Card
-  setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax"], `lab-${state.activeLab}`);
+  // Labs, Right Forearm Levels Card, Cardiac Windows Card & Unified Atlas 252 Card
+  setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax", "lab-atlas"], `lab-${state.activeLab}`);
   const showWinCard = state.anatomyPack === "heart";
-  $("card-forearm-levels").style.display = showWinCard ? "none" : "flex";
+  const showAtlasCard = state.anatomyPack === "atlas";
+  $("card-forearm-levels").style.display = !showWinCard && !showAtlasCard ? "flex" : "none";
+  if ($("card-atlas-cuts")) {
+    $("card-atlas-cuts").style.display = showAtlasCard ? "flex" : "none";
+    if (showAtlasCard) {
+      setActiveButtons(
+        Object.keys(ATLAS_CUT_META).map((k) => `acut-${k}`),
+        `acut-${state.atlasCutId}`
+      );
+      const aMeta = ATLAS_CUT_META[state.atlasCutId] || ATLAS_CUT_META.supraclavicular_oblique;
+      if ($("ag-title")) $("ag-title").textContent = aMeta.title;
+      if ($("ag-see")) $("ag-see").textContent = aMeta.see;
+    }
+  }
   if (!showWinCard) {
     setActiveButtons(
       [
         "flevel-neck",
         "flevel-interscalene",
         "flevel-supraclavicular",
+        "flevel-infraclavicular",
         "flevel-axilla",
         "flevel-arm",
         "flevel-cubital",
@@ -2920,6 +3156,16 @@ function syncUiFromState() {
   $("val-struct-y").textContent = `${state.structTransform.ty.toFixed(1)} cm`;
   $("vessels-toggles").style.display = state.anatomyPack === "vessels" ? "flex" : "none";
   $("heart-toggles").style.display = state.anatomyPack === "heart" ? "flex" : "none";
+  if ($("atlas-toggles")) {
+    $("atlas-toggles").style.display = state.anatomyPack === "atlas" ? "flex" : "none";
+    if ($("chk-atlas-neck")) $("chk-atlas-neck").checked = state.atlasRegions.neck;
+    if ($("chk-atlas-arm")) $("chk-atlas-arm").checked = state.atlasRegions.arm;
+    if ($("chk-atlas-liver")) $("chk-atlas-liver").checked = state.atlasRegions.liver;
+    if ($("chk-atlas-vasc")) $("chk-atlas-vasc").checked = state.atlasRegions.vasc;
+    if ($("chk-atlas-heart")) $("chk-atlas-heart").checked = state.atlasRegions.heart;
+    if ($("chk-atlas-thorax")) $("chk-atlas-thorax").checked = state.atlasRegions.thorax;
+    if ($("chk-atlas-couinaud")) $("chk-atlas-couinaud").checked = state.atlasRegions.couinaud;
+  }
   $("chk-nerves").checked = state.showNerves;
   if ($("chk-muscles")) $("chk-muscles").checked = state.showMuscles;
   if ($("chk-liver-veins")) $("chk-liver-veins").checked = state.showLiverVeins;
@@ -3046,6 +3292,16 @@ function applyLabPreset(labId) {
     $("lab-status").innerHTML =
       "<strong>Lab 3 · Corazón y Tórax (Netter):</strong> Toca <strong>PLAX · PSAX · A4C · A5C · Subx</strong>; las 4 válvulas abren y cierran en contrafase real junto a <strong>Seno Coronario, Banda Moderadora y Diafragma</strong>.";
     return;
+  } else if (labId === "atlas") {
+    state.surfaceType = "phantom";
+    state.anatomyPack = "atlas";
+    state.visualStyle = "atlas";
+    state.gain = 1.02;
+    $("lab-status").innerHTML =
+      "<strong>Lab 4 · Atlas Completo Integrado (252 estructuras esculpidas):</strong> Recorre <strong>Supraclavicular · Interescalénico · Yugular · Axila · V. Hepáticas · Porta/Tríada · Morison</strong> con Doppler BART, S-Pen, Smart TV y Corte 3D en una sola app.";
+    ensureAtlasV2Loaded();
+    selectAtlasCut(state.atlasCutId || "supraclavicular_oblique", false);
+    return;
   }
   syncUiFromState();
 }
@@ -3056,6 +3312,27 @@ function applyLabPreset(labId) {
 $("lab-orientation").addEventListener("click", () => applyLabPreset("orientation"));
 $("lab-compression").addEventListener("click", () => applyLabPreset("compression"));
 $("lab-thorax").addEventListener("click", () => applyLabPreset("thorax"));
+$("lab-atlas")?.addEventListener("click", () => applyLabPreset("atlas"));
+for (const btn of document.querySelectorAll("[data-acut]")) {
+  btn.addEventListener("click", () => {
+    if (state.anatomyPack !== "atlas") applyLabPreset("atlas");
+    selectAtlasCut(btn.dataset.acut, true);
+  });
+}
+for (const [chkId, regKey] of [
+  ["chk-atlas-neck", "neck"],
+  ["chk-atlas-arm", "arm"],
+  ["chk-atlas-liver", "liver"],
+  ["chk-atlas-vasc", "vasc"],
+  ["chk-atlas-heart", "heart"],
+  ["chk-atlas-thorax", "thorax"],
+  ["chk-atlas-couinaud", "couinaud"],
+]) {
+  $(chkId)?.addEventListener("change", (e) => {
+    state.atlasRegions[regKey] = e.target.checked;
+    renderOnce(true);
+  });
+}
 $("btn-reset-all").addEventListener("click", () => applyLabPreset(state.activeLab));
 
 // Right Forearm Anatomical Level buttons (Cubital Fossa / Mid-Forearm / Wrist Pulse)
@@ -3799,7 +4076,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const poseSig =
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
-    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showLiverVeins},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
+    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.atlasCutId},${Object.values(state.atlasRegions).join("")},${atlasV2Bundle ? 1 : 0},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showLiverVeins},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.showCenterLine ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}`;
   const controlsChanged = poseSig !== last2dSig;
   const isPureCameraMove = isUserInteracting && !controlsChanged && !pulseTick;
@@ -3815,31 +4092,58 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   if (shouldRender2d) {
     // Build 2D sliceable list in true anatomical centimeters BEFORE coupled 3D rig transform
     const sliceList = [];
-    for (const s of activeSurface) {
-      const subVis =
-        s.id === "ribs" ? state.showRibs
-        : s.id === "costal_cartilage" ? state.showCartilage
-        : s.id === "sternum" ? state.showSternum
-        : s.id === "skin" ? state.showSkin
-        : true;
-      if (!subVis) continue;
-      if (state.showSurface || state.isolatedLayer !== "all") sliceList.push({ ...s, visible: true });
-    }
-    const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
-    if (includeStructInSlice) {
-      if (state.anatomyPack === "vessels") {
-        for (const s of vesselStructures) {
-          if (isForearmStructVisible(s)) sliceList.push({ ...s, visible: true });
-        }
-      } else {
-        if (state.showHeartNih) {
-          for (const s of nihHeartStructures) {
-            if (SKIP_2D_SLICE_IDS.has(s.id)) continue;
-            sliceList.push({ ...s, visible: true });
+    if (state.anatomyPack === "atlas") {
+      for (const s of getActiveAtlasV2Items()) {
+        if (!s.visible2D) continue;
+        sliceList.push({
+          id: s.id,
+          name: s.displayName || s.name,
+          shortLabel: s.shortLabel,
+          layer: s.layer,
+          group: s.groupForUltrasound || s.group,
+          visible: true,
+          mesh: s.meshUltrasound || s.mesh,
+          acousticMaterial: s.acousticMaterial,
+          echogenicity: s.isBiliary ? 0.04 : s.echogenicity,
+          wallEchogenicity: s.wallEchogenicity,
+          acousticImpedance: s.acousticImpedance,
+          acousticShadow: s.acousticShadow,
+          isAirArtifact: s.isAirArtifactEffective,
+          hollowLumen: s.hollowLumen,
+          pulsatileArtery: s.pulsatileArtery,
+          compressibleVein: s.compressibleVein,
+          isNerve: s.isNerve,
+          isTendon: s.isTendon,
+          isMuscle: s.isMuscle,
+        });
+      }
+    } else {
+      for (const s of activeSurface) {
+        const subVis =
+          s.id === "ribs" ? state.showRibs
+          : s.id === "costal_cartilage" ? state.showCartilage
+          : s.id === "sternum" ? state.showSternum
+          : s.id === "skin" ? state.showSkin
+          : true;
+        if (!subVis) continue;
+        if (state.showSurface || state.isolatedLayer !== "all") sliceList.push({ ...s, visible: true });
+      }
+      const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
+      if (includeStructInSlice) {
+        if (state.anatomyPack === "vessels") {
+          for (const s of vesselStructures) {
+            if (isForearmStructVisible(s)) sliceList.push({ ...s, visible: true });
           }
-        }
-        for (const s of extraHeartStructures) {
-          if (isExtraHeartStructVisible(s)) sliceList.push({ ...s, visible: true });
+        } else {
+          if (state.showHeartNih) {
+            for (const s of nihHeartStructures) {
+              if (SKIP_2D_SLICE_IDS.has(s.id)) continue;
+              sliceList.push({ ...s, visible: true });
+            }
+          }
+          for (const s of extraHeartStructures) {
+            if (isExtraHeartStructVisible(s)) sliceList.push({ ...s, visible: true });
+          }
         }
       }
     }
@@ -3924,7 +4228,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const resolveMaterialId = (s) => {
     const id = s.id || "";
     const grp = s.group || "";
-    if (id === "trachea" || id === "costal_cartilage") return 2;
+    if (id === "trachea" || id === "costal_cartilage" || id === "joint_cartilage") return 2;
+    if (id === "esophagus") return 3;
     if (id === "pleural_dome" || id === "lungs") return 8;
     if (id === "thyroid_gland" || id === "liver" || id === "gallbladder") return 7;
     if (id === "sternum" || id === "ribs" || grp === "bones" || id === "humerus" || id === "radius" || id === "ulna") return 1;
@@ -3952,8 +4257,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const VALVE_CONTOUR_IDS = new Set(["mitral", "tricuspid", "aortic_valve", "pulmonary_valve"]);
   const SKIP_HEART_CONTOUR_IDS = new Set(["coronaries", "cardiac_veins"]);
 
-  // Layer 1: Surface
-  if (state.showSurface) {
+  // Layer 1: Surface (skipped in Atlas 252 mode because Atlas V2 provides its own matched AngioTAC thorax/envelopes)
+  if (state.showSurface && state.anatomyPack !== "atlas") {
     for (const s of activeSurface) {
       const subVis =
         s.id === "ribs" ? state.showRibs
@@ -3984,7 +4289,29 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
 
   // Layer 2: Structures
   if (state.showStructures) {
-    if (state.anatomyPack === "vessels") {
+    if (state.anatomyPack === "atlas") {
+      for (const s of getActiveAtlasV2Items()) {
+        if (!s.visible3D || !s.meshDisplay) continue;
+        const isCage = Boolean(s.isThoraxCage);
+        const effOp = isCage ? s.opacity3D * state.thoraxOpacity : s.opacity3D;
+        const isFine = s.materialId === 4 || s.materialId === 10 || s.isNerve || s.hollowLumen;
+        drawList.push({
+          pickId: s.id,
+          tooltipKey: `struct_${s.id}`,
+          mesh: s.meshDisplay,
+          color3D: s.color3DRefined || s.color3D,
+          opacity: effOp,
+          visible: true,
+          isAnatomy: true,
+          isThoraxCage: isCage,
+          materialId: s.materialId ?? resolveMaterialId(s),
+          shininess: s.materialId === 2 ? 62 : s.materialId === 4 ? 56 : s.materialId === 3 ? 42 : s.shininess ?? 38,
+          noOutline: effOp < 0.75 || s.group === "segment" || isFine,
+          outlineScale: isCage ? 0.50 : 0.48,
+          priority: isCage ? 0.4 : 1.0,
+        });
+      }
+    } else if (state.anatomyPack === "vessels") {
       for (const s of vesselStructures) {
         if (!isForearmStructVisible(s)) continue;
         drawList.push({
@@ -4361,7 +4688,7 @@ function computeSceneSignature() {
     `${state.visualStyle},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
-    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showLiverVeins},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
+    `${state.showStructures},${state.anatomyPack},${state.atlasCutId},${Object.values(state.atlasRegions).join("")},${atlasV2Bundle ? 1 : 0},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showLiverVeins},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`

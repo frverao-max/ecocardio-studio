@@ -15,7 +15,7 @@
  *   -Z = Posterior / Dorsal (Triceps, Scapula, Cervical Spine)
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219s";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219t";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -851,6 +851,32 @@ function buildSkeletalStructures() {
   // --- 11. RIGHT THYROID LOBE (Homogeneous mid-echogenic gland medial to CCA, lateral to Trachea · Netter Lám. 34, 74) ---
   const thyroidMesh = buildEllipsoid([9.88, 38.4, 3.58], [0.76, 2.45, 0.92], 12, 16);
 
+  // --- 12. CERVICAL ESOPHAGUS (Posterior to Trachea & medial to Thyroid/CCA · Netter Lám. 34, 65) ---
+  const esophagusPts = sampleSpline([
+    [11.35, 31.6, 1.88],
+    [11.38, 35.8, 2.02],
+    [11.35, 39.8, 2.08],
+    [11.30, 43.8, 2.10],
+  ], 5);
+  const esophagusMesh = buildTubeWithCenters(esophagusPts, 0.56, 0.34, 14, true);
+
+  // --- 13. CARPAL BONES & HAND SKELETON (Scaphoid/Lunate/Carpal Arch · Netter Lám. 440) ---
+  const carpusMesh = mergeMeshes([
+    buildEllipsoid([-0.05, -13.6, 2.52], [1.95, 0.85, 0.62], 10, 16), // Proximal/distal carpal arch
+    buildEllipsoid([-1.35, -15.4, 2.72], [0.42, 1.05, 0.40], 8, 12),  // 1st metacarpal base (thumb)
+    buildEllipsoid([-0.55, -16.2, 2.65], [0.34, 1.65, 0.32], 8, 10),  // 2nd metacarpal
+    buildEllipsoid([0.12,  -16.4, 2.64], [0.34, 1.72, 0.32], 8, 10),  // 3rd metacarpal
+    buildEllipsoid([0.78,  -16.1, 2.62], [0.32, 1.58, 0.30], 8, 10),  // 4th metacarpal
+    buildEllipsoid([1.38,  -15.7, 2.58], [0.30, 1.42, 0.28], 8, 10),  // 5th metacarpal
+  ]);
+
+  // --- 14. ARTICULAR CARTILAGE & GLENOID LABRUM (Shoulder + Elbow + Wrist TFCC · Netter Lám. 408, 425) ---
+  const jointCartilageMesh = mergeMeshes([
+    buildEllipsoid([1.85, 28.4, 1.15], [0.48, 1.42, 1.08], 10, 16), // Glenoid labrum ring
+    buildEllipsoid([-0.25, 6.62, 1.28], [1.65, 0.32, 0.68], 8, 14), // Elbow trochlear/capitellar cartilage
+    buildEllipsoid([1.05, -12.6, 2.48], [0.58, 0.26, 0.38], 8, 12), // Wrist TFCC fibrocartilage
+  ]);
+
   return [
     {
       id: "humerus",
@@ -984,6 +1010,58 @@ function buildSkeletalStructures() {
       noOutline: true,
       restPositions: new Float32Array(thyroidMesh.positions),
       mesh: thyroidMesh,
+    },
+    {
+      id: "esophagus",
+      name: "Esófago Cervical (posterior a Tráquea y Tiroides · patrón en diana · Netter Lám. 34, 65)",
+      shortLabel: "Esófago",
+      layer: "structures",
+      group: "bones",
+      acousticMaterial: "myocardium",
+      color3D: [0.76, 0.42, 0.40],
+      opacity3D: 0.85,
+      echogenicity: 0.48,
+      wallEchogenicity: 0.78,
+      acousticImpedance: 0.68,
+      acousticShadow: false,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(esophagusMesh.positions),
+      mesh: esophagusMesh,
+    },
+    {
+      id: "carpus_bones",
+      name: "Huesos del Carpo y Metacarpianos (suelo óseo del Túnel Carpiano · Netter Lám. 440)",
+      shortLabel: "Carpo / Mano",
+      layer: "structures",
+      group: "bones",
+      color3D: [0.91, 0.87, 0.77],
+      opacity3D: 1.0,
+      echogenicity: 0.96,
+      wallEchogenicity: 0.99,
+      acousticImpedance: 0.98,
+      acousticShadow: true,
+      compressible: false,
+      restPositions: new Float32Array(carpusMesh.positions),
+      mesh: carpusMesh,
+    },
+    {
+      id: "joint_cartilage",
+      name: "Labrum Glenoideo, Cartílago Articular del Codo y Fibrocartílago Triangular (TFCC · Netter Lám. 408, 425)",
+      shortLabel: "Cartílago / Labrum",
+      layer: "structures",
+      group: "bones",
+      acousticMaterial: "cartilage",
+      color3D: [0.64, 0.80, 0.88],
+      opacity3D: 0.85,
+      echogenicity: 0.25,
+      wallEchogenicity: 0.72,
+      acousticImpedance: 0.66,
+      acousticShadow: false,
+      compressible: false,
+      noOutline: true,
+      restPositions: new Float32Array(jointCartilageMesh.positions),
+      mesh: jointCartilageMesh,
     },
     {
       id: "radius",
@@ -1330,6 +1408,58 @@ function buildMuscleAndTendonStructures() {
   const scaleneAntMesh = buildTubeWithCenters(scaleneAntPts, (u) => 0.52 + 0.22 * Math.sin(u * Math.PI), (u) => 0.44 + 0.18 * Math.sin(u * Math.PI), 16, true);
   const scaleneMidMesh = buildTubeWithCenters(scaleneMidPts, (u) => 0.56 + 0.24 * Math.sin(u * Math.PI), (u) => 0.48 + 0.20 * Math.sin(u * Math.PI), 16, true);
 
+  // --- 16. POSTERIOR SCALENE (deep posterior-lateral to Middle Scalene -> 2nd rib · Netter Lám. 31) ---
+  const scalenePostPts = sampleSpline([
+    [5.65, 41.2, 0.95],
+    [4.45, 38.2, 1.38],
+    [4.18, 35.2, 1.45],
+    [4.55, 32.8, 1.25],
+  ], 5);
+  const scalenePostMesh = buildTubeWithCenters(scalenePostPts, 0.42, 0.36, 14, true);
+
+  // --- 17. OMOHYOID & INFRAHYOID STRAP MUSCLES (Classic Neck Ultrasound Landmarks · Netter Lám. 29, 34) ---
+  const omohyoidPts = sampleSpline([
+    [4.25, 33.8, 3.65], // Inferior belly crossing supraclavicular fossa!
+    [6.15, 36.2, 4.12], // Intermediate tendon crossing anterior to IJV!
+    [7.95, 38.8, 4.35],
+    [9.45, 42.4, 4.42], // Superior belly toward hyoid
+  ], 5);
+  const omohyoidMesh = buildTubeWithCenters(omohyoidPts, 0.30, 0.16, 12, true);
+
+  const infrahyoidPts = sampleSpline([
+    [10.25, 32.2, 4.62], // Sternal manubrium
+    [10.18, 36.2, 4.65], // Thin hypoechoic strap layer directly anterior to Thyroid lobe!
+    [10.12, 39.8, 4.62],
+    [10.05, 43.2, 4.52], // Hyoid
+  ], 5);
+  const infrahyoidMesh = buildTubeWithCenters(infrahyoidPts, 0.85, 0.20, 14, true);
+
+  // --- 18. ROTATOR CUFF + LATISSIMUS DORSI (Supraspinatus, Infraspinatus, Subscapularis, Teres Major/Minor · Lám. 410–411) ---
+  const rotatorCuffMesh = mergeMeshes([
+    // Supraspinatus (superior over humeral head into greater tubercle)
+    buildTubeWithCenters(sampleSpline([[4.15, 30.2, -0.85], [1.45, 30.3, 0.55], [-1.05, 28.6, 1.32]], 5), 0.72, 0.58, 14, true),
+    // Subscapularis (anterior scapular fossa -> lesser tubercle, posterior wall of axilla!)
+    buildTubeWithCenters(sampleSpline([[4.45, 26.8, -0.75], [2.45, 27.2, 0.45], [0.25, 27.5, 1.85]], 5), 1.15, 0.65, 14, true),
+    // Infraspinatus & Teres Minor (posterior cuff behind humeral head)
+    buildTubeWithCenters(sampleSpline([[4.45, 26.6, -2.25], [1.85, 27.2, -1.65], [-1.15, 27.8, 0.45]], 5), 1.10, 0.62, 14, true),
+    // Teres Major & Latissimus Dorsi (posterior axillary fold!)
+    buildTubeWithCenters(sampleSpline([[4.65, 22.8, -2.15], [2.45, 23.8, -0.75], [0.35, 25.2, 1.65]], 5), 0.88, 0.58, 14, true),
+  ]);
+
+  // --- 19. SUPINATOR (wrapping proximal radius around Posterior Interosseous Nerve · Netter Lám. 432) ---
+  const supinatorPts = sampleSpline([
+    [-1.45, 6.2, 1.52],
+    [-1.78, 4.2, 1.68],
+    [-1.72, 1.8, 1.78],
+  ], 4);
+  const supinatorMesh = buildTubeWithCenters(supinatorPts, 0.82, 0.62, 14, true);
+
+  // --- 20. THENAR & HYPOTHENAR INTRINSIC HAND MUSCLES (Netter Lám. 446) ---
+  const handMusclesMesh = mergeMeshes([
+    buildEllipsoid([-1.58, -15.6, 3.65], [0.95, 2.05, 0.55], 10, 14), // Thenar eminence
+    buildEllipsoid([1.68,  -15.8, 3.55], [0.76, 1.95, 0.48], 10, 14), // Hypothenar eminence
+  ]);
+
   const muscleBase = {
     layer: "structures",
     group: "muscles",
@@ -1528,6 +1658,66 @@ function buildMuscleAndTendonStructures() {
       opacity3D: 0.36,
       restPositions: new Float32Array(scaleneMidMesh.positions),
       mesh: scaleneMidMesh,
+    },
+    {
+      ...muscleBase,
+      id: "scalene_post_m",
+      name: "Músculo Escaleno Posterior (plano profundo posterolateral hacia 2.ª costilla · Netter Lám. 31)",
+      shortLabel: "Escaleno Post.",
+      color3D: [0.68, 0.30, 0.33],
+      opacity3D: 0.32,
+      restPositions: new Float32Array(scalenePostMesh.positions),
+      mesh: scalenePostMesh,
+    },
+    {
+      ...muscleBase,
+      id: "omohyoid_m",
+      name: "Músculo Omohioideo (vientre inferior y tendón intermedio cruzando la VJI y fosa supraclavicular · Netter Lám. 29)",
+      shortLabel: "Omohioideo",
+      color3D: [0.80, 0.39, 0.36],
+      opacity3D: 0.42,
+      restPositions: new Float32Array(omohyoidMesh.positions),
+      mesh: omohyoidMesh,
+    },
+    {
+      ...muscleBase,
+      id: "infrahyoid_m",
+      name: "Músculos Infrahioideos (Esternohioideo y Esternotiroideo · techo fino anterior al Tiroides · Netter Lám. 29, 34)",
+      shortLabel: "Infrahioideos",
+      color3D: [0.78, 0.37, 0.36],
+      opacity3D: 0.36,
+      restPositions: new Float32Array(infrahyoidMesh.positions),
+      mesh: infrahyoidMesh,
+    },
+    {
+      ...muscleBase,
+      id: "rotator_cuff_m",
+      name: "Manguito Rotador y Pared Axilar Posterior (Supraespinoso, Infraespinoso, Subescapular, Redondos y Dorsal Ancho · Lám. 410)",
+      shortLabel: "Manguito Rotador",
+      color3D: [0.74, 0.31, 0.32],
+      opacity3D: 0.28,
+      restPositions: new Float32Array(rotatorCuffMesh.positions),
+      mesh: rotatorCuffMesh,
+    },
+    {
+      ...muscleBase,
+      id: "supinator_m",
+      name: "Músculo Supinador (envuelve el radio proximal alrededor del ramo interóseo posterior · Netter Lám. 432)",
+      shortLabel: "Supinador",
+      color3D: [0.73, 0.34, 0.34],
+      opacity3D: 0.32,
+      restPositions: new Float32Array(supinatorMesh.positions),
+      mesh: supinatorMesh,
+    },
+    {
+      ...muscleBase,
+      id: "hand_muscles_m",
+      name: "Eminencias Tenar e Hipotenar (musculatura intrínseca de la mano derecha · Netter Lám. 446)",
+      shortLabel: "Tenar / Hipotenar",
+      color3D: [0.77, 0.35, 0.34],
+      opacity3D: 0.36,
+      restPositions: new Float32Array(handMusclesMesh.positions),
+      mesh: handMusclesMesh,
     },
   ];
 }
@@ -1762,15 +1952,76 @@ function buildNeurovascularStructures() {
     buildTubeWithCenters(profundaAPts, 0.15, 0.14, 12, true),
   ]);
 
-  // Right Common Carotid Artery (round, pulsatile, cleanly medial-deep to IJV, lateral to Thyroid · Netter Lám. 34)
+  // Right Common Carotid Artery -> Carotid Bifurcation (Internal & External Carotid at upper neck · Netter Lám. 34, 71)
   const ccaPts = sampleSpline([
     [8.68, 31.4, 2.78], // Brachiocephalic origin
     [8.68, 34.8, 3.02],
-    [8.68, 38.5, 3.16], // Mid-neck carotid ultrasound plane (depth ~2.5 cm, clean separation from IJV!)
-    [8.66, 41.8, 3.24],
-    [8.62, 44.4, 3.28],
+    [8.68, 38.5, 3.16], // Mid-neck carotid ultrasound plane (depth ~2.5 cm!)
+    [8.66, 41.6, 3.24], // Carotid bulb / bifurcation (~C4 level)
   ], 6);
-  const ccaMesh = buildTubeWithCenters(ccaPts, 0.36, 0.36, 20, true);
+  const icaPts = sampleSpline([
+    [8.66, 41.6, 3.24],
+    [8.25, 43.2, 2.95], // Internal Carotid (posterolateral)
+    [8.12, 44.5, 2.82],
+  ], 4);
+  const ecaPts = sampleSpline([
+    [8.66, 41.6, 3.24],
+    [9.12, 43.2, 3.55], // External Carotid (anteromedial)
+    [9.25, 44.5, 3.68],
+  ], 4);
+  const ccaMesh = mergeMeshesWithCenters([
+    buildTubeWithCenters(ccaPts, 0.36, 0.36, 20, true),
+    buildTubeWithCenters(icaPts, 0.29, 0.29, 16, true),
+    buildTubeWithCenters(ecaPts, 0.25, 0.25, 16, true),
+  ]);
+
+  // Right Vertebral Artery (ascending through C6–C4 transverse foramina) & Thyrocervical Trunk · Netter Lám. 32
+  const vertebralPts = sampleSpline([
+    [7.85, 33.4, 2.85], // Subclavian origin
+    [8.22, 35.8, 1.65],
+    [8.35, 38.2, 1.38], // Entering C6 transverse foramen!
+    [8.38, 41.0, 1.32],
+    [8.38, 44.0, 1.28],
+  ], 5);
+  const thyrocervicalPts = sampleSpline([
+    [7.45, 33.6, 3.05],
+    [7.75, 35.2, 3.55],
+    [9.15, 36.8, 3.45], // Inferior thyroid branch
+  ], 4);
+  const vertebralMesh = mergeMeshesWithCenters([
+    buildTubeWithCenters(vertebralPts, 0.16, 0.16, 14, true),
+    buildTubeWithCenters(thyrocervicalPts, 0.13, 0.13, 12, true),
+  ]);
+
+  // Superficial & Deep Palmar Arterial Arches connecting Radial (-X) & Ulnar (+X) arteries in Right Hand · Lám. 445
+  const palmarArchesMesh = mergeMeshesWithCenters([
+    buildTubeWithCenters(
+      sampleSpline([
+        [1.24, -13.0, 4.18], // Ulnar artery
+        [1.15, -15.6, 4.15],
+        [0.05, -17.2, 4.18], // Superficial palmar arch
+        [-1.18, -15.6, 4.18],
+        [-1.48, -13.0, 4.26], // Radial superficial branch
+      ], 5),
+      0.125,
+      0.12,
+      12,
+      true
+    ),
+    buildTubeWithCenters(
+      sampleSpline([
+        [-1.48, -13.0, 4.26],
+        [-1.25, -15.2, 3.52],
+        [-0.05, -15.9, 3.45], // Deep palmar arch
+        [1.08, -15.1, 3.55],
+        [1.24, -13.0, 4.18],
+      ], 5),
+      0.11,
+      0.105,
+      12,
+      true
+    ),
+  ]);
 
   // Right Subclavian -> Axillary Vein (anterior-medial to artery, compressible · receives Basilic, Cephalic & Brachial!)
   const axSubclavianVPts = sampleSpline([
@@ -1872,12 +2123,21 @@ function buildNeurovascularStructures() {
     [-0.15, 17.8, 3.20],
   ], 5);
 
+  // Axillary Nerve (branching from Posterior Cord through quadrangular space around surgical neck of Humerus!)
+  const axillaryNPts = sampleSpline([
+    [3.85, 29.0, 2.65], // Posterior cord
+    [2.15, 27.8, 1.55],
+    [0.25, 27.2, 0.15], // Quadrangular space behind surgical neck
+    [-1.85, 27.0, 0.65], // Wrapping lateral deltoid
+  ], 5);
+
   const brachialPlexusMesh = mergeMeshesWithCenters([
     buildTubeWithCenters(bpC5LatPts, 0.21, 0.17, 14, true),
     buildTubeWithCenters(bpC6MidPts, 0.21, 0.17, 14, true),
     buildTubeWithCenters(bpC7MedPts, 0.20, 0.17, 14, true),
     buildTubeWithCenters(bpC8T1Pts, 0.17, 0.15, 12, true),
     buildTubeWithCenters(musculocutPts, 0.16, 0.14, 12, true),
+    buildTubeWithCenters(axillaryNPts, 0.16, 0.14, 12, true),
   ]);
 
   // Right Vagus Nerve (X) inside Carotid Sheath posteriorly between IJV & CCA · Netter Lám. 34
@@ -2156,7 +2416,7 @@ function buildNeurovascularStructures() {
     },
     {
       id: "cca_a",
-      name: "Arteria Carótida Común Derecha (pulsátil, no compresible, medial a VJI y lateral a Tiroides · Netter Lám. 34)",
+      name: "Arteria Carótida Común, Interna y Externa Derechas (bifurcación en C4 · pulsátil · Netter Lám. 34, 71)",
       shortLabel: "A. Carótida",
       layer: "structures",
       group: "arteries",
@@ -2172,6 +2432,44 @@ function buildNeurovascularStructures() {
       pulsatile: true,
       restPositions: new Float32Array(ccaMesh.positions),
       mesh: ccaMesh,
+    },
+    {
+      id: "vertebral_a",
+      name: "Arteria Vertebral y Tronco Tirocervical Derechos (asciende por forámenes transversos C6–C4 · Netter Lám. 32)",
+      shortLabel: "A. Vertebral",
+      layer: "structures",
+      group: "arteries",
+      color3D: [0.90, 0.30, 0.31],
+      opacity3D: 1.0,
+      echogenicity: 0.07,
+      wallEchogenicity: 0.90,
+      acousticImpedance: 0.86,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressible: false,
+      pulsatileArtery: true,
+      pulsatile: true,
+      restPositions: new Float32Array(vertebralMesh.positions),
+      mesh: vertebralMesh,
+    },
+    {
+      id: "palmar_arches_a",
+      name: "Arcos Palmares Superficial y Profundo (anastomosis Radial-Ulnar en la mano derecha · Netter Lám. 445)",
+      shortLabel: "Arcos Palmares",
+      layer: "structures",
+      group: "arteries",
+      color3D: [0.92, 0.32, 0.33],
+      opacity3D: 1.0,
+      echogenicity: 0.07,
+      wallEchogenicity: 0.90,
+      acousticImpedance: 0.86,
+      acousticShadow: false,
+      hollowLumen: true,
+      compressible: false,
+      pulsatileArtery: true,
+      pulsatile: true,
+      restPositions: new Float32Array(palmarArchesMesh.positions),
+      mesh: palmarArchesMesh,
     },
     {
       id: "axillary_subclavian_a",
