@@ -15,7 +15,7 @@
  *   -Z = Posterior / Dorsal (Triceps, Scapula, Cervical Spine)
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219r";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219s";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -816,42 +816,40 @@ function buildSkeletalStructures() {
 
   // --- 7. RIGHT FIRST RIB (Classic Supraclavicular Ultrasound Floor under Subclavian A. · Netter Lám. 32) ---
   const firstRibPts = sampleSpline([
-    [8.8,  34.0, -0.85], // Posterior T1 articulation
-    [5.2,  33.9, 0.95],  // Lateral curve
-    [5.55, 33.8, 2.08],  // Directly beneath Brachial Plexus & Subclavian A. at y = 34.4!
-    [7.20, 33.4, 2.32],  // Beneath Subclavian Vein
-    [10.4, 31.8, 3.55],  // Anterior sternal insertion
+    [8.8,  34.4, -0.55], // Posterior T1 articulation
+    [5.0,  34.2, 1.15],  // Lateral curve
+    [5.45, 33.8, 2.02],  // Directly beneath Brachial Plexus & Subclavian A. at y = 33.8!
+    [7.05, 33.5, 2.12],  // Beneath Subclavian A./V.
+    [10.2, 31.8, 3.45],  // Anterior sternal insertion
   ], 6);
-  const firstRibMesh = buildTubeWithCenters(firstRibPts, 0.44, 0.24, 16, true);
+  const firstRibMesh = buildTubeWithCenters(firstRibPts, 0.46, 0.25, 16, true);
 
   // --- 8. CERVICAL SPINE C4–C7 (Bodies + Transverse Processes / Chassaignac C6 · Netter Lám. 18, 34) ---
   const vertParts = [];
   for (let idxV = 0; idxV < 4; idxV++) {
     const vy = 42.6 - idxV * 2.25; // C4 (42.6), C5 (40.35), C6 (38.1), C7 (35.85)
-    // Vertebral body + right transverse process (posterior neck shadow!)
-    vertParts.push(buildEllipsoid([10.35, vy, 0.72], [1.22, 0.82, 0.98], 10, 14));
-    vertParts.push(buildEllipsoid([8.45, vy, 0.85], [0.85, 0.36, 0.52], 8, 12));
-    // Prominent C6 anterior tubercle (Chassaignac's tubercle, classic interscalene landmark!)
+    vertParts.push(buildEllipsoid([10.05, vy, 0.72], [1.20, 0.82, 0.96], 10, 14));
+    vertParts.push(buildEllipsoid([8.35, vy, 0.85], [0.85, 0.36, 0.52], 8, 12));
     if (idxV === 2) {
-      vertParts.push(buildEllipsoid([7.75, vy, 1.38], [0.42, 0.34, 0.42], 8, 10));
+      vertParts.push(buildEllipsoid([7.65, vy, 1.38], [0.42, 0.34, 0.42], 8, 10));
     }
   }
   const cervicalVertMesh = mergeMeshes(vertParts);
 
   // --- 9. TRACHEA (Anterior cartilaginous rings + bright air reverberation at neck midline · Netter Lám. 31, 34) ---
   const tracheaPts = sampleSpline([
-    [11.75, 31.6, 2.95],
-    [11.78, 35.5, 3.12],
-    [11.78, 39.5, 3.22],
-    [11.75, 43.8, 3.28],
+    [11.20, 31.6, 3.05],
+    [11.22, 35.5, 3.22],
+    [11.22, 39.5, 3.32],
+    [11.20, 43.8, 3.35],
   ], 6);
-  const tracheaMesh = buildTubeWithCenters(tracheaPts, 0.92, 0.84, 20, true);
+  const tracheaMesh = buildTubeWithCenters(tracheaPts, 0.86, 0.82, 20, true);
 
-  // --- 10. RIGHT PLEURAL DOME (Apical lung pleura beneath 1st Rib -> Pleural Line + A-lines!) ---
-  const pleuralDomeMesh = buildEllipsoid([6.85, 32.8, 0.55], [2.45, 2.25, 1.18], 12, 18);
+  // --- 10. RIGHT PLEURAL DOME (Apical lung pleura beneath 1st Rib -> crisp Pleural Line + A-lines at y = 33.8!) ---
+  const pleuralDomeMesh = buildEllipsoid([6.55, 33.3, 1.05], [2.65, 2.35, 1.15], 14, 18);
 
-  // --- 11. RIGHT THYROID LOBE (Homogeneous mid-echogenic gland medial to CCA · Netter Lám. 34, 74) ---
-  const thyroidMesh = buildEllipsoid([10.22, 38.2, 3.55], [0.82, 2.45, 0.95], 12, 16);
+  // --- 11. RIGHT THYROID LOBE (Homogeneous mid-echogenic gland medial to CCA, lateral to Trachea · Netter Lám. 34, 74) ---
+  const thyroidMesh = buildEllipsoid([9.88, 38.4, 3.58], [0.76, 2.45, 0.92], 12, 16);
 
   return [
     {
@@ -1740,13 +1738,14 @@ function buildNeurovascularStructures() {
   // --- 5. PROXIMAL CONTINUATION: AXILLARY / SUBCLAVIAN / RIGHT NECK VASCULATURE & BRACHIAL PLEXUS ---
   // (Netter Lám. 29, 31, 32, 34, 412, 416)
 
-  // Right Subclavian -> Axillary Artery (seamlessly welded to proximal Brachial Artery at [1.82, 18.4, 3.38])
+  // Right Subclavian -> Axillary Artery (high arch across Supraclavicular Fossa at y = 33.8..34.8 directly over 1st Rib!)
   const axSubclavianAPts = sampleSpline([
-    [8.75, 31.4, 2.72], // Brachiocephalic bifurcation
-    [7.45, 33.4, 2.98], // Medial subclavian arch
-    [6.65, 34.4, 3.10], // Supraclavicular fossa directly over 1st Rib (depth ~2.3 cm!)
-    [5.65, 32.5, 3.05], // Passing posteriorly beneath Clavicle
-    [4.45, 29.5, 3.05], // Infraclavicular 2nd part (under Pec Minor!)
+    [8.68, 31.4, 2.78], // Brachiocephalic bifurcation
+    [7.75, 33.4, 3.04], // Medial subclavian arch ascending into supraclavicular fossa
+    [6.85, 34.8, 3.18], // Supraclavicular arch apex (guarantees crisp cross-section at y = 33.8!)
+    [6.15, 33.9, 3.12], // Lateral supraclavicular over 1st Rib (beside Brachial Plexus "cluster of grapes"!)
+    [5.25, 32.0, 3.04], // Passing posteriorly beneath Clavicle
+    [4.35, 29.4, 3.05], // Infraclavicular 2nd part (under Pec Minor!)
     [2.85, 26.6, 3.20], // Proximal axilla
     [1.85, 24.5, 3.25], // Mid-axilla (depth ~2.5 cm, wrapped by cords!)
     [1.82, 21.2, 3.34],
@@ -1763,20 +1762,20 @@ function buildNeurovascularStructures() {
     buildTubeWithCenters(profundaAPts, 0.15, 0.14, 12, true),
   ]);
 
-  // Right Common Carotid Artery (round, pulsatile, medial-deep to IJV, lateral to Thyroid · Netter Lám. 34)
+  // Right Common Carotid Artery (round, pulsatile, cleanly medial-deep to IJV, lateral to Thyroid · Netter Lám. 34)
   const ccaPts = sampleSpline([
-    [8.75, 31.4, 2.72], // Brachiocephalic origin
-    [8.78, 34.8, 3.02],
-    [8.78, 38.5, 3.24], // Mid-neck carotid ultrasound plane (depth ~2.4 cm, 7.2 mm diam!)
-    [8.75, 41.8, 3.32],
-    [8.70, 44.4, 3.35],
+    [8.68, 31.4, 2.78], // Brachiocephalic origin
+    [8.68, 34.8, 3.02],
+    [8.68, 38.5, 3.16], // Mid-neck carotid ultrasound plane (depth ~2.5 cm, clean separation from IJV!)
+    [8.66, 41.8, 3.24],
+    [8.62, 44.4, 3.28],
   ], 6);
   const ccaMesh = buildTubeWithCenters(ccaPts, 0.36, 0.36, 20, true);
 
   // Right Subclavian -> Axillary Vein (anterior-medial to artery, compressible · receives Basilic, Cephalic & Brachial!)
   const axSubclavianVPts = sampleSpline([
-    [7.85, 31.6, 3.65], // Pirogoff venous angle (meets IJV!)
-    [6.75, 32.8, 3.72], // Subclavian vein anterior to Anterior Scalene!
+    [7.68, 31.6, 3.72], // Pirogoff venous angle (meets IJV!)
+    [6.75, 32.8, 3.78], // Subclavian vein anterior to Anterior Scalene!
     [5.20, 29.8, 3.62], // Infraclavicular (receives Cephalic arch!)
     [3.55, 26.8, 3.72],
     [2.72, 24.5, 3.76], // Axilla medial & slightly anterior to Axillary A. (depth ~2.0 cm, collapsible!)
@@ -1791,18 +1790,18 @@ function buildNeurovascularStructures() {
     true
   );
 
-  // Right Internal Jugular Vein (IJV — iconic large oval compressible vein under SCM, anterolateral to CCA · Netter Lám. 34)
+  // Right Internal Jugular Vein (IJV — iconic large oval compressible vein under SCM, cleanly anterolateral to CCA!)
   const ijvPts = sampleSpline([
-    [7.85, 31.6, 3.65], // Venous angle
-    [7.68, 35.0, 3.84],
-    [7.48, 38.5, 3.96], // Mid-neck jugular window (depth ~1.7 cm, 12.4 × 8.8 mm oval, ULTRA-COMPRESSIBLE!)
-    [7.35, 41.8, 3.92],
-    [7.28, 44.4, 3.85],
+    [7.68, 31.6, 3.72], // Venous angle
+    [7.48, 35.0, 3.92],
+    [7.28, 38.5, 4.06], // Mid-neck jugular window (depth ~1.6 cm, cleanly anterolateral to CCA at [8.68, 3.16]!)
+    [7.18, 41.8, 4.02],
+    [7.12, 44.4, 3.95],
   ], 6);
   const ijvMesh = buildTubeWithCenters(
     ijvPts,
-    (u) => 0.64 - 0.10 * u, // 12.8 -> 10.8 mm width
-    (u) => 0.44 - 0.06 * u, // 8.8 -> 7.6 mm AP oval
+    (u) => 0.62 - 0.08 * u, // 12.4 -> 10.8 mm width
+    (u) => 0.42 - 0.06 * u, // 8.4 -> 7.2 mm AP oval
     20,
     true
   );

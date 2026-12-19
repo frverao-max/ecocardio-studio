@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219r";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219r";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219r";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219s";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219s";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219s";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,26 +22,26 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219r";
+} from "./mesh-builders.js?v=20261219s";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219r";
-import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219r";
-import { Viewport3D } from "./webgl3d.js?v=20261219r";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219r";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219r";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219r";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219r";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219r";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219r";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219r";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219r";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219r";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219r";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219r";
+} from "./cardiopulmonary-kinematics.js?v=20261219s";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219s";
+import { Viewport3D } from "./webgl3d.js?v=20261219s";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219s";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219s";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219s";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219s";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219s";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219s";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219s";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219s";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219s";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219s";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219s";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -577,10 +577,10 @@ function selectCardiacWindow(winId, animate = true) {
 const FOREARM_LEVEL_META = {
   neck: {
     label: "Cuello (VJI / Carótida)",
-    slideX: 8.2,
+    slideX: 8.8,
     slideY: 38.5,
     depthCm: 4.5,
-    cam: { yaw: 0.24, pitch: 0.18, distance: 31.0, target: [7.8, 37.5, 2.2] },
+    cam: { yaw: 0.24, pitch: 0.18, distance: 31.0, target: [8.4, 37.5, 2.2] },
     see: "M. ECM triangular en superficie, V. Yugular Interna anterolateral (colapsa con Compress), A. Carótida Común pulsátil medial, N. Vago posterior, Lóbulo Tiroideo Derecho y sombra aérea de la Tráquea (Netter Lám. 34).",
   },
   interscalene: {
@@ -593,10 +593,10 @@ const FOREARM_LEVEL_META = {
   },
   supraclavicular: {
     label: "Supraclavicular (Subclavia)",
-    slideX: 6.0,
-    slideY: 34.4,
+    slideX: 6.1,
+    slideY: 33.8,
     depthCm: 5.0,
-    cam: { yaw: 0.28, pitch: 0.20, distance: 32.0, target: [6.0, 33.8, 2.2] },
+    cam: { yaw: 0.28, pitch: 0.20, distance: 32.0, target: [6.1, 33.6, 2.2] },
     see: "A. Subclavia pulsátil sobre la 1.ª Costilla (sombra ósea), Plexo Braquial en «racimo de uvas» superolateral y Cúpula Pleural con línea pleural + líneas A en el fondo (Netter Lám. 32).",
   },
   axilla: {
@@ -1263,7 +1263,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219r",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219s",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1315,7 +1315,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219r",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219s",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
