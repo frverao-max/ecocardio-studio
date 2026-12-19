@@ -1,0 +1,412 @@
+/* ============================================================================
+   LAB 5 · ECO PULMONAR EN TIEMPO REAL (AISLADO Y COMPATIBLE CON LOS 6 TEMAS)
+   ============================================================================ */
+
+body.is-lung-lab .workspace {
+  grid-template-columns: 1fr !important;
+}
+
+body.is-lung-lab .sidebar,
+body.is-lung-lab .sidebar-backdrop,
+body.is-lung-lab .stage,
+body.is-lung-lab .stage-wrap,
+body.is-lung-lab #monitor-window {
+  display: none !important;
+}
+
+/* Keep 5 lab tabs clean with zero overlap on 1280px-1460px screens */
+@media (max-width: 1460px) {
+  .lab-bar .lab-full {
+    display: none;
+  }
+  .lab-bar .lab-short {
+    display: inline;
+  }
+}
+
+.lung-lab-workspace {
+  display: none;
+  grid-template-columns: 348px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  height: 100%;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body.is-lung-lab .lung-lab-workspace:not([hidden]) {
+  display: grid;
+}
+
+.lung-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 4px;
+}
+
+.lung-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lung-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lung-card-head h2,
+.lung-card-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.lung-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.lung-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-text);
+  border: 1px solid var(--teal-border);
+  white-space: nowrap;
+}
+
+.lung-badge-amber {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  border: 1px solid var(--amber-border);
+  white-space: nowrap;
+}
+
+.lung-scenario-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+}
+
+.lung-scen-btn {
+  text-align: left;
+  font-size: 12px;
+  padding: 7px 10px;
+  white-space: normal;
+}
+
+.lung-vent-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.lung-vent-btn {
+  font-size: 11px;
+  padding: 6px 5px;
+  text-align: center;
+}
+
+.lung-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lung-slider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.lung-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.lung-slider-head strong {
+  font-family: var(--font-mono);
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.lung-slider-item input[type="range"] {
+  width: 100%;
+  accent-color: var(--teal);
+}
+
+.lung-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lung-lus-pill {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--teal-border);
+  background: var(--teal-soft);
+  color: var(--teal-text);
+}
+
+.lung-lus-pill[data-level="mid"] {
+  border-color: var(--amber-border);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+}
+
+.lung-lus-pill[data-level="high"] {
+  border-color: var(--danger);
+  background: rgba(207, 87, 65, 0.18);
+  color: var(--danger);
+}
+
+.lung-zones-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.lung-zone-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 5px 4px;
+  text-align: center;
+}
+
+.lung-zone-btn[data-score="0"] {
+  border-color: var(--teal-border);
+}
+
+.lung-zone-btn[data-score="1"] {
+  background: var(--amber-soft);
+  border-color: var(--amber-border);
+  color: var(--amber-text);
+}
+
+.lung-zone-btn[data-score="2"] {
+  background: rgba(234, 138, 42, 0.24);
+  border-color: rgba(234, 138, 42, 0.65);
+}
+
+.lung-zone-btn[data-score="3"] {
+  background: rgba(207, 87, 65, 0.24);
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.lung-zone-btn.is-selected {
+  outline: 2px solid var(--teal);
+  outline-offset: -1px;
+}
+
+.lung-zone-info {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.lung-guide-row {
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--text-muted);
+}
+
+.lung-guide-row strong {
+  color: var(--text);
+}
+
+.lung-pitfall {
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--text);
+}
+
+/* RIGHT REAL-TIME MONITOR STAGE */
+.lung-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.lung-telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lung-metric {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lung-metric small {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lung-metric strong {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.lung-monitors-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1 1 0;
+  min-height: 270px;
+}
+
+.lung-screen-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lung-screen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.lung-screen-head strong {
+  color: var(--text);
+}
+
+.lung-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--teal-text);
+}
+
+.lung-canvas-wrap {
+  flex: 1 1 0;
+  min-height: 220px;
+  background: #070a0f;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+}
+
+.lung-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#lung-b-canvas {
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.lung-wave-card {
+  flex: 0 0 auto;
+}
+
+.lung-wave-card canvas {
+  width: 100%;
+  height: 118px;
+  display: block;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.lung-wave-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.lung-wave-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lung-wave-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+@media (max-width: 1100px) {
+  .lung-lab-workspace {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+  .lung-telemetry-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .lung-lab-workspace {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .lung-sidebar {
+    overflow: visible;
+    order: 2;
+  }
+  .lung-stage {
+    overflow: visible;
+    order: 1;
+  }
+  .lung-monitors-grid {
+    grid-template-columns: 1fr;
+  }
+}
