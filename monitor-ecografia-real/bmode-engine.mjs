@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219e";
+} from "./acoustic-physics.mjs?v=20261219f";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);

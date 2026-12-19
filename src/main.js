@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219e";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219e";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219e";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219f";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219f";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219f";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,21 +22,21 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219e";
+} from "./mesh-builders.js?v=20261219f";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219e";
-import { Viewport3D } from "./webgl3d.js?v=20261219e";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219e";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219e";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219e";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219e";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219e";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219e";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219e";
+} from "./cardiopulmonary-kinematics.js?v=20261219f";
+import { Viewport3D } from "./webgl3d.js?v=20261219f";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219f";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219f";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219f";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219f";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219f";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219f";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219f";
 
 const $ = (id) => document.getElementById(id);
 
@@ -385,12 +385,33 @@ async function loadAcousticWindows() {
       const pull = meta.chestPullCm ?? 1.4;
       const bp = w.basePose;
       // Pull footprint cleanly onto anterior chest wall along -beamDir while preserving the EXACT anatomical slice plane!
-      const pulledOrigin = [
+      let pulledOrigin = [
         bp.origin[0] - bp.beamDir[0] * pull,
         bp.origin[1] - bp.beamDir[1] * pull,
         bp.origin[2] - bp.beamDir[2] * pull,
       ];
-      cardiacWindowPoses.set(w.id, orthonormalizePose(pulledOrigin, bp.beamDir, bp.markDir));
+      let effBeamDir = bp.beamDir;
+      // Parasternal windows (PLAX / PSAX): seat probe footprint cleanly in the true LEFT parasternal
+      // 3rd-4th intercostal space (lateral to real AngioTAC sternum max X = +2.10 cm) aimed at the exact cardiac target!
+      if (w.id === "plax" || w.id.startsWith("psax_")) {
+        const targetDepth = 7.4;
+        const heartTarget = [
+          bp.origin[0] + bp.beamDir[0] * targetDepth,
+          bp.origin[1] + bp.beamDir[1] * targetDepth,
+          bp.origin[2] + bp.beamDir[2] * targetDepth,
+        ];
+        pulledOrigin = [
+          Math.max(2.65, pulledOrigin[0]),
+          w.id === "psax_ao" ? 2.45 : w.id === "psax_mv" ? 1.85 : w.id === "psax_pm" ? 1.45 : 1.95,
+          8.85,
+        ];
+        effBeamDir = [
+          heartTarget[0] - pulledOrigin[0],
+          heartTarget[1] - pulledOrigin[1],
+          heartTarget[2] - pulledOrigin[2],
+        ];
+      }
+      cardiacWindowPoses.set(w.id, orthonormalizePose(pulledOrigin, effBeamDir, bp.markDir));
     }
     if (cardiacWindowPoses.has(state.activeWindowId)) {
       currentHeartBasePose = cardiacWindowPoses.get(state.activeWindowId);
