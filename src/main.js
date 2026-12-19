@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219p";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219p";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219p";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219q";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219q";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219q";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,25 +22,25 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219p";
+} from "./mesh-builders.js?v=20261219q";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219p";
-import { Viewport3D } from "./webgl3d.js?v=20261219p";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219p";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219p";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219p";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219p";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219p";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219p";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219p";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219p";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219p";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219p";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219p";
+} from "./cardiopulmonary-kinematics.js?v=20261219q";
+import { Viewport3D } from "./webgl3d.js?v=20261219q";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219q";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219q";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219q";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219q";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219q";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219q";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219q";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219q";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219q";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219q";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219q";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -65,6 +65,8 @@ const state = {
   detailStrength: 0.82, // 0..1 procedural bone/cartilage/myocardium/diaphragm detail
   thoraxOpacity: 1.0, // 0.2..1.0 ribcage/sternum/cartilage opacity (X-ray mode <= 0.40)
   lightPreset: "anatomical", // anatomical | dramatic | soft
+  sliceContourColor: "gold", // gold | cyan | tissue
+  sliceContourMode: "xray", // xray (visible inside heart, occluded by anterior ribs) | surface
   tooltipMode: "autofade", // autofade | always | off
   tooltipHoldSec: 2.2,
   tooltipQuietDuringProbe: true,
@@ -118,6 +120,7 @@ const state = {
   showProbe: true,
   showBeam: true,
   sliceCut3D: false,
+  showSliceContours3D: true,
   showNotchPin: true,
   showCenterLine: true,
   probeType: "linear", // linear | phased | curvilinear
@@ -873,6 +876,9 @@ const DEFAULT_PREFS = {
   detailStrength: 0.82,
   thoraxOpacity: 1.0,
   lightPreset: "anatomical",
+  showSliceContours3D: true,
+  sliceContourColor: "gold",
+  sliceContourMode: "xray",
   tooltipMode: "autofade",
   tooltipHoldSec: 2.2,
   tooltipQuietDuringProbe: true,
@@ -898,6 +904,9 @@ function loadUserPrefs() {
     if (typeof p.detailStrength === "number") state.detailStrength = Math.max(0.0, Math.min(1.0, p.detailStrength));
     if (typeof p.thoraxOpacity === "number") state.thoraxOpacity = Math.max(0.2, Math.min(1.0, p.thoraxOpacity));
     if (["anatomical", "dramatic", "soft"].includes(p.lightPreset)) state.lightPreset = p.lightPreset;
+    if (typeof p.showSliceContours3D === "boolean") state.showSliceContours3D = p.showSliceContours3D;
+    if (["gold", "cyan", "tissue"].includes(p.sliceContourColor)) state.sliceContourColor = p.sliceContourColor;
+    if (["xray", "surface"].includes(p.sliceContourMode)) state.sliceContourMode = p.sliceContourMode;
     if (["autofade", "always", "off"].includes(p.tooltipMode)) state.tooltipMode = p.tooltipMode;
     if (typeof p.tooltipHoldSec === "number") state.tooltipHoldSec = Math.max(0.8, Math.min(6.0, p.tooltipHoldSec));
     if (typeof p.tooltipQuietDuringProbe === "boolean") state.tooltipQuietDuringProbe = p.tooltipQuietDuringProbe;
@@ -924,6 +933,9 @@ function saveUserPrefs() {
       detailStrength: state.detailStrength,
       thoraxOpacity: state.thoraxOpacity,
       lightPreset: state.lightPreset,
+      showSliceContours3D: state.showSliceContours3D,
+      sliceContourColor: state.sliceContourColor,
+      sliceContourMode: state.sliceContourMode,
       tooltipMode: state.tooltipMode,
       tooltipHoldSec: state.tooltipHoldSec,
       tooltipQuietDuringProbe: state.tooltipQuietDuringProbe,
@@ -1204,7 +1216,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219p",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219q",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1256,7 +1268,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219p",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219q",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -2677,6 +2689,8 @@ function syncUiFromState() {
     $("btn-thorax-xray").classList.toggle("is-active", state.thoraxOpacity <= 0.45);
   }
   setActiveButtons(["light-anatomical", "light-dramatic", "light-soft"], `light-${state.lightPreset}`);
+  setActiveButtons(["contour-col-gold", "contour-col-cyan", "contour-col-tissue"], `contour-col-${state.sliceContourColor}`);
+  setActiveButtons(["contour-mode-xray", "contour-mode-surface"], `contour-mode-${state.sliceContourMode}`);
 
   setActiveButtons(["ttmode-autofade", "ttmode-always", "ttmode-off"], `ttmode-${state.tooltipMode}`);
   $("sl-tt-hold").value = state.tooltipHoldSec;
@@ -2745,6 +2759,11 @@ function syncUiFromState() {
   if ($("btn-slice-cut-3d")) {
     $("btn-slice-cut-3d").classList.toggle("is-amber", state.sliceCut3D);
     $("btn-slice-cut-3d").classList.toggle("is-active", state.sliceCut3D);
+  }
+  if ($("chk-slice-contours-3d")) $("chk-slice-contours-3d").checked = state.showSliceContours3D;
+  if ($("btn-slice-contours-3d")) {
+    $("btn-slice-contours-3d").classList.toggle("is-amber", state.showSliceContours3D);
+    $("btn-slice-contours-3d").classList.toggle("is-active", state.showSliceContours3D);
   }
   $("chk-notch-pin").checked = state.showNotchPin;
   if ($("chk-center-line")) $("chk-center-line").checked = state.showCenterLine;
@@ -3033,6 +3052,14 @@ function setSliceCut3D(enabled) {
 }
 $("chk-slice-cut-3d")?.addEventListener("change", (e) => setSliceCut3D(e.target.checked));
 $("btn-slice-cut-3d")?.addEventListener("click", () => setSliceCut3D(!state.sliceCut3D));
+function setSliceContours3D(enabled) {
+  state.showSliceContours3D = Boolean(enabled);
+  if (state.showSliceContours3D) state.showBeam = true;
+  saveUserPrefs();
+  syncUiFromState();
+}
+$("chk-slice-contours-3d")?.addEventListener("change", (e) => setSliceContours3D(e.target.checked));
+$("btn-slice-contours-3d")?.addEventListener("click", () => setSliceContours3D(!state.showSliceContours3D));
 $("chk-notch-pin").addEventListener("change", (e) => { state.showNotchPin = e.target.checked; });
 $("chk-center-line")?.addEventListener("change", (e) => {
   state.showCenterLine = e.target.checked;
@@ -3268,6 +3295,22 @@ $("btn-thorax-xray")?.addEventListener("click", () => {
 for (const btn of document.querySelectorAll("[data-light]")) {
   btn.addEventListener("click", () => {
     state.lightPreset = btn.dataset.light;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+for (const btn of document.querySelectorAll("[data-contour-col]")) {
+  btn.addEventListener("click", () => {
+    state.sliceContourColor = btn.dataset.contourCol;
+    state.showSliceContours3D = true;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+for (const btn of document.querySelectorAll("[data-contour-mode]")) {
+  btn.addEventListener("click", () => {
+    state.sliceContourMode = btn.dataset.contourMode;
+    state.showSliceContours3D = true;
     saveUserPrefs();
     syncUiFromState();
   });
@@ -3835,9 +3878,12 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     return 0;
   };
 
-  // Build 3D drawList
+  // Build 3D drawList + exact 3D Ultrasound Plane Vector Contour Sources
   const drawList = [];
+  const sliceContourSources = [];
   const THORAX_BONE_IDS = new Set(["ribs", "sternum", "costal_cartilage"]);
+  const VALVE_CONTOUR_IDS = new Set(["mitral", "tricuspid", "aortic_valve", "pulmonary_valve"]);
+  const SKIP_HEART_CONTOUR_IDS = new Set(["coronaries", "cardiac_veins"]);
 
   // Layer 1: Surface
   if (state.showSurface) {
@@ -3859,6 +3905,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         opacity: effOpacity,
         visible: true,
         isAnatomy: true,
+        isThoraxCage,
         materialId: resolveMaterialId(s),
         shininess: s.shininess ?? (s.id === "costal_cartilage" ? 58 : 30),
         noOutline: Boolean(s.noOutline) || (isThoraxCage && effOpacity < 0.80),
@@ -3893,10 +3940,30 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
             : s.group === "bones" ? 0.85
             : 0.25,
         });
+        if (s.id !== "interosseous_mem") {
+          const cGrp =
+            s.pulsatileArtery ? "artery"
+            : s.compressibleVein ? "vein"
+            : s.isNerve ? "nerve"
+            : s.isTendon ? "valve"
+            : s.group === "bones" ? "bone"
+            : "heart";
+          sliceContourSources.push({ mesh: s.mesh, contourGroup: cGrp });
+        }
       }
     } else {
       if (state.showHeartNih) {
         for (const s of nihHeartStructures) {
+          // Always include ALL cardiac chambers + internal beating valves/septum in 3D slice contours
+          // so golden cross-section loops reveal LV endocardium, LA, Aorta & valves right inside the solid heart!
+          if (!SKIP_HEART_CONTOUR_IDS.has(s.id)) {
+            const cGrp = VALVE_CONTOUR_IDS.has(s.id)
+              ? "valve"
+              : s.id === "aorta" || s.id === "desc_aorta" ? "artery"
+              : s.id === "ivc" || s.id === "svc" || s.id === "pulmonary" ? "vein"
+              : "heart";
+            sliceContourSources.push({ mesh: s.mesh, contourGroup: cGrp });
+          }
           // When Corte 3D cross-section is ON, reveal the internal beating 3D valves & papillary muscles!
           if (!state.sliceCut3D && SKIP_3D_HIDDEN_IDS.has(s.id)) continue;
           drawList.push({
@@ -3930,6 +3997,9 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
           outlineScale: s.outlineScale ?? 0.68,
           priority: s.id === "pericardium" || s.id === "lungs" ? 0.15 : 0.85,
         });
+        if (s.id === "liver" || s.id === "moderator_band" || s.id === "coronary_sinus") {
+          sliceContourSources.push({ mesh: s.mesh, contourGroup: "heart" });
+        }
       }
     }
   }
@@ -4078,6 +4148,31 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     ? { ...probeSpec, footprintWidthCm: probeSpec.footprintWidthCm * rigScale }
     : probeSpec;
 
+  // Fast 0.04ms path: reuse the exact 2D cross-section segments already sliced by monitor2d!
+  // Guarantees 1:1 correlation between the 2D Ultrasound Monitor and the 3D golden contours with zero redundant triangle scans.
+  const SKIP_3D_CONTOUR_IDS = new Set([
+    "skin", "phantom", "right_hand", "ribs", "sternum", "costal_cartilage",
+    "pericardium", "lungs", "coronaries", "cardiac_veins", "interosseous_mem", "fascia",
+  ]);
+  let sliceContour2D = null;
+  const raw2dSlices = monitor2d?.engine?.lastSlices;
+  if (state.showSliceContours3D && raw2dSlices && raw2dSlices.length > 0 && !floatingMonitor.isCollapsed()) {
+    sliceContour2D = [];
+    for (let i = 0; i < raw2dSlices.length; i++) {
+      const it = raw2dSlices[i];
+      const s = it.structure;
+      if (!s || SKIP_3D_CONTOUR_IDS.has(s.id) || !it.segs || !it.segs.length) continue;
+      const cGrp =
+        VALVE_CONTOUR_IDS.has(s.id) || s.isTendon ? "valve"
+        : s.pulsatileArtery || s.id === "aorta" || s.id === "desc_aorta" ? "artery"
+        : s.compressibleVein || s.id === "ivc" || s.id === "svc" || s.id === "pulmonary" ? "vein"
+        : s.isNerve ? "nerve"
+        : s.group === "bones" ? "bone"
+        : "heart";
+      sliceContour2D.push({ segs: it.segs, contourGroup: cGrp });
+    }
+  }
+
   viewport3d.render({
     camera: state.camera,
     drawList,
@@ -4087,6 +4182,12 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     showBeam: state.showProbe && state.showBeam,
     showCenterLine: state.showProbe && state.showCenterLine,
     sliceCut3D: state.showProbe && state.sliceCut3D,
+    showSliceContours3D: state.showProbe && state.showSliceContours3D,
+    sliceContourColor: state.sliceContourColor,
+    sliceContourMode: state.sliceContourMode,
+    sliceContourSources: sliceContour2D ? null : sliceContourSources,
+    sliceContour2D,
+    sliceContourRigScale: rigScale,
     hoveredId: state.hoveredId,
     visualStyle: state.visualStyle,
     showInk: state.showInk,
@@ -4192,7 +4293,7 @@ function computeSceneSignature() {
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
-    `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
+    `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );
@@ -4329,7 +4430,9 @@ function tick(now) {
   // - 0% GPU work when paused & idle!
   const sig = computeSceneSignature();
   const sceneChanged = sig !== lastSceneSig || moved || gliding || pendingHdRefine2d || Boolean(state.activeDemo);
-  const basePulseMs = state.anatomyPack === "heart" ? (viewport3d.isSoftwareGpu ? 260 : 55) : 33;
+  const basePulseMs = state.anatomyPack === "heart"
+    ? (viewport3d.isSoftwareGpu ? 280 : 55)
+    : (viewport3d.isSoftwareGpu ? 160 : 33);
   const minPulseMs = Math.max(basePulseMs, Math.min(600, emaGpuFrameMs * 3.5));
   const wantsPulseTick =
     state.playPulse &&

@@ -250,6 +250,12 @@ export const TOOLTIPS = {
     summary: "Simula un torniquete venoso proximal (~45 mmHg): eleva la presión intraluminal venosa sin ocluir las arterias.",
     screenEffect: "Sin torniquete: las venas superficiales (V. Cefálica, Basílica, Mediana Cubital) se aplanan y colapsan con presión suave (20–55%). Con torniquete Activo: se dilatan +25–35%, se ven más redondas y resisten mayor presión antes de colapsar (~80%).",
   },
+  slice_contours_3d: {
+    term: "Contornos de Corte 3D (Rayos-X en el Haz)",
+    badge: "Correlación 3D ↔ Eco 2D",
+    summary: "Proyecta en tiempo real las siluetas vectoriales exactas (líneas doradas) de cada cámara cardíaca, válvula o vaso intersectado por el plano ultrasónico, visibles a través del órgano sólido y por detrás de las costillas anteriores.",
+    screenEffect: "Te permite ver exactamente qué cavidades internas (VI, VD, AI, Aorta, válvulas Mitral/Aórtica o vasos del brazo) está cortando el haz sin necesidad de abrir el corazón. Personalizable en Dorado, Cian o Por Tejido desde Personalizar.",
+  },
 
   // === 3 INDEPENDENT LAYERS ===
   layer_surface: {

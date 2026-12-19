@@ -10,8 +10,8 @@
  * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
-import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261219p";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219p";
+import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261219q";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219q";
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -64,6 +64,24 @@ void main() {
     if (pd * uClipSide > 0.04) discard;
   }
   outColor = vec4(uInkColor, 1.0);
+}
+`;
+
+const LINE_VERT_SRC = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aPosition;
+uniform mat4 uViewProj;
+void main() {
+  gl_Position = uViewProj * vec4(aPosition, 1.0);
+}
+`;
+
+const LINE_FRAG_SRC = `#version 300 es
+precision highp float;
+uniform vec4 uColor;
+out vec4 outColor;
+void main() {
+  outColor = uColor;
 }
 `;
 
@@ -637,6 +655,21 @@ export class Viewport3D {
       uClipSide: gl.getUniformLocation(this.outlineProgram, "uClipSide"),
     };
 
+    // Crisp 3D ultrasound plane cross-section vector contour line shader
+    this.lineProgram = linkProgram(gl, LINE_VERT_SRC, LINE_FRAG_SRC);
+    this.lineLoc = {
+      uViewProj: gl.getUniformLocation(this.lineProgram, "uViewProj"),
+      uColor: gl.getUniformLocation(this.lineProgram, "uColor"),
+    };
+    this.lineVao = gl.createVertexArray();
+    this.linePosBuf = gl.createBuffer();
+    gl.bindVertexArray(this.lineVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.linePosBuf);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    this._lineScratch = new Float32Array(24000);
+
     // Per-mesh GPU buffer cache (avoids re-uploading 330k+ triangles twice per frame!)
     this.meshCache = new WeakMap();
 
@@ -927,6 +960,246 @@ export class Viewport3D {
     };
   }
 
+  _ensureLineScratch(needed) {
+    if (this._lineScratch.length >= needed) return this._lineScratch;
+    const next = new Float32Array(Math.max(needed + 6000, this._lineScratch.length * 2));
+    next.set(this._lineScratch);
+    this._lineScratch = next;
+    return next;
+  }
+
+  /**
+   * Intersect a 3D mesh against the exact ultrasound beam plane, appending world-space
+   * line segment endpoints [ax,ay,az, bx,by,bz] clipped cleanly to the beam wedge frustum.
+   */
+  _appendMeshSliceLines(mesh, origin, planeNormal, beamDir, markDir, halfTop, spreadSlope, depthCm, offset) {
+    if (!mesh || !mesh.positions || !mesh.indices) return offset;
+    const [ox, oy, oz] = origin;
+    const [nx, ny, nz] = planeNormal;
+    const originDotN = ox * nx + oy * ny + oz * nz;
+
+    // Fast AABB-plane rejection
+    const b = mesh.bounds;
+    if (b && b.min && b.max) {
+      const minD =
+        (nx >= 0 ? b.min[0] : b.max[0]) * nx +
+        (ny >= 0 ? b.min[1] : b.max[1]) * ny +
+        (nz >= 0 ? b.min[2] : b.max[2]) * nz -
+        originDotN;
+      const maxD =
+        (nx >= 0 ? b.max[0] : b.min[0]) * nx +
+        (ny >= 0 ? b.max[1] : b.min[1]) * ny +
+        (nz >= 0 ? b.max[2] : b.min[2]) * nz -
+        originDotN;
+      if (minD > 0.001 || maxD < -0.001) return offset;
+    }
+
+    const [dx, dy, dz] = beamDir;
+    const [kx, ky, kz] = markDir;
+    const pos = mesh.positions;
+    const idx = mesh.indices;
+    let out = this._lineScratch;
+    let cur = offset;
+
+    for (let t = 0; t < idx.length; t += 3) {
+      const i0 = idx[t] * 3;
+      const i1 = idx[t + 1] * 3;
+      const i2 = idx[t + 2] * 3;
+
+      const x0 = pos[i0], y0 = pos[i0 + 1], z0 = pos[i0 + 2];
+      const x1 = pos[i1], y1 = pos[i1 + 1], z1 = pos[i1 + 2];
+      const x2 = pos[i2], y2 = pos[i2 + 1], z2 = pos[i2 + 2];
+
+      const d0 = x0 * nx + y0 * ny + z0 * nz - originDotN;
+      const d1 = x1 * nx + y1 * ny + z1 * nz - originDotN;
+      const d2 = x2 * nx + y2 * ny + z2 * nz - originDotN;
+
+      if ((d0 > 0 && d1 > 0 && d2 > 0) || (d0 < 0 && d1 < 0 && d2 < 0)) continue;
+
+      let hit = 0;
+      let ax = 0, ay = 0, az = 0;
+      let bx = 0, by = 0, bz = 0;
+
+      // Edge 0-1
+      if ((d0 >= 0 && d1 < 0) || (d0 < 0 && d1 >= 0)) {
+        const f = d0 / (d0 - d1);
+        ax = x0 + (x1 - x0) * f;
+        ay = y0 + (y1 - y0) * f;
+        az = z0 + (z1 - z0) * f;
+        hit = 1;
+      }
+      // Edge 1-2
+      if ((d1 >= 0 && d2 < 0) || (d1 < 0 && d2 >= 0)) {
+        const f = d1 / (d1 - d2);
+        const px = x1 + (x2 - x1) * f;
+        const py = y1 + (y2 - y1) * f;
+        const pz = z1 + (z2 - z1) * f;
+        if (hit === 0) {
+          ax = px; ay = py; az = pz;
+          hit = 1;
+        } else {
+          bx = px; by = py; bz = pz;
+          hit = 2;
+        }
+      }
+      // Edge 2-0
+      if (hit < 2 && ((d2 >= 0 && d0 < 0) || (d2 < 0 && d0 >= 0))) {
+        const f = d2 / (d2 - d0);
+        const px = x2 + (x0 - x2) * f;
+        const py = y2 + (y0 - y2) * f;
+        const pz = z2 + (z0 - z2) * f;
+        if (hit === 0) {
+          ax = px; ay = py; az = pz;
+          hit = 1;
+        } else {
+          bx = px; by = py; bz = pz;
+          hit = 2;
+        }
+      }
+
+      if (hit < 2) continue;
+
+      const mx = (ax + bx) * 0.5 - ox;
+      const my = (ay + by) * 0.5 - oy;
+      const mz = (az + bz) * 0.5 - oz;
+      const dep = mx * dx + my * dy + mz * dz;
+      if (dep < -0.06 || dep > depthCm + 0.14) continue;
+      const lat = mx * kx + my * ky + mz * kz;
+      const latLim = halfTop + Math.max(0, dep) * spreadSlope + 0.14;
+      if (Math.abs(lat) > latLim) continue;
+
+      if (cur + 6 > out.length) out = this._ensureLineScratch(cur + 6);
+      out[cur++] = ax;
+      out[cur++] = ay;
+      out[cur++] = az;
+      out[cur++] = bx;
+      out[cur++] = by;
+      out[cur++] = bz;
+    }
+
+    return cur;
+  }
+
+  _appendPreSliced2DLines(segs, origin, beamDir, markDir, rigScale, halfTop, spreadSlope, depthCm, offset) {
+    if (!segs || !segs.length) return offset;
+    const [ox, oy, oz] = origin;
+    const [dx, dy, dz] = beamDir;
+    const [kx, ky, kz] = markDir;
+    let out = this._lineScratch;
+    let cur = offset;
+    const n = segs.length;
+    for (let i = 0; i < n; i++) {
+      const seg = segs[i];
+      const depA = seg.ay * rigScale;
+      const depB = seg.by * rigScale;
+      const midDep = (depA + depB) * 0.5;
+      if (midDep < -0.06 || midDep > depthCm + 0.14) continue;
+      const latA = seg.ax * rigScale;
+      const latB = seg.bx * rigScale;
+      const midLat = (latA + latB) * 0.5;
+      const latLim = halfTop + Math.max(0, midDep) * spreadSlope + 0.14;
+      if (Math.abs(midLat) > latLim) continue;
+
+      if (cur + 6 > out.length) out = this._ensureLineScratch(cur + 6);
+      out[cur++] = ox + kx * latA + dx * depA;
+      out[cur++] = oy + ky * latA + dy * depA;
+      out[cur++] = oz + kz * latA + dz * depA;
+      out[cur++] = ox + kx * latB + dx * depB;
+      out[cur++] = oy + ky * latB + dy * depB;
+      out[cur++] = oz + kz * latB + dz * depB;
+    }
+    return cur;
+  }
+
+  _drawSliceContours({
+    viewProj,
+    contourSources,
+    preSliced2D = null,
+    rigScale = 1.0,
+    beamPose,
+    beam,
+    depthCm,
+    contourColor = "gold",
+    contourMode = "xray",
+    isLightBg = false,
+  }) {
+    const has2D = Boolean(preSliced2D && preSliced2D.length > 0);
+    const has3D = Boolean(contourSources && contourSources.length > 0);
+    if ((!has2D && !has3D) || !beamPose || !beam) return;
+
+    const gl = this.gl;
+    const origin = beamPose.origin;
+    const planeNormal = beamPose.planeNormal;
+    const beamDir = beamPose.beamDir;
+    const markDir = beamPose.markDir;
+    const { halfTop, spreadSlope } = beam;
+
+    gl.useProgram(this.lineProgram);
+    gl.uniformMatrix4fv(this.lineLoc.uViewProj, false, viewProj);
+    gl.bindVertexArray(this.lineVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.linePosBuf);
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    if (contourMode === "xray") {
+      gl.disable(gl.DEPTH_TEST);
+    } else {
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+    }
+
+    const appendItem = (src, count) =>
+      has2D
+        ? this._appendPreSliced2DLines(src.segs, origin, beamDir, markDir, rigScale, halfTop, spreadSlope, depthCm, count)
+        : this._appendMeshSliceLines(src.mesh, origin, planeNormal, beamDir, markDir, halfTop, spreadSlope, depthCm, count);
+
+    const list = has2D ? preSliced2D : contourSources;
+
+    if (contourColor === "tissue") {
+      const groups = new Map();
+      for (const src of list) {
+        const key = src.contourGroup || "heart";
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(src);
+      }
+      const palette = {
+        artery: [1.0, 0.36, 0.34, 0.96],
+        vein:   [0.36, 0.72, 1.0, 0.96],
+        nerve:  [1.0, 0.92, 0.24, 0.98],
+        valve:  [1.0, 0.98, 0.88, 0.96],
+        bone:   [0.98, 0.84, 0.44, 0.92],
+        heart:  isLightBg ? [0.96, 0.74, 0.08, 0.96] : [1.0, 0.88, 0.30, 0.95],
+      };
+      for (const [key, items] of groups.entries()) {
+        let count = 0;
+        for (const it of items) count = appendItem(it, count);
+        if (count <= 0) continue;
+        const c = palette[key] || palette.heart;
+        gl.uniform4f(this.lineLoc.uColor, c[0], c[1], c[2], c[3]);
+        gl.bufferData(gl.ARRAY_BUFFER, this._lineScratch.subarray(0, count), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.LINES, 0, count / 3);
+      }
+    } else {
+      let count = 0;
+      for (const it of list) count = appendItem(it, count);
+      if (count > 0) {
+        const col =
+          contourColor === "cyan"
+            ? (isLightBg ? [0.04, 0.68, 0.62, 0.96] : [0.18, 0.98, 0.88, 0.95])
+            : (isLightBg ? [0.96, 0.76, 0.12, 0.96] : [1.0, 0.88, 0.30, 0.95]);
+        gl.uniform4f(this.lineLoc.uColor, col[0], col[1], col[2], col[3]);
+        gl.bufferData(gl.ARRAY_BUFFER, this._lineScratch.subarray(0, count), gl.DYNAMIC_DRAW);
+        gl.drawArrays(gl.LINES, 0, count / 3);
+      }
+    }
+
+    gl.bindVertexArray(null);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.depthMask(true);
+  }
+
   render({
     camera,
     drawList,
@@ -936,6 +1209,12 @@ export class Viewport3D {
     showBeam,
     showCenterLine = true,
     sliceCut3D = false,
+    showSliceContours3D = true,
+    sliceContourColor = "gold",
+    sliceContourMode = "xray",
+    sliceContourSources = null,
+    sliceContour2D = null,
+    sliceContourRigScale = 1.0,
     hoveredId,
     visualStyle = "hyrule",
     showInk = true,
@@ -957,7 +1236,9 @@ export class Viewport3D {
 
     const { eye, viewProj } = this.computeCamera(camera);
 
-    const opaque = [];
+    const opaqueDeep = [];
+    const opaqueCage = [];
+    const opaqueProbe = [];
     const transparent = [];
     const overlay = [];
     this.pickables = [];
@@ -966,12 +1247,17 @@ export class Viewport3D {
       if (!item.mesh || !item.visible) continue;
       if (item.pickId) this.pickables.push(item);
       if (item.alwaysOnTop) overlay.push(item);
-      else if ((item.opacity ?? 1) >= 0.92) opaque.push(item);
-      else transparent.push(item);
+      else if ((item.opacity ?? 1) >= 0.92) {
+        if (item.isThoraxCage) opaqueCage.push(item);
+        else if (!item.isAnatomy) opaqueProbe.push(item);
+        else opaqueDeep.push(item);
+      } else {
+        transparent.push(item);
+      }
     }
 
     // Prepare real-time beam plane & optional 3D slice clipping parameters
-    const hasBeam = Boolean((showBeam || sliceCut3D) && beamPose && probeSpec);
+    const hasBeam = Boolean((showBeam || sliceCut3D || showSliceContours3D) && beamPose && probeSpec);
     const beam = hasBeam ? this.buildBeamMeshes(beamPose, probeSpec, depthCm) : null;
     const bOrig = beamPose ? beamPose.origin : [0, 0, 0];
     const bNorm = beamPose ? beamPose.planeNormal : [0, 1, 0];
@@ -986,10 +1272,10 @@ export class Viewport3D {
       activeClipSide = camDot >= 0 ? 1.0 : -1.0;
     }
 
-    // 1. Inverted-Hull Ink Outline Pass (back-face extruded silhouettes for solid meshes)
     const baseOutlineW = style.outlineWidth * inkWidthScale;
     const skipDenseOutline = fastOutlineMode || this.isSoftwareGpu;
-    if (useInk && baseOutlineW > 0.002) {
+    const drawOutlinesFor = (items) => {
+      if (!useInk || baseOutlineW <= 0.002 || items.length === 0) return;
       gl.disable(gl.BLEND);
       gl.depthMask(true);
       gl.enable(gl.CULL_FACE);
@@ -1001,7 +1287,7 @@ export class Viewport3D {
       gl.uniform3f(this.outlineLoc.uBeamOrigin, bOrig[0], bOrig[1], bOrig[2]);
       gl.uniform3f(this.outlineLoc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
 
-      for (const item of opaque) {
+      for (const item of items) {
         if (item.noOutline) continue;
         if (skipDenseOutline && item.mesh.indices.length > 12000) continue;
         gl.uniform1f(this.outlineLoc.uClipSide, item.isAnatomy ? activeClipSide : 0.0);
@@ -1009,45 +1295,97 @@ export class Viewport3D {
         this.drawOutlineMesh(item.mesh, baseOutlineW * scale);
       }
       gl.disable(gl.CULL_FACE);
+    };
+
+    const bindMainProgram = () => {
+      gl.useProgram(this.program);
+      gl.uniformMatrix4fv(this.loc.uViewProj, false, viewProj);
+      gl.uniform3f(this.loc.uCamPos, eye[0], eye[1], eye[2]);
+      gl.uniform1i(this.loc.uStyleMode, style.mode);
+      gl.uniform3f(this.loc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
+      gl.uniform1f(this.loc.uDetailStrength, detailStrength);
+      const lightIdx = lightPreset === "dramatic" ? 1 : lightPreset === "soft" ? 2 : 0;
+      gl.uniform1i(this.loc.uLightPreset, lightIdx);
+      gl.uniform3f(this.loc.uFogColor, style.clear[0], style.clear[1], style.clear[2]);
+      gl.uniform3f(this.loc.uBeamOrigin, bOrig[0], bOrig[1], bOrig[2]);
+      gl.uniform3f(this.loc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
+      gl.uniform3f(this.loc.uBeamDir, bDir[0], bDir[1], bDir[2]);
+      gl.uniform3f(this.loc.uBeamMark, bMark[0], bMark[1], bMark[2]);
+      const bandHalfThick = sliceCut3D ? 0.22 : 0.14;
+      gl.uniform4f(
+        this.loc.uBeamParams,
+        beam ? beam.halfTop : 2.0,
+        beam ? beam.spreadSlope : 0.0,
+        depthCm || 6.0,
+        bandHalfThick
+      );
+    };
+
+    // Suppress fuzzy shader band when crisp 3D vector slice contours are active (keep subtle bevel only during Corte 3D)
+    const hasContourData = Boolean((sliceContour2D && sliceContour2D.length > 0) || (sliceContourSources && sliceContourSources.length > 0));
+    const useVectorContours = Boolean(showSliceContours3D && hasBeam && hasContourData);
+    const drawOpaqueItems = (items) => {
+      if (items.length === 0) return;
+      bindMainProgram();
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      gl.disable(gl.CULL_FACE);
+      for (const item of items) {
+        const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
+        const inkS = useInk && !item.noOutline ? (item.inkStrength ?? 0.85) : 0.0;
+        const allowGlow = hasBeam && item.isAnatomy && (!useVectorContours || sliceCut3D) ? 1.0 : 0.0;
+        const itemClip = item.isAnatomy ? activeClipSide : 0.0;
+        gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
+        gl.uniform1f(this.loc.uClipSide, itemClip);
+        this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS, item.materialId || 0);
+      }
+    };
+
+    // 1. Deep Anatomy Pass (Heart, Vessels, Nerves, Muscles, Liver, Forearm Bones)
+    drawOutlinesFor(opaqueDeep);
+    drawOpaqueItems(opaqueDeep);
+
+    // 2. Crisp 3D Ultrasound Plane Vector Contours (X-Ray inside organs, cleanly BEHIND anterior ribs & probe!)
+    const isLightBg = (style.clear[0] + style.clear[1] + style.clear[2]) > 1.8;
+    if (useVectorContours && sliceContourMode === "xray") {
+      this._drawSliceContours({
+        viewProj,
+        contourSources: sliceContourSources,
+        preSliced2D: sliceContour2D,
+        rigScale: sliceContourRigScale,
+        beamPose,
+        beam,
+        depthCm,
+        contourColor: sliceContourColor,
+        contourMode: "xray",
+        isLightBg,
+      });
     }
 
-    // 2. Main Opaque Pass (Anime Cel / Atlas Papel / Studio Soft + Luminous 3D Cut Contours)
-    gl.useProgram(this.program);
-    gl.uniformMatrix4fv(this.loc.uViewProj, false, viewProj);
-    gl.uniform3f(this.loc.uCamPos, eye[0], eye[1], eye[2]);
-    gl.uniform1i(this.loc.uStyleMode, style.mode);
-    gl.uniform3f(this.loc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
-    gl.uniform1f(this.loc.uDetailStrength, detailStrength);
-    const lightIdx = lightPreset === "dramatic" ? 1 : lightPreset === "soft" ? 2 : 0;
-    gl.uniform1i(this.loc.uLightPreset, lightIdx);
-    gl.uniform3f(this.loc.uFogColor, style.clear[0], style.clear[1], style.clear[2]);
-    gl.uniform3f(this.loc.uBeamOrigin, bOrig[0], bOrig[1], bOrig[2]);
-    gl.uniform3f(this.loc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
-    gl.uniform3f(this.loc.uBeamDir, bDir[0], bDir[1], bDir[2]);
-    gl.uniform3f(this.loc.uBeamMark, bMark[0], bMark[1], bMark[2]);
-    const bandHalfThick = sliceCut3D ? 0.24 : 0.16;
-    gl.uniform4f(
-      this.loc.uBeamParams,
-      beam ? beam.halfTop : 2.0,
-      beam ? beam.spreadSlope : 0.0,
-      depthCm || 6.0,
-      bandHalfThick
-    );
+    // 3. Opaque Thorax Ribcage & Probe Pass (anterior ribs naturally sit in front of heart + golden contours; posterior ribs stay behind!)
+    drawOutlinesFor(opaqueCage);
+    drawOpaqueItems(opaqueCage);
+    drawOutlinesFor(opaqueProbe);
+    drawOpaqueItems(opaqueProbe);
 
-    gl.disable(gl.BLEND);
-    gl.depthMask(true);
-    gl.disable(gl.CULL_FACE);
-    for (const item of opaque) {
-      const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
-      const inkS = useInk && !item.noOutline ? (item.inkStrength ?? 0.85) : 0.0;
-      const allowGlow = hasBeam && item.isAnatomy ? 1.0 : 0.0;
-      const itemClip = item.isAnatomy ? activeClipSide : 0.0;
-      gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
-      gl.uniform1f(this.loc.uClipSide, itemClip);
-      this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS, item.materialId || 0);
+    // If user chose "Solo Superficie" contour mode, draw depth-tested contours after all opaque geometry
+    if (useVectorContours && sliceContourMode !== "xray") {
+      this._drawSliceContours({
+        viewProj,
+        contourSources: sliceContourSources,
+        preSliced2D: sliceContour2D,
+        rigScale: sliceContourRigScale,
+        beamPose,
+        beam,
+        depthCm,
+        contourColor: sliceContourColor,
+        contourMode: "surface",
+        isLightBg,
+      });
     }
 
-    // 3. Transparent Pass (sorted back-to-front by center distance to camera)
+    // 4. Transparent Pass (sorted back-to-front by center distance to camera)
+    bindMainProgram();
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
@@ -1063,14 +1401,14 @@ export class Viewport3D {
     for (const item of transparent) {
       const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
       const inkS = useInk && !item.noOutline && item.opacity >= 0.68 ? 0.55 : 0.0;
-      const allowGlow = hasBeam && item.isAnatomy ? 1.0 : 0.0;
+      const allowGlow = hasBeam && item.isAnatomy && (!useVectorContours || sliceCut3D) ? 1.0 : 0.0;
       const itemClip = item.isAnatomy ? activeClipSide : 0.0;
       gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
       gl.uniform1f(this.loc.uClipSide, itemClip);
       this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS, item.materialId || 0);
     }
 
-    // 4. Luminous Ultrasound Beam Fan + Depth Ticks + Bold Notch/Opposite/Distal Edges + 3D Centerline Axis
+    // 5. Luminous Ultrasound Beam Fan + Depth Ticks + Bold Notch/Opposite/Distal Edges + 3D Centerline Axis
     gl.uniform1f(this.loc.uBeamSliceGlow, 0.0);
     gl.uniform1f(this.loc.uClipSide, 0.0);
     if (showBeam && beam) {
@@ -1089,7 +1427,6 @@ export class Viewport3D {
     }
     if (showCenterLine && beamPose && depthCm > 0) {
       const clMeshes = buildBeamCenterlineMeshes(beamPose, depthCm);
-      const isLightBg = (style.clear[0] + style.clear[1] + style.clear[2]) > 1.8;
       const axisCol = isLightBg ? CENTERLINE_STYLE.beamAxisPaper : CENTERLINE_STYLE.beamAxisDark;
       const tickCol = isLightBg ? CENTERLINE_STYLE.beamTicksPaper : CENTERLINE_STYLE.beamTicksDark;
       const hiCenter = hoveredId === "probe_centerline" ? 1.0 : 0.0;
@@ -1101,7 +1438,7 @@ export class Viewport3D {
       }
     }
 
-    // 5. Blender-style 3D Transform Gizmos Overlay Pass (renders cleanly above anatomy so rings & arrows never clip)
+    // 6. Blender-style 3D Transform Gizmos Overlay Pass (renders cleanly above anatomy so rings & arrows never clip)
     if (overlay.length > 0) {
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.BLEND);
