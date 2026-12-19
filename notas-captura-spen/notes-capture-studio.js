@@ -16,8 +16,8 @@ import {
   exportNotesToMarkdown,
   triggerFileDownload,
   copyCanvasToClipboard,
-} from "./notes-store.mjs?v=20261218k";
-import { captureWorkspaceSnapshot } from "./screen-capture.mjs?v=20261218k";
+} from "./notes-store.mjs?v=20261218l";
+import { captureWorkspaceSnapshot } from "./screen-capture.mjs?v=20261218l";
 
 const CAP_SWATCHES = [
   { color: "#ef4444", label: "Rojo · Error / Señalar" },
@@ -312,6 +312,7 @@ export class NotesCaptureStudio {
                 <button type="button" class="ncs-tool-btn is-active" data-sketch-tool="pen" style="min-height:26px;padding:2px 7px;font-size:10.5px;">✎</button>
                 <button type="button" class="ncs-tool-btn" data-sketch-tool="eraser" style="min-height:26px;padding:2px 7px;font-size:10.5px;">⌫</button>
                 <button type="button" class="ncs-tool-btn" id="ncs-sketch-undo" style="min-height:26px;padding:2px 7px;font-size:10.5px;" title="Deshacer trazo">↶</button>
+                <button type="button" class="ncs-tool-btn" id="ncs-sketch-copy" style="min-height:26px;padding:2px 7px;font-size:10.5px;" title="Copiar dibujo S-Pen como imagen PNG al portapapeles">📋</button>
                 <button type="button" class="ncs-tool-btn" id="ncs-sketch-clear" style="min-height:26px;padding:2px 7px;font-size:10.5px;" title="Limpiar dibujo">🗑</button>
               </div>
             </div>
@@ -331,6 +332,7 @@ export class NotesCaptureStudio {
       <div class="ncs-notes-foot">
         <span id="ncs-storage-badge" class="ncs-storage-badge">🔒 Privado en tu tablet (IndexedDB)</span>
         <div class="ncs-cap-group">
+          <button type="button" class="ncs-tool-btn is-amber" id="ncs-copy-ai" style="min-height:28px;padding:3px 8px;font-size:11px;" title="Copiar esta nota en formato Markdown directo al portapapeles para pegarla en el chat con IA">📋 Copiar IA</button>
           <button type="button" class="ncs-tool-btn" id="ncs-export-md" style="min-height:28px;padding:3px 8px;font-size:11px;" title="Exportar notas en Markdown (.md) legible por IA">⬇ .MD</button>
           <button type="button" class="ncs-tool-btn" id="ncs-export-json" style="min-height:28px;padding:3px 8px;font-size:11px;" title="Respaldo completo (.json) con texto, dibujos y capturas">⬇ .JSON</button>
           <button type="button" class="ncs-tool-btn" id="ncs-import-json-btn" style="min-height:28px;padding:3px 8px;font-size:11px;" title="Restaurar respaldo .json">⬆ Importar</button>
@@ -373,11 +375,13 @@ export class NotesCaptureStudio {
       sketchSwatches: notesWin.querySelectorAll("[data-sketch-color]"),
       sketchToolBtns: notesWin.querySelectorAll("[data-sketch-tool]"),
       btnSketchUndo: notesWin.querySelector("#ncs-sketch-undo"),
+      btnSketchCopy: notesWin.querySelector("#ncs-sketch-copy"),
       btnSketchClear: notesWin.querySelector("#ncs-sketch-clear"),
       attachCount: notesWin.querySelector("#ncs-attach-count"),
       attachGrid: notesWin.querySelector("#ncs-attach-grid"),
       btnPasteImg: notesWin.querySelector("#ncs-btn-paste-img"),
       storageBadge: notesWin.querySelector("#ncs-storage-badge"),
+      btnCopyAi: notesWin.querySelector("#ncs-copy-ai"),
       btnExportMd: notesWin.querySelector("#ncs-export-md"),
       btnExportJson: notesWin.querySelector("#ncs-export-json"),
       btnImportJson: notesWin.querySelector("#ncs-import-json-btn"),
@@ -1139,6 +1143,43 @@ export class NotesCaptureStudio {
       }
     });
 
+    // Copy active note as clean AI-ready Markdown directly to OS clipboard (1-tap paste into chat!)
+    this.els.btnCopyAi.addEventListener("click", async () => {
+      await this._flushSaveActiveNote();
+      const active = this._getActiveNote();
+      const targetNotes = active ? [active] : this.notes;
+      const md = exportNotesToMarkdown(targetNotes, this.appTitle);
+      let copied = false;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        try {
+          await navigator.clipboard.writeText(md);
+          copied = true;
+        } catch {
+          copied = false;
+        }
+      }
+      if (!copied) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = md;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand("copy");
+          ta.remove();
+        } catch {
+          copied = false;
+        }
+      }
+      this._showToast(
+        copied
+          ? "📋 Nota copiada para pegar en IA ✓"
+          : "No se pudo copiar automático; usa ⬇ .MD."
+      );
+    });
+
     // Export Markdown (.md) — AI-readable
     this.els.btnExportMd.addEventListener("click", async () => {
       await this._flushSaveActiveNote();
@@ -1341,6 +1382,23 @@ export class NotesCaptureStudio {
       ctx.drawImage(prev, 0, 0, c.width, c.height);
       this._sketchDirty = true;
       this._scheduleSave();
+    });
+
+    this.els.btnSketchCopy.addEventListener("click", async () => {
+      const c = this.els.sketchCanvas;
+      if (!c.width || !c.height) return;
+      const flat = createCanvasOfSize(c.width, c.height);
+      const fctx = flat.getContext("2d");
+      fctx.fillStyle = "#fffdf8";
+      fctx.fillRect(0, 0, flat.width, flat.height);
+      fctx.drawImage(c, 0, 0);
+      const res = await copyCanvasToClipboard(flat);
+      if (res.ok) {
+        this._showToast("📋 Dibujo S-Pen copiado al portapapeles ✓");
+      } else if (res.blob) {
+        triggerFileDownload(res.blob, `apunte-spen-${fileTimestamp()}.png`, "image/png");
+        this._showToast("⬇ Dibujo descargado en PNG ✓");
+      }
     });
 
     this.els.btnSketchClear.addEventListener("click", () => {

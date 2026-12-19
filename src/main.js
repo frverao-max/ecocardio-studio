@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218k";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218k";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218k";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261218l";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261218l";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261218l";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -21,15 +21,15 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261218k";
-import { Viewport3D } from "./webgl3d.js?v=20261218k";
-import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218k";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261218k";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261218k";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218k";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218k";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218k";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261218k";
+} from "./mesh-builders.js?v=20261218l";
+import { Viewport3D } from "./webgl3d.js?v=20261218l";
+import { UltrasoundMonitor2D } from "./ultrasound2d.js?v=20261218l";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261218l";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261218l";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261218l";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261218l";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261218l";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261218l";
 
 const $ = (id) => document.getElementById(id);
 
