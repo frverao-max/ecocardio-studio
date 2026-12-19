@@ -1018,6 +1018,48 @@ input[type="range"].range-amber {
   box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
 }
 
+.thorax-contact-hud.is-in-window {
+  border-color: #10b981;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.28), 0 4px 14px rgba(16, 185, 129, 0.18);
+}
+
+.explore-strip {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 6px;
+}
+
+.explore-btn {
+  font-weight: 700;
+}
+
+.explore-progress {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.explore-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  transition: all 150ms ease;
+  white-space: nowrap;
+}
+
+.explore-chip.is-found {
+  color: #065f46;
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
 /* === ON-SCREEN VIRTUAL KEYPAD (TOUCH / S-PEN / MULTI-TOUCH) === */
 .stage-wrap.is-pad-hidden .touch-dock {
   display: none !important;

@@ -15,17 +15,17 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261220c";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261220c";
+} from "./acoustic-physics.mjs?v=20261220e";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261220e";
 import {
   TE7_PRESET_LIST,
   getTe7Preset,
-} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220c";
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220e";
 import {
   createFlatTgc8,
   tgc8To3Band,
-} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220c";
-import { DOPPLER_SCENARIO_LIST } from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220c";
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220e";
+import { DOPPLER_SCENARIO_LIST } from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220e";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",

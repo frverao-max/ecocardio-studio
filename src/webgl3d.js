@@ -10,8 +10,8 @@
  * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
-import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220c";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220c";
+import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220e";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220e";
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -232,18 +232,25 @@ void main() {
     specMul = 1.75;
     effShininess = max(effShininess, 68.0);
   } else if (uMaterialId == 6) {
-    // Skin & Fibrous Pericardium: Fresnel anatomical glass-shell (ultra-clear center, soft sculpted rim)
-    float edgeFadeY = 1.0;
-    if (alpha < 0.62) {
-      float yFade = 1.0 - smoothstep(8.2, 11.4, abs(vWorldPos.y));
-      float latFade = 1.0 - smoothstep(12.2, 14.8, abs(vWorldPos.x + 0.65));
-      edgeFadeY = clamp(yFade * latFade, 0.0, 1.0);
-      float glassMod = mix(0.42, 1.65, pow(1.0 - ndotv, 1.45));
-      alpha = clamp(alpha * glassMod * mix(1.0, edgeFadeY, 0.85), 0.0, 0.78);
+    // Skin & Fibrous Pericardium: Sculpted anatomical relief shell (rib ridges, intercostal grooves,
+    // sternum/Louis angle, costal arch, clavicles & live probe indentation) with clear heart visibility
+    float reliefShade = clamp(N.y * 0.36 + N.x * 0.14, -0.32, 0.32);
+    float microSkin = noise3(vWorldPos * 2.2) * 0.05;
+    base *= mix(1.0, 0.96 + reliefShade * 0.24 + microSkin, detail);
+    if (alpha < 0.72) {
+      float yFade = 1.0 - smoothstep(10.8, 12.9, abs(vWorldPos.y));
+      float latFade = 1.0 - smoothstep(13.2, 15.6, abs(vWorldPos.x + 0.65));
+      float edgeFade = clamp(yFade * latFade, 0.0, 1.0);
+      // Relief ridges slightly catch translucent rim light so intercostal grooves read cleanly even at low opacity
+      float reliefRim = clamp(abs(N.y) * 0.55 + pow(1.0 - ndotv, 1.38), 0.0, 1.25);
+      float glassMod = mix(0.54, 1.62, clamp(reliefRim, 0.0, 1.0));
+      alpha = clamp(alpha * glassMod * mix(1.0, edgeFade, 0.80), 0.0, 0.88);
     }
-    base += vec3(0.10, 0.08, 0.06) * fresnel * detail;
-    specMul = 0.80;
-    effShininess = 32.0;
+    base += vec3(0.11, 0.08, 0.06) * fresnel * detail;
+    sssTint = vec3(0.84, 0.50, 0.38);
+    sssAmt = 0.14 * detail;
+    specMul = 1.15;
+    effShininess = 38.0;
   } else if (uMaterialId == 7) {
     // Liver (Glisson's capsule): moist mahogany specular + lobular micro-variation
     float lobule = noise3(vWorldPos * 2.4);
@@ -1491,9 +1498,9 @@ export class Viewport3D {
     };
   }
 
-  /** Ray-pick against rendered meshes to drive real-time 3D hover tooltips & direct manipulation. */
-  pickAtCss(cssX, cssY, opts = null) {
-    if (!this.lastCamBasis || !this.pickables.length) return null;
+  /** Compute world-space camera ray `{ origin, dir }` through a CSS pixel `(cssX, cssY)`. */
+  screenToRay(cssX, cssY) {
+    if (!this.lastCamBasis) return null;
     const w = Math.max(1, this.canvas.clientWidth);
     const h = Math.max(1, this.canvas.clientHeight);
     const ndcX = (cssX / w) * 2 - 1;
@@ -1506,7 +1513,19 @@ export class Viewport3D {
     const dy = forward[1] + right[1] * ndcX * tanW + up[1] * ndcY * tanH;
     const dz = forward[2] + right[2] * ndcX * tanW + up[2] * ndcY * tanH;
     const dl = Math.hypot(dx, dy, dz) || 1;
-    const rd = [dx / dl, dy / dl, dz / dl];
+    return {
+      origin: [eye[0], eye[1], eye[2]],
+      dir: [dx / dl, dy / dl, dz / dl],
+    };
+  }
+
+  /** Ray-pick against rendered meshes to drive real-time 3D hover tooltips & direct manipulation. */
+  pickAtCss(cssX, cssY, opts = null) {
+    if (!this.lastCamBasis || !this.pickables.length) return null;
+    const ray = this.screenToRay(cssX, cssY);
+    if (!ray) return null;
+    const eye = ray.origin;
+    const rd = ray.dir;
 
     const fast = Boolean(opts && opts.fastPointerDown);
     const filterFn = opts && opts.filterFn;

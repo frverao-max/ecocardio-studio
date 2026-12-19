@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220c";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220c";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220c";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220e";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220e";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220e";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,26 +22,31 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261220c";
+} from "./mesh-builders.js?v=20261220e";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261220c";
-import { Viewport3D } from "./webgl3d.js?v=20261220c";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261220c";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261220c";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261220c";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220c";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220c";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220c";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220c";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220c";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220c";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220c";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220c";
-import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220c";
+} from "./cardiopulmonary-kinematics.js?v=20261220e";
+import { Viewport3D } from "./webgl3d.js?v=20261220e";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261220e";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261220e";
+import {
+  buildProbeGizmoItems,
+  buildWindowSpotItems,
+  buildSurfaceBlenderGizmo,
+  buildThoraxContactHaloItem,
+} from "./probe-gizmo.js?v=20261220e";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220e";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220e";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220e";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220e";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220e";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220e";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220e";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220e";
+import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220e";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -55,6 +60,9 @@ let rawAcousticWindowsList = [];
 const state = {
   activeLab: "orientation", // orientation | thorax | tte
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
+  thoraxExploreMode: false, // Free-gliding thorax window-discovery exercise
+  thoraxReliefView: false,  // Sculpted body-relief emphasis mode on skin layer
+  discoveredWindows: { parasternal: false, apical: false, subxiphoid: false },
   forearmLevel: "mid", // arm | cubital | mid | wrist
   isolatedLayer: "all", // all | l1 | l2 | l3
 
@@ -487,7 +495,32 @@ function seatAllCardiacWindowsToThoraxSurface() {
     sp.normal = surf.normal;
   }
 
-  if (cardiacWindowPoses.has(state.activeWindowId)) {
+  // Register real seated acoustic window regions for live free-exploration landmark detection
+  thoraxSurfaceField.setWindowTargets([
+    {
+      id: "parasternal",
+      label: "Paraesternal (PLAX/PSAX)",
+      hint: "W Rotate (10–11h PLAX / 1–2h PSAX) · E Tilt",
+      position: CHEST_WINDOW_SPOTS[0].position,
+      radiusCm: 2.8,
+    },
+    {
+      id: "apical",
+      label: "Apical (A4C/A5C)",
+      hint: "W Rotate (3–4h) · E Tilt anterior para A5C",
+      position: CHEST_WINDOW_SPOTS[1].position,
+      radiusCm: 3.1,
+    },
+    {
+      id: "subxiphoid",
+      label: "Subxifoidea (4C/VCI)",
+      hint: "T Compresión suave · E Tilt cefálico hacia corazón",
+      position: CHEST_WINDOW_SPOTS[2].position,
+      radiusCm: 3.3,
+    },
+  ]);
+
+  if (!state.thoraxExploreMode && cardiacWindowPoses.has(state.activeWindowId)) {
     currentHeartBasePose = cardiacWindowPoses.get(state.activeWindowId);
     targetHeartBasePose = currentHeartBasePose;
   }
@@ -537,6 +570,7 @@ function computeSmartFreeTarget(baseTarget, distance, yaw) {
 
 function selectCardiacWindow(winId, animate = true) {
   if (!WINDOW_GUIDE_META[winId]) return;
+  state.thoraxExploreMode = false;
   state.activeWindowId = winId;
   state.activeDemo = null;
   state.probeFixed = false;
@@ -584,6 +618,67 @@ function selectCardiacWindow(winId, animate = true) {
   syncUiFromState();
 }
 
+/**
+ * Start Free Thorax Exploration Exercise:
+ * Seats the transducer neutrally at the Angle of Louis / upper sternal landmark (perpendicular to chest),
+ * activates direct 1:1 chest-surface Slide (`Q`), enhances chest skin relief readability,
+ * and lets the operator glide freely across the sculpted thorax to reach Parasternal, Apical & Subxiphoid
+ * windows by themselves — then use Rotate (W) / Tilt (E) / Rock (R) / Compress (T) in place!
+ */
+function startThoraxFreeExplore(resetDiscovery = true) {
+  if (state.anatomyPack !== "heart") return;
+  state.thoraxExploreMode = true;
+  state.activeDemo = null;
+  state.probeFixed = false;
+  state.showSkin = true;
+  if (state.surfaceOpacity < 0.42) {
+    state.surfaceOpacity = 0.46;
+  }
+  state.showLiver = true; // ready for subxiphoid window arrival!
+  if (resetDiscovery) {
+    state.discoveredWindows = { parasternal: false, apical: false, subxiphoid: false };
+  }
+
+  // Neutral palpation starting point: Angle of Louis / upper midline sternum (theta = 0.02, y = +5.8 cm)
+  const startSurf = thoraxSurfaceField.evaluateAt(0.02, 5.8, 0);
+  const startOrigin = [
+    startSurf.point[0] + startSurf.normal[0] * 0.04,
+    startSurf.point[1] + startSurf.normal[1] * 0.04,
+    startSurf.point[2] + startSurf.normal[2] * 0.04,
+  ];
+  const natBeam = [-startSurf.normal[0], -startSurf.normal[1], -startSurf.normal[2]];
+  // Standard bedside echocardiography starting orientation: Notch toward right shoulder (~10–11 o'clock)
+  const neutralPose = orthonormalizePose(startOrigin, natBeam, [-0.70, 0.70, -0.14]);
+  currentHeartBasePose = neutralPose;
+  targetHeartBasePose = neutralPose;
+
+  state.moves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
+  state.targetMoves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
+  state.depthCm = 17.0;
+  state.focusCm = 8.8;
+
+  // Put user directly into Slide (Q) mode so dragging anywhere on the thorax glides 1:1!
+  setGestureMode("slide");
+
+  // Frame the entire anterior & anterolateral chest (clavicles to subxiphoid) comfortably
+  const dist = window.innerWidth <= 900 ? 35.5 : 33.5;
+  targetCamera = {
+    yaw: 0.24,
+    pitch: 0.14,
+    distance: dist,
+    target: computeSmartFreeTarget([1.4, -1.6, 2.2], dist, 0.24),
+  };
+  syncUiFromState();
+}
+
+/** Toggle sculpted body-relief emphasis on the thoracic skin layer for surface palpation practice. */
+function toggleThoraxReliefView() {
+  state.thoraxReliefView = !state.thoraxReliefView;
+  state.showSkin = true;
+  state.surfaceOpacity = state.thoraxReliefView ? 0.68 : state.thoraxExploreMode ? 0.44 : 0.28;
+  syncUiFromState();
+}
+
 const FOREARM_LEVEL_META = {
   arm: {
     label: "Brazo (PICC)",
@@ -620,11 +715,13 @@ const FOREARM_LEVEL_META = {
 };
 
 function getSlideXRange() {
-  return [-4.5, 4.5];
+  return state.anatomyPack === "heart" || state.surfaceType === "thorax" ? [-26.0, 26.0] : [-4.5, 4.5];
 }
 
 function getSlideYRange() {
-  return state.anatomyPack === "vessels" ? [-12.5, 14.5] : [-4.5, 4.5];
+  if (state.anatomyPack === "vessels") return [-12.5, 14.5];
+  if (state.anatomyPack === "heart" || state.surfaceType === "thorax") return [-24.0, 24.0];
+  return [-4.5, 4.5];
 }
 
 function selectForearmLevel(levelId, animate = true) {
@@ -1272,7 +1369,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220c",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220e",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1324,7 +1421,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220c",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220e",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -1528,6 +1625,70 @@ function formatModeValue(mode) {
   return "Orbit";
 }
 
+function inverseRotateDirByRigid(dir, tf) {
+  const rx = -((tf.rx || 0) * Math.PI) / 180;
+  const ry = -((tf.ry || 0) * Math.PI) / 180;
+  const rz = -((tf.rz || 0) * Math.PI) / 180;
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const cy = Math.cos(ry), sy = Math.sin(ry);
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+
+  let [x, y, z] = dir;
+  // Exact inverse of Rx -> Ry -> Rz is Rz^-1 -> Ry^-1 -> Rx^-1
+  let x1 = x * cz - y * sz;
+  let y1 = x * sz + y * cz;
+  x = x1; y = y1;
+  let x2 = x * cy + z * sy;
+  let z2 = -x * sy + z * cy;
+  x = x2; z = z2;
+  let y3 = y * cx - z * sx;
+  let z3 = y * sx + z * cx;
+  const len = Math.hypot(x, y3, z3) || 1;
+  return [x / len, y3 / len, z3 / len];
+}
+
+function inverseTransformPointByRigid(pt, tf, pivot) {
+  const [px, py, pz] = pivot;
+  const sc = Math.max(0.05, tf.scale ?? 1);
+  const v = [pt[0] - px - (tf.tx || 0), pt[1] - py - (tf.ty || 0), pt[2] - pz - (tf.tz || 0)];
+  const rx = -((tf.rx || 0) * Math.PI) / 180;
+  const ry = -((tf.ry || 0) * Math.PI) / 180;
+  const rz = -((tf.rz || 0) * Math.PI) / 180;
+  const cx = Math.cos(rx), sx = Math.sin(rx);
+  const cy = Math.cos(ry), sy = Math.sin(ry);
+  const cz = Math.cos(rz), sz = Math.sin(rz);
+
+  let [x, y, z] = v;
+  let x1 = x * cz - y * sz;
+  let y1 = x * sz + y * cz;
+  x = x1; y = y1;
+  let x2 = x * cy + z * sy;
+  let z2 = -x * sy + z * cy;
+  x = x2; z = z2;
+  let y3 = y * cx - z * sx;
+  let z3 = y * sx + z * cx;
+  return [x / sc + px, y3 / sc + py, z3 / sc + pz];
+}
+
+/** Raycast a CSS pointer coordinate directly onto the sculpted 3D thorax skin surface. */
+function raycastThoraxSurfaceAtCss(cssX, cssY) {
+  if (!(state.anatomyPack === "heart" || state.surfaceType === "thorax")) return null;
+  const ray = viewport3d.screenToRay(cssX, cssY);
+  if (!ray) return null;
+  let origin = ray.origin;
+  let dir = ray.dir;
+  if (hasRigidTransform(state.surfaceTransform)) {
+    const surfPivot = [0, 0, 1.5];
+    origin = inverseTransformPointByRigid(origin, state.surfaceTransform, surfPivot);
+    dir = inverseRotateDirByRigid(dir, state.surfaceTransform);
+  }
+  const respState = evaluateRespiration(state.respPhase);
+  const insp01 = state.playResp ? respState.insp01 : 0;
+  return thoraxSurfaceField.raycastChestFromCamera(origin, dir, insp01);
+}
+
+let thoraxSlideGrab = null;
+
 function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null) {
   if (state.probeFixed || state.locks[mode]) return false;
   const [dx, dy] = shapeMotionDelta(rawDx, rawDy, pointerType);
@@ -1550,24 +1711,62 @@ function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null)
   if (mode === "slide") {
     const [xMin, xMax] = getSlideXRange();
     const [yMin, yMax] = getSlideYRange();
-    const scaleX = 0.022 * k;
-    const scaleY = (state.anatomyPack === "vessels" ? 0.045 : 0.022) * k;
-    if (useScreenAlign) {
-      // +slideX moves along -base.markDir; +slideY moves along +base.planeNormal
-      const axisX = lastWorldBasePose.markDir;
-      const axisY = lastWorldBasePose.planeNormal;
-      const projX = -dot3(wx, wy, wz, axisX);
-      const projY = dot3(wx, wy, wz, axisY);
-      // Guard against edge-on camera angles where both axes project poorly
-      const rLenX = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axisX), dot3(cam.up[0], cam.up[1], cam.up[2], axisX));
-      const rLenY = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axisY), dot3(cam.up[0], cam.up[1], cam.up[2], axisY));
-      const dX = rLenX > 0.22 ? projX / Math.max(0.45, rLenX) : dx;
-      const dY = rLenY > 0.22 ? projY / Math.max(0.45, rLenY) : -dy;
-      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dX * scaleX, xMin, xMax);
-      state.targetMoves.slideY = clampNum(state.targetMoves.slideY + dY * scaleY, yMin, yMax);
+    const isThorax = state.anatomyPack === "heart" || state.surfaceType === "thorax";
+
+    // 1:1 Direct Pointer-to-Thorax Surface Gliding along sculpted anatomical reliefs!
+    if (isThorax && opts && opts.thoraxDirectHit) {
+      const respState = evaluateRespiration(state.respPhase);
+      const insp01 = state.playResp ? respState.insp01 : 0;
+      const delta = thoraxSurfaceField.computeSlideForSurfaceTarget(
+        getBaseProbePose(),
+        opts.thoraxDirectHit.theta,
+        opts.thoraxDirectHit.y,
+        insp01
+      );
+      state.targetMoves.slideX = clampNum(delta.slideX, xMin, xMax);
+      state.targetMoves.slideY = clampNum(delta.slideY, yMin, yMax);
+    } else if (isThorax) {
+      // Anatomical chest-tangent fallback (virtual keycaps, keyboard, or cursor past chest silhouette)
+      const scaleT = 0.036 * k;
+      if (useScreenAlign && lastThoraxContact && lastThoraxContact.tangentTheta && lastThoraxContact.tangentY) {
+        const hasTf = hasRigidTransform(state.surfaceTransform);
+        const axTheta = hasTf
+          ? rotateDirByRigid(lastThoraxContact.tangentTheta, state.surfaceTransform)
+          : lastThoraxContact.tangentTheta;
+        const axY = hasTf
+          ? rotateDirByRigid(lastThoraxContact.tangentY, state.surfaceTransform)
+          : lastThoraxContact.tangentY;
+        const projX = dot3(wx, wy, wz, axTheta);
+        const projY = dot3(wx, wy, wz, axY);
+        const rLenX = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axTheta), dot3(cam.up[0], cam.up[1], cam.up[2], axTheta));
+        const rLenY = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axY), dot3(cam.up[0], cam.up[1], cam.up[2], axY));
+        const dX = rLenX > 0.22 ? projX / Math.max(0.45, rLenX) : dx;
+        const dY = rLenY > 0.22 ? projY / Math.max(0.45, rLenY) : -dy;
+        state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dX * scaleT, xMin, xMax);
+        state.targetMoves.slideY = clampNum(state.targetMoves.slideY + dY * scaleT, yMin, yMax);
+      } else {
+        state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * scaleT, xMin, xMax);
+        state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * scaleT, yMin, yMax);
+      }
     } else {
-      state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * scaleX, xMin, xMax);
-      state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * scaleY, yMin, yMax);
+      const scaleX = 0.022 * k;
+      const scaleY = (state.anatomyPack === "vessels" ? 0.045 : 0.022) * k;
+      if (useScreenAlign) {
+        // Right Arm: +slideX moves along -base.markDir; +slideY moves along +base.planeNormal
+        const axisX = lastWorldBasePose.markDir;
+        const axisY = lastWorldBasePose.planeNormal;
+        const projX = -dot3(wx, wy, wz, axisX);
+        const projY = dot3(wx, wy, wz, axisY);
+        const rLenX = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axisX), dot3(cam.up[0], cam.up[1], cam.up[2], axisX));
+        const rLenY = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], axisY), dot3(cam.up[0], cam.up[1], cam.up[2], axisY));
+        const dX = rLenX > 0.22 ? projX / Math.max(0.45, rLenX) : dx;
+        const dY = rLenY > 0.22 ? projY / Math.max(0.45, rLenY) : -dy;
+        state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dX * scaleX, xMin, xMax);
+        state.targetMoves.slideY = clampNum(state.targetMoves.slideY + dY * scaleY, yMin, yMax);
+      } else {
+        state.targetMoves.slideX = clampNum(state.targetMoves.slideX + dx * scaleX, xMin, xMax);
+        state.targetMoves.slideY = clampNum(state.targetMoves.slideY - dy * scaleY, yMin, yMax);
+      }
     }
   } else if (mode === "rotate") {
     let dRot = dx * 0.52 * k;
@@ -2337,6 +2536,7 @@ canvas3d.addEventListener("pointerdown", (e) => {
   directDragAxis = null;
   directSurfaceAxis = null;
   directDragUsedCircular = false;
+  thoraxSlideGrab = null;
   cachedCanvasRect = canvas3d.getBoundingClientRect();
 
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
@@ -2349,7 +2549,8 @@ canvas3d.addEventListener("pointerdown", (e) => {
 
   // Single-pointer smart target detection (< 0.2 ms):
   // 1) Grabbing any 3D Gizmo ring/arrow or the Transducer itself manipulates that axis directly!
-  // 2) Otherwise in Orbit mode: touching empty background pans freely; touching the 3D model rotates it!
+  // 2) In Thorax Slide mode (or direct probe grab): raycast 1:1 onto the sculpted chest surface reliefs!
+  // 3) Otherwise in Orbit mode: touching empty background pans freely; touching the 3D model rotates it!
   if (activePointers.size === 1 && state.surfaceLocked && !isSecondaryPan && !heldVirtualKey) {
     const slopPx = e.pointerType === "touch" ? 14 : e.pointerType === "pen" ? 8 : 5;
     if (!state.probeFixed && state.gestureMode !== "pan") {
@@ -2366,6 +2567,33 @@ canvas3d.addEventListener("pointerdown", (e) => {
           directDragUsedCircular = true;
         } else if (state.gestureMode === "orbit" && hitInter.pickId.startsWith("probe_") && !state.locks.slide) {
           directDragAxis = "slide";
+        }
+      }
+    }
+
+    // Initialize 1:1 direct chest-surface gliding when sliding on Thorax!
+    const isThorax = state.anatomyPack === "heart" || state.surfaceType === "thorax";
+    const willSlideThorax =
+      isThorax &&
+      !state.probeFixed &&
+      !state.locks.slide &&
+      (directDragAxis === "slide" || (!directDragAxis && state.gestureMode === "slide"));
+    if (willSlideThorax) {
+      const surfHit = raycastThoraxSurfaceAtCss(localX, localY);
+      if (surfHit) {
+        if (directDragAxis === "slide" && lastThoraxContact) {
+          // Grabbed the probe directly: preserve grab offset for zero jump!
+          thoraxSlideGrab = {
+            dTheta: lastThoraxContact.theta - surfHit.theta,
+            dY: lastThoraxContact.y - surfHit.y,
+          };
+        } else {
+          // Touched/clicked directly on a chest landmark in Q Slide mode: glide probe right to that chest spot!
+          thoraxSlideGrab = { dTheta: 0, dY: 0 };
+          applyProbeDelta("slide", 0, 0, e.pointerType, {
+            thoraxDirectHit: { theta: surfHit.theta, y: surfHit.y },
+          });
+          lastDragAction = "probe";
         }
       }
     }
@@ -2408,6 +2636,7 @@ canvas3d.addEventListener("pointerdown", (e) => {
     dragStartedOnBackground = false;
     directDragAxis = null;
     directSurfaceAxis = null;
+    thoraxSlideGrab = null;
   }
 });
 
@@ -2553,13 +2782,34 @@ canvas3d.addEventListener("pointermove", (e) => {
             curCss: { x: curClientX - cachedCanvasRect.left, y: curClientY - cachedCanvasRect.top },
           };
         }
+      } else if (
+        activeMode === "slide" &&
+        cachedCanvasRect &&
+        (state.anatomyPack === "heart" || state.surfaceType === "thorax")
+      ) {
+        // Direct 1:1 pointer-to-chest raycast gliding across sculpted anatomical reliefs!
+        const surfHit = raycastThoraxSurfaceAtCss(
+          curClientX - cachedCanvasRect.left,
+          curClientY - cachedCanvasRect.top
+        );
+        if (surfHit) {
+          const dTheta = thoraxSlideGrab ? thoraxSlideGrab.dTheta : 0;
+          const dY = thoraxSlideGrab ? thoraxSlideGrab.dY : 0;
+          probeOpts = {
+            thoraxDirectHit: { theta: surfHit.theta + dTheta, y: surfHit.y + dY },
+          };
+        }
       }
       if (applyProbeDelta(activeMode, dx, dy, e.pointerType, probeOpts)) {
         lastDragAction = "probe";
         lastDragMoveTs = nowTs;
         if (e.pointerType !== "mouse" || heldVirtualKey || directDragAxis) {
           const meta = GESTURE_META[activeMode] || GESTURE_META.orbit;
-          showScrubPill(meta.key, meta.label, formatModeValue(activeMode), curClientX, curClientY - 24, activeMode === "compress");
+          const valLabel =
+            activeMode === "slide" && lastThoraxContact?.landmark?.shortTag
+              ? lastThoraxContact.landmark.shortTag
+              : formatModeValue(activeMode);
+          showScrubPill(meta.key, meta.label, valLabel, curClientX, curClientY - 24, activeMode === "compress");
         }
       }
     }
@@ -2591,9 +2841,18 @@ canvas3d.addEventListener("pointermove", (e) => {
 const releasePointer = (e) => {
   const wasDirectOrProbe = lastDragAction === "probe" || lastDragAction === "surface" || Boolean(directDragAxis);
   const recentMove = performance.now() - lastDragMoveTs < 95;
+  thoraxSlideGrab = null;
 
-  // Tap / Click (no drag) on a 3D thoracic window target ring glides the probe directly to that window!
-  if (!pointerDragged && !suppressSingleAfterPinch && e.type === "pointerup" && state.anatomyPack === "heart" && state.showWindowSpots) {
+  // Tap / Click (no drag) on a 3D thoracic window target ring glides the probe directly to that window
+  // (skipped during Free Exploration Slide mode so the operator navigates manually by themselves!)
+  if (
+    !pointerDragged &&
+    !suppressSingleAfterPinch &&
+    e.type === "pointerup" &&
+    state.anatomyPack === "heart" &&
+    state.showWindowSpots &&
+    !(state.thoraxExploreMode && state.gestureMode === "slide")
+  ) {
     const rect = cachedCanvasRect || canvas3d.getBoundingClientRect();
     const slopPx = e.pointerType === "touch" ? 14 : 6;
     const hit = viewport3d.pickInteractiveAtCss(e.clientX - rect.left, e.clientY - rect.top, slopPx);
@@ -2793,6 +3052,16 @@ function syncUiFromState() {
   if (hudCoachBtn) {
     hudCoachBtn.style.display = state.anatomyPack === "heart" ? "inline-flex" : "none";
   }
+  const hudExploreBtn = $("btn-hud-explore");
+  if (hudExploreBtn) {
+    hudExploreBtn.style.display = state.anatomyPack === "heart" ? "inline-flex" : "none";
+    hudExploreBtn.classList.toggle("is-active", state.thoraxExploreMode);
+  }
+  const hudReliefBtn = $("btn-hud-relief");
+  if (hudReliefBtn) {
+    hudReliefBtn.style.display = state.anatomyPack === "heart" ? "inline-flex" : "none";
+    hudReliefBtn.classList.toggle("is-active", state.thoraxReliefView);
+  }
   const showWinCard = state.anatomyPack === "heart";
   $("card-forearm-levels").style.display = !showWinCard ? "flex" : "none";
   if (!showWinCard) {
@@ -2818,22 +3087,56 @@ function syncUiFromState() {
   $("card-windows").style.display = showWinCard ? "flex" : "none";
   if (showWinCard) {
     $("chk-window-spots").checked = state.showWindowSpots;
-    const isPsax = state.activeWindowId.startsWith("psax_");
+    if ($("btn-thorax-explore")) {
+      $("btn-thorax-explore").classList.toggle("is-active", state.thoraxExploreMode);
+    }
+    if ($("btn-thorax-relief")) {
+      $("btn-thorax-relief").classList.toggle("is-active", state.thoraxReliefView);
+    }
+    const expProgEl = $("explore-progress");
+    if (expProgEl) {
+      expProgEl.style.display = state.thoraxExploreMode ? "grid" : "none";
+      if (state.thoraxExploreMode) {
+        const chipMeta = [
+          ["parasternal", "Paraesternal"],
+          ["apical", "Apical"],
+          ["subxiphoid", "Subxifoidea"],
+        ];
+        for (const [id, lbl] of chipMeta) {
+          const chip = $(`exp-chip-${id}`);
+          if (!chip) continue;
+          const found = Boolean(state.discoveredWindows[id]);
+          chip.classList.toggle("is-found", found);
+          chip.textContent = `${found ? "✓" : "○"} ${lbl}`;
+        }
+      }
+    }
+    const isPsax = !state.thoraxExploreMode && state.activeWindowId.startsWith("psax_");
     $("psax-levels").style.display = isPsax ? "grid" : "none";
     for (const btn of document.querySelectorAll(".win-btn")) {
       const w = btn.dataset.win;
-      btn.classList.toggle("is-active", w === state.activeWindowId || (isPsax && w === "psax_mv"));
+      btn.classList.toggle(
+        "is-active",
+        !state.thoraxExploreMode && (w === state.activeWindowId || (isPsax && w === "psax_mv"))
+      );
     }
     if (isPsax) {
       $("win-psax_ao").classList.toggle("is-active", state.activeWindowId === "psax_ao");
       $("win-psax_mv_sub").classList.toggle("is-active", state.activeWindowId === "psax_mv");
       $("win-psax_pm").classList.toggle("is-active", state.activeWindowId === "psax_pm");
     }
-    const meta = WINDOW_GUIDE_META[state.activeWindowId] || WINDOW_GUIDE_META.plax;
-    $("wg-place").textContent = meta.place;
-    $("wg-notch").textContent = meta.notch;
-    $("wg-see").textContent = meta.see;
-    $("wg-tip").innerHTML = meta.tip;
+    if (state.thoraxExploreMode) {
+      $("wg-place").textContent = "Recorrido libre 1:1 sobre los relieves del tórax (clavículas, esternón/Louis, surcos intercostales, reborde costal y fosa subxifoidea).";
+      $("wg-notch").textContent = "Arrastra directo sobre el tórax en Q Slide hasta entrar en una ventana acústica.";
+      $("wg-see").textContent = "Sombra oscura sobre costillas/esternón y apertura cardíaca clara en espacios intercostales 3.º–5.º y fosa subxifoidea.";
+      $("wg-tip").innerHTML = "<strong>Ejercicio:</strong> Recorre el tórax con <strong>Q Slide</strong> hasta llegar por ti solo a <strong>Paraesternal</strong>, <strong>Apical</strong> y <strong>Subxifoidea</strong>; una vez allí, usa <strong>W Rotate · E Tilt · R Rock · T Compr.</strong>";
+    } else {
+      const meta = WINDOW_GUIDE_META[state.activeWindowId] || WINDOW_GUIDE_META.plax;
+      $("wg-place").textContent = meta.place;
+      $("wg-notch").textContent = meta.notch;
+      $("wg-see").textContent = meta.see;
+      $("wg-tip").innerHTML = meta.tip;
+    }
   }
 
   // 3-Layer Isolation bar & sidebar card highlights
@@ -3020,9 +3323,12 @@ function applyLabPreset(labId) {
   state.showBeam = true;
   state.moves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
   state.targetMoves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
+  state.thoraxExploreMode = false;
+  state.thoraxReliefView = false;
   targetCamera = null;
 
   if (labId === "orientation") {
+    state.surfaceOpacity = 0.28;
     state.surfaceType = "neck";
     state.anatomyPack = "vessels";
     state.forearmLevel = "mid";
@@ -3429,6 +3735,21 @@ for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
     state.activeDemo = state.activeDemo === key ? null : key;
     state.demoTime = 0;
     syncUiFromState();
+  });
+}
+
+// Free Thorax Exploration Exercise & Sculpted Body-Relief View controls
+for (const btnId of ["btn-thorax-explore", "btn-hud-explore"]) {
+  $(btnId)?.addEventListener("click", () => {
+    hideTooltip(true);
+    if (state.anatomyPack !== "heart") return;
+    startThoraxFreeExplore(true);
+  });
+}
+for (const btnId of ["btn-thorax-relief", "btn-hud-relief"]) {
+  $(btnId)?.addEventListener("click", () => {
+    hideTooltip(true);
+    toggleThoraxReliefView();
   });
 }
 
@@ -4413,6 +4734,19 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
       });
     }
 
+    // Surface-hugging 3D acoustic contact footprint halo on the sculpted thorax skin
+    if ((state.anatomyPack === "heart" || state.surfaceType === "thorax") && lastThoraxContact) {
+      const haloContact = hasSurfTf
+        ? {
+            ...lastThoraxContact,
+            surfacePoint: transformPointByRigid(lastThoraxContact.surfacePoint, state.surfaceTransform, surfPivot),
+            surfaceNormal: rotateDirByRigid(lastThoraxContact.surfaceNormal, state.surfaceTransform),
+          }
+        : lastThoraxContact;
+      const haloItem = buildThoraxContactHaloItem(haloContact, rigScale);
+      if (haloItem) drawList.push(haloItem);
+    }
+
     // Blender-style 3D Transform Gizmo (isolated 1 ring per axis by default; 3-axis sphere only in Free mode!)
     if (state.showProbeGizmo && !state.probeFixed && state.surfaceLocked) {
       const gizmoAxis =
@@ -4537,7 +4871,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     }
   }
 
-  // Update live Thorax Surface Recognition & Wall Physics HUD pill
+  // Update live Thorax Surface Recognition, Anatomical Relief Landmarks & Window Discovery HUD pill
   const thoraxHudEl = $("thorax-contact-hud");
   if (thoraxHudEl) {
     if ((state.anatomyPack === "heart" || state.surfaceType === "thorax") && lastThoraxContact) {
@@ -4545,19 +4879,32 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
       const pctContact = Math.round(c.contactRatio01 * 100);
       const pctWin = Math.round(c.acousticWindowQuality01 * 100);
       const indentMm = (c.effectiveIndentCm * 10).toFixed(1);
+      const landmarkTag = c.landmark?.shortTag || c.tissueLabel;
+      const nw = c.nearbyWindow;
+
+      if (state.thoraxExploreMode && nw && nw.inWindow && !state.discoveredWindows[nw.id]) {
+        state.discoveredWindows[nw.id] = true;
+        state.uiDirty = true;
+      }
+
       const statusSuffix = c.hitBoneStop
         ? `Tope óseo (${indentMm} mm)`
         : c.boneBlocked
-          ? `Sombra ósea · Ventana ${pctWin}%`
-          : `Ventana ${pctWin}% · Contacto ${pctContact}%`;
+          ? `${c.tissueLabel} · Sombra ósea`
+          : nw && nw.inWindow
+            ? `✓ Ventana ${nw.label} (${pctWin}%) · ${nw.hint}`
+            : `Ventana ${pctWin}% · Contacto ${pctContact}%`;
+
       thoraxHudEl.style.display = "inline-flex";
       thoraxHudEl.dataset.tissue = c.tissueType;
+      thoraxHudEl.classList.toggle("is-in-window", Boolean(nw && nw.inWindow));
       const textEl = $("thorax-contact-text");
       if (textEl) {
-        textEl.textContent = `${c.tissueLabel} · ${statusSuffix}`;
+        textEl.textContent = `${landmarkTag} · ${statusSuffix}`;
       }
     } else {
       thoraxHudEl.style.display = "none";
+      thoraxHudEl.classList.remove("is-in-window");
     }
   }
 }
@@ -4592,7 +4939,7 @@ function computeSceneSignature() {
     `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
     `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
     `${state.visualStyle},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
-    `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
+    `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +

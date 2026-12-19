@@ -10,8 +10,8 @@
  * Units: cm. Coordinate frame: +X patient left, +Y superior (head), +Z anterior (chest).
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220c";
-import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220c";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220e";
+import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220e";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -23,11 +23,16 @@ const THETA_MAX = 1.50;  // ~ +86 deg (left mid-axillary)
 const Y_MIN = -13.6;     // subxiphoid / epigastric margin
 const Y_MAX = 13.0;      // manubrium / clavicular taper
 
-const N_THETA = 96;
-const N_Y = 72;
+const N_THETA = 128;
+const N_Y = 96;
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0 || 1), 0, 1);
+  return t * t * (3 - 2 * t);
 }
 
 function add3(a, b) {
@@ -93,21 +98,67 @@ export function computeThoraxRespDelta(px, py, pz, insp01) {
 }
 
 /**
- * Realistic soft-tissue thickness (dermis + subcutis + pectoralis / intercostal overlay) in cm
- * as a function of anatomical `(theta, y)`.
+ * Realistic soft-tissue thickness + palpable human chest body reliefs (in cm)
+ * as a function of anatomical `(theta, y)`:
+ *  - Suprasternal notch (horquilla esternal) & clavicular ridges
+ *  - Angle of Louis (manubriosternal ridge at 2nd ICS) & presternal midline sulcus
+ *  - Bilateral pectoralis major fullness + inframammary crease (~5th ICS apical landmark)
+ *  - Bilateral costal arch & epigastric / subxiphoid soft fossa
  */
 function computeSoftTissueThicknessCm(theta, y) {
   const absT = Math.abs(theta);
-  // Presternal midline has thinner subcutis (~0.64 cm); pectoral & anterolateral chest ~0.88 cm
-  const sternalThin = Math.exp(-Math.pow(absT / 0.16, 2)) * (y > -5.5 && y < 10.0 ? 0.22 : 0.08);
-  // Subtle pectoral fullness around y = 0..6, |theta| = 0.25..0.75
-  const pecFullness =
-    Math.exp(-Math.pow((y - 2.6) / 4.2, 2)) *
-    Math.exp(-Math.pow((absT - 0.48) / 0.35, 2)) *
+
+  // 1. Presternal midline sulcus (thinner subcutis right over sternum between pectorals)
+  const sternalSulcus =
+    Math.exp(-Math.pow(absT / 0.14, 2)) * (y > -5.2 && y < 9.8 ? 0.28 : 0.08);
+
+  // 2. Suprasternal notch concavity at top of manubrium (y ~ 10.6..12.2, midline)
+  const suprasternalNotch =
+    Math.exp(-Math.pow(absT / 0.17, 2)) * Math.exp(-Math.pow((y - 11.1) / 1.15, 2)) * 0.36;
+
+  // 3. Sternal Angle of Louis (palpable transverse ridge at 2nd costal cartilage, y ~ 6.2)
+  const louisRidge =
+    Math.exp(-Math.pow(absT / 0.22, 2)) * Math.exp(-Math.pow((y - 6.2) / 0.75, 2)) * 0.16;
+
+  // 4. Bilateral clavicular ridges sweeping laterally from manubrium (y ~ 10.0..11.2)
+  const clavY = 10.15 + smoothstep(0.16, 0.95, absT) * 1.15;
+  const clavBand = smoothstep(0.14, 0.28, absT) * (1 - smoothstep(0.88, 1.12, absT));
+  const clavRidge = clavBand * Math.exp(-Math.pow((y - clavY) / 0.68, 2)) * 0.28;
+
+  // 5. Bilateral pectoralis major contour (upper-mid anterior chest) with crisp lower inframammary crease
+  const pecLat = Math.exp(-Math.pow((absT - 0.50) / 0.34, 2));
+  const pecVert = Math.exp(-Math.pow((y - 2.35) / 3.9, 2));
+  const pecFullness = pecLat * pecVert * 0.38;
+  // Subtle inframammary groove around y ~ -3.4..-4.4 (clinical guide right above apical 5th ICS)
+  const infraCrease =
+    Math.exp(-Math.pow((absT - 0.58) / 0.32, 2)) *
+    Math.exp(-Math.pow((y + 3.65) / 0.85, 2)) *
     0.16;
-  // Slightly leaner subcostal epigastrium
-  const subcostalThin = y < -6.5 ? clamp((-6.5 - y) / 6.0, 0, 1) * 0.12 : 0;
-  return clamp(0.84 - sternalThin + pecFullness - subcostalThin, 0.58, 1.05);
+
+  // 6. Bilateral costal arch prominence descending obliquely from xiphoid (y=-5.0, theta=0) -> (y=-11.6, |theta|=0.82)
+  const archY = -5.1 - Math.pow(clamp(absT / 0.86, 0, 1.15), 1.08) * 6.5;
+  const archBand = smoothstep(0.12, 0.24, absT) * (1 - smoothstep(0.76, 1.02, absT));
+  const costalArchRelief = archBand * Math.exp(-Math.pow((y - archY) / 0.95, 2)) * 0.20;
+
+  // 7. Subxiphoid / epigastric hollow below xiphoid & medial to costal arches
+  const subxFossa =
+    y < -5.0
+      ? smoothstep(-5.0, -7.8, y) * Math.exp(-Math.pow(absT / 0.34, 2)) * 0.42
+      : 0;
+
+  return clamp(
+    0.84 -
+      sternalSulcus -
+      suprasternalNotch +
+      louisRidge +
+      clavRidge +
+      pecFullness -
+      infraCrease +
+      costalArchRelief -
+      subxFossa,
+    0.54,
+    1.32
+  );
 }
 
 /**
@@ -351,7 +402,8 @@ export class ThoraxSurfaceField {
       env.set(tmp);
     }
 
-    // Build final outer skin surface + exact bone clearance + anti-aliased tissue layer coverage
+    // Build outer skin surface with anatomical body reliefs (clavicles, Angle of Louis,
+    // pectoralis, costal arch, epigastric fossa) + palpable costal ridges / intercostal grooves
     for (let iy = 0; iy < this.nY; iy++) {
       const y = this._yOf(iy);
       for (let it = 0; it < this.nTheta; it++) {
@@ -363,9 +415,8 @@ export class ThoraxSurfaceField {
       }
     }
 
-    // Smooth outer skin contour gently (subcutaneous tissue naturally bridges micro skeletal steps)
-    // while strictly preserving >= 0.52 cm clearance outside every real AngioTAC bone/cartilage!
-    for (let pass = 0; pass < 6; pass++) {
+    // Gentle 3-pass smoothing bridges micro-mesh noise without ironing out body reliefs
+    for (let pass = 0; pass < 3; pass++) {
       for (let iy = 0; iy < this.nY; iy++) {
         for (let it = 0; it < this.nTheta; it++) {
           const idx = this._idx(it, iy);
@@ -373,7 +424,7 @@ export class ThoraxSurfaceField {
           const r = it < this.nTheta - 1 ? this.skinOuterR[idx + 1] : this.skinOuterR[idx];
           const d = iy > 0 ? this.skinOuterR[idx - this.nTheta] : this.skinOuterR[idx];
           const u = iy < this.nY - 1 ? this.skinOuterR[idx + this.nTheta] : this.skinOuterR[idx];
-          const sm = 0.44 * this.skinOuterR[idx] + 0.14 * (l + r + d + u);
+          const sm = 0.46 * this.skinOuterR[idx] + 0.135 * (l + r + d + u);
           const minAllowed = this.skeletalR[idx] > 0.1 ? this.skeletalR[idx] + 0.54 : 4.8;
           tmp[idx] = Math.max(minAllowed, sm);
         }
@@ -381,13 +432,10 @@ export class ThoraxSurfaceField {
       this.skinOuterR.set(tmp);
     }
 
+    // Compute anti-aliased tissue layer coverage maps first so we can imprint crisp palpable costal/intercostal relief
     for (let iy = 0; iy < this.nY; iy++) {
       for (let it = 0; it < this.nTheta; it++) {
         const idx = this._idx(it, iy);
-        const skel = this.skeletalR[idx];
-        this.boneClearance[idx] = skel > 0.1 ? Math.max(0.50, this.skinOuterR[idx] - skel) : 3.2;
-
-        // Light 3x3 cross-blend on coverage maps for smooth probe footprint transitions
         const blur = (src) => {
           const c = src[idx];
           const l = it > 0 ? src[idx - 1] : c;
@@ -399,6 +447,56 @@ export class ThoraxSurfaceField {
         this.sternumCov[idx] = blur(sternumHit);
         this.ribCov[idx] = blur(ribsHit);
         this.cartilageCov[idx] = blur(cartilageHit);
+      }
+    }
+
+    // Imprint subtle, clinically palpable rib ridges (+) vs intercostal space grooves (-)
+    // strictly above the skeletal safety envelope (>= 0.52 cm bone clearance)
+    for (let iy = 0; iy < this.nY; iy++) {
+      const y = this._yOf(iy);
+      for (let it = 0; it < this.nTheta; it++) {
+        const theta = this._thetaOf(it);
+        const idx = this._idx(it, iy);
+        const ribC = this.ribCov[idx];
+        const cartC = this.cartilageCov[idx];
+        const sternC = this.sternumCov[idx];
+        const inRibZone = y > -11.2 && y < 9.5 && Math.abs(theta) > 0.14;
+        const isSubx = y < -5.2 && Math.abs(theta) < 0.42;
+        let reliefDelta = 0;
+        if (inRibZone && !isSubx) {
+          const boneRidge = Math.max(ribC, cartC * 0.78);
+          // Positive palpable crest over ribs/cartilage, subtle groove inside intercostal space
+          reliefDelta = boneRidge * 0.16 - (1 - Math.max(boneRidge, sternC)) * 0.13;
+        } else if (sternC > 0.45 && y > -4.8 && y < 10.2) {
+          // Subtle sternal plateau definition
+          reliefDelta = 0.05 * sternC;
+        }
+        const minAllowed = this.skeletalR[idx] > 0.1 ? this.skeletalR[idx] + 0.52 : 4.6;
+        tmp[idx] = Math.max(minAllowed, this.skinOuterR[idx] + reliefDelta);
+      }
+    }
+    this.skinOuterR.set(tmp);
+
+    // 1 final C1-smooth polish pass keeps costal ridges tactile yet organic
+    for (let iy = 0; iy < this.nY; iy++) {
+      for (let it = 0; it < this.nTheta; it++) {
+        const idx = this._idx(it, iy);
+        const l = it > 0 ? this.skinOuterR[idx - 1] : this.skinOuterR[idx];
+        const r = it < this.nTheta - 1 ? this.skinOuterR[idx + 1] : this.skinOuterR[idx];
+        const d = iy > 0 ? this.skinOuterR[idx - this.nTheta] : this.skinOuterR[idx];
+        const u = iy < this.nY - 1 ? this.skinOuterR[idx + this.nTheta] : this.skinOuterR[idx];
+        const sm = 0.56 * this.skinOuterR[idx] + 0.11 * (l + r + d + u);
+        const minAllowed = this.skeletalR[idx] > 0.1 ? this.skeletalR[idx] + 0.52 : 4.6;
+        tmp[idx] = Math.max(minAllowed, sm);
+      }
+    }
+    this.skinOuterR.set(tmp);
+
+    for (let iy = 0; iy < this.nY; iy++) {
+      for (let it = 0; it < this.nTheta; it++) {
+        const idx = this._idx(it, iy);
+        const skel = this.skeletalR[idx];
+        this.boneClearance[idx] = skel > 0.1 ? Math.max(0.50, this.skinOuterR[idx] - skel) : 3.2;
       }
     }
 
@@ -686,12 +784,214 @@ export class ThoraxSurfaceField {
   }
 
   /**
-   * Build a high-resolution, anatomically fitted double-walled thoracic skin mesh
-   * hugging the real AngioTAC ribcage with zero artificial air gaps.
+   * Register the 3 core seated echocardiographic window targets on the thorax surface
+   * so free exploration can recognize when the operator arrives at a window by themselves.
+   */
+  setWindowTargets(targets) {
+    this._windowTargets = Array.isArray(targets)
+      ? targets.map((t) => {
+          const p = this.projectPoint(t.position, 0);
+          return {
+            id: t.id,
+            label: t.label,
+            hint: t.hint || "Usa W Rotate · E Tilt · R Rock para afinar",
+            radiusCm: t.radiusCm || 2.8,
+            theta: p.theta,
+            y: p.y,
+            radius: p.radius,
+          };
+        })
+      : [];
+  }
+
+  /**
+   * Identify the exact palpable anatomical landmark & chest line at `(theta, y)`.
+   */
+  getAnatomicalLandmarkAt(theta, y, tissue = null) {
+    const absT = Math.abs(theta);
+    const isLeft = theta >= 0;
+    const side = isLeft ? "izq." : "der.";
+
+    let horizLine = "Línea medioesternal";
+    if (absT < 0.17) horizLine = "Línea medioesternal";
+    else if (absT < 0.46) horizLine = `Paraesternal ${side}`;
+    else if (absT < 0.88) horizLine = `Medioclavicular ${side}`;
+    else horizLine = `Axilar ant. ${side}`;
+
+    let levelLabel = "4.º EIC";
+    if (y >= 9.7 && absT < 0.24) {
+      levelLabel = "Horquilla supraesternal";
+    } else if (y >= 9.0) {
+      levelLabel = `Región clavicular ${side}`;
+    } else if (absT < 0.22 && y >= 5.2 && y < 7.6) {
+      levelLabel = "Ángulo de Louis (2.º EIC)";
+    } else if (absT < 0.22 && y > -4.5 && y < 5.2) {
+      levelLabel = "Cuerpo esternal";
+    } else if (y <= -4.5 && y > -6.3 && absT < 0.24) {
+      levelLabel = "Apófisis xifoides";
+    } else if (y < -5.2 && absT < 0.44) {
+      levelLabel = "Fosa epigástrica (Subxifoidea)";
+      horizLine = "Línea media subcostal";
+    } else if (y >= 4.4) {
+      levelLabel = "2.º EIC";
+    } else if (y >= 2.0) {
+      levelLabel = "3.er EIC";
+    } else if (y >= -0.7) {
+      levelLabel = "4.º EIC";
+    } else if (y >= -3.6) {
+      levelLabel = "4.º–5.º EIC";
+    } else if (y >= -7.4) {
+      levelLabel = isLeft && theta > 0.50 ? "5.º EIC (Zona Apical)" : "5.º–6.º EIC";
+    } else {
+      levelLabel = `Reborde costal ${side}`;
+    }
+
+    const tType = tissue?.type;
+    let shortTag = `${levelLabel} · ${horizLine}`;
+    if (tType === "sternum" && absT < 0.22) {
+      shortTag = levelLabel;
+    } else if (tType === "subcostal") {
+      shortTag = "Fosa subxifoidea · Epigastrio";
+    }
+
+    return {
+      levelLabel,
+      horizLine,
+      shortTag,
+    };
+  }
+
+  /**
+   * Check proximity of `(theta, y)` to the 3 core echocardiographic windows (Paraesternal, Apical, Subxifoidea)
+   * without teleporting — strictly for live operator guidance during free exploration.
+   */
+  detectNearbyWindow(theta, y, tissue) {
+    const targets = this._windowTargets;
+    if (!targets || !targets.length) return null;
+    let best = null;
+    let bestDist = Infinity;
+    for (const wt of targets) {
+      const rEff = Math.max(5.5, wt.radius || 9.5);
+      const dArc = (theta - wt.theta) * rEff;
+      const dY = y - wt.y;
+      const distCm = Math.hypot(dArc, dY);
+      if (distCm < bestDist) {
+        bestDist = distCm;
+        best = wt;
+      }
+    }
+    if (!best || bestDist > best.radiusCm * 1.45) return null;
+    const goodAcoustic = (tissue?.acousticWindowQuality01 ?? 0.5) >= 0.52;
+    const inWindow = bestDist <= best.radiusCm && goodAcoustic;
+    return {
+      id: best.id,
+      label: best.label,
+      hint: best.hint,
+      distCm: +bestDist.toFixed(1),
+      inWindow,
+    };
+  }
+
+  /**
+   * Raycast a world/local ray `(origin, dir)` onto the sculpted outer thorax surface,
+   * optimized for interactive pointer-to-chest gliding (supports camera rays up to 85 cm).
+   */
+  raycastChestFromCamera(origin, dir, insp01 = 0) {
+    const uDir = norm3(dir);
+    // Quick bounding cylinder intersection around (cx, cz), R_max = 17.5 cm
+    const ox = origin[0] - this.cx;
+    const oz = origin[2] - this.cz;
+    const dx = uDir[0];
+    const dz = uDir[2];
+    const a = dx * dx + dz * dz;
+    let tStart = 1.0;
+    let tEnd = 78.0;
+    if (a > 1e-6) {
+      const b = 2 * (ox * dx + oz * dz);
+      const c = ox * ox + oz * oz - 17.5 * 17.5;
+      const disc = b * b - 4 * a * c;
+      if (disc < 0) return null;
+      const sqrtD = Math.sqrt(disc);
+      const t0 = (-b - sqrtD) / (2 * a);
+      const t1 = (-b + sqrtD) / (2 * a);
+      if (t1 < 0.5) return null;
+      tStart = Math.max(0.5, t0 - 0.8);
+      tEnd = Math.min(82.0, t1 + 0.8);
+    }
+
+    // Coarse march + binary refinement for the FIRST front-facing surface crossing (air -> skin)
+    const stepCm = 0.55;
+    let prevT = tStart;
+    let prevP = add3(origin, scale3(uDir, prevT));
+    let prevSample = this.projectPoint(prevP, insp01);
+    let prevSd = prevSample.signedDistanceCm;
+
+    for (let t = tStart + stepCm; t <= tEnd; t += stepCm) {
+      const p = add3(origin, scale3(uDir, t));
+      const sample = this.projectPoint(p, insp01);
+      const sd = sample.signedDistanceCm;
+      if (prevSd >= 0 && sd <= 0) {
+        // Confirm the hit lies within the anterior/lateral thoracic wall Y & theta range
+        let lo = prevT;
+        let hi = t;
+        let loSd = prevSd;
+        for (let iter = 0; iter < 9; iter++) {
+          const mid = 0.5 * (lo + hi);
+          const midSd = this.projectPoint(add3(origin, scale3(uDir, mid)), insp01).signedDistanceCm;
+          if (loSd >= 0 && midSd >= 0) {
+            lo = mid;
+            loSd = midSd;
+          } else {
+            hi = mid;
+          }
+        }
+        const hitT = 0.5 * (lo + hi);
+        const hitPt = add3(origin, scale3(uDir, hitT));
+        // Reject hits outside the real thorax vertical envelope
+        if (hitPt[1] < this.yMin - 0.6 || hitPt[1] > this.yMax + 0.6) {
+          prevT = t;
+          prevSd = sd;
+          continue;
+        }
+        const hitTheta = Math.atan2(hitPt[0] - this.cx, hitPt[2] - this.cz);
+        if (hitTheta < this.thetaMin - 0.08 || hitTheta > this.thetaMax + 0.08) {
+          prevT = t;
+          prevSd = sd;
+          continue;
+        }
+        const finalSample = this.projectPoint(hitPt, insp01);
+        return { t: hitT, ...finalSample };
+      }
+      prevT = t;
+      prevSd = sd;
+    }
+    return null;
+  }
+
+  /**
+   * Convert a target chest surface coordinate `(targetTheta, targetY)` into exact anatomical
+   * `(slideX, slideY)` arc displacements relative to `basePose.origin`.
+   */
+  computeSlideForSurfaceTarget(basePose, targetTheta, targetY, insp01 = 0) {
+    const start = this.projectPoint(basePose.origin, insp01);
+    const tClamped = clamp(targetTheta, this.thetaMin + 0.10, this.thetaMax - 0.10);
+    const yClamped = clamp(targetY, this.yMin + 0.65, this.yMax - 1.15);
+    const midTheta = 0.5 * (start.theta + tClamped);
+    const midY = 0.5 * (start.y + yClamped);
+    const rMid = Math.max(5.5, this._sampleGrid(this.skinOuterR, midTheta, midY));
+    const slideX = (tClamped - start.theta) * rMid;
+    const slideY = yClamped - start.y;
+    return { slideX, slideY };
+  }
+
+  /**
+   * Build a high-resolution, sculpted double-walled thoracic skin mesh with palpable
+   * anatomical reliefs (sternum/Louis angle, clavicles, ribs/intercostal grooves,
+   * costal arch, pectorals, subxiphoid fossa) hugging the real AngioTAC ribcage.
    */
   buildFittedSkinMesh() {
-    const nx = 44;
-    const ny = 34;
+    const nx = 60;
+    const ny = 46;
     const positions = [];
     const indices = [];
     const wallThickness = 0.42;
@@ -700,12 +1000,11 @@ export class ThoraxSurfaceField {
       const layerOff = layer === 0 ? 0.0 : -wallThickness;
       for (let j = 0; j <= ny; j++) {
         const v = j / ny;
-        const y = -12.8 + v * 24.4; // -12.8 cm (epigastrium) to +11.6 cm (clavicular/manubrium)
+        const y = -12.9 + v * 24.6; // -12.9 cm (epigastrium) to +11.7 cm (clavicular/manubrium)
         for (let i = 0; i <= nx; i++) {
           const u = i / nx;
-          const theta = -1.42 + u * 2.84;
+          const theta = -1.44 + u * 2.88;
           const rOuter = this._sampleGrid(this.skinOuterR, theta, y);
-          // Organic edge feathering at far lateral/superior/inferior margins
           const r = Math.max(4.0, rOuter + layerOff);
           const x = this.cx + Math.sin(theta) * r;
           const z = this.cz + Math.cos(theta) * r;
@@ -738,15 +1037,18 @@ export class ThoraxSurfaceField {
   }
 
   /**
-   * Solve physically grounded transducer pose & wall-contact physics on the real thorax surface:
-   *  1. Geodesic surface-hugging `Slide` with parallel transport of the probe frame along chest curvature.
-   *  2. Anatomical tissue recognition across the transducer footprint (intercostal vs rib vs sternum vs cartilage).
-   *  3. Compression bounded by real tissue compliance + hard cortical bone collision guard.
-   *  4. True skin-contact pivot for `Rotate / Tilt / Rock` + lens-edge contact & bone anti-penetration guard.
+   * Solve physically grounded transducer pose & wall-contact physics on the sculpted thorax surface:
+   *  1. Unrestricted anatomical surface gliding along chest coordinates:
+   *     `+slideX` = patient Left (`+tangentTheta`), `+slideY` = Superior (`+tangentY`),
+   *     hugging every costal ridge, intercostal groove, sternal contour, costal arch & subxiphoid fossa.
+   *  2. Smooth natural-angle relaxation toward `-surfaceNormal` when exploring far from a preset
+   *     (preserving 100% exact calibrated preset poses when `slideDist === 0`!).
+   *  3. True skin-contact pivot for `Rotate / Tilt / Rock` + compression bounded by cortical bone collision guard.
+   *  4. Real-time clinical palpation landmark & acoustic window proximity recognition.
    */
   solveProbeOnThorax(basePose, moves, probeSpec, insp01 = 0) {
-    const slideMarkCm = -(moves.slideX || 0);
-    const slideElevCm = moves.slideY || 0;
+    const slideArcX = moves.slideX || 0;
+    const slideY = moves.slideY || 0;
     const compress01 = clamp((moves.compress || 0) / 100, 0, 1);
     const rotationDeg = moves.rotate || 0;
     const tiltDeg = moves.tilt || 0;
@@ -759,32 +1061,54 @@ export class ThoraxSurfaceField {
     let curMark = norm3(sub3(basePose.markDir, scale3(curBeam, dot3(basePose.markDir, curBeam))));
     let curPlaneN = norm3(cross3(curBeam, curMark));
 
-    // 2. Geodesic surface-hugging Slide (parallel transport along curved thoracic wall!)
-    const totalSlideDist = Math.hypot(slideMarkCm, slideElevCm);
+    const thetaMinSafe = this.thetaMin + 0.10;
+    const thetaMaxSafe = this.thetaMax - 0.10;
+    const yMinSafe = this.yMin + 0.65;
+    const yMaxSafe = this.yMax - 1.15;
+
+    // 2. Unrestricted anatomical surface-hugging Slide across the entire chest reliefs!
+    const totalSlideDist = Math.hypot(slideArcX, slideY);
     if (totalSlideDist > 1e-4) {
-      const steps = Math.max(2, Math.min(28, Math.ceil(totalSlideDist / 0.28)));
-      const dMark = slideMarkCm / steps;
-      const dElev = slideElevCm / steps;
+      const steps = Math.max(2, Math.min(36, Math.ceil(totalSlideDist / 0.45)));
+      const dArcX = slideArcX / steps;
+      const dY = slideY / steps;
+
+      let theta = curSample.theta;
+      let y = curSample.y;
 
       for (let s = 0; s < steps; s++) {
         const prevN = curSample.normal;
-        // Project step direction onto the local tangent plane of the thorax surface!
-        const rawStep = add3(scale3(curMark, dMark), scale3(curPlaneN, dElev));
-        const tanStep = sub3(rawStep, scale3(prevN, dot3(rawStep, prevN)));
-        const tanLen = Math.hypot(tanStep[0], tanStep[1], tanStep[2]);
-        const stepVec = tanLen > 1e-5 ? scale3(tanStep, Math.hypot(dMark, dElev) / tanLen) : rawStep;
+        const rEff = Math.max(5.2, curSample.radius);
+        theta = clamp(theta + dArcX / rEff, thetaMinSafe, thetaMaxSafe);
+        y = clamp(y + dY, yMinSafe, yMaxSafe);
 
-        const nextCandidate = add3(curOrigin, stepVec);
-        const nextSample = this.projectPoint(nextCandidate, insp01);
+        const nextSample = this.evaluateAt(theta, y, insp01);
         const nextN = nextSample.normal;
 
-        // Parallel-transport probe basis so probe naturally wraps around the curved ribcage!
+        // Parallel-transport probe basis so probe naturally wraps around the curved ribcage & reliefs!
         curBeam = norm3(transportVector(curBeam, prevN, nextN));
         curMark = norm3(transportVector(curMark, prevN, nextN));
         curMark = norm3(sub3(curMark, scale3(curBeam, dot3(curMark, curBeam))));
         curPlaneN = norm3(cross3(curBeam, curMark));
         curOrigin = add3(nextSample.point, scale3(nextN, 0.04));
         curSample = nextSample;
+      }
+
+      // When gliding freely away from a preset (> 1.2 cm), smoothly relax any extreme preset-only
+      // oblique tilt (e.g. Subxiphoid 55 deg angle) back toward natural perpendicular skin contact
+      // so the operator glides cleanly over ribs and then uses Tilt/Rock in place at the destination!
+      const relax = smoothstep(1.2, 4.8, totalSlideDist) * 0.88;
+      if (relax > 0.002) {
+        const natBeam = [-curSample.normal[0], -curSample.normal[1], -curSample.normal[2]];
+        const blendedBeam = norm3([
+          curBeam[0] * (1 - relax) + natBeam[0] * relax,
+          curBeam[1] * (1 - relax) + natBeam[1] * relax,
+          curBeam[2] * (1 - relax) + natBeam[2] * relax,
+        ]);
+        curMark = norm3(transportVector(curMark, curBeam, blendedBeam));
+        curBeam = blendedBeam;
+        curMark = norm3(sub3(curMark, scale3(curBeam, dot3(curMark, curBeam))));
+        curPlaneN = norm3(cross3(curBeam, curMark));
       }
     }
 
@@ -798,7 +1122,7 @@ export class ThoraxSurfaceField {
       curPlaneN = norm3(cross3(curBeam, curMark));
     }
 
-    // 3. Apply Rotate -> Tilt -> Rock around the TRUE skin contact pivot
+    // 3. Apply Rotate -> Tilt -> Rock around the TRUE skin contact pivot (in-place fine maneuvers!)
     let beamDir = curBeam;
     let markDir = norm3(rotateAroundAxis(curMark, beamDir, rotationDeg * DEG2RAD));
     let planeNormal = norm3(cross3(beamDir, markDir));
@@ -881,6 +1205,9 @@ export class ThoraxSurfaceField {
     const airGapMm = +(maxEdgeGapCm * 10).toFixed(1);
     const contactRatio01 = clamp(1.0 - Math.max(0, maxEdgeGapCm - 0.18) / 0.95, 0.25, 1.0);
 
+    const landmark = this.getAnatomicalLandmarkAt(curSample.theta, curSample.y, cT);
+    const nearbyWindow = this.detectNearbyWindow(curSample.theta, curSample.y, cT);
+
     return {
       pose: {
         origin: finalOrigin,
@@ -891,6 +1218,8 @@ export class ThoraxSurfaceField {
       contact: {
         surfacePoint: curSample.point,
         surfaceNormal: curSample.normal,
+        tangentTheta: curSample.tangentTheta,
+        tangentY: curSample.tangentY,
         theta: curSample.theta,
         y: curSample.y,
         effectiveIndentCm,
@@ -898,6 +1227,8 @@ export class ThoraxSurfaceField {
         boneClearanceCm: minBoneClearance,
         tissueType: cT.type,
         tissueLabel: cT.label,
+        landmark,
+        nearbyWindow,
         stiffness01: cT.stiffness01,
         acousticWindowQuality01: cT.acousticWindowQuality01,
         boneBlocked: cT.boneBlocked,

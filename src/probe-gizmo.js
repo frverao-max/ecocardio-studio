@@ -8,7 +8,7 @@
  * - Compact radius & slender tube geometry scaled by user's `gizmoScale` and `gizmoOpacity` preferences
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220c";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220e";
 
 function makeGizmoMesh(positions, normals, indices) {
   const pos = new Float32Array(positions);
@@ -447,4 +447,59 @@ export function buildSurfaceBlenderGizmo(center, tool = "rotate", axis = "free",
 
   return items;
 }
+
+/**
+ * Build a sleek, surface-hugging acoustic contact footprint halo flush on the sculpted thorax skin
+ * right beneath the transducer — color-coded by underlying wall tissue (emerald intercostal/subcostal,
+ * amber costal cartilage, coral-red rib/sternum shadow) to give instant tactile/visual gliding feedback.
+ */
+export function buildThoraxContactHaloItem(contact, rigScale = 1.0) {
+  if (!contact || !contact.surfacePoint || !contact.surfaceNormal) return null;
+  const sn = contact.surfaceNormal;
+  const nLen = Math.hypot(sn[0], sn[1], sn[2]) || 1;
+  const n = [sn[0] / nLen, sn[1] / nLen, sn[2] / nLen];
+  const ref = Math.abs(n[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0];
+  const ux = ref[1] * n[2] - ref[2] * n[1];
+  const uy = ref[2] * n[0] - ref[0] * n[2];
+  const uz = ref[0] * n[1] - ref[1] * n[0];
+  const uLen = Math.hypot(ux, uy, uz) || 1;
+  const u = [ux / uLen, uy / uLen, uz / uLen];
+  const vx = n[1] * u[2] - n[2] * u[1];
+  const vy = n[2] * u[0] - n[0] * u[2];
+  const vz = n[0] * u[1] - n[1] * u[0];
+  const vLen = Math.hypot(vx, vy, vz) || 1;
+  const v = [vx / vLen, vy / vLen, vz / vLen];
+  const lift = 0.09 * rigScale;
+  const center = [
+    contact.surfacePoint[0] + n[0] * lift,
+    contact.surfacePoint[1] + n[1] * lift,
+    contact.surfacePoint[2] + n[2] * lift,
+  ];
+
+  let color3D = [0.14, 0.80, 0.56]; // clean intercostal / subcostal acoustic window
+  let radius = 1.25 * rigScale;
+  if (contact.boneBlocked) {
+    color3D = [0.92, 0.34, 0.30]; // rib or sternum acoustic shadow
+    radius = 1.12 * rigScale;
+  } else if (contact.tissueType === "cartilage") {
+    color3D = [0.92, 0.68, 0.18]; // costal cartilage
+    radius = 1.18 * rigScale;
+  } else if (contact.nearbyWindow && contact.nearbyWindow.inWindow) {
+    color3D = [0.10, 0.90, 0.68]; // inside an echocardiographic acoustic window!
+    radius = 1.42 * rigScale;
+  }
+
+  const ring = buildTorusRing(center, u, v, n, radius, 0.068 * rigScale, 32, 8);
+  return {
+    mesh: ring,
+    color3D,
+    opacity: contact.nearbyWindow?.inWindow ? 0.92 : 0.72,
+    emissive: contact.nearbyWindow?.inWindow ? 0.68 : 0.45,
+    visible: true,
+    noOutline: true,
+    alwaysOnTop: false,
+    shininess: 20,
+  };
+}
+
 
