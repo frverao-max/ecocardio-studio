@@ -10,8 +10,8 @@
  *   - `cable`      : cable flexible proximal
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219o";
-import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261219o";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219p";
+import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261219p";
 
 export { PROBE_SPECS };
 
@@ -159,47 +159,48 @@ function buildTube(points, rStart, rEnd, radialSegs = 10, closedCaps = true) {
 }
 
 /**
- * Construye una guía física tridimensional de línea central (`x = 0`) en AMBAS caras
- * (+Y anterior y -Y posterior) siguiendo exactamente el perfil `ry(z)` del lente y carcasa,
- * con una pequeña punta/flecha hacia el contacto con la piel (`z ≈ 0`) para centrar la imagen.
+ * Construye la marca física central de orientación (`x = 0`) en AMBAS caras amplias
+ * (+Y anterior y -Y posterior) con geometría clínica fiel a un transductor real:
+ *   - Punta fina tipo aguja/flecha apuntando directamente al centro del lente acústico (z ≈ 0)
+ *   - Cuerpo estilizado que se ensancha suavemente hacia la parte superior del cabezal y cierra redondeado
+ *   - Pequeña muesca central de precisión en el borde del lente para lectura cenital/oblicua
  */
-function buildCenterLineMesh(profileSamples, halfWidthX = 0.088) {
+function buildCenterLineMesh(profileSamples, lensTipZ = -0.02, lensTipRy = 0.42, tipTickHalfW = 0.055) {
   const pos = [];
   const idx = [];
 
   const pushBoxPrism = (x0, x1, y0, y1, z0, z1) => {
     const base = pos.length / 3;
     pos.push(
-      x0, y0, z0, // 0
-      x1, y0, z0, // 1
-      x1, y1, z0, // 2
-      x0, y1, z0, // 3
-      x0, y0, z1, // 4
-      x1, y0, z1, // 5
-      x1, y1, z1, // 6
-      x0, y1, z1  // 7
+      x0, y0, z0,
+      x1, y0, z0,
+      x1, y1, z0,
+      x0, y1, z0,
+      x0, y0, z1,
+      x1, y0, z1,
+      x1, y1, z1,
+      x0, y1, z1
     );
     idx.push(
-      base + 0, base + 2, base + 1, base + 0, base + 3, base + 2, // z0
-      base + 4, base + 5, base + 6, base + 4, base + 6, base + 7, // z1
-      base + 0, base + 1, base + 5, base + 0, base + 5, base + 4, // y0
-      base + 3, base + 7, base + 6, base + 3, base + 6, base + 2, // y1
-      base + 0, base + 4, base + 7, base + 0, base + 7, base + 3, // x0
-      base + 1, base + 2, base + 6, base + 1, base + 6, base + 5  // x1
+      base + 0, base + 2, base + 1, base + 0, base + 3, base + 2,
+      base + 4, base + 5, base + 6, base + 4, base + 6, base + 7,
+      base + 0, base + 1, base + 5, base + 0, base + 5, base + 4,
+      base + 3, base + 7, base + 6, base + 3, base + 6, base + 2,
+      base + 0, base + 4, base + 7, base + 0, base + 7, base + 3,
+      base + 1, base + 2, base + 6, base + 1, base + 6, base + 5
     );
   };
 
-  // Construye tira continua con relieve en ambas caras (+Y y -Y) siguiendo la silueta de la sonda
+  // Aguja/puntero central en ambas caras (+Y y -Y) pegado exactamente al perfil ry(z) del cabezal
   for (const side of [1, -1]) {
     const ringBase = [];
     for (let i = 0; i < profileSamples.length; i++) {
       const s = profileSamples[i];
-      const hw = s.hw ?? halfWidthX;
-      const yInner = side * (s.ry - 0.03);
-      const yOuter = side * (s.ry + (s.protrude ?? 0.075));
+      const hw = s.hw;
+      const yInner = side * (s.ry - 0.028);
+      const yOuter = side * (s.ry + (s.protrude ?? 0.068));
       const base = pos.length / 3;
       ringBase.push(base);
-      // 4 vértices formando sección rectangular en z = s.z
       if (side > 0) {
         pos.push(
           -hw, yInner, s.z,
@@ -226,17 +227,16 @@ function buildCenterLineMesh(profileSamples, halfWidthX = 0.088) {
       }
     }
 
-    // Tapas distal (lente) y proximal (mango)
+    // Tapas distal (punta hacia lente) y proximal (remate redondeado superior)
     const first = ringBase[0];
     idx.push(first + 0, first + 2, first + 1, first + 0, first + 3, first + 2);
     const last = ringBase[ringBase.length - 1];
     idx.push(last + 0, last + 1, last + 2, last + 0, last + 2, last + 3);
   }
 
-  // Pequeña marca central transversal en el borde del lente (para lectura cenital/oblicua)
-  const tip = profileSamples[0];
-  const tipY = tip.ry + 0.08;
-  pushBoxPrism(-halfWidthX * 1.45, halfWidthX * 1.45, -tipY, tipY, tip.z - 0.04, tip.z + 0.04);
+  // Muesca fina de alineación en el borde del lente acústico (z ≈ 0) alineada con la punta de la aguja
+  const rimY = lensTipRy + 0.062;
+  pushBoxPrism(-tipTickHalfW, tipTickHalfW, -rimY, rimY, lensTipZ - 0.045, lensTipZ + 0.035);
 
   return makeMesh(pos, idx);
 }
@@ -252,6 +252,8 @@ export function buildProbeModel(probeType = "linear") {
   let notchX;
   let notchZ;
   let centerProfile;
+  let lensTipZ = -0.02;
+  let lensTipRy = 0.42;
 
   if (probeType === "linear") {
     lens = buildLoftedProbe([
@@ -267,12 +269,16 @@ export function buildProbeModel(probeType = "linear") {
     ], 24);
     notchX = 2.48;
     notchZ = -1.15;
+    lensTipZ = -0.02;
+    lensTipRy = 0.42;
+    // Puntero clínico tipo aguja: punta fina hacia el lente (-0.36) que se ensancha hacia arriba (-2.28)
     centerProfile = [
-      { z: -0.02, ry: 0.42, hw: hw * 1.28, protrude: 0.085 },
-      { z: -0.34, ry: 0.55, hw: hw * 1.08, protrude: 0.082 },
-      { z: -1.40, ry: 0.72, hw: hw * 0.96, protrude: 0.078 },
-      { z: -2.80, ry: 0.82, hw: hw * 0.88, protrude: 0.072 },
-      { z: -4.10, ry: 0.785, hw: hw * 0.70, protrude: 0.055 },
+      { z: -0.36, ry: 0.566, hw: 0.016, protrude: 0.064 },
+      { z: -0.78, ry: 0.628, hw: hw * 0.58, protrude: 0.068 },
+      { z: -1.40, ry: 0.720, hw: hw * 1.18, protrude: 0.072 },
+      { z: -2.02, ry: 0.764, hw: hw * 1.48, protrude: 0.074 },
+      { z: -2.26, ry: 0.781, hw: hw * 1.16, protrude: 0.070 },
+      { z: -2.38, ry: 0.790, hw: 0.036, protrude: 0.056 },
     ];
   } else if (probeType === "curvilinear") {
     lens = buildLoftedProbe([
@@ -288,12 +294,15 @@ export function buildProbeModel(probeType = "linear") {
     ], 26);
     notchX = 2.68;
     notchZ = -1.2;
+    lensTipZ = 0.04;
+    lensTipRy = 0.52;
     centerProfile = [
-      { z: 0.04, ry: 0.52, hw: hw * 1.25, protrude: 0.088 },
-      { z: -0.40, ry: 0.68, hw: hw * 1.05, protrude: 0.082 },
-      { z: -1.70, ry: 0.85, hw: hw * 0.94, protrude: 0.078 },
-      { z: -3.50, ry: 0.90, hw: hw * 0.84, protrude: 0.072 },
-      { z: -4.80, ry: 0.84, hw: hw * 0.68, protrude: 0.055 },
+      { z: -0.42, ry: 0.685, hw: 0.018, protrude: 0.066 },
+      { z: -0.95, ry: 0.753, hw: hw * 0.62, protrude: 0.070 },
+      { z: -1.70, ry: 0.850, hw: hw * 1.22, protrude: 0.074 },
+      { z: -2.48, ry: 0.872, hw: hw * 1.50, protrude: 0.076 },
+      { z: -2.76, ry: 0.879, hw: hw * 1.15, protrude: 0.070 },
+      { z: -2.90, ry: 0.883, hw: 0.038, protrude: 0.056 },
     ];
   } else {
     // Phased Array (huella pequeña para espacios intercostales)
@@ -310,17 +319,20 @@ export function buildProbeModel(probeType = "linear") {
     ], 22);
     notchX = 1.48;
     notchZ = -1.25;
+    lensTipZ = -0.02;
+    lensTipRy = 0.62;
     centerProfile = [
-      { z: -0.02, ry: 0.62, hw: hw * 1.24, protrude: 0.082 },
-      { z: -0.34, ry: 0.78, hw: hw * 1.05, protrude: 0.080 },
-      { z: -1.50, ry: 0.96, hw: hw * 0.94, protrude: 0.076 },
-      { z: -3.60, ry: 0.88, hw: hw * 0.82, protrude: 0.068 },
-      { z: -4.90, ry: 0.80, hw: hw * 0.66, protrude: 0.052 },
+      { z: -0.36, ry: 0.786, hw: 0.015, protrude: 0.064 },
+      { z: -0.90, ry: 0.868, hw: hw * 0.62, protrude: 0.068 },
+      { z: -1.50, ry: 0.960, hw: hw * 1.22, protrude: 0.072 },
+      { z: -2.25, ry: 0.931, hw: hw * 1.44, protrude: 0.072 },
+      { z: -2.52, ry: 0.921, hw: hw * 1.10, protrude: 0.066 },
+      { z: -2.65, ry: 0.916, hw: 0.032, protrude: 0.054 },
     ];
   }
 
   const notch = buildEllipsoid([notchX, 0, notchZ], [0.28, 0.42, 0.52], 12, 16);
-  const centerLine = buildCenterLineMesh(centerProfile, hw);
+  const centerLine = buildCenterLineMesh(centerProfile, lensTipZ, lensTipRy, hw * 0.68);
   const cable = buildTube(
     [
       [0, 0, -7.2],

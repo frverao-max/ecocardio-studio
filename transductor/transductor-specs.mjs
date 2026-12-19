@@ -52,8 +52,8 @@ export const PROBE_SPECS = {
 
 /** Paleta de alto contraste para la línea central de orientación (distinta del ámbar del Notch). */
 export const CENTERLINE_STYLE = {
-  probeRidgeColor3D: [0.32, 0.96, 0.98], // Cian clínico brillante en la carcasa del transductor
-  probeRidgeEmissive: 0.62,
+  probeRidgeColor3D: [0.52, 0.98, 1.0], // Aguja central cian-blanca de alto contraste sobre el cabezal
+  probeRidgeEmissive: 0.74,
   beamAxisDark: [0.46, 0.98, 1.0, 0.94],
   beamTicksDark: [0.76, 1.0, 1.0, 0.88],
   beamAxisPaper: [0.02, 0.56, 0.66, 0.94],

@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219o";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219o";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219o";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219p";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219p";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219p";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,25 +22,25 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219o";
+} from "./mesh-builders.js?v=20261219p";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219o";
-import { Viewport3D } from "./webgl3d.js?v=20261219o";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219o";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219o";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219o";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219o";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219o";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219o";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219o";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219o";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219o";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219o";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219o";
+} from "./cardiopulmonary-kinematics.js?v=20261219p";
+import { Viewport3D } from "./webgl3d.js?v=20261219p";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219p";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219p";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219p";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219p";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219p";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219p";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219p";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219p";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219p";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219p";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219p";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -1204,7 +1204,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219o",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219p",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1256,7 +1256,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219o",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219p",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -4032,8 +4032,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         opacity: 1.0,
         emissive: CENTERLINE_STYLE.probeRidgeEmissive,
         visible: true,
-        shininess: 72,
-        outlineScale: 0.75,
+        shininess: 76,
+        noOutline: true,
         priority: 4.5,
       });
     }
