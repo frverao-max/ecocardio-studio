@@ -6,11 +6,12 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261219v" />
-  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261219v" />
-  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261219v" />
-  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261219v" />
-  <link rel="stylesheet" href="./eco-pulmonar/lung-lab.css?v=20261219v" />
+  <link rel="stylesheet" href="./styles.css?v=20261219w" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261219w" />
+  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261219w" />
+  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261219w" />
+  <link rel="stylesheet" href="./eco-pulmonar/lung-lab.css?v=20261219w" />
+  <link rel="stylesheet" href="./mediciones-ett/tte-lab.css?v=20261219w" />
 </head>
 <body>
   <header class="topbar">
@@ -26,6 +27,7 @@
       <button id="lab-thorax" type="button" data-tooltip="struct_ribs"><span class="lab-full">3. Thorax &amp; Heart (Netter)</span><span class="lab-short">3. Heart</span></button>
       <button id="lab-atlas" type="button" data-tooltip="struct_portal_vein"><span class="lab-full">4. Cuello, Plexo &amp; Hígado (252)</span><span class="lab-short">4. Atlas 252</span></button>
       <button id="lab-lung" type="button" data-tooltip="struct_ribs"><span class="lab-full">5. Eco Pulmonar</span><span class="lab-short">5. Pulmón</span></button>
+      <button id="lab-tte" type="button" data-tooltip="ctrl_gain"><span class="lab-full">6. Mediciones ETT</span><span class="lab-short">6. Mediciones</span></button>
     </nav>
 
     <div class="topbar-actions">
@@ -808,6 +810,9 @@
 
     <!-- LAB 5: REAL-TIME LUNG ULTRASOUND WORKSPACE (ISOLATED MODULE) -->
     <section id="lung-lab-workspace" class="lung-lab-workspace" aria-label="Laboratorio 5: Eco Pulmonar en Tiempo Real" hidden></section>
+
+    <!-- LAB 6: INTERACTIVE TTE MEASUREMENTS WORKSPACE (ISOLATED MODULE) -->
+    <section id="tte-lab-workspace" class="tte-lab-workspace" aria-label="Laboratorio 6: Mediciones ETT por Ventana" hidden></section>
   </main>
 
   <!-- FLOATING, COLLAPSIBLE, DRAGGABLE & RESIZABLE ULTRASOUND MONITOR -->
@@ -914,6 +919,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261219v"></script>
+  <script type="module" src="./src/main.js?v=20261219w"></script>
 </body>
 </html>

@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219v";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219v";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219v";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219w";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219w";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219w";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,32 +22,34 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219v";
+} from "./mesh-builders.js?v=20261219w";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219v";
-import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219v";
-import { Viewport3D } from "./webgl3d.js?v=20261219v";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219v";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219v";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219v";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219v";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219v";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219v";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219v";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219v";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219v";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219v";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219v";
-import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219v";
-import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219v";
+} from "./cardiopulmonary-kinematics.js?v=20261219w";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219w";
+import { Viewport3D } from "./webgl3d.js?v=20261219w";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219w";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219w";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219w";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219w";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219w";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219w";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219w";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219w";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219w";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219w";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219w";
+import { loadAnatomyAtlasV2, cutToProbePose } from "../anatomy-atlas-v2/atlas-loader.mjs?v=20261219w";
+import { initLungLabView } from "../eco-pulmonar/lung-lab-view.js?v=20261219w";
+import { initTteLabView } from "../mediciones-ett/tte-lab-view.js?v=20261219w";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
 let lungLabController = null;
+let tteLabController = null;
 let lastThoraxContact = null;
 let rawAcousticWindowsList = [];
 
@@ -1507,7 +1509,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219v",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219w",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1559,7 +1561,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219v",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219w",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -3005,12 +3007,17 @@ function syncUiFromState() {
     mechMMode: state.mechMMode,
   }, true);
 
-  // Labs, Right Forearm Levels Card, Cardiac Windows Card, Unified Atlas 252 Card & Lung Lab 5
-  setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax", "lab-atlas", "lab-lung"], `lab-${state.activeLab}`);
+  // Labs, Right Forearm Levels Card, Cardiac Windows Card, Unified Atlas 252 Card, Lung Lab 5 & TTE Lab 6
+  setActiveButtons(["lab-orientation", "lab-compression", "lab-thorax", "lab-atlas", "lab-lung", "lab-tte"], `lab-${state.activeLab}`);
   const isLungLab = state.activeLab === "lung";
+  const isTteLab = state.activeLab === "tte";
   document.body.classList.toggle("is-lung-lab", isLungLab);
+  document.body.classList.toggle("is-tte-lab", isTteLab);
   if (lungLabController) {
     lungLabController.setActive(isLungLab);
+  }
+  if (tteLabController) {
+    tteLabController.setActive(isTteLab);
   }
   const showWinCard = state.anatomyPack === "heart";
   const showAtlasCard = state.anatomyPack === "atlas";
@@ -3345,6 +3352,12 @@ function applyLabPreset(labId) {
     }
     syncUiFromState();
     return;
+  } else if (labId === "tte") {
+    if (!tteLabController) {
+      tteLabController = initTteLabView($("tte-lab-workspace"));
+    }
+    syncUiFromState();
+    return;
   }
   syncUiFromState();
 }
@@ -3357,6 +3370,7 @@ $("lab-compression").addEventListener("click", () => applyLabPreset("compression
 $("lab-thorax").addEventListener("click", () => applyLabPreset("thorax"));
 $("lab-atlas")?.addEventListener("click", () => applyLabPreset("atlas"));
 $("lab-lung")?.addEventListener("click", () => applyLabPreset("lung"));
+$("lab-tte")?.addEventListener("click", () => applyLabPreset("tte"));
 for (const btn of document.querySelectorAll("[data-acut]")) {
   btn.addEventListener("click", () => {
     if (state.anatomyPack !== "atlas") applyLabPreset("atlas");
