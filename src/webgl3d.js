@@ -10,6 +10,9 @@
  * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
+import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261219o";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219o";
+
 const VERT_SRC = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPosition;
@@ -931,6 +934,7 @@ export class Viewport3D {
     probeSpec,
     depthCm,
     showBeam,
+    showCenterLine = true,
     sliceCut3D = false,
     hoveredId,
     visualStyle = "hyrule",
@@ -1066,7 +1070,7 @@ export class Viewport3D {
       this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS, item.materialId || 0);
     }
 
-    // 4. Luminous Ultrasound Beam Fan + Depth Ticks + Bold Notch/Opposite/Distal Edges
+    // 4. Luminous Ultrasound Beam Fan + Depth Ticks + Bold Notch/Opposite/Distal Edges + 3D Centerline Axis
     gl.uniform1f(this.loc.uBeamSliceGlow, 0.0);
     gl.uniform1f(this.loc.uClipSide, 0.0);
     if (showBeam && beam) {
@@ -1082,6 +1086,19 @@ export class Viewport3D {
       this.drawMesh(beam.farEdge, style.beamFar, 0.65, 0, 12, 0.0);
       this.drawMesh(beam.distalEdge, style.beamFar, 0.65, 0, 12, 0.0);
       this.pickables.push({ pickId: "beam", tooltipKey: "struct_beam", mesh: beam.fan, priority: -1 });
+    }
+    if (showCenterLine && beamPose && depthCm > 0) {
+      const clMeshes = buildBeamCenterlineMeshes(beamPose, depthCm);
+      const isLightBg = (style.clear[0] + style.clear[1] + style.clear[2]) > 1.8;
+      const axisCol = isLightBg ? CENTERLINE_STYLE.beamAxisPaper : CENTERLINE_STYLE.beamAxisDark;
+      const tickCol = isLightBg ? CENTERLINE_STYLE.beamTicksPaper : CENTERLINE_STYLE.beamTicksDark;
+      const hiCenter = hoveredId === "probe_centerline" ? 1.0 : 0.0;
+      if (clMeshes.centerAxis) {
+        this.drawMesh(clMeshes.centerAxis, axisCol, 0.95, hiCenter, 12, 0.0);
+      }
+      if (clMeshes.centerTicks) {
+        this.drawMesh(clMeshes.centerTicks, tickCol, 0.92, hiCenter, 12, 0.0);
+      }
     }
 
     // 5. Blender-style 3D Transform Gizmos Overlay Pass (renders cleanly above anatomy so rings & arrows never clip)

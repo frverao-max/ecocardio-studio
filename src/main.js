@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219n";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219n";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219n";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219o";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219o";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219o";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,24 +22,25 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219n";
+} from "./mesh-builders.js?v=20261219o";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219n";
-import { Viewport3D } from "./webgl3d.js?v=20261219n";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219n";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219n";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219n";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219n";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219n";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219n";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219n";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219n";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219n";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219n";
+} from "./cardiopulmonary-kinematics.js?v=20261219o";
+import { Viewport3D } from "./webgl3d.js?v=20261219o";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219o";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219o";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219o";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219o";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219o";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219o";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219o";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219o";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219o";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219o";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219o";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -118,6 +119,7 @@ const state = {
   showBeam: true,
   sliceCut3D: false,
   showNotchPin: true,
+  showCenterLine: true,
   probeType: "linear", // linear | phased | curvilinear
   probeFixed: false,
   savedProbePose: null,
@@ -1152,6 +1154,7 @@ function applyConsoleConfigToState(cfg) {
   if (cfg.chroma != null) state.chroma = cfg.chroma;
   if (cfg.colorDoppler != null) state.colorDoppler = cfg.colorDoppler;
   if (cfg.tourniquet != null) state.tourniquet = Boolean(cfg.tourniquet);
+  if (cfg.showCenterLine != null) state.showCenterLine = Boolean(cfg.showCenterLine);
   if (cfg.quality != null) state.monitorQuality = cfg.quality;
 }
 
@@ -1173,6 +1176,7 @@ const monitorConsole = new UltrasoundMonitorConsole({
     chroma: state.chroma,
     colorDoppler: state.colorDoppler,
     tourniquet: state.tourniquet,
+    showCenterLine: state.showCenterLine,
     quality: state.monitorQuality,
   },
   onChange: (cfg) => {
@@ -1200,7 +1204,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219n",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219o",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1252,7 +1256,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219n",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219o",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -2743,6 +2747,7 @@ function syncUiFromState() {
     $("btn-slice-cut-3d").classList.toggle("is-active", state.sliceCut3D);
   }
   $("chk-notch-pin").checked = state.showNotchPin;
+  if ($("chk-center-line")) $("chk-center-line").checked = state.showCenterLine;
   $("chk-probe-gizmo").checked = state.showProbeGizmo;
   syncFoldAllButton();
   $("btn-fix-probe").classList.toggle("is-amber", state.probeFixed);
@@ -2861,6 +2866,7 @@ function syncUiFromState() {
     chroma: state.chroma,
     colorDoppler: state.colorDoppler,
     tourniquet: state.tourniquet,
+    showCenterLine: state.showCenterLine,
     quality: state.monitorQuality,
   };
   monitorConsole.syncProbeSpec(spec);
@@ -3028,6 +3034,10 @@ function setSliceCut3D(enabled) {
 $("chk-slice-cut-3d")?.addEventListener("change", (e) => setSliceCut3D(e.target.checked));
 $("btn-slice-cut-3d")?.addEventListener("click", () => setSliceCut3D(!state.sliceCut3D));
 $("chk-notch-pin").addEventListener("change", (e) => { state.showNotchPin = e.target.checked; });
+$("chk-center-line")?.addEventListener("change", (e) => {
+  state.showCenterLine = e.target.checked;
+  syncUiFromState();
+});
 $("chk-probe-gizmo").addEventListener("change", (e) => { state.showProbeGizmo = e.target.checked; });
 
 $("btn-fix-probe").addEventListener("click", () => {
@@ -3681,7 +3691,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
     `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
-    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}`;
+    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.showCenterLine ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}`;
   const controlsChanged = poseSig !== last2dSig;
   const isPureCameraMove = isUserInteracting && !controlsChanged && !pulseTick;
   const min2dInterval = isUserInteracting ? (state.anatomyPack === "heart" ? 45 : 34) : 33;
@@ -3749,6 +3759,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       chroma: state.chroma,
       colorDoppler: state.colorDoppler,
       tourniquet: state.tourniquet,
+      showCenterLine: state.showCenterLine,
       quality: state.monitorQuality,
       cyclePhase: state.cyclePhase,
       pulse01: arterialPulse,
@@ -3960,6 +3971,9 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     const bodyW = transformLocalToWorldMesh(pm.body, worldPose, rigScale);
     const lensW = transformLocalToWorldMesh(pm.lens, worldPose, rigScale);
     const notchW = transformLocalToWorldMesh(pm.notch, worldPose, rigScale);
+    const centerLineW = state.showCenterLine && pm.centerLine
+      ? transformLocalToWorldMesh(pm.centerLine, worldPose, rigScale)
+      : null;
     const cableW = transformLocalToWorldMesh(pm.cable, worldPose, rigScale);
     notchWorldCenter = notchW.bounds.center;
 
@@ -4009,6 +4023,20 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         priority: 1.5,
       }
     );
+    if (centerLineW) {
+      drawList.push({
+        pickId: "probe_centerline",
+        tooltipKey: "probe_centerline",
+        mesh: centerLineW,
+        color3D: CENTERLINE_STYLE.probeRidgeColor3D,
+        opacity: 1.0,
+        emissive: CENTERLINE_STYLE.probeRidgeEmissive,
+        visible: true,
+        shininess: 72,
+        outlineScale: 0.75,
+        priority: 4.5,
+      });
+    }
 
     // Blender-style 3D Transform Gizmo (isolated 1 ring per axis by default; 3-axis sphere only in Free mode!)
     if (state.showProbeGizmo && !state.probeFixed && state.surfaceLocked) {
@@ -4057,6 +4085,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     probeSpec: scaledBeamSpec,
     depthCm: state.depthCm * rigScale,
     showBeam: state.showProbe && state.showBeam,
+    showCenterLine: state.showProbe && state.showCenterLine,
     sliceCut3D: state.showProbe && state.sliceCut3D,
     hoveredId: state.hoveredId,
     visualStyle: state.visualStyle,
@@ -4163,7 +4192,7 @@ function computeSceneSignature() {
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
-    `${state.showProbe},${state.showBeam},${state.sliceCut3D},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
+    `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );

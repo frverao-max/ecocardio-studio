@@ -9,13 +9,13 @@
  * - Layer 3 (Probes): Phased Array, Linear, Curvilinear — each with prominent 3D Notch indicator
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219n";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219o";
 import {
   buildRightArmSurfaceStructures,
   buildRightArmStructures,
   rightArmVolarSurfaceZ,
   rightArmCrossSection,
-} from "./right-arm-anatomy.js?v=20261219n";
+} from "./right-arm-anatomy.js?v=20261219o";
 
 export {
   buildRightArmSurfaceStructures,
@@ -904,182 +904,11 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
 }
 
 // =============================================================================
-// LAYER 3: 3 PARAMETRIC TRANSDUCER MODELS WITH PROMINENT 3D NOTCH INDICATOR
-// Local probe coords:
-//   +Z = beamDir (into patient, footprint at z = 0, handle extends toward -Z)
-//   +X = markDir (Notch side!)
-//   +Y = planeNormal (elevation thickness)
+// LAYER 3: DELEGADO AL MÓDULO DEDICADO `transductor/`
 // =============================================================================
+export {
+  PROBE_SPECS,
+  buildProbeModel,
+  transformLocalToWorldMesh,
+} from "../transductor/transductor-model.mjs?v=20261219o";
 
-function buildLoftedProbe(sections, segs = 24) {
-  const pos = [];
-  const idx = [];
-  for (let i = 0; i < sections.length; i++) {
-    const { z, rx, ry, power = 2.6, curveZ = 0 } = sections[i];
-    for (let s = 0; s < segs; s++) {
-      const ang = (s / segs) * Math.PI * 2;
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      // Superellipse for sleek ergonomic ultrasound probe casing
-      const x = Math.sign(ca) * Math.pow(Math.abs(ca), 2 / power) * rx;
-      const y = Math.sign(sa) * Math.pow(Math.abs(sa), 2 / power) * ry;
-      const zOff = curveZ ? -curveZ * (x / Math.max(0.1, rx)) * (x / Math.max(0.1, rx)) : 0;
-      pos.push(x, y, z + zOff);
-    }
-  }
-  for (let i = 0; i < sections.length - 1; i++) {
-    for (let s = 0; s < segs; s++) {
-      const sn = (s + 1) % segs;
-      const a = i * segs + s;
-      const b = i * segs + sn;
-      const c = (i + 1) * segs + s;
-      const d = (i + 1) * segs + sn;
-      idx.push(a, b, d, a, d, c);
-    }
-  }
-  // Cap front (footprint) and back (cable exit)
-  const frontC = pos.length / 3;
-  pos.push(0, 0, sections[0].z);
-  for (let s = 0; s < segs; s++) idx.push(frontC, (s + 1) % segs, s);
-  const backC = pos.length / 3;
-  const last = (sections.length - 1) * segs;
-  pos.push(0, 0, sections[sections.length - 1].z);
-  for (let s = 0; s < segs; s++) idx.push(backC, last + s, last + ((s + 1) % segs));
-
-  return makeMesh(pos, idx);
-}
-
-export const PROBE_SPECS = {
-  linear: {
-    id: "linear",
-    name: "Linear",
-    freqLabel: "10 MHz",
-    footprintWidthCm: 4.2,
-    sectorType: "linear",
-    defaultDepthCm: 6.5,
-    minDepthCm: 3.5,
-    maxDepthCm: 10.0,
-    apertureDeg: 0,
-    defaultMarkerSide: "left",
-  },
-  phased: {
-    id: "phased",
-    name: "Phased Array",
-    freqLabel: "2.5 MHz",
-    footprintWidthCm: 1.7,
-    sectorType: "phased",
-    defaultDepthCm: 16.0,
-    minDepthCm: 8.0,
-    maxDepthCm: 24.0,
-    apertureDeg: 82,
-    defaultMarkerSide: "right",
-  },
-  curvilinear: {
-    id: "curvilinear",
-    name: "Curvilinear",
-    freqLabel: "3.5 MHz",
-    footprintWidthCm: 4.8,
-    sectorType: "curvilinear",
-    defaultDepthCm: 18.0,
-    minDepthCm: 8.0,
-    maxDepthCm: 24.0,
-    apertureDeg: 66,
-    defaultMarkerSide: "left",
-  },
-};
-
-/**
- * Returns { body, lens, notch, cable } meshes in local probe coordinates.
- */
-export function buildProbeModel(probeType = "linear") {
-  let body;
-  let lens;
-  let notchX;
-  let notchZ;
-
-  if (probeType === "linear") {
-    lens = buildLoftedProbe([
-      { z: 0.0, rx: 2.15, ry: 0.42, power: 5 },
-      { z: -0.35, rx: 2.25, ry: 0.48, power: 5 },
-    ], 24);
-    body = buildLoftedProbe([
-      { z: -0.32, rx: 2.3, ry: 0.56, power: 4.5 },
-      { z: -1.4, rx: 2.35, ry: 0.72, power: 4 },
-      { z: -2.8, rx: 1.45, ry: 0.82, power: 3 },
-      { z: -5.4, rx: 1.05, ry: 0.75, power: 2.4 },
-      { z: -7.2, rx: 0.72, ry: 0.58, power: 2 },
-    ], 24);
-    notchX = 2.48;
-    notchZ = -1.15;
-  } else if (probeType === "curvilinear") {
-    lens = buildLoftedProbe([
-      { z: 0.08, rx: 2.45, ry: 0.52, power: 4, curveZ: 0.48 },
-      { z: -0.42, rx: 2.55, ry: 0.62, power: 4, curveZ: 0.45 },
-    ], 26);
-    body = buildLoftedProbe([
-      { z: -0.38, rx: 2.6, ry: 0.68, power: 3.8, curveZ: 0.35 },
-      { z: -1.7, rx: 2.35, ry: 0.85, power: 3.2 },
-      { z: -3.5, rx: 1.4, ry: 0.9, power: 2.6 },
-      { z: -6.2, rx: 1.0, ry: 0.78, power: 2.2 },
-      { z: -7.8, rx: 0.68, ry: 0.58, power: 2 },
-    ], 26);
-    notchX = 2.68;
-    notchZ = -1.2;
-  } else {
-    // Phased Array (small footprint for intercostal spaces)
-    lens = buildLoftedProbe([
-      { z: 0.0, rx: 0.88, ry: 0.62, power: 4.2 },
-      { z: -0.35, rx: 0.96, ry: 0.7, power: 4 },
-    ], 22);
-    body = buildLoftedProbe([
-      { z: -0.32, rx: 1.04, ry: 0.78, power: 3.8 },
-      { z: -1.5, rx: 1.38, ry: 0.96, power: 3.2 },
-      { z: -3.6, rx: 1.22, ry: 0.88, power: 2.6 },
-      { z: -6.4, rx: 0.96, ry: 0.72, power: 2.2 },
-      { z: -7.8, rx: 0.66, ry: 0.54, power: 2 },
-    ], 22);
-    notchX = 1.48;
-    notchZ = -1.25;
-  }
-
-  // Prominent physical Notch ridge + glowing orientation indicator on the +X (markDir) side
-  const notch = buildEllipsoid([notchX, 0, notchZ], [0.28, 0.42, 0.52], 12, 16);
-  const cable = buildTube(
-    [
-      [0, 0, -7.2],
-      [0, 0.15, -8.8],
-      [-0.35, 0.55, -10.4],
-    ],
-    0.26,
-    0.26,
-    10,
-    true
-  );
-
-  return { body, lens, notch, cable };
-}
-
-/**
- * Transform local probe coordinates into world coordinates given pose { origin, beamDir, markDir, planeNormal }.
- */
-export function transformLocalToWorldMesh(localMesh, pose, scale = 1.0) {
-  const src = localMesh.positions;
-  const dst = new Float32Array(src.length);
-  const [ox, oy, oz] = pose.origin;
-  const [mx, my, mz] = pose.markDir;
-  const [nx, ny, nz] = pose.planeNormal;
-  const [bx, by, bz] = pose.beamDir;
-
-  for (let i = 0; i < src.length; i += 3) {
-    const lx = src[i] * scale;
-    const ly = src[i + 1] * scale;
-    const lz = src[i + 2] * scale;
-    dst[i] = ox + mx * lx + nx * ly + bx * lz;
-    dst[i + 1] = oy + my * lx + ny * ly + by * lz;
-    dst[i + 2] = oz + mz * lx + nz * ly + bz * lz;
-  }
-  return {
-    ...makeMesh(dst, localMesh.indices),
-    ephemeral: true,
-  };
-}

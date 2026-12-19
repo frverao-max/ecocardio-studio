@@ -134,6 +134,12 @@ export const TOOLTIPS = {
     summary: "Marca física (muesca, relieve o LED) en un costado del transductor. Indica SIEMPRE hacia qué lado del paciente apunta el lado marcado del monitor.",
     screenEffect: "Todo lo que esté del lado del Notch en el paciente aparecerá en el lado donde esté colocado el Screen Marker (Left o Right) en el monitor del ecógrafo.",
   },
+  probe_centerline: {
+    term: "Línea Central de Orientación (Eje Medio · lat = 0)",
+    badge: "Centrado 3D ↔ 2D · Punción y Alineación",
+    summary: "Marca central física en el medio exacto del transductor sincronizada 1:1 con el eje central del haz 3D y la línea vertical punteada del monitor 2D.",
+    screenEffect: "Al alinear un vaso, nervio o cavidad sobre la línea central punteada de la pantalla, sabes exactamente qué punto bajo el centro del transductor corresponde a esa estructura.",
+  },
   probe_linear: {
     term: "Linear Probe (7–12 MHz)",
     badge: "Transducer Type",

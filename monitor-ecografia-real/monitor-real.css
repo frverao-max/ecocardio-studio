@@ -27,6 +27,19 @@
   font-size: 10.5px;
 }
 
+.usm-centerline-btn {
+  font-weight: 700;
+  font-size: 10px !important;
+  padding: 3px 6px !important;
+  letter-spacing: 0.01em;
+}
+.usm-centerline-btn.is-center-on {
+  background: rgba(56, 232, 245, 0.22) !important;
+  border-color: rgba(56, 232, 245, 0.85) !important;
+  color: #cffafe !important;
+  box-shadow: 0 0 8px rgba(56, 232, 245, 0.22);
+}
+
 .usm-doppler-btn {
   position: relative;
   font-weight: 700;

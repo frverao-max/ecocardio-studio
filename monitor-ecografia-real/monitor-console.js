@@ -15,8 +15,8 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261219n";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219n";
+} from "./acoustic-physics.mjs?v=20261219o";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219o";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",
@@ -34,6 +34,7 @@ export const DEFAULT_CONSOLE_SETTINGS = {
   chroma: "gray",
   colorDoppler: false,
   tourniquet: false,
+  showCenterLine: true,
   quality: "hd", // "standard" | "hd" | "ultra"
   proOpen: false,
 };
@@ -146,6 +147,7 @@ export class UltrasoundMonitorConsole {
           <button id="btn-marker-left" type="button" class="is-amber" title="Notch a la izquierda (Vascular / General)">L</button>
           <button id="btn-marker-right" type="button" title="Notch a la derecha (Cardiología)">R</button>
         </div>
+        <button id="btn-usm-centerline" type="button" class="btn-sm usm-centerline-btn is-center-on" data-tooltip="probe_centerline" title="Mostrar/Ocultar línea central de orientación para centrar la imagen (Transductor 3D + Haz + Monitor 2D)">┼ Eje</button>
         <button id="btn-usm-doppler" type="button" class="btn-sm usm-doppler-btn" data-tooltip="ctrl_doppler" title="Activar Color Doppler BART (Rojo arterial pulsátil / Azul venoso colapsable)">Color</button>
         <button id="btn-usm-chroma" type="button" class="btn-sm usm-tint-cycle" data-tooltip="ctrl_chroma" title="Cambiar mapa Chroma/Tint (Gray · Ámbar · Ice · Gold)">Gray</button>
         <button id="btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Freeze</button>
@@ -171,6 +173,7 @@ export class UltrasoundMonitorConsole {
       proToggle: q("#btn-usm-pro"),
       markerLeft: q("#btn-marker-left"),
       markerRight: q("#btn-marker-right"),
+      centerLineBtn: q("#btn-usm-centerline"),
       dopplerBtn: q("#btn-usm-doppler"),
       chromaCycleBtn: q("#btn-usm-chroma"),
       freezeBtn: q("#btn-freeze"),
@@ -212,6 +215,10 @@ export class UltrasoundMonitorConsole {
     e.markerRight?.addEventListener("click", () => {
       this.settings.markerSide = "right";
       this._emitChange("markerSide");
+    });
+    e.centerLineBtn?.addEventListener("click", () => {
+      this.settings.showCenterLine = !this.settings.showCenterLine;
+      this._emitChange("showCenterLine");
     });
     e.dopplerBtn?.addEventListener("click", () => {
       this.settings.colorDoppler = !this.settings.colorDoppler;
@@ -414,6 +421,9 @@ export class UltrasoundMonitorConsole {
 
     e.markerLeft.classList.toggle("is-amber", s.markerSide === "left");
     e.markerRight.classList.toggle("is-amber", s.markerSide === "right");
+    if (e.centerLineBtn) {
+      e.centerLineBtn.classList.toggle("is-center-on", s.showCenterLine !== false);
+    }
     e.dopplerBtn.classList.toggle("is-doppler-on", s.colorDoppler);
     const preset = CHROMA_PRESETS.find((p) => p.id === s.chroma) || CHROMA_PRESETS[0];
     e.chromaCycleBtn.textContent = preset.shortLabel;
@@ -492,6 +502,7 @@ export class UltrasoundMonitorConsole {
       chroma: frameParams.chroma ?? s.chroma,
       colorDoppler: frameParams.colorDoppler ?? s.colorDoppler,
       tourniquet: frameParams.tourniquet ?? s.tourniquet,
+      showCenterLine: frameParams.showCenterLine ?? (s.showCenterLine !== false),
       quality: frameParams.quality ?? s.quality ?? "hd",
     });
 

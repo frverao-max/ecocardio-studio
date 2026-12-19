@@ -6,10 +6,10 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261219n" />
-  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261219n" />
-  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261219n" />
-  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261219n" />
+  <link rel="stylesheet" href="./styles.css?v=20261219o" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261219o" />
+  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261219o" />
+  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261219o" />
 </head>
 <body>
   <header class="topbar">
@@ -306,6 +306,10 @@
           <label class="check-pill" data-tooltip="probe_notch">
             <input id="chk-notch-pin" type="checkbox" checked />
             <span>Notch</span>
+          </label>
+          <label class="check-pill" data-tooltip="probe_centerline">
+            <input id="chk-center-line" type="checkbox" checked />
+            <span>┼ Centro</span>
           </label>
           <label class="check-pill" data-tooltip="probe_gizmo">
             <input id="chk-probe-gizmo" type="checkbox" checked />
@@ -821,6 +825,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261219n"></script>
+  <script type="module" src="./src/main.js?v=20261219o"></script>
 </body>
 </html>

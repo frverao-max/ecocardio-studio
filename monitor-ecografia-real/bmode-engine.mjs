@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219n";
+} from "./acoustic-physics.mjs?v=20261219o";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -756,6 +756,7 @@ export class BModeUltrasoundEngine {
     interactive = false,
     quality = "hd",
     tourniquet = false,
+    showCenterLine = true,
   }) {
     const canvas = this.canvas;
     const ownerWin = canvas.ownerDocument?.defaultView || window;
@@ -1372,6 +1373,26 @@ export class BModeUltrasoundEngine {
       });
     }
 
+    // 8b. VERTICAL CENTER ORIENTATION LINE (lat = 0 · matches 3D transducer physical center mark & beam axis)
+    if (showCenterLine) {
+      this._drawCenterOrientationLine(ctx, {
+        cx,
+        topY,
+        fieldX0,
+        fieldW,
+        fieldH,
+        depthCm,
+        scaleX,
+        scaleY,
+        sectorType,
+        halfSpanCm,
+        halfFootprint,
+        apertureDeg: probeSpec.apertureDeg || 0,
+        sliced,
+        hoveredId,
+      });
+    }
+
     // 9. ORIENTATION MARKER DOT (NOTCH)
     const markerX = markerSide === "right" ? fieldX0 + fieldW - 14 : fieldX0 + 14;
     const markerY = topY + 11;
@@ -1645,6 +1666,145 @@ export class BModeUltrasoundEngine {
     ctx.lineTo(rulerX - 3, fy + 4.5);
     ctx.closePath();
     ctx.fill();
+  }
+
+  /**
+   * Línea vertical central de orientación (lat = 0):
+   * - Se corresponde 1:1 con la marca física central del transductor 3D y el eje central del haz 3D.
+   * - Incluye flecha superior (▼), línea punteada con marcas de profundidad cada 1–2 cm
+   *   y corchete sutil de confirmación cuando un vaso/nervio/cavidad queda centrado en el eje.
+   */
+  _drawCenterOrientationLine(
+    ctx,
+    {
+      cx,
+      topY,
+      fieldX0,
+      fieldW,
+      fieldH,
+      depthCm,
+      scaleX,
+      scaleY,
+      sectorType,
+      halfSpanCm,
+      halfFootprint,
+      apertureDeg,
+      sliced,
+      hoveredId,
+    }
+  ) {
+    const isHighlighted = hoveredId === "probe_centerline";
+    const tickStep = depthCm <= 7 ? 1 : depthCm <= 14 ? 2 : 4;
+    const xLine = Math.round(cx) + 0.5;
+
+    ctx.save();
+    this._traceSectorBorder(
+      ctx,
+      sectorType,
+      cx,
+      topY,
+      halfSpanCm,
+      halfFootprint,
+      depthCm,
+      apertureDeg,
+      scaleX,
+      scaleY,
+      fieldX0,
+      fieldW,
+      fieldH
+    );
+    ctx.clip();
+
+    // 1. Halo oscuro sutil para legibilidad incluso sobre tejidos hiperecoicos (fascia/hueso)
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(2, 6, 12, 0.62)";
+    ctx.lineWidth = isHighlighted ? 3.2 : 2.4;
+    ctx.beginPath();
+    ctx.moveTo(xLine, topY + 4);
+    ctx.lineTo(xLine, topY + fieldH - 2);
+    ctx.stroke();
+
+    // 2. Línea vertical central punteada cian clínica
+    ctx.strokeStyle = isHighlighted ? "rgba(165, 243, 252, 0.96)" : "rgba(56, 232, 245, 0.78)";
+    ctx.lineWidth = isHighlighted ? 1.55 : 1.15;
+    ctx.beginPath();
+    ctx.moveTo(xLine, topY + 4);
+    ctx.lineTo(xLine, topY + fieldH - 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. Marcas de profundidad (ticks) cada 1 cm (o 2/4 cm en profundidad cardíaca)
+    for (let d = tickStep; d < depthCm - 0.15; d += tickStep) {
+      const y = Math.round(topY + d * scaleY) + 0.5;
+      if (y > topY + fieldH - 3) break;
+      const halfTick = d % (tickStep * 2) === 0 ? 5.2 : 3.4;
+      ctx.strokeStyle = "rgba(2, 6, 12, 0.65)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xLine - halfTick, y);
+      ctx.lineTo(xLine + halfTick, y);
+      ctx.stroke();
+
+      ctx.strokeStyle = isHighlighted ? "rgba(207, 250, 254, 0.98)" : "rgba(125, 249, 255, 0.88)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(xLine - halfTick, y);
+      ctx.lineTo(xLine + halfTick, y);
+      ctx.stroke();
+    }
+
+    // 4. Indicador sutil de alineación cuando una estructura clave está centrada sobre lat = 0
+    const IGNORE_CENTER_IDS = new Set([
+      "skin", "subcutis", "phantom", "fascia_superficial", "fascia_deep",
+      "aponeurosis", "muscle_bg", "pleura", "lungs", "pericardium",
+    ]);
+    const centerTolCm = depthCm > 10 ? 0.42 : 0.20;
+    let lockedTarget = null;
+    for (const item of sliced) {
+      const id = item.structure?.id || "";
+      if (IGNORE_CENTER_IDS.has(id) || id.startsWith("muscle_") || id.startsWith("fascia_")) continue;
+      const [latCm, depCm] = item.centroid;
+      if (depCm < 0.25 || depCm > depthCm - 0.2) continue;
+      if (Math.abs(latCm) <= centerTolCm) {
+        if (!lockedTarget || Math.abs(latCm) < Math.abs(lockedTarget.centroid[0])) {
+          lockedTarget = item;
+        }
+      }
+    }
+    if (lockedTarget) {
+      const ty = topY + lockedTarget.centroid[1] * scaleY;
+      const br = 8.5;
+      ctx.strokeStyle = "rgba(56, 232, 245, 0.92)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      // Pequeños corchetes horizontales [ + ] indicando estructura centrada
+      ctx.moveTo(xLine - br - 3, ty - 4);
+      ctx.lineTo(xLine - br, ty - 4);
+      ctx.lineTo(xLine - br, ty + 4);
+      ctx.lineTo(xLine - br - 3, ty + 4);
+      ctx.moveTo(xLine + br + 3, ty - 4);
+      ctx.lineTo(xLine + br, ty - 4);
+      ctx.lineTo(xLine + br, ty + 4);
+      ctx.lineTo(xLine + br + 3, ty + 4);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // 5. Triángulo indicador superior central (▼) en la superficie de piel (correspondiente al centro del transductor 3D)
+    ctx.save();
+    const triY = topY + 1;
+    ctx.fillStyle = isHighlighted ? "#a5f3fc" : "#38e8f5";
+    ctx.strokeStyle = "#042f2e";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, triY + 7.2);
+    ctx.lineTo(cx - 5.2, triY - 0.8);
+    ctx.lineTo(cx + 5.2, triY - 0.8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   /**

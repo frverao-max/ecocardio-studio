@@ -17,8 +17,9 @@ Carpeta exclusiva para centralizar, documentar y evolucionar todo lo relacionado
 | :--- | :---: | :--- |
 | `README.md` | Activo | Mapa del módulo y plan de migración/desarrollo. |
 | `SPEC-TRANSDUCTOR-MECANICA.md` | Activo | Auditoría técnica y clínica de la línea central de orientación y de las 5 mecánicas de movimiento actuales. |
-| `transductor-specs.mjs` | Próximo | Catálogo de sondas (`linear`, `phased`, `curvilinear`), footprints, rangos ergonómicos y geometría de marcas. |
+| `transductor-specs.mjs` | Activo | Catálogo de sondas (`linear`, `phased`, `curvilinear`), footprints y paleta de alto contraste para la línea central. |
+| `transductor-model.mjs` | Activo | Constructor 3D del transductor con **línea física central de orientación** (`x = 0`, caras anterior/posterior + lente) y muesca lateral (Notch). |
+| `transductor-beam.mjs` | Activo | Constructor 3D del **eje central segmentado del haz** (`lat = 0`), retícula en piel y marcas de profundidad cada 1–2 cm. |
 | `transductor-kinematics.mjs` | Próximo | Motor puro de pose 3D, cinemática local vs anatómica, acople a normal de piel curva y pivote clínico. |
-| `transductor-model.mjs` | Próximo | Constructor 3D del transductor con **línea central de centrado** (carcasa + lente) y muesca lateral (Notch). |
 | `transductor-gizmo.mjs` | Próximo | Anillos/flechas 3D con sectores de ángulo reales desde 0° y guías de alineación. |
 | `transductor-controller.js` | Próximo | Lógica de arrastre táctil / S-Pen / ratón, snap de ángulos (0°/45°/90°) y centrado asistido. |
