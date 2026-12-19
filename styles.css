@@ -382,7 +382,8 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
 }
 
 .panel-head .panel-title {
@@ -391,14 +392,14 @@ button:disabled {
 
 .panel-title {
   margin: 0;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--text);
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .layer-dot {
@@ -421,6 +422,20 @@ button:disabled {
   border-radius: var(--radius-sm);
   padding: 2px;
   gap: 2px;
+}
+
+.segmented.segmented-2x2 {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+}
+
+.segmented.segmented-2x2 button {
+  min-height: 32px;
+  padding: 5px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .segmented button {
@@ -627,7 +642,20 @@ input[type="range"].range-amber {
 .head-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  margin-left: auto;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.head-actions button.btn-sm {
+  padding: 3px 6px;
+  font-size: 10.5px;
+}
+
+.head-actions .check-pill {
+  font-size: 11px;
+  gap: 4px;
 }
 
 .transform-box {

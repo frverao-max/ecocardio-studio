@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219a";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219a";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219a";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219b";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219b";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219b";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,15 +22,15 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219a";
-import { Viewport3D } from "./webgl3d.js?v=20261219a";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219a";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219a";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219a";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219a";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219a";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219a";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219a";
+} from "./mesh-builders.js?v=20261219b";
+import { Viewport3D } from "./webgl3d.js?v=20261219b";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219b";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219b";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219b";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219b";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219b";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219b";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219b";
 
 const $ = (id) => document.getElementById(id);
 
@@ -391,6 +391,36 @@ async function loadAcousticWindows() {
   }
 }
 
+/**
+ * Compute camera target dynamically centered inside the FREE visible area to the left of
+ * `#monitor-window` when the 2D monitor is open on the right in landscape (so the 3D arm/heart
+ * never collides with ECO 2D · LIVE whether the left sidebar is open or closed!).
+ */
+function computeSmartFreeTarget(baseTarget, distance, yaw) {
+  const stageEl = $("canvas-3d");
+  const monEl = $("monitor-window");
+  const out = [baseTarget[0], baseTarget[1], baseTarget[2]];
+  if (!stageEl || !monEl || window.innerWidth <= 900 || monEl.classList.contains("is-collapsed")) {
+    return out;
+  }
+  const stageRect = stageEl.getBoundingClientRect();
+  const monRect = monEl.getBoundingClientRect();
+  if (stageRect.width < 520 || monRect.width < 120 || monRect.left <= stageRect.left + stageRect.width * 0.30) {
+    return out;
+  }
+  const freeLeftWidth = Math.max(200, monRect.left - stageRect.left);
+  const shiftPx = Math.max(0, (stageRect.width - freeLeftWidth) * 0.50);
+  const fovRad =
+    typeof viewport3d !== "undefined" && viewport3d && viewport3d.lastCamBasis
+      ? viewport3d.lastCamBasis.fov
+      : (40 * Math.PI) / 180;
+  const worldPerPx = (2 * distance * Math.tan(fovRad * 0.5)) / Math.max(240, stageRect.height);
+  const worldShift = Math.max(0, Math.min(distance * 0.34, shiftPx * worldPerPx));
+  out[0] += Math.cos(yaw) * worldShift;
+  out[2] -= Math.sin(yaw) * worldShift;
+  return out;
+}
+
 function selectCardiacWindow(winId, animate = true) {
   if (!WINDOW_GUIDE_META[winId]) return;
   state.activeWindowId = winId;
@@ -409,19 +439,21 @@ function selectCardiacWindow(winId, animate = true) {
     if (!animate) currentHeartBasePose = targetHeartBasePose;
   }
   if (meta.cam) {
+    const baseT = [meta.cam.target[0] * 0.35, meta.cam.target[1], meta.cam.target[2]];
+    const smartT = computeSmartFreeTarget(baseT, meta.cam.distance, meta.cam.yaw);
     if (animate) {
       targetCamera = {
         yaw: meta.cam.yaw,
         pitch: meta.cam.pitch,
         distance: meta.cam.distance,
-        target: [...meta.cam.target],
+        target: smartT,
       };
     } else {
       state.camera = {
         yaw: meta.cam.yaw,
         pitch: meta.cam.pitch,
         distance: meta.cam.distance,
-        target: [...meta.cam.target],
+        target: smartT,
       };
       targetCamera = null;
     }
@@ -433,25 +465,25 @@ const FOREARM_LEVEL_META = {
   arm: {
     slideY: 11.5,
     depthCm: 6.0,
-    cam: { yaw: 0.34, pitch: 0.22, distance: 33.5, target: [1.8, 9.6, 2.2] },
+    cam: { yaw: 0.34, pitch: 0.22, distance: 33.5, target: [0.0, 9.6, 2.2] },
     see: "V. Basílica perforando fascia (PICC), A. Braquial + 2 V. Braquiales, cruce del N. Mediano, N. Cubital posterior, Bíceps, Braquial y sombra del Húmero (Netter Lám. 423).",
   },
   cubital: {
     slideY: 5.6,
     depthCm: 5.5,
-    cam: { yaw: 0.30, pitch: 0.22, distance: 32.0, target: [1.8, 4.4, 2.3] },
+    cam: { yaw: 0.30, pitch: 0.22, distance: 32.0, target: [0.0, 4.4, 2.3] },
     see: "V. Mediana Cubital sobre Aponeurosis Bicipital, regla TAN lateral→medial (Tendón Bíceps · A. Braquial · N. Mediano), Braquiorradial, Pronador Redondo y Húmero/Radio-Cúbito (Lám. 421, 434).",
   },
   mid: {
     slideY: -2.0,
     depthCm: 5.5,
-    cam: { yaw: 0.32, pitch: 0.20, distance: 44.0, target: [2.0, -4.5, 2.2] },
+    cam: { yaw: 0.32, pitch: 0.20, distance: 44.0, target: [0.0, -4.5, 2.2] },
     see: "N. Mediano en el plano exacto entre FDS y FDP, A. Radial + N. Radial bajo Braquiorradial, A./N. Cubital bajo FCU, V. Cefálica/Basílica y Radio/Cúbito + Membrana Interósea (Lám. 437).",
   },
   wrist: {
     slideY: -11.4,
     depthCm: 4.5,
-    cam: { yaw: 0.28, pitch: 0.24, distance: 34.0, target: [1.8, -14.8, 2.8] },
+    cam: { yaw: 0.28, pitch: 0.24, distance: 34.0, target: [0.0, -14.8, 2.8] },
     see: "A. Radial superficial sobre Pronador Cuadrado y Radio distal (pulso/línea arterial), N. Mediano + tendones flexores bajo Retináculo Flexor (Túnel Carpiano) y Canal de Guyon (Lám. 437).",
   },
 };
@@ -475,11 +507,12 @@ function selectForearmLevel(levelId, animate = true) {
   }
   if (meta.cam) {
     const isNarrow = window.innerWidth <= 900;
+    const dist = isNarrow ? meta.cam.distance + 2.5 : meta.cam.distance;
     const camTarget = {
       yaw: meta.cam.yaw,
       pitch: meta.cam.pitch,
-      distance: isNarrow ? meta.cam.distance + 2.5 : meta.cam.distance,
-      target: isNarrow ? [0.0, meta.cam.target[1], meta.cam.target[2]] : [...meta.cam.target],
+      distance: dist,
+      target: computeSmartFreeTarget(meta.cam.target, dist, meta.cam.yaw),
     };
     if (animate) targetCamera = camTarget;
     else {
@@ -1137,8 +1170,8 @@ const GESTURE_META = {
   tilt: { key: "E", label: "Tilt", hint: "Arrastra ↕ / ↔ para abanicar haz" },
   rock: { key: "R", label: "Rock", hint: "Arrastra ↔ para balancear (heel-toe)" },
   compress: { key: "T", label: "Compress", hint: "Arrastra ↓ presionar (↑ soltar)" },
-  pan: { key: "H", label: "✋ Pan", hint: "Arrastra para mover encuadre 3D" },
-  orbit: { key: "Y", label: "Orbit 3D", hint: "Arrastra 1 dedo/lápiz · 2 dedos=Zoom+Pan" },
+  pan: { key: "H", label: "✋ Pan", hint: "Arrastra en cualquier parte para mover todo el 3D" },
+  orbit: { key: "Y", label: "Orbit 3D", hint: "Modelo=Rotar · Fondo vacío=Mover · 2 dedos=Zoom+Pan" },
 };
 
 const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -1395,11 +1428,18 @@ function centerCameraView() {
   const tf = state.surfaceTransform;
   const isNarrow = window.innerWidth <= 900;
   if (state.anatomyPack === "heart") {
-    state.camera.target = [0.8 + tf.tx, -1.0 + tf.ty, 1.0 + tf.tz];
-    state.camera.distance = isNarrow ? 34.0 : 32.0;
+    const dist = isNarrow ? 34.0 : 32.0;
+    state.camera.distance = dist;
+    state.camera.target = computeSmartFreeTarget([0.2 + tf.tx, -1.0 + tf.ty, 1.0 + tf.tz], dist, state.camera.yaw);
   } else {
-    state.camera.target = [(isNarrow ? 0.0 : 1.6) + tf.tx, -0.2 + tf.ty, 2.2 + tf.tz];
-    state.camera.distance = isNarrow ? 27.5 : 26.5;
+    const meta = FOREARM_LEVEL_META[state.forearmLevel] || FOREARM_LEVEL_META.mid;
+    const dist = isNarrow ? meta.cam.distance + 2.5 : meta.cam.distance;
+    state.camera.distance = dist;
+    state.camera.target = computeSmartFreeTarget(
+      [tf.tx, meta.cam.target[1] + tf.ty, meta.cam.target[2] + tf.tz],
+      dist,
+      state.camera.yaw
+    );
   }
 }
 
@@ -1700,6 +1740,7 @@ canvas3d.addEventListener("contextmenu", (e) => e.preventDefault());
 
 let pointerDownPos = null;
 let pointerDragged = false;
+let dragStartedOnBackground = false;
 let lastPickTs = 0;
 
 canvas3d.addEventListener("pointerdown", (e) => {
@@ -1723,11 +1764,21 @@ canvas3d.addEventListener("pointerdown", (e) => {
   try { canvas3d.setPointerCapture(e.pointerId); } catch {}
   hideTooltip();
 
+  // In default Orbit mode: touching empty background pans freely; touching the 3D model rotates it!
+  if (activePointers.size === 1 && state.surfaceLocked && state.gestureMode === "orbit") {
+    const rect = canvas3d.getBoundingClientRect();
+    const hitOnDown = viewport3d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
+    dragStartedOnBackground = !hitOnDown;
+  } else {
+    dragStartedOnBackground = false;
+  }
+
   if (activePointers.size === 2) {
     const pts = [...activePointers.values()];
     prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
     prevPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
     suppressSingleAfterPinch = true;
+    dragStartedOnBackground = false;
   }
 });
 
@@ -1766,14 +1817,14 @@ canvas3d.addEventListener("pointermove", (e) => {
       heldVirtualKey.usedWithCanvas = true;
     }
 
-    // Blender Hand / Pan: H / ✋ button, Shift+drag, Right/Middle click, or Samsung S-Pen side button (real or simulated)
+    // Blender Hand / Pan: H / ✋ button, Shift+drag, Right/Middle click, S-Pen side button, OR empty-background drag in Orbit!
     const isPenBarrelPan = spenLayer ? spenLayer.isBarrelPanActive(e, dragButton) : false;
     const wantsPan =
       e.shiftKey ||
       isPenBarrelPan ||
       dragButton === 1 ||
       dragButton === 2 ||
-      (state.surfaceLocked ? state.gestureMode === "pan" : state.surfaceEditTool === "pan");
+      (state.surfaceLocked ? (state.gestureMode === "pan" || (state.gestureMode === "orbit" && dragStartedOnBackground)) : state.surfaceEditTool === "pan");
 
     if (wantsPan) {
       viewport3d.panCamera(state.camera, dx, dy);
@@ -2157,11 +2208,13 @@ function applyLabPreset(labId) {
     state.moves.slideY = -2.0;
     state.targetMoves.slideY = -2.0;
     const isNarrow = window.innerWidth <= 900;
+    const dist = isNarrow ? 46.5 : 44.0;
+    const yaw = 0.32;
     state.camera = {
-      yaw: 0.32,
+      yaw,
       pitch: 0.20,
-      distance: isNarrow ? 46.5 : 44.0,
-      target: isNarrow ? [0.0, -4.5, 2.2] : [2.0, -4.5, 2.2],
+      distance: dist,
+      target: computeSmartFreeTarget([0.0, -4.5, 2.2], dist, yaw),
     };
     $("lab-status").innerHTML =
       "<strong>Lab 1 · Brazo Derecho Completo (Netter Lám. 400–437):</strong> Pulgar = <strong>Lateral/Radial (−X → izq. monitor)</strong>. Recorre <strong>Brazo · Codo · Antebrazo · Muñeca</strong> o desliza con <strong>[Q] Slide</strong>.";
@@ -2177,11 +2230,13 @@ function applyLabPreset(labId) {
     state.moves.slideY = 5.6;
     state.targetMoves.slideY = 5.6;
     const isNarrow = window.innerWidth <= 900;
+    const dist = isNarrow ? 33.0 : 30.5;
+    const yaw = 0.28;
     state.camera = {
-      yaw: 0.28,
+      yaw,
       pitch: 0.22,
-      distance: isNarrow ? 33.0 : 30.5,
-      target: isNarrow ? [0.0, 4.6, 2.3] : [1.8, 4.6, 2.3],
+      distance: dist,
+      target: computeSmartFreeTarget([0.0, 4.6, 2.3], dist, yaw),
     };
     $("lab-status").innerHTML =
       "<strong>Lab 2 · Compression Test (Brazo Derecho · Fosa Cubital):</strong> Pulsa <strong>[T] Compress</strong> y arrastra ↓ para colapsar la <strong>V. Mediana Cubital / Cefálica / Comitantes</strong> mientras la <strong>A. Braquial</strong> pulsa y el <strong>Tendón Bíceps + N. Mediano</strong> no colapsan.";
@@ -2757,7 +2812,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const activeSurface = surfaceSets[state.surfaceType] || [];
   for (const s of activeSurface) {
     if (s.id === "skin" || s.id === "phantom") s.opacity3D = state.surfaceOpacity;
-    else if (s.id === "right_hand") s.opacity3D = Math.min(0.88, state.surfaceOpacity + 0.30);
+    else if (s.id === "right_hand") s.opacity3D = 1.0;
     if (hasSurfTf) {
       s.mesh.positions.set(s.restPositions);
     } else {
@@ -3335,6 +3390,7 @@ loadUserPrefs();
 isBooted = true;
 // On tablets / compact viewports (<= 1080px), start with sidebar drawer closed so 3D + Monitor + Virtual Keys have 100% space
 let lastWasDrawerMode = window.innerWidth <= 1080;
+let lastWasNarrow = window.innerWidth <= 900;
 if (lastWasDrawerMode) {
   setSidebarHidden(true);
 }
@@ -3343,6 +3399,11 @@ window.addEventListener("resize", () => {
   if (isDrawerMode !== lastWasDrawerMode) {
     lastWasDrawerMode = isDrawerMode;
     setSidebarHidden(isDrawerMode);
+  }
+  const isNarrow = window.innerWidth <= 900;
+  if (isNarrow !== lastWasNarrow) {
+    lastWasNarrow = isNarrow;
+    requestAnimationFrame(() => centerCameraView());
   }
 });
 

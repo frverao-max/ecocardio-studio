@@ -12,7 +12,7 @@
  *   -Z = Posterior / Dorsal (Triceps, Olecranon, Extensor compartment)
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219a";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219b";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
@@ -369,77 +369,153 @@ function buildRightArmSkinSleeve() {
 
 /**
  * Anatomical Right Hand in Supination (palm facing +Z, Thumb on LATERAL -X side,
- * Pinky on MEDIAL +X side). Gives immediate, unmistakable 3D spatial orientation!
+ * Pinky on MEDIAL +X side). Sculpted solid Netter-style anatomy:
+ * - Seamless wrist-to-palm transition with prominent Thenar (-X) & Hypothenar (+X) pads
+ * - Real anatomical metacarpal arch (radial/middle distal, ulnar proximal) + hollow palm
+ * - Smooth anatomical multi-joint Thumb emerging naturally from the thenar eminence
+ * - 4 proportional fingers (Middle > Ring > Index > Pinky) with MCP/PIP/DIP contours,
+ *   natural resting volar flexion cascade, and smooth rounded hemispherical fingertips.
  */
 function buildRightHandSupination() {
   const parts = [];
 
-  // 1. Sculpted Palm (carpus -> metacarpal arch, with thenar & hypothenar eminences!)
+  // Smooth ellipsoidal dome taper near u -> 1 so tips are naturally rounded, never flat-cut cylinders
+  const roundTip = (u, startU = 0.85) => {
+    if (u <= startU) return 1.0;
+    const t = Math.min(1, (u - startU) / (1 - startU));
+    return Math.sqrt(Math.max(0.015, 1 - t * t));
+  };
+
+  // 1. Sculpted Palm (carpal crease -> anatomical metacarpal arch with Thenar & Hypothenar eminences)
   const palmPts = sampleSpline([
-    [0.0, -13.0, 3.12],
-    [-0.08, -15.4, 3.22],
-    [-0.12, -18.0, 3.25],
-    [-0.05, -20.2, 3.20],
-  ], 5);
+    [0.0,  -12.70, 3.10], // Seamless overlap with wrist skin sleeve (-13.2)
+    [-0.10, -14.5, 3.16], // Carpal heel & base of thenar/hypothenar
+    [-0.18, -16.8, 3.22], // Mid-palm (hollow volar center, slightly arched dorsally)
+    [-0.20, -18.8, 3.24], // Distal palmar crease
+    [-0.22, -20.15, 3.20], // Distal metacarpal arch apex
+  ], 8);
+
   const palmMesh = buildTubeWithCenters(
     palmPts,
-    (u) => 3.05 + 0.95 * Math.sin(u * Math.PI * 0.78) - 0.35 * Math.pow(u, 3),
-    (u) => 1.82 - 0.58 * Math.pow(u, 0.85),
-    24,
+    (u) => {
+      // Smoothly widens from wrist (2.94) to broad metacarpal palm (3.65), softly rounds at MCP border
+      const width = 2.94 + 0.86 * Math.sin(u * Math.PI * 0.70) - 0.16 * Math.pow(u, 3);
+      return width * roundTip(u, 0.90);
+    },
+    (u) => {
+      const thick = 1.82 - 0.56 * Math.pow(u, 0.80);
+      return thick * roundTip(u, 0.89);
+    },
+    32,
     true,
     (ca, sa, ang, u) => {
-      // Hollow palm center volarly (+Z) with raised Thenar (-X, thumb) & Hypothenar (+X, pinky) pads!
+      // Subtle radial-ulnar asymmetry: thenar pad flares smoothly toward lateral thumb base (-X)
+      const thenarFlare = ca < 0 ? -Math.exp(-Math.pow((u - 0.44) / 0.28, 2)) * 0.42 * Math.min(1, -ca / 2.1) : 0;
+      const outCa = ca + thenarFlare;
       let outSa = sa;
       if (sa > 0) {
-        const thenar = Math.exp(-Math.pow((ca + 1.9) / 1.35, 2)) * Math.exp(-Math.pow((u - 0.38) / 0.35, 2)) * 0.62;
-        const hypothenar = Math.exp(-Math.pow((ca - 2.1) / 1.15, 2)) * Math.exp(-Math.pow((u - 0.44) / 0.38, 2)) * 0.38;
-        const palmHollow = Math.exp(-Math.pow(ca / 1.5, 2)) * Math.sin(u * Math.PI) * 0.24;
-        outSa = sa * 0.82 + thenar + hypothenar - palmHollow;
+        // Volar (+Z): sculpted Thenar (-X), Hypothenar (+X), distal MCP pad, central palm concavity
+        const thenar = Math.exp(-Math.pow((ca + 1.85) / 1.38, 2)) * Math.exp(-Math.pow((u - 0.38) / 0.32, 2)) * 0.72;
+        const hypothenar = Math.exp(-Math.pow((ca - 2.02) / 1.12, 2)) * Math.exp(-Math.pow((u - 0.46) / 0.36, 2)) * 0.44;
+        const distalPad = Math.exp(-Math.pow((u - 0.84) / 0.14, 2)) * 0.20;
+        const palmHollow = Math.exp(-Math.pow((ca - 0.05) / 1.35, 2)) * Math.sin(u * Math.PI) * 0.30;
+        outSa = sa * 0.82 + thenar + hypothenar + distalPad - palmHollow;
+      } else {
+        // Dorsal (-Z): gentle transverse metacarpal arch
+        const dorsalArch = -Math.exp(-Math.pow(ca / 2.4, 2)) * Math.sin(u * Math.PI) * 0.16;
+        outSa = sa * 0.92 + dorsalArch;
       }
-      return [ca, outSa];
+      return [outCa, outSa];
     }
   );
   parts.push(palmMesh);
 
-  // 2. LATERAL THUMB (-X side — the #1 visual anchor for Radial / Notch orientation!)
-  const thumbPts = sampleSpline([
-    [-2.55, -14.8, 3.55],
-    [-3.75, -16.4, 3.85],
-    [-4.85, -18.1, 4.05],
-    [-5.65, -19.7, 4.18],
-    [-6.15, -20.8, 4.22],
+  // 1b. Smooth muscular 1st web saddle (adductor pollicis fold bridging thenar & index MCP)
+  const web1Pts = sampleSpline([
+    [-1.75, -16.4, 3.28],
+    [-2.55, -17.3, 3.38],
+    [-3.45, -18.1, 3.55],
   ], 5);
   parts.push(
     buildTubeWithCenters(
-      thumbPts,
-      (u) => 0.98 - 0.32 * Math.pow(u, 0.9),
-      (u) => 0.88 - 0.28 * Math.pow(u, 0.9),
+      web1Pts,
+      (u) => (0.95 - 0.32 * u) * roundTip(u, 0.88),
+      (u) => (0.68 - 0.24 * u) * roundTip(u, 0.88),
       14,
       true
     )
   );
 
-  // 3. Four Fingers (Index -X -> Middle -> Ring -> Pinky +X, slightly relaxed supination curve)
+  // 2. ANATOMICAL RIGHT THUMB (1st digit, LATERAL -X side — unmistakable Radial/Notch landmark!)
+  // Emerges smoothly from deep inside the thenar eminence with ~33° abduction, volar curve & rounded pulp
+  const thumbPts = sampleSpline([
+    [-1.85, -14.25, 3.38], // Anchored deep inside thenar CMC eminence
+    [-3.05, -15.70, 3.66], // 1st metacarpal shaft
+    [-4.10, -17.35, 3.92], // Thumb MCP joint
+    [-4.90, -18.92, 4.18], // Proximal phalanx -> IP joint
+    [-5.44, -20.18, 4.44], // Distal phalanx slight volar curve
+    [-5.72, -20.96, 4.62], // Rounded distal thumb pulp
+  ], 8);
+  parts.push(
+    buildTubeWithCenters(
+      thumbPts,
+      (u) => {
+        const base = 1.14 - 0.42 * Math.pow(u, 0.76);
+        const mcpContour = Math.exp(-Math.pow((u - 0.36) / 0.12, 2)) * 0.08;
+        const ipContour = Math.exp(-Math.pow((u - 0.68) / 0.09, 2)) * 0.055;
+        const pulpPad = Math.exp(-Math.pow((u - 0.84) / 0.09, 2)) * 0.045;
+        return (base + mcpContour + ipContour + pulpPad) * roundTip(u, 0.85);
+      },
+      (u) => {
+        const base = 0.98 - 0.34 * Math.pow(u, 0.78);
+        const pulpPad = Math.exp(-Math.pow((u - 0.84) / 0.09, 2)) * 0.05;
+        return (base + pulpPad) * roundTip(u, 0.85);
+      },
+      18,
+      true
+    )
+  );
+
+  // 3. Four Anatomical Fingers (Index -X -> Middle -> Ring -> Pinky +X)
+  // Real human length ratios, smooth metacarpal arch stagger, subtle natural splay,
+  // physiological resting volar flexion cascade (ulnar fingers curl slightly more), PIP/DIP contours & rounded tips!
   const fingerSpecs = [
-    // [baseX, tipX, baseY, tipY, rBase, rTip]
-    [-2.35, -2.70, -19.8, -26.2, 0.68, 0.45], // Index (2nd)
-    [-0.85, -0.95, -20.1, -27.2, 0.72, 0.46], // Middle (3rd)
-    [0.72,   0.85, -20.0, -26.4, 0.68, 0.44], // Ring (4th)
-    [2.15,   2.48, -19.5, -24.7, 0.58, 0.38], // Pinky (5th, medial/ulnar)
+    { bx: -2.26, tx: -2.84, by: -19.45, len: 6.75, rb: 0.72, rt: 0.44, curlZ: 0.92, archZ: 0.04 }, // Index (2nd)
+    { bx: -0.78, tx: -0.94, by: -19.95, len: 7.55, rb: 0.76, rt: 0.46, curlZ: 1.12, archZ: 0.08 }, // Middle (3rd, longest)
+    { bx:  0.68, tx:  0.94, by: -19.55, len: 6.95, rb: 0.71, rt: 0.43, curlZ: 1.32, archZ: 0.06 }, // Ring (4th)
+    { bx:  2.02, tx:  2.54, by: -18.70, len: 5.35, rb: 0.60, rt: 0.37, curlZ: 1.50, archZ: 0.00 }, // Pinky (5th, medial/ulnar)
   ];
-  for (const [bx, tx, by, ty, rb, rt] of fingerSpecs) {
+
+  for (const f of fingerSpecs) {
+    const z0 = 3.20 + f.archZ;
     const fPts = sampleSpline([
-      [bx, by, 3.22],
-      [bx + (tx - bx) * 0.38, by + (ty - by) * 0.38, 3.36],
-      [bx + (tx - bx) * 0.72, by + (ty - by) * 0.72, 3.56],
-      [tx, ty, 3.74],
-    ], 4);
+      [f.bx,                              f.by + 0.65,           z0 - 0.06], // Smoothly rooted inside palm MCP
+      [f.bx + (f.tx - f.bx) * 0.16,       f.by - f.len * 0.16,   z0 + f.curlZ * 0.08], // Proximal phalanx base
+      [f.bx + (f.tx - f.bx) * 0.44,       f.by - f.len * 0.44,   z0 + f.curlZ * 0.28], // PIP joint
+      [f.bx + (f.tx - f.bx) * 0.72,       f.by - f.len * 0.72,   z0 + f.curlZ * 0.62], // DIP joint
+      [f.bx + (f.tx - f.bx) * 0.90,       f.by - f.len * 0.90,   z0 + f.curlZ * 0.88], // Distal pulp
+      [f.tx,                              f.by - f.len,          z0 + f.curlZ],        // Rounded fingertip apex
+    ], 7);
+
     parts.push(
       buildTubeWithCenters(
         fPts,
-        (u) => rb + (rt - rb) * u,
-        (u) => (rb + (rt - rb) * u) * 0.88,
-        12,
+        (u) => {
+          const linear = f.rb + (f.rt - f.rb) * Math.pow(u, 0.80);
+          const mcpFlare = Math.exp(-Math.pow(u / 0.14, 2)) * 0.10;
+          const pipJoint = Math.exp(-Math.pow((u - 0.44) / 0.08, 2)) * 0.045;
+          const dipJoint = Math.exp(-Math.pow((u - 0.73) / 0.07, 2)) * 0.03;
+          const pulpPad = Math.exp(-Math.pow((u - 0.87) / 0.07, 2)) * 0.025;
+          return (linear + mcpFlare + pipJoint + dipJoint + pulpPad) * roundTip(u, 0.86);
+        },
+        (u) => {
+          const linear = (f.rb + (f.rt - f.rb) * Math.pow(u, 0.80)) * 0.88;
+          const mcpFlare = Math.exp(-Math.pow(u / 0.14, 2)) * 0.08;
+          const pipJoint = Math.exp(-Math.pow((u - 0.44) / 0.08, 2)) * 0.04;
+          const pulpPad = Math.exp(-Math.pow((u - 0.87) / 0.07, 2)) * 0.03;
+          return (linear + mcpFlare + pipJoint + pulpPad) * roundTip(u, 0.86);
+        },
+        16,
         true
       )
     );
@@ -515,13 +591,13 @@ export function buildRightArmSurfaceStructures() {
       name: "Mano Derecha en supinación (Pulgar = Lateral/Radial −X · Meñique = Medial/Ulnar +X)",
       shortLabel: "Mano Der.",
       layer: "surface",
-      color3D: [0.91, 0.74, 0.62],
-      opacity3D: 0.58,
+      color3D: [0.92, 0.76, 0.64],
+      opacity3D: 1.0,
       echogenicity: 0.42,
       acousticImpedance: 0.44,
       acousticShadow: false,
       compressible: false,
-      outlineScale: 0.65,
+      outlineScale: 0.68,
       restPositions: new Float32Array(handMesh.positions),
       mesh: handMesh,
     },
@@ -567,16 +643,26 @@ function buildSkeletalStructures() {
   ], 6);
   const humShaft = buildTubeWithCenters(
     humShaftPts,
-    (u) => 1.12 + 0.18 * (1 - u) + 1.15 * Math.pow(smoothstep(0.65, 1.0, u), 1.4),
-    (u) => 1.08 - 0.24 * smoothstep(0.65, 1.0, u),
-    20,
-    true
+    (u) => 1.10 + 0.16 * (1 - u) + 1.22 * Math.pow(smoothstep(0.62, 1.0, u), 1.35),
+    (u) => 1.06 - 0.26 * smoothstep(0.62, 1.0, u),
+    22,
+    true,
+    (ca, sa, ang, u) => {
+      // Subtle medial supracondylar ridge flare toward the epitrochlea (+X) near distal humerus
+      const ridge = smoothstep(0.68, 0.96, u);
+      const medFlare = ca > 0 ? ridge * 0.28 * Math.min(1, ca / 1.8) : 0;
+      return [ca + medFlare, sa];
+    }
   );
-  // Medial Epicondyle (Epitróclea, prominent at +X) & Lateral Epicondyle (-X)
-  const medEpicondyle = buildEllipsoid([2.72, 7.65, 1.18], [0.85, 0.72, 0.68], 10, 14);
-  const latEpicondyle = buildEllipsoid([-2.42, 7.55, 1.20], [0.70, 0.65, 0.62], 10, 14);
+  // Medial Epicondyle (Epitróclea, blended smoothly into medial supracondylar ridge) & Lateral Epicondyle (-X)
+  const medEpicondyle = buildEllipsoid([2.24, 7.52, 1.16], [0.78, 0.62, 0.56], 10, 14, (p, ux, uy) => [
+    p[0] - Math.max(0, uy) * 0.24,
+    p[1] + Math.max(0, ux) * 0.14,
+    p[2],
+  ]);
+  const latEpicondyle = buildEllipsoid([-2.16, 7.46, 1.18], [0.64, 0.56, 0.54], 10, 14);
   // Capitellum (lateral, articulates with radial head) & Trochlea (medial, articulates with ulna)
-  const capitellum = buildEllipsoid([-1.48, 6.82, 1.32], [0.76, 0.68, 0.76], 10, 14);
+  const capitellum = buildEllipsoid([-1.46, 6.82, 1.32], [0.76, 0.68, 0.76], 10, 14);
   const trochlea = buildEllipsoid([0.72, 6.72, 1.22], [1.05, 0.72, 0.80], 10, 16);
   const humerusMesh = mergeMeshes([humShaft, medEpicondyle, latEpicondyle, capitellum, trochlea]);
 
