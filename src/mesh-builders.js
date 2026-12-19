@@ -9,13 +9,13 @@
  * - Layer 3 (Probes): Phased Array, Linear, Curvilinear — each with prominent 3D Notch indicator
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219i";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219j";
 import {
   buildRightArmSurfaceStructures,
   buildRightArmStructures,
   rightArmVolarSurfaceZ,
   rightArmCrossSection,
-} from "./right-arm-anatomy.js?v=20261219i";
+} from "./right-arm-anatomy.js?v=20261219j";
 
 export {
   buildRightArmSurfaceStructures,
@@ -388,22 +388,31 @@ export function buildThoraxSurfaceStructures() {
   }
   const ribsMesh = mergeMeshes(ribMeshes);
 
-  // Translucent curved anterior thoracic skin layer smoothly hugging the real AngioTAC ribcage
+  // Anatomically contoured anterior thoracic skin shell hugging the real AngioTAC ribcage
+  // (tapers organically toward clavicles/shoulders above and costal arch below; no hard boxy edges)
   const skinPos = [];
   const skinIdx = [];
-  const nx = 28;
-  const ny = 22;
+  const nx = 32;
+  const ny = 24;
   for (let layer = 0; layer < 2; layer++) {
-    const rOffset = layer === 0 ? 0.55 : -0.18;
+    const rOffset = layer === 0 ? 0.52 : -0.16;
     for (let j = 0; j <= ny; j++) {
       const v = j / ny;
-      const y = -11.5 + v * 23.0;
+      const y = -11.2 + v * 22.4;
+      // Anatomical chest profile: slightly wider at pectoral level, gentler taper at upper thorax & waist
+      const upperTaper = v > 0.72 ? 1.0 - Math.pow((v - 0.72) / 0.28, 1.8) * 0.16 : 1.0;
+      const waistTaper = v < 0.24 ? 1.0 - Math.pow((0.24 - v) / 0.24, 1.7) * 0.11 : 1.0;
+      const chestContour = 1.0 + Math.sin(v * Math.PI) * 0.04;
+      const profileX = upperTaper * waistTaper * chestContour;
+      const profileZ = (v > 0.75 ? 1.0 - ((v - 0.75) / 0.25) * 0.18 : 1.0) * (v < 0.2 ? 1.0 - ((0.2 - v) / 0.2) * 0.08 : 1.0);
       for (let i = 0; i <= nx; i++) {
         const u = i / nx - 0.5;
-        const ang = u * Math.PI * 0.94;
-        const rx = 14.6 + rOffset;
-        const rz = 9.25 + rOffset;
-        skinPos.push(-0.65 + Math.sin(ang) * rx, y, -0.35 + Math.cos(ang) * rz);
+        const ang = u * Math.PI * 0.92;
+        // Subtle sternal midline furrow & gentle pectoral fullness
+        const sternalDip = Math.exp(-Math.pow(u / 0.085, 2)) * 0.36 * Math.sin(v * Math.PI);
+        const rx = (14.45 * profileX) + rOffset;
+        const rz = (9.15 * profileZ) + rOffset - sternalDip;
+        skinPos.push(-0.65 + Math.sin(ang) * rx, y, -0.30 + Math.cos(ang) * rz);
       }
     }
   }
@@ -560,24 +569,34 @@ export function buildPericardiumAndLiverStructures() {
   ], 5);
   const moderatorBandMesh = buildTube(mbPts, 0.26, 0.22, 12, true);
 
-  // 5. Diaphragmatic Dome (Netter Lám. 2 & 4): muscular fibrous line fused to inferior pericardium over liver dome
+  // 5. Double-walled Sculpted Diaphragmatic Dome (Netter Lám. 2, 4 & 191):
+  // Solid muscular-tendinous dome with elevated right hemidiaphragm (liver), central cardiac saddle, & real thickness
   const diagPos = [];
   const diagIdx = [];
-  const dnx = 20, dnz = 14;
-  for (let iz = 0; iz <= dnz; iz++) {
-    const vz = (iz / dnz) * 2 - 1;
-    const z = 0.6 + vz * 5.2;
-    for (let ix = 0; ix <= dnx; ix++) {
-      const vx = (ix / dnx) * 2 - 1;
-      const x = -1.2 + vx * 9.5;
-      // Right hemidiaphragm slightly higher than left (Netter CXR Lám. 2!)
-      const domeR = Math.exp(-Math.pow((x + 5.2) / 5.5, 2) - vz * vz * 0.7) * 1.65;
-      const domeL = Math.exp(-Math.pow((x - 4.4) / 5.2, 2) - vz * vz * 0.7) * 1.15;
-      const y = -6.15 + domeR + domeL - 0.55 * vz * vz;
-      diagPos.push(x, y, z);
+  const dnx = 26, dnz = 18;
+  const dStride = dnx + 1;
+  const dLayerVerts = (dnx + 1) * (dnz + 1);
+  for (let layer = 0; layer < 2; layer++) {
+    const yThick = layer === 0 ? 0.16 : -0.16;
+    for (let iz = 0; iz <= dnz; iz++) {
+      const vz = (iz / dnz) * 2 - 1;
+      for (let ix = 0; ix <= dnx; ix++) {
+        const vx = (ix / dnx) * 2 - 1;
+        // Elliptical ribcage footprint so diaphragm fits cleanly inside the costal arch
+        const rEll = Math.min(1.0, Math.hypot(vx, vz));
+        const ang = Math.atan2(vz, vx);
+        const x = -0.8 + Math.cos(ang) * rEll * 10.6;
+        const z = 0.2 + Math.sin(ang) * rEll * 6.2;
+        // Right hemidiaphragm ~1.5 cm higher over liver dome; subtle central pericardial saddle; sloping peripheral crura
+        const domeR = Math.exp(-Math.pow((x + 5.2) / 5.1, 2) - Math.pow((z - 0.3) / 4.8, 2)) * 2.05;
+        const domeL = Math.exp(-Math.pow((x - 4.8) / 4.8, 2) - Math.pow((z - 0.1) / 4.6, 2)) * 1.45;
+        const cardiacSaddle = Math.exp(-Math.pow((x - 0.4) / 3.2, 2) - Math.pow((z - 1.2) / 3.4, 2)) * 0.35;
+        const skirtDrop = Math.pow(rEll, 2.6) * 2.15;
+        const y = -5.95 + domeR + domeL - cardiacSaddle - skirtDrop + yThick;
+        diagPos.push(x, y, z);
+      }
     }
   }
-  const dStride = dnx + 1;
   for (let iz = 0; iz < dnz; iz++) {
     for (let ix = 0; ix < dnx; ix++) {
       const a = iz * dStride + ix;
@@ -585,19 +604,42 @@ export function buildPericardiumAndLiverStructures() {
       const c = a + dStride;
       const d = c + 1;
       diagIdx.push(a, b, d, a, d, c);
+      const ab = a + dLayerVerts;
+      const bb = b + dLayerVerts;
+      const cb = c + dLayerVerts;
+      const db = d + dLayerVerts;
+      diagIdx.push(ab, db, bb, ab, cb, db);
     }
   }
   const diaphragmMesh = makeMesh(diagPos, diagIdx);
 
-  // 6. Bilateral Pleural Lung Margins with true Left Parasternal Cardiac Notch (Netter Lám. 1 & 5)
-  const rightLung = buildEllipsoid([-8.4, 0.6, 0.2], [4.2, 7.6, 5.2], 14, 18, ([x, y, z], ux, uy, uz) => {
-    const medFlatten = ux > 0.2 ? (ux - 0.2) * 1.3 : 0;
-    return [x - medFlatten, y, z];
+  // 6. Sculpted Bilateral Lungs with Conical Apices, Diaphragmatic Concavity, Oblique Fissures & Left Cardiac Notch
+  const rightLung = buildEllipsoid([-7.9, 0.7, -0.1], [4.5, 7.8, 5.4], 20, 26, ([x, y, z], ux, uy, uz) => {
+    // Taper gracefully toward the 1st-rib lung apex above, flare slightly at costophrenic base below
+    const apexTaper = uy > 0 ? 1.0 - Math.pow(uy, 1.65) * 0.48 : 1.0 + Math.abs(uy) * 0.12;
+    const nx = -7.9 + (x + 7.9) * apexTaper;
+    const nz = -0.1 + (z + 0.1) * (uy > 0 ? 1.0 - Math.pow(uy, 1.7) * 0.40 : 1.0);
+    // Mediastinal flattening facing the RA/SVC
+    const medFlat = ux > 0.18 ? (ux - 0.18) * 1.45 : 0;
+    // Concave diaphragmatic base hugging the right hemidiaphragm
+    const baseConcave = uy < -0.58 ? (Math.abs(uy) - 0.58) * (1.0 - 0.5 * (ux * ux + uz * uz)) * 2.1 : 0;
+    // Subtle oblique fissure indentation
+    const fissDist = Math.abs((uy + 0.15) * 1.15 + uz * 0.65);
+    const fissGroove = Math.exp(-Math.pow(fissDist / 0.11, 2)) * 0.22;
+    return [nx - medFlat - fissGroove * ux, y + baseConcave, nz - fissGroove * uz];
   });
-  const leftLung = buildEllipsoid([9.2, 0.8, -0.3], [4.0, 7.4, 5.0], 14, 18, ([x, y, z], ux, uy, uz) => {
-    // Carve left cardiac notch anteriorly around 3rd-5th intercostal space (x ~ 1..5, y ~ -3..2, z > 1)
-    const notch = ux < -0.1 && uz > 0.0 && y > -4.5 && y < 3.0 ? Math.abs(ux) * Math.max(0, uz) * 2.2 : 0;
-    return [x + notch, y, z - notch * 0.4];
+  const leftLung = buildEllipsoid([8.4, 0.85, -0.35], [4.35, 7.65, 5.2], 20, 26, ([x, y, z], ux, uy, uz) => {
+    const apexTaper = uy > 0 ? 1.0 - Math.pow(uy, 1.65) * 0.48 : 1.0 + Math.abs(uy) * 0.10;
+    const nx = 8.4 + (x - 8.4) * apexTaper;
+    const nz = -0.35 + (z + 0.35) * (uy > 0 ? 1.0 - Math.pow(uy, 1.7) * 0.40 : 1.0);
+    // Anatomical Left Cardiac Notch + Lingula wrapping around the anterior-left cardiac apex/parasternal window
+    const notchMask = ux < -0.05 && uz > -0.15 && uy > -0.68 && uy < 0.36
+      ? Math.pow(Math.min(1, (-ux - 0.05) / 0.95), 0.9) * Math.max(0, (uz + 0.15) / 1.15) * Math.sin(((uy + 0.68) / 1.04) * Math.PI)
+      : 0;
+    const baseConcave = uy < -0.60 ? (Math.abs(uy) - 0.60) * (1.0 - 0.5 * (ux * ux + uz * uz)) * 1.7 : 0;
+    const fissDist = Math.abs((uy + 0.08) * 1.12 + uz * 0.68);
+    const fissGroove = Math.exp(-Math.pow(fissDist / 0.11, 2)) * 0.22;
+    return [nx + notchMask * 2.85 - fissGroove * ux, y + baseConcave, nz - notchMask * 0.75 - fissGroove * uz];
   });
   const lungsMesh = mergeMeshes([rightLung, leftLung]);
 
@@ -676,14 +718,15 @@ export function buildPericardiumAndLiverStructures() {
       shortLabel: "Diafragma",
       layer: "structures",
       group: "diaphragm",
-      color3D: [0.80, 0.48, 0.44],
-      opacity3D: 0.62,
+      color3D: [0.76, 0.39, 0.36],
+      opacity3D: 0.86,
       echogenicity: 0.92,
       wallEchogenicity: 0.95,
       acousticImpedance: 0.90,
       acousticShadow: false,
       compressible: false,
-      noOutline: true,
+      noOutline: false,
+      outlineScale: 0.50,
       restPositions: new Float32Array(diaphragmMesh.positions),
       mesh: diaphragmMesh,
     },
@@ -693,8 +736,8 @@ export function buildPericardiumAndLiverStructures() {
       shortLabel: "Pulmón (Aire)",
       layer: "structures",
       group: "lungs",
-      color3D: [0.84, 0.64, 0.68],
-      opacity3D: 0.34,
+      color3D: [0.85, 0.61, 0.66],
+      opacity3D: 0.42,
       echogenicity: 0.96,
       wallEchogenicity: 0.98,
       acousticImpedance: 0.99,

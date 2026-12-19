@@ -74,9 +74,13 @@ uniform vec4 uColor;
 uniform float uEmissive;
 uniform float uHighlight;
 uniform float uShininess;
-uniform int uStyleMode;       // 0 = anime, 1 = paper, 2 = soft, 3 = hyrule
+uniform int uStyleMode;       // 0 = anime/zonai, 1 = paper, 2 = soft, 3 = hyrule, 4 = atlas HD
 uniform vec3 uInkColor;
 uniform float uInkStrength;   // 0..1 silhouette crease ink
+uniform int uMaterialId;      // 0=generic, 1=bone, 2=cartilage, 3=muscle/myocardium, 4=vessel, 5=valve/tendon, 6=skin/pericardium, 7=liver, 8=lung, 9=diaphragm, 10=nerve
+uniform float uDetailStrength;// 0..1 procedural organic texture & subsurface richness
+uniform int uLightPreset;     // 0=anatomical studio, 1=dramatic surgical, 2=soft diffuse
+uniform vec3 uFogColor;       // subtle depth cue matching scene clear color
 
 // Real-time 3D Ultrasound Scan Plane Intersection Glow & Live 3D Cross-Section Clipping
 uniform vec3 uBeamOrigin;
@@ -89,6 +93,34 @@ uniform float uClipSide;      // 0.0=off, +1.0 or -1.0=peel camera-facing half a
 
 out vec4 outColor;
 
+// Fast 3D hash / organic value noise for bone grain, myofibrils, cartilage & pleural detail
+float hash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+
+float noise3(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  float nxy0 = mix(nx00, nx10, f.y);
+  float nxy1 = mix(nx01, nx11, f.y);
+  return mix(nxy0, nxy1, f.z);
+}
+
 void main() {
   float planeDist = dot(vWorldPos - uBeamOrigin, uBeamNormal);
   if (uClipSide != 0.0 && planeDist * uClipSide > 0.04) {
@@ -98,102 +130,261 @@ void main() {
   vec3 N = normalize(vNormal);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(uCamPos - vWorldPos);
+  float camDist = length(uCamPos - vWorldPos);
 
+  // Selectable 3-point medical studio lighting rig
   vec3 L1 = normalize(vec3(0.42, 0.78, 0.85));
   vec3 L2 = normalize(vec3(-0.78, -0.28, 0.56));
   vec3 L3 = normalize(vec3(0.08, 0.52, -0.88));
+  float keyBoost = 1.0;
+  float fillBoost = 1.0;
+  if (uLightPreset == 1) {
+    // Dramatic sculptural surgical lighting
+    L1 = normalize(vec3(0.62, 0.82, 0.52));
+    L2 = normalize(vec3(-0.85, -0.35, 0.25));
+    L3 = normalize(vec3(-0.18, 0.65, -0.78));
+    keyBoost = 1.12;
+    fillBoost = 0.68;
+  } else if (uLightPreset == 2) {
+    // Soft diffused textbook lighting
+    L1 = normalize(vec3(0.28, 0.68, 0.92));
+    L2 = normalize(vec3(-0.62, 0.15, 0.76));
+    L3 = normalize(vec3(0.15, 0.45, -0.85));
+    keyBoost = 0.94;
+    fillBoost = 1.24;
+  }
 
   float ndotl1 = dot(N, L1);
   float ndotv = clamp(dot(N, V), 0.0, 1.0);
+  float fresnel = pow(1.0 - ndotv, 2.6);
+  float detail = clamp(uDetailStrength, 0.0, 1.0);
+
   vec3 base = uColor.rgb;
+  float alpha = uColor.a;
+  float specMul = 1.0;
+  float effShininess = uShininess;
+  vec3 sssTint = vec3(0.0);
+  float sssAmt = 0.0;
+
+  // === MATERIAL-AWARE PROCEDURAL ANATOMICAL MICRO-SURFACE ===
+  if (uMaterialId == 1) {
+    // Cortical Bone (Sternum, Ribs, Humerus/Radius/Ulna): fine periosteal grain + warm ivory-ochre variation
+    float grain = noise3(vWorldPos * 1.65) * 0.65 + noise3(vWorldPos * 4.2) * 0.35;
+    float flute = sin(vWorldPos.x * 1.4 + vWorldPos.y * 0.7) * 0.5 + 0.5;
+    float boneShade = mix(1.0, 0.90 + grain * 0.17 + flute * 0.04, detail);
+    // Warm ivory on anterior bone, subtly deeper warm ochre in recesses & posterior arches
+    float zDepth = clamp((vWorldPos.z + 7.5) / 16.5, 0.0, 1.0);
+    vec3 warmOchre = base * vec3(0.84, 0.77, 0.65);
+    base = mix(warmOchre, base * vec3(1.04, 1.02, 0.97), mix(0.55, 0.25 + zDepth * 0.75, detail)) * boneShade;
+    specMul = 0.65;
+    effShininess = max(effShininess, 26.0);
+  } else if (uMaterialId == 2) {
+    // Hyaline Costal Cartilage: pearlescent cool-teal glassiness + smooth translucent rim
+    float chondro = noise3(vWorldPos * 2.1);
+    base = mix(base * vec3(0.86, 0.94, 0.98), base * vec3(1.06, 1.12, 1.14), chondro * detail);
+    base += vec3(0.10, 0.22, 0.24) * fresnel * (0.45 + 0.55 * detail);
+    specMul = 1.65;
+    effShininess = max(effShininess, 58.0);
+    sssTint = vec3(0.38, 0.78, 0.84);
+    sssAmt = 0.22 * detail;
+  } else if (uMaterialId == 3) {
+    // Myocardium & Skeletal Muscle: helical / longitudinal myofibril striations + hemoglobin subsurface wrap
+    float fiberA = sin(vWorldPos.y * 6.8 + vWorldPos.x * 3.4 + noise3(vWorldPos * 1.4) * 2.8);
+    float fiberB = noise3(vWorldPos * vec3(1.8, 3.8, 1.8));
+    float striation = 0.91 + (fiberA * 0.055 + fiberB * 0.095);
+    base *= mix(1.0, striation, detail);
+    specMul = 1.25;
+    effShininess = max(effShininess, 40.0);
+    sssTint = vec3(0.76, 0.14, 0.16);
+    sssAmt = 0.24 * detail;
+  } else if (uMaterialId == 4) {
+    // Great Vessels & Coronaries: smooth elastic arterial/venous satin wall
+    float vGrain = noise3(vWorldPos * 2.4);
+    base *= mix(1.0, 0.94 + vGrain * 0.12, detail);
+    specMul = 1.55;
+    effShininess = max(effShininess, 52.0);
+    sssTint = base * vec3(1.15, 0.72, 0.75);
+    sssAmt = 0.18 * detail;
+  } else if (uMaterialId == 5) {
+    // Cardiac Valves & Tendons: glistening fibrous pearl sheen
+    float vSheen = sin(vWorldPos.y * 9.0 + vWorldPos.x * 5.0) * 0.5 + 0.5;
+    base *= mix(1.0, 0.95 + vSheen * 0.10, detail);
+    specMul = 1.75;
+    effShininess = max(effShininess, 68.0);
+  } else if (uMaterialId == 6) {
+    // Skin & Fibrous Pericardium: Fresnel anatomical glass-shell (ultra-clear center, soft sculpted rim)
+    float edgeFadeY = 1.0;
+    if (alpha < 0.62) {
+      // Soft vertical feather on tall thoracic skin shell so top/bottom/lateral borders never look cut off
+      float yFade = 1.0 - smoothstep(8.2, 11.4, abs(vWorldPos.y));
+      float latFade = 1.0 - smoothstep(12.2, 14.8, abs(vWorldPos.x + 0.65));
+      edgeFadeY = clamp(yFade * latFade, 0.0, 1.0);
+      float glassMod = mix(0.42, 1.65, pow(1.0 - ndotv, 1.45));
+      alpha = clamp(alpha * glassMod * mix(1.0, edgeFadeY, 0.85), 0.0, 0.78);
+    }
+    base += vec3(0.10, 0.08, 0.06) * fresnel * detail;
+    specMul = 0.80;
+    effShininess = 32.0;
+  } else if (uMaterialId == 7) {
+    // Liver (Glisson's capsule): moist mahogany specular + subtle lobular micro-variation
+    float lobule = noise3(vWorldPos * 2.2) * 0.7 + noise3(vWorldPos * 5.0) * 0.3;
+    base *= mix(1.0, 0.89 + lobule * 0.18, detail);
+    specMul = 1.60;
+    effShininess = max(effShininess, 56.0);
+    sssTint = vec3(0.55, 0.16, 0.12);
+    sssAmt = 0.16 * detail;
+  } else if (uMaterialId == 8) {
+    // Lungs & Visceral Pleura: spongy lobular rose-slate network + soft translucent pleural rim
+    float lobNet = abs(noise3(vWorldPos * 2.5) - 0.5) * 2.0;
+    float pleura = 0.90 + lobNet * 0.18;
+    base *= mix(1.0, pleura, detail);
+    if (alpha < 0.75) {
+      alpha = clamp(alpha * mix(0.55, 1.48, pow(1.0 - ndotv, 1.4)), 0.06, 0.74);
+    }
+    specMul = 1.10;
+    effShininess = 36.0;
+    sssTint = vec3(0.82, 0.64, 0.68);
+    sssAmt = 0.18 * detail;
+  } else if (uMaterialId == 9) {
+    // Diaphragm: pearlescent Central Tendon trefoil surrounded by radial muscular fibers (Netter Pl. 191)
+    vec2 dp = vWorldPos.xz - vec2(-0.5, 0.6);
+    float rad = length(dp * vec2(0.85, 1.15));
+    float ang = atan(dp.y, dp.x);
+    float trefoil = 2.6 + 0.85 * cos(3.0 * ang - 1.57);
+    float tendonMask = 1.0 - smoothstep(trefoil - 0.75, trefoil + 1.15, rad);
+    float radialFibers = sin(ang * 42.0 + noise3(vWorldPos * 1.8) * 2.5) * 0.5 + 0.5;
+    vec3 muscleCol = base * mix(0.88, 1.08, radialFibers);
+    vec3 tendonCol = vec3(0.92, 0.89, 0.82) * mix(0.95, 1.05, noise3(vWorldPos * 3.0));
+    base = mix(base, mix(muscleCol, tendonCol, tendonMask * 0.88), detail);
+    specMul = mix(1.0, 1.55, tendonMask);
+    effShininess = mix(30.0, 58.0, tendonMask);
+  } else if (uMaterialId == 10) {
+    // Peripheral Nerves: fascicular myelin ivory-gold sheen
+    float fasc = sin(vWorldPos.y * 8.0 + vWorldPos.x * 8.0) * 0.5 + 0.5;
+    base *= mix(1.0, 0.93 + fasc * 0.14, detail);
+    specMul = 1.35;
+    effShininess = 46.0;
+  }
+
   vec3 lit;
 
-  if (uStyleMode == 3) {
+  if (uStyleMode == 4) {
+    // === ATLAS MÉDICO HD (REALISMO ANATÓMICO 3D · PBR STUDIO + SUBSURFACE) ===
+    float wrapKey = clamp((ndotl1 + 0.22) / 1.22, 0.0, 1.0) * keyBoost;
+    float fill1 = max(dot(N, L2), 0.0) * 0.34 * fillBoost;
+    float backRim = max(dot(N, L3), 0.0) * 0.26;
+    float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
+    // Hemisphere sky-to-cavity ambient occlusion (gives sculpted depth to ribs & heart sulci)
+    vec3 hemiAmb = mix(vec3(0.26, 0.24, 0.29), vec3(0.46, 0.49, 0.52), hemi);
+    float cavity = mix(1.0, 0.78 + 0.22 * clamp(ndotv * 0.55 + hemi * 0.45, 0.0, 1.0), detail);
+
+    vec3 H1 = normalize(L1 + V);
+    vec3 H2 = normalize(L2 + V);
+    float spec1 = pow(max(dot(N, H1), 0.0), effShininess) * 0.30 * specMul * keyBoost;
+    float spec2 = pow(max(dot(N, H2), 0.0), max(12.0, effShininess * 0.55)) * 0.09 * specMul;
+
+    // Warm wrap subsurface scattering around the shadow terminator
+    float sssWrap = clamp(1.0 - abs(ndotl1 + 0.12), 0.0, 1.0) * (0.45 + 0.55 * fresnel);
+    vec3 sss = sssTint * sssWrap * sssAmt;
+
+    vec3 diffuse = base * (hemiAmb * 0.72 + vec3(1.04, 1.01, 0.97) * wrapKey * 0.72 + vec3(0.84, 0.91, 1.0) * fill1 + vec3(0.95, 0.92, 0.88) * backRim);
+    lit = diffuse * cavity + sss + vec3(1.0, 0.98, 0.95) * (spec1 + spec2) + mix(base, vec3(0.92, 0.96, 1.0), 0.45) * fresnel * 0.16;
+
+    // Ultra-delicate technical illustration crease line if Ink is toggled ON
+    if (uInkStrength > 0.01 && alpha >= 0.65) {
+      float microInk = smoothstep(0.24, 0.10, ndotv) * uInkStrength;
+      lit = mix(lit, uInkColor, microInk * 0.36);
+    }
+  } else if (uStyleMode == 3) {
     // === ZELDA: HYRULE PAINTERLY CEL-SHADING (BotW / TotK) ===
-    // Warm sunlit golden key + cool cerulean/sage sky-bounce shadows + soft golden rim
-    float wrap = ndotl1 * 0.5 + 0.5;
-    float fill = max(dot(N, L2), 0.0) * 0.18;
+    float wrap = (ndotl1 * 0.5 + 0.5) * keyBoost;
+    float fill = max(dot(N, L2), 0.0) * 0.18 * fillBoost;
+    float tone = clamp(wrap + fill, 0.0, 1.0);
+
+    float b1 = smoothstep(0.26, 0.35, tone);
+    float b2 = smoothstep(0.54, 0.63, tone);
+    float b3 = smoothstep(0.82, 0.91, tone);
+
+    vec3 deepShadow = base * vec3(0.47, 0.55, 0.62) + vec3(0.025, 0.038, 0.048);
+    vec3 midShadow  = base * vec3(0.77, 0.80, 0.82);
+    vec3 midLit     = base * vec3(0.99, 0.98, 0.94);
+    vec3 keyLit     = mix(base * vec3(1.11, 1.08, 0.97), vec3(1.0, 0.97, 0.86), 0.14);
+
+    lit = mix(deepShadow, midShadow, b1);
+    lit = mix(lit, midLit, b2);
+    lit = mix(lit, keyLit, b3);
+    lit += sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.72;
+
+    vec3 H1 = normalize(L1 + V);
+    float specRaw = pow(max(dot(N, H1), 0.0), max(14.0, effShininess * 0.9));
+    float specBand = smoothstep(0.46, 0.58, specRaw) * 0.22 * specMul;
+    lit += vec3(1.0, 0.96, 0.86) * specBand;
+
+    float rim = smoothstep(0.66, 0.78, 1.0 - ndotv) * b2;
+    lit += vec3(1.0, 0.95, 0.82) * rim * 0.20;
+
+    if (uInkStrength > 0.01 && alpha >= 0.65) {
+      float edgeInk = smoothstep(0.27, 0.13, ndotv) * uInkStrength;
+      lit = mix(lit, uInkColor, edgeInk * 0.48);
+    }
+  } else if (uStyleMode == 0 || uStyleMode == 1) {
+    // === ZONAI / ANIME CEL-SHADING & ATLAS PAPEL ===
+    float wrap = (ndotl1 * 0.5 + 0.5) * keyBoost;
+    float fill = max(dot(N, L2), 0.0) * 0.16 * fillBoost;
     float tone = clamp(wrap + fill, 0.0, 1.0);
 
     float b1 = smoothstep(0.27, 0.34, tone);
     float b2 = smoothstep(0.55, 0.62, tone);
     float b3 = smoothstep(0.83, 0.90, tone);
 
-    vec3 deepShadow = base * vec3(0.46, 0.55, 0.63) + vec3(0.025, 0.04, 0.05);
-    vec3 midShadow  = base * vec3(0.76, 0.80, 0.82);
-    vec3 midLit     = base * vec3(0.99, 0.98, 0.94);
-    vec3 keyLit     = mix(base * vec3(1.11, 1.08, 0.97), vec3(1.0, 0.97, 0.86), 0.15);
-
-    lit = mix(deepShadow, midShadow, b1);
-    lit = mix(lit, midLit, b2);
-    lit = mix(lit, keyLit, b3);
-
-    vec3 H1 = normalize(L1 + V);
-    float specRaw = pow(max(dot(N, H1), 0.0), max(14.0, uShininess * 0.9));
-    float specBand = smoothstep(0.48, 0.58, specRaw) * 0.22;
-    lit += vec3(1.0, 0.96, 0.85) * specBand;
-
-    // Warm Hyrule sunlight rim on lit edge
-    float rim = smoothstep(0.68, 0.78, 1.0 - ndotv) * b2;
-    lit += vec3(1.0, 0.95, 0.80) * rim * 0.20;
-
-    // Refined charcoal-olive ink crease line
-    if (uInkStrength > 0.01 && uColor.a >= 0.65) {
-      float edgeInk = smoothstep(0.29, 0.14, ndotv) * uInkStrength;
-      lit = mix(lit, uInkColor, edgeInk * 0.58);
-    }
-  } else if (uStyleMode == 0 || uStyleMode == 1) {
-    // === ZONAI / ANIME CEL-SHADING & ATLAS PAPEL ===
-    float wrap = ndotl1 * 0.5 + 0.5;
-    float fill = max(dot(N, L2), 0.0) * 0.16;
-    float tone = clamp(wrap + fill, 0.0, 1.0);
-
-    float b1 = smoothstep(0.28, 0.33, tone);
-    float b2 = smoothstep(0.56, 0.61, tone);
-    float b3 = smoothstep(0.84, 0.89, tone);
-
     vec3 deepShadow = (uStyleMode == 0)
-      ? base * vec3(0.42, 0.37, 0.54) + vec3(0.03, 0.02, 0.05)
+      ? base * vec3(0.43, 0.38, 0.54) + vec3(0.03, 0.02, 0.05)
       : base * vec3(0.56, 0.49, 0.46) + vec3(0.02, 0.015, 0.01);
     vec3 midShadow = (uStyleMode == 0)
       ? base * vec3(0.76, 0.72, 0.80)
       : base * vec3(0.82, 0.78, 0.75);
     vec3 midLit = (uStyleMode == 0)
-      ? base * vec3(1.06, 1.03, 0.98)
+      ? base * vec3(1.05, 1.03, 0.98)
       : base * vec3(0.95, 0.92, 0.87);
     vec3 keyLit = (uStyleMode == 0)
-      ? mix(base * vec3(1.18, 1.14, 1.05), vec3(1.0, 0.97, 0.92), 0.16)
+      ? mix(base * vec3(1.17, 1.13, 1.05), vec3(1.0, 0.97, 0.92), 0.15)
       : mix(base * vec3(1.04, 1.01, 0.96), vec3(0.99, 0.96, 0.90), 0.10);
 
     lit = mix(deepShadow, midShadow, b1);
     lit = mix(lit, midLit, b2);
     lit = mix(lit, keyLit, b3);
+    lit += sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.65;
 
     vec3 H1 = normalize(L1 + V);
-    float specRaw = pow(max(dot(N, H1), 0.0), max(12.0, uShininess * 0.85));
-    float specBand = smoothstep(0.46, 0.56, specRaw) * (uStyleMode == 0 ? 0.28 : 0.22);
+    float specRaw = pow(max(dot(N, H1), 0.0), max(12.0, effShininess * 0.85));
+    float specBand = smoothstep(0.46, 0.57, specRaw) * (uStyleMode == 0 ? 0.26 : 0.20) * specMul;
     lit += vec3(1.0, 0.97, 0.92) * specBand;
 
     float rim = smoothstep(0.68, 0.78, 1.0 - ndotv) * b2;
     vec3 rimCol = (uStyleMode == 0) ? vec3(1.0, 0.92, 0.82) : vec3(1.0, 0.98, 0.93);
     lit += rimCol * rim * (uStyleMode == 0 ? 0.22 : 0.14);
 
-    if (uInkStrength > 0.01 && uColor.a >= 0.65) {
-      float edgeInk = smoothstep(0.32, 0.16, ndotv) * uInkStrength;
-      lit = mix(lit, uInkColor, edgeInk * (uStyleMode == 1 ? 0.68 : 0.55));
+    if (uInkStrength > 0.01 && alpha >= 0.65) {
+      float edgeInk = smoothstep(0.30, 0.15, ndotv) * uInkStrength;
+      lit = mix(lit, uInkColor, edgeInk * (uStyleMode == 1 ? 0.56 : 0.48));
     }
   } else {
     // === STUDIO SOFT (WARM MATTE ORGANIC SHADING) ===
-    float wrap1 = clamp((ndotl1 + 0.25) / 1.25, 0.0, 1.0);
-    float diff2 = max(dot(N, L2), 0.0) * 0.34;
-    float diff3 = max(dot(N, L3), 0.0) * 0.22;
+    float wrap1 = clamp((ndotl1 + 0.25) / 1.25, 0.0, 1.0) * keyBoost;
+    float diff2 = max(dot(N, L2), 0.0) * 0.34 * fillBoost;
+    float diff3 = max(dot(N, L3), 0.0) * 0.24;
     vec3 H1 = normalize(L1 + V);
-    float spec = pow(max(dot(N, H1), 0.0), uShininess) * 0.22;
-    float fresnel = pow(1.0 - ndotv, 3.0) * 0.18;
+    float spec = pow(max(dot(N, H1), 0.0), effShininess) * 0.24 * specMul;
 
     vec3 shadowTint = base * vec3(0.34, 0.31, 0.36);
     vec3 warmKey = base * vec3(1.05, 1.01, 0.95) * (wrap1 * 0.68 + diff2 + diff3);
-    lit = shadowTint + warmKey + vec3(1.0, 0.97, 0.93) * spec + base * fresnel;
+    lit = shadowTint + warmKey + sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.8 + vec3(1.0, 0.97, 0.93) * spec + base * fresnel * 0.22;
+  }
+
+  // Subtle atmospheric depth separation so posterior ribs/vessels softly recede behind anterior structures
+  if (uMaterialId > 0 && uEmissive < 0.25) {
+    float depthFactor = smoothstep(26.0, 62.0, camDist) * (0.12 + 0.10 * detail);
+    lit = mix(lit, uFogColor, depthFactor);
   }
 
   lit += base * uEmissive;
@@ -218,7 +409,7 @@ void main() {
     }
   }
 
-  outColor = vec4(clamp(lit, 0.0, 1.0), uColor.a);
+  outColor = vec4(clamp(lit, 0.0, 1.0), alpha);
 }
 `;
 
@@ -334,11 +525,21 @@ function rayHitsTriangle(ro, rd, ax, ay, az, bx, by, bz, cx, cy, cz) {
 }
 
 const STYLE_CONFIG = {
+  atlas: {
+    mode: 4,
+    clear: [0.095, 0.118, 0.148, 1.0],      // Deep surgical medical-atlas slate blue
+    ink: [0.055, 0.072, 0.095],             // Delicate anatomical micro-ink
+    outlineWidth: 0.044,
+    beamFan: [0.16, 0.88, 0.80, 0.30],
+    beamNotch: [1.0, 0.76, 0.22, 0.98],
+    beamFar: [0.22, 0.92, 0.84, 0.84],
+    beamTick: [0.80, 0.99, 0.96, 0.72],
+  },
   hyrule: {
     mode: 3,
     clear: [0.842, 0.896, 0.872, 1.0],      // Sunlit Hyrule celadon-sky mist (BotW/TotK daylight)
     ink: [0.145, 0.185, 0.165],             // Deep forest-charcoal ink
-    outlineWidth: 0.084,
+    outlineWidth: 0.072,
     beamFan: [0.06, 0.72, 0.62, 0.30],      // Luminous Zonai jade-teal scan plane
     beamNotch: [0.95, 0.64, 0.12, 0.98],    // Hylian antique gold Notch edge
     beamFar: [0.08, 0.78, 0.68, 0.82],
@@ -409,6 +610,10 @@ export class Viewport3D {
       uStyleMode: gl.getUniformLocation(this.program, "uStyleMode"),
       uInkColor: gl.getUniformLocation(this.program, "uInkColor"),
       uInkStrength: gl.getUniformLocation(this.program, "uInkStrength"),
+      uMaterialId: gl.getUniformLocation(this.program, "uMaterialId"),
+      uDetailStrength: gl.getUniformLocation(this.program, "uDetailStrength"),
+      uLightPreset: gl.getUniformLocation(this.program, "uLightPreset"),
+      uFogColor: gl.getUniformLocation(this.program, "uFogColor"),
       uBeamOrigin: gl.getUniformLocation(this.program, "uBeamOrigin"),
       uBeamNormal: gl.getUniformLocation(this.program, "uBeamNormal"),
       uBeamDir: gl.getUniformLocation(this.program, "uBeamDir"),
@@ -585,7 +790,7 @@ export class Viewport3D {
     }
   }
 
-  drawMesh(mesh, colorRgba, emissive = 0, highlight = 0, shininess = 28, inkStrength = 0) {
+  drawMesh(mesh, colorRgba, emissive = 0, highlight = 0, shininess = 28, inkStrength = 0, materialId = 0) {
     const gl = this.gl;
     this.bindMeshVao(mesh);
     gl.uniform4f(this.loc.uColor, colorRgba[0], colorRgba[1], colorRgba[2], colorRgba[3]);
@@ -593,6 +798,7 @@ export class Viewport3D {
     gl.uniform1f(this.loc.uHighlight, highlight);
     gl.uniform1f(this.loc.uShininess, shininess);
     gl.uniform1f(this.loc.uInkStrength, inkStrength);
+    gl.uniform1i(this.loc.uMaterialId, materialId | 0);
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
 
@@ -730,6 +936,8 @@ export class Viewport3D {
     visualStyle = "hyrule",
     showInk = true,
     inkWidthScale = 0.95,
+    detailStrength = 0.80,
+    lightPreset = "anatomical",
     fastOutlineMode = false,
   }) {
     this.resize();
@@ -805,6 +1013,10 @@ export class Viewport3D {
     gl.uniform3f(this.loc.uCamPos, eye[0], eye[1], eye[2]);
     gl.uniform1i(this.loc.uStyleMode, style.mode);
     gl.uniform3f(this.loc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
+    gl.uniform1f(this.loc.uDetailStrength, detailStrength);
+    const lightIdx = lightPreset === "dramatic" ? 1 : lightPreset === "soft" ? 2 : 0;
+    gl.uniform1i(this.loc.uLightPreset, lightIdx);
+    gl.uniform3f(this.loc.uFogColor, style.clear[0], style.clear[1], style.clear[2]);
     gl.uniform3f(this.loc.uBeamOrigin, bOrig[0], bOrig[1], bOrig[2]);
     gl.uniform3f(this.loc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
     gl.uniform3f(this.loc.uBeamDir, bDir[0], bDir[1], bDir[2]);
@@ -828,7 +1040,7 @@ export class Viewport3D {
       const itemClip = item.isAnatomy ? activeClipSide : 0.0;
       gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
       gl.uniform1f(this.loc.uClipSide, itemClip);
-      this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS);
+      this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS, item.materialId || 0);
     }
 
     // 3. Transparent Pass (sorted back-to-front by center distance to camera)
@@ -851,7 +1063,7 @@ export class Viewport3D {
       const itemClip = item.isAnatomy ? activeClipSide : 0.0;
       gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
       gl.uniform1f(this.loc.uClipSide, itemClip);
-      this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS);
+      this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS, item.materialId || 0);
     }
 
     // 4. Luminous Ultrasound Beam Fan + Depth Ticks + Bold Notch/Opposite/Distal Edges

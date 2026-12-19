@@ -15,8 +15,8 @@ import {
   CHROMA_PRESETS,
   clamp,
   getTransducerProfile,
-} from "./acoustic-physics.mjs?v=20261219i";
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219i";
+} from "./acoustic-physics.mjs?v=20261219j";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219j";
 
 export const DEFAULT_CONSOLE_SETTINGS = {
   markerSide: "left",

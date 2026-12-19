@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219i";
+} from "./acoustic-physics.mjs?v=20261219j";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -1722,7 +1722,7 @@ export class BModeUltrasoundEngine {
       if (!col.length) return;
       const notchOnSide = (isRight && markerSide === "right") || (!isRight && markerSide === "left");
       const dopplerOnLeft = !isRight && colorDoppler;
-      const minY = topY + (notchOnSide ? 28 : 16);
+      const minY = topY + (notchOnSide ? 32 : 18);
       const maxY = topY + fieldH - 12;
       const minGap = 15.5;
 
@@ -1751,7 +1751,7 @@ export class BModeUltrasoundEngine {
     relaxColumn(rightCol, true);
 
     const drawColumn = (col, isRight) => {
-      const rightEdgeLimit = cssW - 26;
+      const rightEdgeLimit = cssW - 35;
       for (const c of col) {
         const { s, ax, ay, ly, isHov, isPin } = c;
         const label =

@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219i";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219i";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219i";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219j";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219j";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219j";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,22 +22,22 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219i";
+} from "./mesh-builders.js?v=20261219j";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219i";
-import { Viewport3D } from "./webgl3d.js?v=20261219i";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219i";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219i";
-import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219i";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219i";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219i";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219i";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219i";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219i";
+} from "./cardiopulmonary-kinematics.js?v=20261219j";
+import { Viewport3D } from "./webgl3d.js?v=20261219j";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219j";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219j";
+import { buildProbeGizmoItems, buildWindowSpotItems } from "./probe-gizmo.js?v=20261219j";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219j";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219j";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219j";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219j";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219j";
 
 const $ = (id) => document.getElementById(id);
 
@@ -50,10 +50,15 @@ const state = {
   forearmLevel: "mid", // arm | cubital | mid | wrist
   isolatedLayer: "all", // all | l1 | l2 | l3
 
-  // Visual Style & Personalization (Zelda Hyrule default + 4 more palettes, saved in localStorage)
-  visualStyle: "hyrule", // hyrule | zonai | paper | anime | soft
+  // Visual Style & Personalization (Atlas HD + Hyrule + 4 more palettes, saved in localStorage)
+  visualStyle: "hyrule", // atlas | hyrule | zonai | paper | anime | soft
+  accentColor: "default", // default | sapphire | amber | coral | violet
+  uiDensity: "normal", // normal | compact
   showInk: true,
-  inkWidthScale: 0.95,
+  inkWidthScale: 0.85,
+  detailStrength: 0.82, // 0..1 procedural bone/cartilage/myocardium/diaphragm detail
+  thoraxOpacity: 1.0, // 0.2..1.0 ribcage/sternum/cartilage opacity (X-ray mode <= 0.40)
+  lightPreset: "anatomical", // anatomical | dramatic | soft
   tooltipMode: "autofade", // autofade | always | off
   tooltipHoldSec: 2.2,
   tooltipQuietDuringProbe: true,
@@ -610,13 +615,14 @@ async function loadRealThoraxAtlas() {
         name: "Esternón (AngioTAC real)",
         shortLabel: "Sternum",
         layer: "surface",
-        color3D: [0.95, 0.90, 0.79],
+        color3D: [0.94, 0.90, 0.81],
         opacity3D: 0.96,
         echogenicity: 0.98,
         acousticImpedance: 0.99,
         acousticShadow: true,
         compressible: false,
-        outlineScale: 0.85,
+        outlineScale: 0.58,
+        shininess: 30,
         restPositions: new Float32Array(m.positions),
         mesh: m,
       });
@@ -628,13 +634,14 @@ async function loadRealThoraxAtlas() {
         name: "Cartílagos costales (AngioTAC real)",
         shortLabel: "Cartilage",
         layer: "surface",
-        color3D: [0.64, 0.81, 0.84],
+        color3D: [0.58, 0.81, 0.86],
         opacity3D: 0.94,
         echogenicity: 0.72,
         acousticImpedance: 0.68,
         acousticShadow: false,
         compressible: false,
-        outlineScale: 0.75,
+        outlineScale: 0.50,
+        shininess: 58,
         restPositions: new Float32Array(m.positions),
         mesh: m,
       });
@@ -646,13 +653,14 @@ async function loadRealThoraxAtlas() {
         name: "Parrilla costal 1–9 (AngioTAC real)",
         shortLabel: "Ribs",
         layer: "surface",
-        color3D: [0.93, 0.87, 0.75],
+        color3D: [0.92, 0.87, 0.77],
         opacity3D: 0.96,
         echogenicity: 0.97,
         acousticImpedance: 0.98,
         acousticShadow: true,
         compressible: false,
-        outlineScale: 0.85,
+        outlineScale: 0.56,
+        shininess: 28,
         restPositions: new Float32Array(m.positions),
         mesh: m,
       });
@@ -760,8 +768,13 @@ function updateNihHeartKinematics(kin, respState) {
 const PREFS_STORAGE_KEY = "ecocorazon_prefs_v1";
 const DEFAULT_PREFS = {
   visualStyle: "hyrule",
+  accentColor: "default",
+  uiDensity: "normal",
   showInk: true,
-  inkWidthScale: 0.95,
+  inkWidthScale: 0.85,
+  detailStrength: 0.82,
+  thoraxOpacity: 1.0,
+  lightPreset: "anatomical",
   tooltipMode: "autofade",
   tooltipHoldSec: 2.2,
   tooltipQuietDuringProbe: true,
@@ -779,9 +792,14 @@ function loadUserPrefs() {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return;
     const p = JSON.parse(raw);
-    if (["hyrule", "zonai", "paper", "anime", "soft"].includes(p.visualStyle)) state.visualStyle = p.visualStyle;
+    if (["atlas", "hyrule", "zonai", "paper", "anime", "soft"].includes(p.visualStyle)) state.visualStyle = p.visualStyle;
+    if (["default", "sapphire", "amber", "coral", "violet"].includes(p.accentColor)) state.accentColor = p.accentColor;
+    if (["normal", "compact"].includes(p.uiDensity)) state.uiDensity = p.uiDensity;
     if (typeof p.showInk === "boolean") state.showInk = p.showInk;
     if (typeof p.inkWidthScale === "number") state.inkWidthScale = Math.max(0.4, Math.min(1.6, p.inkWidthScale));
+    if (typeof p.detailStrength === "number") state.detailStrength = Math.max(0.0, Math.min(1.0, p.detailStrength));
+    if (typeof p.thoraxOpacity === "number") state.thoraxOpacity = Math.max(0.2, Math.min(1.0, p.thoraxOpacity));
+    if (["anatomical", "dramatic", "soft"].includes(p.lightPreset)) state.lightPreset = p.lightPreset;
     if (["autofade", "always", "off"].includes(p.tooltipMode)) state.tooltipMode = p.tooltipMode;
     if (typeof p.tooltipHoldSec === "number") state.tooltipHoldSec = Math.max(0.8, Math.min(6.0, p.tooltipHoldSec));
     if (typeof p.tooltipQuietDuringProbe === "boolean") state.tooltipQuietDuringProbe = p.tooltipQuietDuringProbe;
@@ -801,8 +819,13 @@ function saveUserPrefs() {
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({
       visualStyle: state.visualStyle,
+      accentColor: state.accentColor,
+      uiDensity: state.uiDensity,
       showInk: state.showInk,
       inkWidthScale: state.inkWidthScale,
+      detailStrength: state.detailStrength,
+      thoraxOpacity: state.thoraxOpacity,
+      lightPreset: state.lightPreset,
       tooltipMode: state.tooltipMode,
       tooltipHoldSec: state.tooltipHoldSec,
       tooltipQuietDuringProbe: state.tooltipQuietDuringProbe,
@@ -1078,7 +1101,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219i",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219j",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -2368,16 +2391,43 @@ function toggleSoloAxis(axis) {
 }
 
 function syncUiFromState() {
-  // Visual Palette, Ink, Tooltips & Blender Gizmo Personalization Studio
+  // Visual Palette, Accent, Density, Thorax 3D Graphics, Ink, Tooltips & Blender Gizmo Personalization Studio
   document.documentElement.dataset.theme = state.visualStyle;
+  if (state.accentColor && state.accentColor !== "default") {
+    document.documentElement.dataset.accent = state.accentColor;
+  } else {
+    delete document.documentElement.dataset.accent;
+  }
+  if (state.uiDensity === "compact") {
+    document.documentElement.dataset.density = "compact";
+  } else {
+    delete document.documentElement.dataset.density;
+  }
   for (const btn of document.querySelectorAll(".pal-card")) {
     btn.classList.toggle("is-active", btn.dataset.palette === state.visualStyle);
   }
+  for (const btn of document.querySelectorAll(".accent-dot")) {
+    btn.classList.toggle("is-active", btn.dataset.accent === state.accentColor);
+  }
+  setActiveButtons(["dens-normal", "dens-compact"], `dens-${state.uiDensity}`);
   $("cust-ink").checked = state.showInk;
   $("cust-ink").disabled = state.visualStyle === "soft";
   $("sl-ink-width").value = state.inkWidthScale;
   $("sl-ink-width").disabled = !state.showInk || state.visualStyle === "soft";
   $("val-ink-width").textContent = `${state.inkWidthScale.toFixed(2)}×`;
+
+  if ($("sl-detail-strength")) {
+    $("sl-detail-strength").value = Math.round(state.detailStrength * 100);
+    $("val-detail-strength").textContent = `${Math.round(state.detailStrength * 100)}%`;
+  }
+  if ($("sl-thorax-opacity")) {
+    $("sl-thorax-opacity").value = Math.round(state.thoraxOpacity * 100);
+    $("val-thorax-opacity").textContent = `${Math.round(state.thoraxOpacity * 100)}%`;
+  }
+  if ($("btn-thorax-xray")) {
+    $("btn-thorax-xray").classList.toggle("is-active", state.thoraxOpacity <= 0.45);
+  }
+  setActiveButtons(["light-anatomical", "light-dramatic", "light-soft"], `light-${state.lightPreset}`);
 
   setActiveButtons(["ttmode-autofade", "ttmode-always", "ttmode-off"], `ttmode-${state.tooltipMode}`);
   $("sl-tt-hold").value = state.tooltipHoldSec;
@@ -2907,6 +2957,42 @@ for (const btn of document.querySelectorAll(".pal-card")) {
     syncUiFromState();
   });
 }
+for (const btn of document.querySelectorAll(".accent-dot")) {
+  btn.addEventListener("click", () => {
+    state.accentColor = btn.dataset.accent;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+for (const btn of document.querySelectorAll("[data-density]")) {
+  btn.addEventListener("click", () => {
+    state.uiDensity = btn.dataset.density;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("sl-detail-strength")?.addEventListener("input", (e) => {
+  state.detailStrength = Number(e.target.value) / 100;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("sl-thorax-opacity")?.addEventListener("input", (e) => {
+  state.thoraxOpacity = Number(e.target.value) / 100;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("btn-thorax-xray")?.addEventListener("click", () => {
+  state.thoraxOpacity = state.thoraxOpacity <= 0.45 ? 1.0 : 0.35;
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-light]")) {
+  btn.addEventListener("click", () => {
+    state.lightPreset = btn.dataset.light;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
 $("cust-ink").addEventListener("change", (e) => {
   state.showInk = e.target.checked;
   saveUserPrefs();
@@ -3430,8 +3516,33 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   lastWorldPose = worldPose;
   lastWorldBasePose = worldBasePose;
 
+  // Map every anatomical structure to its procedural GPU material shader (bone, cartilage, myocardium, vessel, valve, skin, liver, lung, diaphragm, nerve)
+  const resolveMaterialId = (s) => {
+    const id = s.id || "";
+    const grp = s.group || "";
+    if (id === "sternum" || id === "ribs" || grp === "bones" || id === "humerus" || id === "radius" || id === "ulna") return 1;
+    if (id === "costal_cartilage") return 2;
+    if (id === "diaphragm") return 9;
+    if (id === "lungs") return 8;
+    if (id === "liver") return 7;
+    if (id === "skin" || id === "phantom" || id === "pericardium") return 6;
+    if (s.isNerve || grp === "nerves") return 10;
+    if (s.isTendon || id === "mitral" || id === "tricuspid" || id === "aortic_valve" || id === "pulmonary_valve") return 5;
+    if (
+      id === "aorta" || id === "desc_aorta" || id === "pulmonary" || id === "pulmonary_veins" ||
+      id === "svc" || id === "ivc" || id === "coronaries" || id === "cardiac_veins" || id === "coronary_sinus" ||
+      grp === "arteries" || grp === "superficial_veins" || grp === "deep_veins"
+    ) return 4;
+    if (
+      id === "lv" || id === "rv" || id === "la" || id === "ra" || id === "septum" ||
+      id === "papillary" || id === "moderator_band" || grp === "muscles"
+    ) return 3;
+    return 0;
+  };
+
   // Build 3D drawList
   const drawList = [];
+  const THORAX_BONE_IDS = new Set(["ribs", "sternum", "costal_cartilage"]);
 
   // Layer 1: Surface
   if (state.showSurface) {
@@ -3443,16 +3554,20 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
         : s.id === "skin" ? state.showSkin
         : true;
       if (!subVis) continue;
+      const isThoraxCage = THORAX_BONE_IDS.has(s.id);
+      const effOpacity = isThoraxCage ? s.opacity3D * state.thoraxOpacity : s.opacity3D;
       drawList.push({
         pickId: s.id,
         tooltipKey: `struct_${s.id}`,
         mesh: s.mesh,
         color3D: s.color3D,
-        opacity: s.opacity3D,
+        opacity: effOpacity,
         visible: true,
         isAnatomy: true,
-        noOutline: Boolean(s.noOutline),
-        outlineScale: s.outlineScale ?? 1.0,
+        materialId: resolveMaterialId(s),
+        shininess: s.shininess ?? (s.id === "costal_cartilage" ? 58 : 30),
+        noOutline: Boolean(s.noOutline) || (isThoraxCage && effOpacity < 0.80),
+        outlineScale: s.outlineScale ?? (isThoraxCage ? 0.56 : 0.90),
         priority: s.acousticShadow ? 0.5 : -0.5,
       });
     }
@@ -3471,8 +3586,10 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
           opacity: s.opacity3D,
           visible: true,
           isAnatomy: true,
+          materialId: resolveMaterialId(s),
+          shininess: s.shininess ?? (s.group === "bones" ? 30 : s.isTendon ? 60 : 38),
           noOutline: Boolean(s.noOutline),
-          outlineScale: s.outlineScale ?? 0.9,
+          outlineScale: s.outlineScale ?? 0.72,
           priority:
             s.group === "superficial_veins" ? 1.4
             : s.group === "arteries" ? 1.25
@@ -3485,7 +3602,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     } else {
       if (state.showHeartNih) {
         for (const s of nihHeartStructures) {
-          if (SKIP_3D_HIDDEN_IDS.has(s.id)) continue;
+          // When Corte 3D cross-section is ON, reveal the internal beating 3D valves & papillary muscles!
+          if (!state.sliceCut3D && SKIP_3D_HIDDEN_IDS.has(s.id)) continue;
           drawList.push({
             pickId: s.id,
             mesh: s.mesh,
@@ -3493,8 +3611,10 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
             opacity: s.opacity3D,
             visible: true,
             isAnatomy: true,
+            materialId: resolveMaterialId(s),
+            shininess: s.shininess ?? 42,
             noOutline: Boolean(s.noOutline),
-            outlineScale: s.outlineScale ?? 0.85,
+            outlineScale: s.outlineScale ?? 0.68,
             priority: 1,
           });
         }
@@ -3509,8 +3629,10 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
           opacity: s.opacity3D,
           visible: true,
           isAnatomy: true,
+          materialId: resolveMaterialId(s),
+          shininess: s.shininess ?? (s.id === "liver" ? 56 : 36),
           noOutline: Boolean(s.noOutline),
-          outlineScale: s.outlineScale ?? 0.9,
+          outlineScale: s.outlineScale ?? 0.68,
           priority: s.id === "pericardium" || s.id === "lungs" ? 0.15 : 0.85,
         });
       }
@@ -3627,6 +3749,8 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     visualStyle: state.visualStyle,
     showInk: state.showInk,
     inkWidthScale: state.inkWidthScale,
+    detailStrength: state.detailStrength,
+    lightPreset: state.lightPreset,
     fastOutlineMode: isUserInteracting || emaGpuFrameMs > 55,
   });
 
@@ -3698,7 +3822,7 @@ function computeSceneSignature() {
     `${bp[0].toFixed(3)},${bp[1].toFixed(3)},${bp[2].toFixed(3)}|` +
     `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
     `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
-    `${state.visualStyle},${state.showInk},${state.inkWidthScale},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
+    `${state.visualStyle},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
