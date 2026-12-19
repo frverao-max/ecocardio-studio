@@ -8,7 +8,7 @@
  * - Compact radius & slender tube geometry scaled by user's `gizmoScale` and `gizmoOpacity` preferences
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219q";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219r";
 
 function makeGizmoMesh(positions, normals, indices) {
   const pos = new Float32Array(positions);

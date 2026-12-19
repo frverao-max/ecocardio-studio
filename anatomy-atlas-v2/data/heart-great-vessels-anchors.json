@@ -1,0 +1,2890 @@
+{
+  "units": "cm",
+  "provenance": {
+    "A": "audited local asset reference",
+    "B": "educational parametric reconstruction; dimensions not registered"
+  },
+  "shoulderToTrunkTransform": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -13,
+    -21,
+    0,
+    1
+  ],
+  "structures": [
+    {
+      "id": "hra_desc_aorta",
+      "name": "desc_aorta",
+      "shortLabel": "desc_aorta",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -0.2025,
+          -0.26,
+          -6.2275,
+          0.1,
+          0.1
+        ],
+        [
+          -0.2025,
+          -0.25,
+          -6.2275,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "desc_aorta",
+      "assetBoundsCm": {
+        "min": [
+          -1.115,
+          -7.435,
+          -7.455
+        ],
+        "max": [
+          0.71,
+          6.915,
+          -5.0
+        ],
+        "center": [
+          -0.2025,
+          -0.26,
+          -6.2275
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_la",
+      "name": "la",
+      "shortLabel": "la",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.0625,
+          1.6625,
+          -2.755,
+          0.1,
+          0.1
+        ],
+        [
+          -1.0625,
+          1.6725,
+          -2.755,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "la",
+      "assetBoundsCm": {
+        "min": [
+          -4.71,
+          -1.945,
+          -5.105
+        ],
+        "max": [
+          2.585,
+          5.27,
+          -0.405
+        ],
+        "center": [
+          -1.0625,
+          1.6625,
+          -2.755
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_ra",
+      "name": "ra",
+      "shortLabel": "ra",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3.2375,
+          0.49,
+          -0.1625,
+          0.1,
+          0.1
+        ],
+        [
+          -3.2375,
+          0.5,
+          -0.1625,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "ra",
+      "assetBoundsCm": {
+        "min": [
+          -5.845,
+          -4.3,
+          -3.305
+        ],
+        "max": [
+          -0.63,
+          5.28,
+          2.98
+        ],
+        "center": [
+          -3.2375,
+          0.49,
+          -0.1625
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_pulmonary_veins",
+      "name": "pulmonary_veins",
+      "shortLabel": "pulmonary_veins",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.075,
+          2.905,
+          -4.07,
+          0.1,
+          0.1
+        ],
+        [
+          -1.075,
+          2.9149999999999996,
+          -4.07,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "pulmonary_veins",
+      "assetBoundsCm": {
+        "min": [
+          -5.37,
+          0.015,
+          -6.035
+        ],
+        "max": [
+          3.22,
+          5.795,
+          -2.105
+        ],
+        "center": [
+          -1.075,
+          2.905,
+          -4.07
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_svc",
+      "name": "svc",
+      "shortLabel": "svc",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4.04,
+          5.665,
+          -1.605,
+          0.1,
+          0.1
+        ],
+        [
+          -4.04,
+          5.675,
+          -1.605,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "svc",
+      "assetBoundsCm": {
+        "min": [
+          -5.435,
+          2.325,
+          -3.135
+        ],
+        "max": [
+          -2.645,
+          9.005,
+          -0.075
+        ],
+        "center": [
+          -4.04,
+          5.665,
+          -1.605
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_ivc",
+      "name": "ivc",
+      "shortLabel": "ivc",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7.21,
+          -8.515,
+          -0.0575,
+          0.1,
+          0.1
+        ],
+        [
+          -7.21,
+          -8.505,
+          -0.0575,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "ivc",
+      "assetBoundsCm": {
+        "min": [
+          -12.69,
+          -15.155,
+          -5.645
+        ],
+        "max": [
+          -1.73,
+          -1.875,
+          5.53
+        ],
+        "center": [
+          -7.21,
+          -8.515,
+          -0.0575
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_pulmonary",
+      "name": "pulmonary",
+      "shortLabel": "pulmonary",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.0975,
+          4.8225,
+          -2.55,
+          0.1,
+          0.1
+        ],
+        [
+          0.0975,
+          4.8325,
+          -2.55,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "pulmonary",
+      "assetBoundsCm": {
+        "min": [
+          -4.035,
+          2.895,
+          -6.37
+        ],
+        "max": [
+          4.23,
+          6.75,
+          1.27
+        ],
+        "center": [
+          0.0975,
+          4.8225,
+          -2.55
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_aorta",
+      "name": "aorta",
+      "shortLabel": "aorta",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.0825,
+          6.655,
+          -2.8875,
+          0.1,
+          0.1
+        ],
+        [
+          -1.0825,
+          6.665,
+          -2.8875,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "aorta",
+      "assetBoundsCm": {
+        "min": [
+          -3.04,
+          2.405,
+          -6.145
+        ],
+        "max": [
+          0.875,
+          10.905,
+          0.37
+        ],
+        "center": [
+          -1.0825,
+          6.655,
+          -2.8875
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_lv",
+      "name": "lv",
+      "shortLabel": "lv",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2.7725,
+          -1.17,
+          0.545,
+          0.1,
+          0.1
+        ],
+        [
+          2.7725,
+          -1.16,
+          0.545,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "lv",
+      "assetBoundsCm": {
+        "min": [
+          -1.045,
+          -5.01,
+          -4.085
+        ],
+        "max": [
+          6.59,
+          2.67,
+          5.175
+        ],
+        "center": [
+          2.7725,
+          -1.17,
+          0.545
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_rv",
+      "name": "rv",
+      "shortLabel": "rv",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.265,
+          -0.38,
+          2.1525,
+          0.1,
+          0.1
+        ],
+        [
+          0.265,
+          -0.37,
+          2.1525,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "rv",
+      "assetBoundsCm": {
+        "min": [
+          -3.89,
+          -5.265,
+          -1.115
+        ],
+        "max": [
+          4.42,
+          4.505,
+          5.42
+        ],
+        "center": [
+          0.265,
+          -0.38,
+          2.1525
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_septum",
+      "name": "septum",
+      "shortLabel": "septum",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.7575,
+          -1.275,
+          1.4125,
+          0.1,
+          0.1
+        ],
+        [
+          1.7575,
+          -1.265,
+          1.4125,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "septum",
+      "assetBoundsCm": {
+        "min": [
+          -0.835,
+          -4.9,
+          -1.925
+        ],
+        "max": [
+          4.35,
+          2.35,
+          4.75
+        ],
+        "center": [
+          1.7575,
+          -1.275,
+          1.4125
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_papillary",
+      "name": "papillary",
+      "shortLabel": "papillary",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.8725,
+          -1.85,
+          1.84,
+          0.1,
+          0.1
+        ],
+        [
+          1.8725,
+          -1.84,
+          1.84,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "papillary",
+      "assetBoundsCm": {
+        "min": [
+          -0.765,
+          -4.46,
+          -1.255
+        ],
+        "max": [
+          4.51,
+          0.76,
+          4.935
+        ],
+        "center": [
+          1.8725,
+          -1.85,
+          1.84
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_coronaries",
+      "name": "coronaries",
+      "shortLabel": "coronaries",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.335,
+          -0.8525,
+          0.5075,
+          0.1,
+          0.1
+        ],
+        [
+          0.335,
+          -0.8425,
+          0.5075,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "coronaries",
+      "assetBoundsCm": {
+        "min": [
+          -4.28,
+          -5.105,
+          -4.105
+        ],
+        "max": [
+          4.95,
+          3.4,
+          5.12
+        ],
+        "center": [
+          0.335,
+          -0.8525,
+          0.5075
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_cardiac_veins",
+      "name": "cardiac_veins",
+      "shortLabel": "cardiac_veins",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.1325,
+          -0.635,
+          0.3825,
+          0.1,
+          0.1
+        ],
+        [
+          1.1325,
+          -0.625,
+          0.3825,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "cardiac_veins",
+      "assetBoundsCm": {
+        "min": [
+          -4.15,
+          -5.23,
+          -4.34
+        ],
+        "max": [
+          6.415,
+          3.96,
+          5.105
+        ],
+        "center": [
+          1.1325,
+          -0.635,
+          0.3825
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_tricuspid",
+      "name": "tricuspid",
+      "shortLabel": "tricuspid",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2.05,
+          -1.605,
+          0.97,
+          0.1,
+          0.1
+        ],
+        [
+          -2.05,
+          -1.595,
+          0.97,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "tricuspid",
+      "assetBoundsCm": {
+        "min": [
+          -3.935,
+          -3.915,
+          -0.91
+        ],
+        "max": [
+          -0.165,
+          0.705,
+          2.85
+        ],
+        "center": [
+          -2.05,
+          -1.605,
+          0.97
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_pulmonary_valve",
+      "name": "pulmonary_valve",
+      "shortLabel": "pulmonary_valve",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.2225,
+          3.25,
+          0.6275,
+          0.1,
+          0.1
+        ],
+        [
+          0.2225,
+          3.26,
+          0.6275,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "pulmonary_valve",
+      "assetBoundsCm": {
+        "min": [
+          -1.065,
+          2.04,
+          -0.525
+        ],
+        "max": [
+          1.51,
+          4.46,
+          1.78
+        ],
+        "center": [
+          0.2225,
+          3.25,
+          0.6275
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_mitral",
+      "name": "mitral",
+      "shortLabel": "mitral",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.765,
+          0.1075,
+          -2.4325,
+          0.1,
+          0.1
+        ],
+        [
+          0.765,
+          0.1175,
+          -2.4325,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "mitral",
+      "assetBoundsCm": {
+        "min": [
+          -1.065,
+          -1.945,
+          -3.955
+        ],
+        "max": [
+          2.595,
+          2.16,
+          -0.91
+        ],
+        "center": [
+          0.765,
+          0.1075,
+          -2.4325
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "hra_aortic_valve",
+      "name": "aortic_valve",
+      "shortLabel": "aortic_valve",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "asset",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -0.8175,
+          2.3225,
+          -0.7375,
+          0.1,
+          0.1
+        ],
+        [
+          -0.8175,
+          2.3324999999999996,
+          -0.7375,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "A",
+      "assetMeshId": "aortic_valve",
+      "assetBoundsCm": {
+        "min": [
+          -2.05,
+          1.05,
+          -1.81
+        ],
+        "max": [
+          0.415,
+          3.595,
+          0.335
+        ],
+        "center": [
+          -0.8175,
+          2.3225,
+          -0.7375
+        ]
+      },
+      "geometryMode": "asset-reference"
+    },
+    {
+      "id": "pericardium",
+      "name": "Pericardio",
+      "shortLabel": "Pericardio",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -5,
+          0,
+          6,
+          6
+        ],
+        [
+          0,
+          0,
+          0,
+          6,
+          6
+        ],
+        [
+          0,
+          5,
+          0,
+          6,
+          6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "diaphragm",
+      "name": "Diafragma",
+      "shortLabel": "Diafragma",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 9,
+      "color3D": [
+        0.58,
+        0.34,
+        0.3
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.5,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -8,
+          -5,
+          -2,
+          2,
+          2
+        ],
+        [
+          0,
+          -6,
+          -1,
+          2,
+          2
+        ],
+        [
+          8,
+          -5,
+          -2,
+          2,
+          2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "central_tendon",
+      "name": "Centro tendinoso",
+      "shortLabel": "Centro tendinoso",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          -5,
+          0,
+          1,
+          1
+        ],
+        [
+          2,
+          -5,
+          0,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ascending_aorta",
+      "name": "Aorta ascendente",
+      "shortLabel": "Aorta ascendente",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.02822225044448677,
+          0.9454453898903071,
+          -0.3245558801115979
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -0.8,
+          2.3,
+          -0.7,
+          1.05,
+          1.05
+        ],
+        [
+          -1.3,
+          6,
+          -1.2,
+          1.05,
+          1.05
+        ],
+        [
+          -1,
+          9,
+          -3,
+          1.05,
+          1.05
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "aortic_arch",
+      "name": "Arco aórtico",
+      "shortLabel": "Arco aórtico",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.20459086771502577,
+          -0.5370510277519426,
+          -0.8183634708601031
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          9,
+          -3,
+          1.1,
+          1.1
+        ],
+        [
+          -1.5,
+          10,
+          -4,
+          1.1,
+          1.1
+        ],
+        [
+          -0.2,
+          6.9,
+          -6.2,
+          1.1,
+          1.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pulmonary_trunk",
+      "name": "Tronco pulmonar",
+      "shortLabel": "Tronco pulmonar",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.05415303610738823,
+          0.6498364332886588,
+          -0.7581425055034353
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          0.2,
+          3.3,
+          0.6,
+          1.05,
+          1.05
+        ],
+        [
+          0,
+          5,
+          -0.5,
+          1.05,
+          1.05
+        ],
+        [
+          0,
+          5.7,
+          -2.2,
+          1.05,
+          1.05
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "rpa",
+      "name": "Pulmonar derecha",
+      "shortLabel": "Pulmonar derecha",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.9443843292997713,
+          -0.11804804116247142,
+          -0.30692490702242564
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          0,
+          5.7,
+          -2.2,
+          0.65,
+          0.65
+        ],
+        [
+          -4,
+          5.2,
+          -3.5,
+          0.65,
+          0.65
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lpa",
+      "name": "Pulmonar izquierda",
+      "shortLabel": "Pulmonar izquierda",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.9443843292997713,
+          -0.11804804116247142,
+          -0.30692490702242564
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          0,
+          5.7,
+          -2.2,
+          0.65,
+          0.65
+        ],
+        [
+          4,
+          5.2,
+          -3.5,
+          0.65,
+          0.65
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "right_sup_pv",
+      "name": "Pulmonar superior derecha",
+      "shortLabel": "Pulmonar superior derecha",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.7446524944739025,
+          -0.6475239082381762,
+          0.16188097705954405
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -2.8,
+          3,
+          -3.5,
+          0.5,
+          0.5
+        ],
+        [
+          -5.1,
+          5,
+          -4,
+          0.5,
+          0.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "right_inf_pv",
+      "name": "Pulmonar inferior derecha",
+      "shortLabel": "Pulmonar inferior derecha",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.883961808327701,
+          0.07686624420240877,
+          0.46119746521445276
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -2.8,
+          1.2,
+          -3.8,
+          0.48,
+          0.48
+        ],
+        [
+          -5.1,
+          1,
+          -5,
+          0.48,
+          0.48
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "left_sup_pv",
+      "name": "Pulmonar superior izquierda",
+      "shortLabel": "Pulmonar superior izquierda",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.5430827910876639,
+          -0.8355119862887137,
+          0.08355119862887145
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          1.8,
+          3,
+          -3.8,
+          0.5,
+          0.5
+        ],
+        [
+          3.1,
+          5,
+          -4,
+          0.5,
+          0.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "left_inf_pv",
+      "name": "Pulmonar inferior izquierda",
+      "shortLabel": "Pulmonar inferior izquierda",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.7348034446274879,
+          -0.0,
+          0.6782801027330658
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          1.8,
+          1,
+          -3.8,
+          0.48,
+          0.48
+        ],
+        [
+          3.1,
+          1,
+          -5,
+          0.48,
+          0.48
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "coronary_sinus",
+      "name": "Seno coronario",
+      "shortLabel": "Seno coronario",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.9768049410826111,
+          -0.032560164702753705,
+          0.21164107056789908
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          0,
+          -1.7,
+          0.28,
+          0.28
+        ],
+        [
+          0,
+          -0.2,
+          -3,
+          0.28,
+          0.28
+        ],
+        [
+          3,
+          0.2,
+          -3,
+          0.28,
+          0.28
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "left_main",
+      "name": "Tronco coronario izquierdo",
+      "shortLabel": "Tronco coronario izquierdo",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.7814038010603267,
+          -0.27907278609297376,
+          0.5581455721859475
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -0.3,
+          3,
+          -1,
+          0.23,
+          0.23
+        ],
+        [
+          1.1,
+          2.5,
+          0,
+          0.23,
+          0.23
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lad",
+      "name": "Descendente anterior",
+      "shortLabel": "Descendente anterior",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.12177738993197867,
+          -0.8795033717309572,
+          0.46004791752080837
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          1.1,
+          2.5,
+          0,
+          0.17,
+          0.17
+        ],
+        [
+          1.4,
+          0,
+          3.4,
+          0.17,
+          0.17
+        ],
+        [
+          2,
+          -4,
+          3.4,
+          0.17,
+          0.17
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "circumflex",
+      "name": "Circunfleja",
+      "shortLabel": "Circunfleja",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.583984690219171,
+          -0.7048091088852064,
+          -0.40274806222011794
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          1.1,
+          2.5,
+          0,
+          0.15,
+          0.15
+        ],
+        [
+          4,
+          1,
+          0,
+          0.15,
+          0.15
+        ],
+        [
+          4,
+          -1,
+          -2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "rca",
+      "name": "Coronaria derecha",
+      "shortLabel": "Coronaria derecha",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.3574106770559635,
+          -0.8841211485068572,
+          -0.3009774122576535
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -1.1,
+          2.7,
+          -0.4,
+          0.18,
+          0.18
+        ],
+        [
+          -3,
+          1.5,
+          1,
+          0.18,
+          0.18
+        ],
+        [
+          -4,
+          -1,
+          0,
+          0.18,
+          0.18
+        ],
+        [
+          -3,
+          -2,
+          -2,
+          0.18,
+          0.18
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ivc_intrathoracic",
+      "name": "VCI intratorácica",
+      "shortLabel": "VCI intratorácica",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.31234752377721214,
+          -0.9370425713316364,
+          -0.15617376188860607
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -5,
+          -2,
+          0.9,
+          0.9
+        ],
+        [
+          -3.4,
+          -3.5,
+          -2,
+          0.9,
+          0.9
+        ],
+        [
+          -3,
+          -2,
+          -1.5,
+          0.9,
+          0.9
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "svc_intrathoracic",
+      "name": "VCS intratorácica",
+      "shortLabel": "VCS intratorácica",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.07223936438307697,
+          0.9932912602673085,
+          -0.09029920547884623
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          8.9,
+          -1.6,
+          0.9,
+          0.9
+        ],
+        [
+          -4,
+          6,
+          -1.6,
+          0.9,
+          0.9
+        ],
+        [
+          -3.6,
+          3.4,
+          -1.1,
+          0.9,
+          0.9
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "rv_inf",
+      "name": "Infundíbulo VD",
+      "shortLabel": "Infundíbulo VD",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          0,
+          2,
+          0.9,
+          0.9
+        ],
+        [
+          0.25,
+          3,
+          0.7,
+          0.9,
+          0.9
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "moderator",
+      "name": "Banda moderadora",
+      "shortLabel": "Banda moderadora",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          -3,
+          2.3,
+          0.22,
+          0.22
+        ],
+        [
+          -1,
+          -2,
+          2,
+          0.22,
+          0.22
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "papillary_al",
+      "name": "Papilar anterolateral VI",
+      "shortLabel": "Papilar anterolateral VI",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          3,
+          -3,
+          1,
+          0.35,
+          0.35
+        ],
+        [
+          2.5,
+          -1.5,
+          0,
+          0.35,
+          0.35
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "papillary_pm",
+      "name": "Papilar posteromedial VI",
+      "shortLabel": "Papilar posteromedial VI",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          3,
+          -3,
+          -1,
+          0.35,
+          0.35
+        ],
+        [
+          1.8,
+          -1.5,
+          -2,
+          0.35,
+          0.35
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "chordae_mitral_a",
+      "name": "Cuerdas mitrales anteriores",
+      "shortLabel": "Cuerdas mitrales anteriores",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2.5,
+          -1.5,
+          0,
+          0.05,
+          0.05
+        ],
+        [
+          0.7,
+          0,
+          -2.4,
+          0.05,
+          0.05
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "chordae_mitral_p",
+      "name": "Cuerdas mitrales posteriores",
+      "shortLabel": "Cuerdas mitrales posteriores",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.8,
+          -1.5,
+          -2,
+          0.05,
+          0.05
+        ],
+        [
+          0.8,
+          0,
+          -2.4,
+          0.05,
+          0.05
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "chordae_tricuspid",
+      "name": "Cuerdas tricuspídeas",
+      "shortLabel": "Cuerdas tricuspídeas",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -3,
+          1,
+          0.06,
+          0.06
+        ],
+        [
+          -2,
+          -1.5,
+          1,
+          0.06,
+          0.06
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "serous_pericardium",
+      "name": "Pericardio seroso",
+      "shortLabel": "Pericardio seroso",
+      "region": "heart-great-vessels-anchors",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -5,
+          0,
+          5.8,
+          5.8
+        ],
+        [
+          0,
+          0,
+          0,
+          5.8,
+          5.8
+        ],
+        [
+          0,
+          5,
+          0,
+          5.8,
+          5.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    }
+  ]
+}

@@ -1,0 +1,2412 @@
+{
+  "units": "cm",
+  "provenance": {
+    "A": "audited local asset reference",
+    "B": "educational parametric reconstruction; dimensions not registered"
+  },
+  "shoulderToTrunkTransform": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -13,
+    -21,
+    0,
+    1
+  ],
+  "structures": [
+    {
+      "id": "platysma",
+      "name": "Platisma",
+      "shortLabel": "Platisma",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          12,
+          3,
+          0.6,
+          0.6
+        ],
+        [
+          -4,
+          24,
+          3,
+          0.6,
+          0.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "cervical_fascia",
+      "name": "Fascia cervical",
+      "shortLabel": "Fascia cervical",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          12,
+          1,
+          3,
+          3
+        ],
+        [
+          -3,
+          24,
+          1,
+          3,
+          3
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "carotid_sheath",
+      "name": "Vaina carotídea",
+      "shortLabel": "Vaina carotídea",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4.4,
+          14,
+          -0.1,
+          1,
+          1
+        ],
+        [
+          -4.4,
+          22,
+          -0.1,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "scm_sternal",
+      "name": "ECM esternal",
+      "shortLabel": "ECM esternal",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          12,
+          2.4,
+          0.85,
+          0.85
+        ],
+        [
+          -3,
+          24,
+          2.4,
+          0.85,
+          0.85
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "scm_clavicular",
+      "name": "ECM clavicular",
+      "shortLabel": "ECM clavicular",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5,
+          12,
+          2.6,
+          0.9,
+          0.9
+        ],
+        [
+          -5,
+          24,
+          2.6,
+          0.9,
+          0.9
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "scalene_ant",
+      "name": "Escaleno anterior",
+      "shortLabel": "Escaleno anterior",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.8,
+          12,
+          -0.4,
+          0.55,
+          0.55
+        ],
+        [
+          -5.8,
+          22,
+          -0.4,
+          0.55,
+          0.55
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "scalene_mid",
+      "name": "Escaleno medio",
+      "shortLabel": "Escaleno medio",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          12,
+          -1.5,
+          0.6,
+          0.6
+        ],
+        [
+          -7,
+          22,
+          -1.5,
+          0.6,
+          0.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "scalene_post",
+      "name": "Escaleno posterior",
+      "shortLabel": "Escaleno posterior",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7.6,
+          12,
+          -2.6,
+          0.45,
+          0.45
+        ],
+        [
+          -7.6,
+          22,
+          -2.6,
+          0.45,
+          0.45
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "omohyoid",
+      "name": "Omohioideo",
+      "shortLabel": "Omohioideo",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5,
+          12,
+          2,
+          0.25,
+          0.25
+        ],
+        [
+          -5,
+          18,
+          2,
+          0.25,
+          0.25
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "infrahyoid",
+      "name": "Infrahioideos",
+      "shortLabel": "Infrahioideos",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.7,
+          13,
+          2,
+          0.55,
+          0.55
+        ],
+        [
+          -1.7,
+          22,
+          2,
+          0.55,
+          0.55
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "thyroid",
+      "name": "Tiroides derecha",
+      "shortLabel": "Tiroides derecha",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          16,
+          1,
+          0.95,
+          0.95
+        ],
+        [
+          -2,
+          20,
+          1,
+          0.95,
+          0.95
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "trachea",
+      "name": "Tráquea",
+      "shortLabel": "Tráquea",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "air",
+      "materialId": 2,
+      "color3D": [
+        0.6,
+        0.75,
+        0.8
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.25,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 2.1,
+      "acousticShadow": true,
+      "isAirArtifact": true,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          10,
+          0,
+          1,
+          1
+        ],
+        [
+          0,
+          24,
+          0,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "esophagus",
+      "name": "Esófago",
+      "shortLabel": "Esófago",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          10,
+          -2,
+          0.6,
+          0.6
+        ],
+        [
+          0,
+          24,
+          -2,
+          0.6,
+          0.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pleural_dome",
+      "name": "Cúpula pleural derecha",
+      "shortLabel": "Cúpula pleural derecha",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 8,
+      "color3D": [
+        0.72,
+        0.48,
+        0.48
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.85,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 0.0004,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          9,
+          -2,
+          1.2,
+          1.2
+        ],
+        [
+          -7,
+          12,
+          -2,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "vagus",
+      "name": "Vago",
+      "shortLabel": "Vago",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4.4,
+          12,
+          -1.1,
+          0.12,
+          0.12
+        ],
+        [
+          -4.4,
+          24,
+          -1.1,
+          0.12,
+          0.12
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "phrenic",
+      "name": "Frénico",
+      "shortLabel": "Frénico",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.8,
+          10,
+          0.3,
+          0.09,
+          0.09
+        ],
+        [
+          -5.8,
+          22,
+          0.3,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "c4",
+      "name": "Vértebra C4",
+      "shortLabel": "Vértebra C4",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          24.0,
+          -4,
+          1.1,
+          1.1
+        ],
+        [
+          0,
+          23.1,
+          -4,
+          1.1,
+          1.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "c5",
+      "name": "Vértebra C5",
+      "shortLabel": "Vértebra C5",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          21.9,
+          -4,
+          1.1,
+          1.1
+        ],
+        [
+          0,
+          21.0,
+          -4,
+          1.1,
+          1.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "c6",
+      "name": "Vértebra C6",
+      "shortLabel": "Vértebra C6",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          19.8,
+          -4,
+          1.1,
+          1.1
+        ],
+        [
+          0,
+          18.900000000000002,
+          -4,
+          1.1,
+          1.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "c7",
+      "name": "Vértebra C7",
+      "shortLabel": "Vértebra C7",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          17.7,
+          -4,
+          1.1,
+          1.1
+        ],
+        [
+          0,
+          16.8,
+          -4,
+          1.1,
+          1.1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "first_rib",
+      "name": "Primera costilla derecha",
+      "shortLabel": "Primera costilla derecha",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          10,
+          -3,
+          0.4,
+          0.4
+        ],
+        [
+          -7.5,
+          10,
+          -3.5,
+          0.4,
+          0.4
+        ],
+        [
+          -11,
+          10,
+          -2,
+          0.4,
+          0.4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "root_C5",
+      "name": "C5",
+      "shortLabel": "C5",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.4,
+          22.0,
+          -2.1,
+          0.16,
+          0.16
+        ],
+        [
+          -6.5,
+          15.0,
+          -0.9,
+          0.16,
+          0.16
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "root_C6",
+      "name": "C6",
+      "shortLabel": "C6",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.4,
+          20.1,
+          -2.1,
+          0.16,
+          0.16
+        ],
+        [
+          -6.5,
+          14.45,
+          -0.9,
+          0.16,
+          0.16
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "root_C7",
+      "name": "C7",
+      "shortLabel": "C7",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.4,
+          18.2,
+          -2.1,
+          0.16,
+          0.16
+        ],
+        [
+          -6.5,
+          13.9,
+          -0.9,
+          0.16,
+          0.16
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "root_C8",
+      "name": "C8",
+      "shortLabel": "C8",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.4,
+          16.3,
+          -2.1,
+          0.16,
+          0.16
+        ],
+        [
+          -6.5,
+          13.35,
+          -0.9,
+          0.16,
+          0.16
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "root_T1",
+      "name": "T1",
+      "shortLabel": "T1",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.4,
+          14.4,
+          -2.1,
+          0.16,
+          0.16
+        ],
+        [
+          -6.5,
+          12.8,
+          -0.9,
+          0.16,
+          0.16
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "upper",
+      "name": "Tronco superior",
+      "shortLabel": "Tronco superior",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6.5,
+          15.0,
+          -0.9,
+          0.2,
+          0.2
+        ],
+        [
+          -7.6,
+          13,
+          -0.6,
+          0.2,
+          0.2
+        ]
+      ],
+      "parentAnchorId": "root_C5",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "middle",
+      "name": "Tronco medio",
+      "shortLabel": "Tronco medio",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6.5,
+          13.9,
+          -0.9,
+          0.2,
+          0.2
+        ],
+        [
+          -8,
+          12.8,
+          -0.8,
+          0.2,
+          0.2
+        ]
+      ],
+      "parentAnchorId": "root_C7",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lower",
+      "name": "Tronco inferior",
+      "shortLabel": "Tronco inferior",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6.5,
+          13.35,
+          -0.9,
+          0.2,
+          0.2
+        ],
+        [
+          -8.3,
+          12.4,
+          -1,
+          0.2,
+          0.2
+        ]
+      ],
+      "parentAnchorId": "root_C8",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "upper_ant",
+      "name": "upper división ant",
+      "shortLabel": "upper división ant",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7.6,
+          13,
+          -0.6,
+          0.13,
+          0.13
+        ],
+        [
+          -10,
+          11,
+          0.4,
+          0.13,
+          0.13
+        ]
+      ],
+      "parentAnchorId": "upper",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "upper_post",
+      "name": "upper división post",
+      "shortLabel": "upper división post",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7.6,
+          13,
+          -0.6,
+          0.13,
+          0.13
+        ],
+        [
+          -10,
+          11,
+          -0.8,
+          0.13,
+          0.13
+        ]
+      ],
+      "parentAnchorId": "upper",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "middle_ant",
+      "name": "middle división ant",
+      "shortLabel": "middle división ant",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -8,
+          12.8,
+          -0.8,
+          0.13,
+          0.13
+        ],
+        [
+          -10,
+          11,
+          0.4,
+          0.13,
+          0.13
+        ]
+      ],
+      "parentAnchorId": "middle",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "middle_post",
+      "name": "middle división post",
+      "shortLabel": "middle división post",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -8,
+          12.8,
+          -0.8,
+          0.13,
+          0.13
+        ],
+        [
+          -10,
+          11,
+          -0.8,
+          0.13,
+          0.13
+        ]
+      ],
+      "parentAnchorId": "middle",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lower_ant",
+      "name": "lower división ant",
+      "shortLabel": "lower división ant",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -8.3,
+          12.4,
+          -1,
+          0.13,
+          0.13
+        ],
+        [
+          -10,
+          11,
+          0.4,
+          0.13,
+          0.13
+        ]
+      ],
+      "parentAnchorId": "lower",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lower_post",
+      "name": "lower división post",
+      "shortLabel": "lower división post",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -8.3,
+          12.4,
+          -1,
+          0.13,
+          0.13
+        ],
+        [
+          -10,
+          11,
+          -0.8,
+          0.13,
+          0.13
+        ]
+      ],
+      "parentAnchorId": "lower",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lat_cord",
+      "name": "Fascículo lateral",
+      "shortLabel": "Fascículo lateral",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -10,
+          11,
+          0.4,
+          0.2,
+          0.2
+        ],
+        [
+          -11.5,
+          9,
+          1.3,
+          0.2,
+          0.2
+        ]
+      ],
+      "parentAnchorId": "upper_ant",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "med_cord",
+      "name": "Fascículo medial",
+      "shortLabel": "Fascículo medial",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -10,
+          11,
+          0.4,
+          0.2,
+          0.2
+        ],
+        [
+          -10.6,
+          9,
+          1.2,
+          0.2,
+          0.2
+        ]
+      ],
+      "parentAnchorId": "lower_ant",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "post_cord",
+      "name": "Fascículo posterior",
+      "shortLabel": "Fascículo posterior",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -10,
+          11,
+          -0.8,
+          0.2,
+          0.2
+        ],
+        [
+          -10.9,
+          9,
+          -0.4,
+          0.2,
+          0.2
+        ]
+      ],
+      "parentAnchorId": "middle_post",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "median",
+      "name": "Mediano",
+      "shortLabel": "Mediano",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.5,
+          30,
+          1.3,
+          0.15,
+          0.15
+        ],
+        [
+          1.7,
+          20,
+          1.5,
+          0.15,
+          0.15
+        ],
+        [
+          0,
+          7,
+          2,
+          0.15,
+          0.15
+        ],
+        [
+          0,
+          -12,
+          2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "lat_cord",
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "ulnar",
+      "name": "Cubital",
+      "shortLabel": "Cubital",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2.4000000000000004,
+          30,
+          1.2,
+          0.15,
+          0.15
+        ],
+        [
+          3,
+          19,
+          0.4,
+          0.15,
+          0.15
+        ],
+        [
+          3,
+          7,
+          -0.5,
+          0.15,
+          0.15
+        ],
+        [
+          2,
+          -12,
+          1,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "med_cord",
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "radial",
+      "name": "Radial",
+      "shortLabel": "Radial",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2.0999999999999996,
+          30,
+          -0.4,
+          0.15,
+          0.15
+        ],
+        [
+          -2,
+          22,
+          -1.8,
+          0.15,
+          0.15
+        ],
+        [
+          -2.5,
+          7,
+          0,
+          0.15,
+          0.15
+        ],
+        [
+          -2,
+          -11,
+          1,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "post_cord",
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "axillary_n",
+      "name": "Axilar",
+      "shortLabel": "Axilar",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2.0999999999999996,
+          30,
+          -0.4,
+          0.15,
+          0.15
+        ],
+        [
+          -2,
+          27,
+          -1,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "post_cord",
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "musculocut",
+      "name": "Musculocutáneo",
+      "shortLabel": "Musculocutáneo",
+      "region": "neck-brachial-plexus",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 10,
+      "color3D": [
+        0.92,
+        0.74,
+        0.22
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.58,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": true,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.5,
+          30,
+          1.3,
+          0.15,
+          0.15
+        ],
+        [
+          2,
+          27,
+          1,
+          0.15,
+          0.15
+        ],
+        [
+          1,
+          17,
+          1.2,
+          0.15,
+          0.15
+        ],
+        [
+          -1,
+          7,
+          2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "lat_cord",
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    }
+  ]
+}

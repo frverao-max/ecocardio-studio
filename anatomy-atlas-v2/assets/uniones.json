@@ -1,0 +1,40 @@
+{
+  "units": "cm",
+  "pairs": [
+    {
+      "heart": "aortic_valve",
+      "vessel": "ascending_aorta",
+      "heart_vertex": 154,
+      "vessel_vertex": 839,
+      "vertex_gap_cm": 0
+    },
+    {
+      "heart": "pulmonary_valve",
+      "vessel": "pulmonary_trunk",
+      "heart_vertex": 4467,
+      "vessel_vertex": 441,
+      "vertex_gap_cm": 0.007070976775175128
+    },
+    {
+      "heart": "right_cardiac_atrium",
+      "vessel": "superior_vena_cava",
+      "heart_vertex": 15349,
+      "vessel_vertex": 5065,
+      "vertex_gap_cm": 0.009999990463256836
+    },
+    {
+      "heart": "right_cardiac_atrium",
+      "vessel": "inferior_vena_cava_a",
+      "heart_vertex": 11102,
+      "vessel_vertex": 2240,
+      "vertex_gap_cm": 0.00707089248097567
+    },
+    {
+      "heart": "left_cardiac_atrium",
+      "vessel": "pulmonary_vein",
+      "heart_vertex": 12072,
+      "vessel_vertex": 1121,
+      "vertex_gap_cm": 0
+    }
+  ]
+}

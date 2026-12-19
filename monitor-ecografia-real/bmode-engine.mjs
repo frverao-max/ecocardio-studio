@@ -35,7 +35,7 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261219q";
+} from "./acoustic-physics.mjs?v=20261219r";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
@@ -231,12 +231,14 @@ const CRITICAL_LABEL_IDS = new Set([
   "median_n", "ulnar_n", "radial_n", "biceps_tendon",
   "humerus", "radius", "ulna",
   "lv", "rv", "septum", "la", "ra", "mitral", "aortic_valve", "tricuspid", "coronary_sinus", "moderator_band",
+  "portal_vein", "hepatic_vein_left", "gallbladder",
 ]);
 
 const SECONDARY_LABEL_IDS = new Set([
   "biceps_m", "brachialis_m", "brachioradialis_m",
   "pronator_teres_m", "flexor_sup_m", "flexor_deep_m", "fcu_m", "flexor_tendons", "extensor_comp_m",
   "diaphragm", "pericardium", "liver", "ribs", "sternum", "lungs", "aorta", "ivc",
+  "hepatic_artery", "bile_duct",
 ]);
 
 // =============================================================================

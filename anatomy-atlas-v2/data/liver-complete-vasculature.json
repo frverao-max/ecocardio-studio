@@ -1,0 +1,3734 @@
+{
+  "units": "cm",
+  "provenance": {
+    "A": "audited local asset reference",
+    "B": "educational parametric reconstruction; dimensions not registered"
+  },
+  "shoulderToTrunkTransform": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -13,
+    -21,
+    0,
+    1
+  ],
+  "structures": [
+    {
+      "id": "right_lobe",
+      "name": "Lóbulo derecho",
+      "shortLabel": "Lóbulo derecho",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "parenchyma",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -10.8,
+          0.2,
+          4,
+          4
+        ],
+        [
+          -6,
+          -8,
+          0.4,
+          4,
+          4
+        ],
+        [
+          -6,
+          -5.2,
+          0.1,
+          4,
+          4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "left_lobe",
+      "name": "Lóbulo izquierdo",
+      "shortLabel": "Lóbulo izquierdo",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "parenchyma",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -10,
+          1,
+          2,
+          2.8
+        ],
+        [
+          -0.6,
+          -7,
+          1,
+          2,
+          2.8
+        ],
+        [
+          -0.1,
+          -5.5,
+          1,
+          2,
+          2.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "caudate",
+      "name": "Lóbulo caudado",
+      "shortLabel": "Lóbulo caudado",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "parenchyma",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          -9,
+          -2,
+          1,
+          1
+        ],
+        [
+          -3,
+          -6,
+          -2,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "quadrate",
+      "name": "Lóbulo cuadrado",
+      "shortLabel": "Lóbulo cuadrado",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "parenchyma",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          -10,
+          2,
+          1,
+          1
+        ],
+        [
+          -3,
+          -8,
+          2,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_I",
+      "name": "Couinaud I",
+      "shortLabel": "Couinaud I",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          -7.9,
+          -2,
+          1.2,
+          1.2
+        ],
+        [
+          -3,
+          -6.1,
+          -2,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "I",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_II",
+      "name": "Couinaud II",
+      "shortLabel": "Couinaud II",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.1,
+          -7.6000000000000005,
+          1,
+          1.2,
+          1.2
+        ],
+        [
+          0.1,
+          -5.8,
+          1,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "II",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_III",
+      "name": "Couinaud III",
+      "shortLabel": "Couinaud III",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.1,
+          -9.9,
+          1,
+          1.2,
+          1.2
+        ],
+        [
+          0.1,
+          -8.1,
+          1,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "III",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_IVa",
+      "name": "Couinaud IVa",
+      "shortLabel": "Couinaud IVa",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -7.7,
+          1.5,
+          1.2,
+          1.2
+        ],
+        [
+          -2,
+          -5.8999999999999995,
+          1.5,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "IVa",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_IVb",
+      "name": "Couinaud IVb",
+      "shortLabel": "Couinaud IVb",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -9.9,
+          1.5,
+          1.2,
+          1.2
+        ],
+        [
+          -2,
+          -8.1,
+          1.5,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "IVb",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_V",
+      "name": "Couinaud V",
+      "shortLabel": "Couinaud V",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -9.9,
+          2,
+          1.2,
+          1.2
+        ],
+        [
+          -6,
+          -8.1,
+          2,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "V",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_VI",
+      "name": "Couinaud VI",
+      "shortLabel": "Couinaud VI",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          -9.9,
+          -2,
+          1.2,
+          1.2
+        ],
+        [
+          -7,
+          -8.1,
+          -2,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "VI",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_VII",
+      "name": "Couinaud VII",
+      "shortLabel": "Couinaud VII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          -7.6000000000000005,
+          -2,
+          1.2,
+          1.2
+        ],
+        [
+          -7,
+          -5.8,
+          -2,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "VII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "seg_VIII",
+      "name": "Couinaud VIII",
+      "shortLabel": "Couinaud VIII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "segment",
+      "materialId": 7,
+      "color3D": [
+        0.48,
+        0.22,
+        0.17
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.55,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.65,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -7.6000000000000005,
+          2,
+          1.2,
+          1.2
+        ],
+        [
+          -6,
+          -5.8,
+          2,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "VIII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "retro_ivc",
+      "name": "VCI retrohepática",
+      "shortLabel": "VCI retrohepática",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "hepatic",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.35,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.1414213562373095,
+          -0.9899494936611665,
+          -0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "triphasic"
+      },
+      "centerlineCm": [
+        [
+          -5,
+          -12,
+          -2,
+          0.9,
+          0.9
+        ],
+        [
+          -5,
+          -8,
+          -2,
+          0.9,
+          0.9
+        ],
+        [
+          -4,
+          -5,
+          -2,
+          0.9,
+          0.9
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "rhv",
+      "name": "Hepática derecha",
+      "shortLabel": "Hepática derecha",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "hepatic",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.35,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.847998304005088,
+          0.423999152002544,
+          -0.31799936400190804
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "triphasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -5,
+          -2,
+          0.35,
+          0.35
+        ],
+        [
+          -8,
+          -7,
+          -0.5,
+          0.35,
+          0.35
+        ]
+      ],
+      "parentAnchorId": "retro_ivc",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "mhv",
+      "name": "Hepática media",
+      "shortLabel": "Hepática media",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "hepatic",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.35,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.0,
+          0.5547001962252291,
+          -0.8320502943378437
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "triphasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -5,
+          -2,
+          0.35,
+          0.35
+        ],
+        [
+          -4,
+          -7,
+          1,
+          0.35,
+          0.35
+        ]
+      ],
+      "parentAnchorId": "retro_ivc",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lhv",
+      "name": "Hepática izquierda",
+      "shortLabel": "Hepática izquierda",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "hepatic",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.35,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.8021806287494233,
+          0.4222003309207491,
+          -0.4222003309207491
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "triphasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -5,
+          -2,
+          0.35,
+          0.35
+        ],
+        [
+          -0.2,
+          -7,
+          0,
+          0.35,
+          0.35
+        ]
+      ],
+      "parentAnchorId": "retro_ivc",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "accessory_hv",
+      "name": "Hepática accesoria",
+      "shortLabel": "Hepática accesoria",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "hepatic",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.35,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.6172133998483676,
+          0.7715167498104595,
+          -0.1543033499620919
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "triphasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -5,
+          -2,
+          0.16,
+          0.16
+        ],
+        [
+          -8,
+          -10,
+          -1,
+          0.16,
+          0.16
+        ]
+      ],
+      "parentAnchorId": "retro_ivc",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "caudate_hv",
+      "name": "Caudada",
+      "shortLabel": "Caudada",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "hepatic",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.35,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.31622776601683794,
+          0.9486832980505138,
+          -0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "triphasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -5,
+          -2,
+          0.16,
+          0.16
+        ],
+        [
+          -3,
+          -8,
+          -2,
+          0.16,
+          0.16
+        ]
+      ],
+      "parentAnchorId": "retro_ivc",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "portal",
+      "name": "Porta principal",
+      "shortLabel": "Porta principal",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.48507125007266594,
+          0.7276068751089989,
+          0.48507125007266594
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -13,
+          -2,
+          0.58,
+          0.58
+        ],
+        [
+          -4,
+          -10,
+          0,
+          0.58,
+          0.58
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "splenic",
+      "name": "Esplénica",
+      "shortLabel": "Esplénica",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.9805806756909202,
+          -0.0,
+          -0.19611613513818404
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          3,
+          -13,
+          -3,
+          0.4,
+          0.4
+        ],
+        [
+          -2,
+          -13,
+          -2,
+          0.4,
+          0.4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "smv",
+      "name": "Mesentérica superior venosa",
+      "shortLabel": "Mesentérica superior venosa",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "vein",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": true,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.0,
+          -1.0,
+          -0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -17,
+          -2,
+          0.45,
+          0.45
+        ],
+        [
+          -2,
+          -13,
+          -2,
+          0.45,
+          0.45
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "rpv",
+      "name": "Porta derecha",
+      "shortLabel": "Porta derecha",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.7071067811865475,
+          0.7071067811865475,
+          0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -10,
+          0,
+          0.4,
+          0.4
+        ],
+        [
+          -6,
+          -8,
+          0,
+          0.4,
+          0.4
+        ]
+      ],
+      "parentAnchorId": "portal",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "lpv",
+      "name": "Porta izquierda",
+      "shortLabel": "Porta izquierda",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.7682212795973759,
+          0.5121475197315839,
+          0.3841106397986879
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -10,
+          0,
+          0.34,
+          0.34
+        ],
+        [
+          -2,
+          -8,
+          1,
+          0.34,
+          0.34
+        ],
+        [
+          -1,
+          -8,
+          1.5,
+          0.34,
+          0.34
+        ]
+      ],
+      "parentAnchorId": "portal",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "rpv_ant",
+      "name": "Portal anterior",
+      "shortLabel": "Portal anterior",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          0,
+          0.27,
+          0.27
+        ],
+        [
+          -6,
+          -8,
+          2,
+          0.27,
+          0.27
+        ]
+      ],
+      "parentAnchorId": "rpv",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "rpv_post",
+      "name": "Portal posterior",
+      "shortLabel": "Portal posterior",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.4472135954999579,
+          0.0,
+          -0.8944271909999159
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          0,
+          0.27,
+          0.27
+        ],
+        [
+          -7,
+          -8,
+          -2,
+          0.27,
+          0.27
+        ]
+      ],
+      "parentAnchorId": "rpv",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_I",
+      "name": "Portal I",
+      "shortLabel": "Portal I",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.2672612419124244,
+          0.8017837257372732,
+          -0.5345224838248488
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -10,
+          0,
+          0.15,
+          0.15
+        ],
+        [
+          -3,
+          -7,
+          -2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "portal",
+      "couinaudSegment": "I",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_II",
+      "name": "Portal II",
+      "shortLabel": "Portal II",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.6197797868009123,
+          0.7324670207647144,
+          -0.28171808490950556
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1.5,
+          0.15,
+          0.15
+        ],
+        [
+          0.1,
+          -6.7,
+          1,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "lpv",
+      "couinaudSegment": "II",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_III",
+      "name": "Portal III",
+      "shortLabel": "Portal III",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.7013343843696721,
+          -0.6375767130633383,
+          -0.31878835653166915
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1.5,
+          0.15,
+          0.15
+        ],
+        [
+          0.1,
+          -9,
+          1,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "lpv",
+      "couinaudSegment": "III",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_IVa",
+      "name": "Portal IVa",
+      "shortLabel": "Portal IVa",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.6401843996644798,
+          0.7682212795973759,
+          0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1.5,
+          0.15,
+          0.15
+        ],
+        [
+          -2,
+          -6.8,
+          1.5,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "lpv",
+      "couinaudSegment": "IVa",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_IVb",
+      "name": "Portal IVb",
+      "shortLabel": "Portal IVb",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.7071067811865475,
+          -0.7071067811865475,
+          0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1.5,
+          0.15,
+          0.15
+        ],
+        [
+          -2,
+          -9,
+          1.5,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "lpv",
+      "couinaudSegment": "IVb",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_V",
+      "name": "Portal V",
+      "shortLabel": "Portal V",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          2,
+          0.15,
+          0.15
+        ],
+        [
+          -6,
+          -9,
+          2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "rpv_ant",
+      "couinaudSegment": "V",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_VI",
+      "name": "Portal VI",
+      "shortLabel": "Portal VI",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          -8,
+          -2,
+          0.15,
+          0.15
+        ],
+        [
+          -7,
+          -9,
+          -2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "rpv_post",
+      "couinaudSegment": "VI",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_VII",
+      "name": "Portal VII",
+      "shortLabel": "Portal VII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          -8,
+          -2,
+          0.15,
+          0.15
+        ],
+        [
+          -7,
+          -6.7,
+          -2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "rpv_post",
+      "couinaudSegment": "VII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "pv_VIII",
+      "name": "Portal VIII",
+      "shortLabel": "Portal VIII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "portal",
+      "materialId": 4,
+      "color3D": [
+        0.12,
+        0.35,
+        0.7
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.88,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "peakVelocityCmS": 22,
+        "pattern": "monophasic"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          2,
+          0.15,
+          0.15
+        ],
+        [
+          -6,
+          -6.7,
+          2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "rpv_ant",
+      "couinaudSegment": "VIII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_r",
+      "name": "Hepática derecha",
+      "shortLabel": "Hepática derecha",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.6738171205292091,
+          0.6738171205292091,
+          0.3032177042381441
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -10,
+          -0.5,
+          0.15,
+          0.15
+        ],
+        [
+          -6,
+          -8,
+          0.4,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "hepatic_proper",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_l",
+      "name": "Hepática izquierda",
+      "shortLabel": "Hepática izquierda",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.7682212795973759,
+          0.5121475197315839,
+          0.3841106397986879
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -10,
+          -0.5,
+          0.15,
+          0.15
+        ],
+        [
+          -1,
+          -8,
+          1,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": "hepatic_proper",
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "common_hepatic_duct",
+      "name": "Hepático común",
+      "shortLabel": "Hepático común",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -9,
+          0.8,
+          0.18,
+          0.18
+        ],
+        [
+          -4,
+          -11,
+          0.8,
+          0.18,
+          0.18
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "cbd",
+      "name": "Colédoco",
+      "shortLabel": "Colédoco",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4,
+          -11,
+          0.8,
+          0.24,
+          0.24
+        ],
+        [
+          -3,
+          -14,
+          0.6,
+          0.24,
+          0.24
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "gallbladder",
+      "name": "Vesícula biliar",
+      "shortLabel": "Vesícula biliar",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5,
+          -11,
+          2.5,
+          0.7,
+          0.7
+        ],
+        [
+          -4.8,
+          -10,
+          2,
+          0.7,
+          0.7
+        ],
+        [
+          -4.3,
+          -9,
+          1.5,
+          0.7,
+          0.7
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "cystic",
+      "name": "Conducto cístico",
+      "shortLabel": "Conducto cístico",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4.3,
+          -9,
+          1.5,
+          0.13,
+          0.13
+        ],
+        [
+          -4,
+          -11,
+          0.8,
+          0.13,
+          0.13
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "falciform",
+      "name": "Ligamento falciforme",
+      "shortLabel": "Ligamento falciforme",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -10,
+          3,
+          0.15,
+          0.15
+        ],
+        [
+          -2,
+          -5,
+          3,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "teres",
+      "name": "Ligamento redondo",
+      "shortLabel": "Ligamento redondo",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -12,
+          2,
+          0.15,
+          0.15
+        ],
+        [
+          -2,
+          -8,
+          2,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "venosum",
+      "name": "Ligamento venoso",
+      "shortLabel": "Ligamento venoso",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -8,
+          -1,
+          0.12,
+          0.12
+        ],
+        [
+          -3,
+          -6,
+          -2,
+          0.12,
+          0.12
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "right_kidney",
+      "name": "Riñón derecho",
+      "shortLabel": "Riñón derecho",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -8,
+          -15,
+          -3,
+          2,
+          2
+        ],
+        [
+          -8,
+          -11,
+          -3,
+          2,
+          2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "morison",
+      "name": "Espacio de Morison",
+      "shortLabel": "Espacio de Morison",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "solid",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -8,
+          -11,
+          -1.2,
+          0.2,
+          0.2
+        ],
+        [
+          -8,
+          -10,
+          -1.4,
+          0.2,
+          0.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_I",
+      "name": "Arteria segmentaria I",
+      "shortLabel": "Arteria segmentaria I",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.5642764926868786,
+          0.2821382463434393,
+          -0.775880177444458
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1,
+          0.1,
+          0.1
+        ],
+        [
+          -3,
+          -7,
+          -1.75,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_l",
+      "couinaudSegment": "I",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_I",
+      "name": "Conducto biliar I",
+      "shortLabel": "Conducto biliar I",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          -7,
+          -2.25,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "I",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_II",
+      "name": "Arteria segmentaria II",
+      "shortLabel": "Arteria segmentaria II",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.6390921831515396,
+          0.7552907619063648,
+          0.14524822344353172
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          -6.7,
+          1.25,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_l",
+      "couinaudSegment": "II",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_II",
+      "name": "Conducto biliar II",
+      "shortLabel": "Conducto biliar II",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.1,
+          -6.7,
+          0.75,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "II",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_III",
+      "name": "Arteria segmentaria III",
+      "shortLabel": "Arteria segmentaria III",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.7296939394873254,
+          -0.6633581268066594,
+          0.16583953170166485
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1,
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          -9,
+          1.25,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_l",
+      "couinaudSegment": "III",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_III",
+      "name": "Conducto biliar III",
+      "shortLabel": "Conducto biliar III",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.1,
+          -9,
+          0.75,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "III",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_IVa",
+      "name": "Arteria segmentaria IVa",
+      "shortLabel": "Arteria segmentaria IVa",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.5771098568247612,
+          0.6925318281897136,
+          0.4328323926185709
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1,
+          0.1,
+          0.1
+        ],
+        [
+          -2,
+          -6.8,
+          1.75,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_l",
+      "couinaudSegment": "IVa",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_IVa",
+      "name": "Conducto biliar IVa",
+      "shortLabel": "Conducto biliar IVa",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -6.8,
+          1.25,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "IVa",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_IVb",
+      "name": "Arteria segmentaria IVb",
+      "shortLabel": "Arteria segmentaria IVb",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.6246950475544243,
+          -0.6246950475544243,
+          0.4685212856658182
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1,
+          0.1,
+          0.1
+        ],
+        [
+          -2,
+          -9,
+          1.75,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_l",
+      "couinaudSegment": "IVb",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_IVb",
+      "name": "Conducto biliar IVb",
+      "shortLabel": "Conducto biliar IVb",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -9,
+          1.25,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "IVb",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_V",
+      "name": "Arteria segmentaria V",
+      "shortLabel": "Arteria segmentaria V",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.0,
+          -0.47551703436547405,
+          0.8797065135761271
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          0.4,
+          0.1,
+          0.1
+        ],
+        [
+          -6,
+          -9,
+          2.25,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_r",
+      "couinaudSegment": "V",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_V",
+      "name": "Conducto biliar V",
+      "shortLabel": "Conducto biliar V",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -9,
+          1.75,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "V",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_VI",
+      "name": "Arteria segmentaria VI",
+      "shortLabel": "Arteria segmentaria VI",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.38858767028940044,
+          -0.38858767028940044,
+          -0.8354634911222109
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          0.4,
+          0.1,
+          0.1
+        ],
+        [
+          -7,
+          -9,
+          -1.75,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_r",
+      "couinaudSegment": "VI",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_VI",
+      "name": "Conducto biliar VI",
+      "shortLabel": "Conducto biliar VI",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          -9,
+          -2.25,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "VI",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_VII",
+      "name": "Arteria segmentaria VII",
+      "shortLabel": "Arteria segmentaria VII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          -0.36980013081681945,
+          0.4807401700618652,
+          -0.7950702812561617
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          0.4,
+          0.1,
+          0.1
+        ],
+        [
+          -7,
+          -6.7,
+          -1.75,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_r",
+      "couinaudSegment": "VII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_VII",
+      "name": "Conducto biliar VII",
+      "shortLabel": "Conducto biliar VII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -7,
+          -6.7,
+          -2.25,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "VII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "ha_VIII",
+      "name": "Arteria segmentaria VIII",
+      "shortLabel": "Arteria segmentaria VIII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "artery",
+      "materialId": 4,
+      "color3D": [
+        0.72,
+        0.12,
+        0.15
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.05,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.61,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": true,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0.0,
+          0.5749455167129003,
+          0.818191696860666
+        ],
+        "peakVelocityCmS": 65,
+        "pattern": "pulsatile"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          0.4,
+          0.1,
+          0.1
+        ],
+        [
+          -6,
+          -6.7,
+          2.25,
+          0.1,
+          0.1
+        ]
+      ],
+      "parentAnchorId": "ha_r",
+      "couinaudSegment": "VIII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "bd_VIII",
+      "name": "Conducto biliar VIII",
+      "shortLabel": "Conducto biliar VIII",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -6.7,
+          1.75,
+          0.09,
+          0.09
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.09,
+          0.09
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": "VIII",
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "right_hepatic_duct",
+      "name": "Conducto hepático derecho",
+      "shortLabel": "Conducto hepático derecho",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -6,
+          -8,
+          0.7,
+          0.15,
+          0.15
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "left_hepatic_duct",
+      "name": "Conducto hepático izquierdo",
+      "shortLabel": "Conducto hepático izquierdo",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          -8,
+          1,
+          0.15,
+          0.15
+        ],
+        [
+          -4,
+          -9,
+          0.8,
+          0.15,
+          0.15
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "gallbladder_fundus",
+      "name": "Fondo vesicular",
+      "shortLabel": "Fondo vesicular",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -5.2,
+          -11.7,
+          2.8,
+          0.55,
+          0.55
+        ],
+        [
+          -5,
+          -11,
+          2.5,
+          0.55,
+          0.55
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    },
+    {
+      "id": "gallbladder_neck",
+      "name": "Cuello vesicular",
+      "shortLabel": "Cuello vesicular",
+      "region": "liver-complete-vasculature",
+      "layer": "structures",
+      "group": "duct",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": true,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -4.8,
+          -10,
+          2,
+          0.32,
+          0.32
+        ],
+        [
+          -4.3,
+          -9,
+          1.5,
+          0.32,
+          0.32
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "trunk",
+      "provenance": "B"
+    }
+  ]
+}

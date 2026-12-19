@@ -1,0 +1,3321 @@
+{
+  "units": "cm",
+  "provenance": {
+    "A": "audited local asset reference",
+    "B": "educational parametric reconstruction; dimensions not registered"
+  },
+  "shoulderToTrunkTransform": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    -13,
+    -21,
+    0,
+    1
+  ],
+  "structures": [
+    {
+      "id": "skin",
+      "name": "Piel",
+      "shortLabel": "Piel",
+      "region": "right-arm-shoulder",
+      "layer": "surface",
+      "group": "skin",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 0.35,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -24,
+          0,
+          5.6,
+          5.6
+        ],
+        [
+          0,
+          4.0,
+          0,
+          5.6,
+          5.6
+        ],
+        [
+          0,
+          32,
+          0,
+          5.6,
+          5.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "subcutis",
+      "name": "Subcutáneo",
+      "shortLabel": "Subcutáneo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -13,
+          0,
+          4.8,
+          4.8
+        ],
+        [
+          0,
+          9.5,
+          0,
+          4.8,
+          4.8
+        ],
+        [
+          0,
+          32,
+          0,
+          4.8,
+          4.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "brachial_fascia",
+      "name": "Fascia braquial",
+      "shortLabel": "Fascia braquial",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          7,
+          0,
+          4.4,
+          4.4
+        ],
+        [
+          0,
+          17.5,
+          0,
+          4.4,
+          4.4
+        ],
+        [
+          0,
+          28,
+          0,
+          4.4,
+          4.4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "antebrachial_fascia",
+      "name": "Fascia antebraquial",
+      "shortLabel": "Fascia antebraquial",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -11,
+          0,
+          3.8,
+          3.8
+        ],
+        [
+          0,
+          -2.0,
+          0,
+          3.8,
+          3.8
+        ],
+        [
+          0,
+          7,
+          0,
+          3.8,
+          3.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "cephalic_sheath",
+      "name": "Fascia cefálica",
+      "shortLabel": "Fascia cefálica",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -3,
+          -10,
+          3,
+          0.45,
+          0.45
+        ],
+        [
+          -3,
+          8.5,
+          3,
+          0.45,
+          0.45
+        ],
+        [
+          -3,
+          27,
+          3,
+          0.45,
+          0.45
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "basilic_sheath",
+      "name": "Fascia basílica",
+      "shortLabel": "Fascia basílica",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          3,
+          -10,
+          3,
+          0.45,
+          0.45
+        ],
+        [
+          3,
+          4.0,
+          3,
+          0.45,
+          0.45
+        ],
+        [
+          3,
+          18,
+          3,
+          0.45,
+          0.45
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "bicipital_aponeurosis",
+      "name": "Aponeurosis bicipital",
+      "shortLabel": "Aponeurosis bicipital",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "tendon",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": true,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          5,
+          2,
+          0.4,
+          0.4
+        ],
+        [
+          1,
+          6.5,
+          2,
+          0.4,
+          0.4
+        ],
+        [
+          1,
+          8,
+          2,
+          0.4,
+          0.4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "cubital_tunnel",
+      "name": "Túnel cubital",
+      "shortLabel": "Túnel cubital",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          3,
+          5,
+          -0.5,
+          0.4,
+          0.4
+        ],
+        [
+          3,
+          7.0,
+          -0.5,
+          0.4,
+          0.4
+        ],
+        [
+          3,
+          9,
+          -0.5,
+          0.4,
+          0.4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "flexor_retinaculum",
+      "name": "Retináculo flexor",
+      "shortLabel": "Retináculo flexor",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "tendon",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": true,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -13,
+          2,
+          0.7,
+          0.7
+        ],
+        [
+          0,
+          -12.0,
+          2,
+          0.7,
+          0.7
+        ],
+        [
+          0,
+          -11,
+          2,
+          0.7,
+          0.7
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "guyon",
+      "name": "Canal de Guyon",
+      "shortLabel": "Canal de Guyon",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2,
+          -14,
+          2,
+          0.5,
+          0.5
+        ],
+        [
+          2,
+          -12.5,
+          2,
+          0.5,
+          0.5
+        ],
+        [
+          2,
+          -11,
+          2,
+          0.5,
+          0.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "clavipectoral",
+      "name": "Fascia clavipectoral",
+      "shortLabel": "Fascia clavipectoral",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          27,
+          3,
+          1,
+          1
+        ],
+        [
+          1,
+          29.5,
+          3,
+          1,
+          1
+        ],
+        [
+          1,
+          32,
+          3,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "humerus",
+      "name": "Húmero",
+      "shortLabel": "Húmero",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "bone",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          7,
+          -1,
+          1.25,
+          1.25
+        ],
+        [
+          0,
+          19.0,
+          -1,
+          1.25,
+          1.25
+        ],
+        [
+          0,
+          31,
+          -1,
+          1.25,
+          1.25
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "radius",
+      "name": "Radio",
+      "shortLabel": "Radio",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "bone",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.6,
+          -12,
+          -1,
+          0.65,
+          0.65
+        ],
+        [
+          -1.6,
+          -3.0,
+          -1,
+          0.65,
+          0.65
+        ],
+        [
+          -1.6,
+          6,
+          -1,
+          0.65,
+          0.65
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "ulna",
+      "name": "Cúbito",
+      "shortLabel": "Cúbito",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "bone",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.6,
+          -12,
+          -1,
+          0.65,
+          0.65
+        ],
+        [
+          1.6,
+          -2.5,
+          -1,
+          0.65,
+          0.65
+        ],
+        [
+          1.6,
+          7,
+          -1,
+          0.65,
+          0.65
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "carpus",
+      "name": "Carpo",
+      "shortLabel": "Carpo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "bone",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -14,
+          -1,
+          1.3,
+          1.3
+        ],
+        [
+          0,
+          -13.0,
+          -1,
+          1.3,
+          1.3
+        ],
+        [
+          0,
+          -12,
+          -1,
+          1.3,
+          1.3
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "clavicle",
+      "name": "Clavícula",
+      "shortLabel": "Clavícula",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "bone",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          31,
+          2.5,
+          0.6,
+          0.6
+        ],
+        [
+          1,
+          33.0,
+          2.5,
+          0.6,
+          0.6
+        ],
+        [
+          1,
+          35,
+          2.5,
+          0.6,
+          0.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "scapula",
+      "name": "Escápula",
+      "shortLabel": "Escápula",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "bone",
+      "materialId": 1,
+      "color3D": [
+        0.85,
+        0.78,
+        0.63
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.95,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 7.8,
+      "acousticShadow": true,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          23,
+          -3,
+          1.2,
+          1.2
+        ],
+        [
+          1,
+          27.5,
+          -3,
+          1.2,
+          1.2
+        ],
+        [
+          1,
+          32,
+          -3,
+          1.2,
+          1.2
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "labrum",
+      "name": "Labrum glenoideo",
+      "shortLabel": "Labrum glenoideo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "cartilage",
+      "materialId": 2,
+      "color3D": [
+        0.6,
+        0.75,
+        0.8
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.25,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 2.1,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          30,
+          -1,
+          0.4,
+          0.4
+        ],
+        [
+          0,
+          31.0,
+          -1,
+          0.4,
+          0.4
+        ],
+        [
+          0,
+          32,
+          -1,
+          0.4,
+          0.4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "joint_cartilage",
+      "name": "Cartílago articular",
+      "shortLabel": "Cartílago articular",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "cartilage",
+      "materialId": 2,
+      "color3D": [
+        0.6,
+        0.75,
+        0.8
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.25,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 2.1,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          6,
+          -1,
+          0.4,
+          0.4
+        ],
+        [
+          0,
+          6.5,
+          -1,
+          0.4,
+          0.4
+        ],
+        [
+          0,
+          7,
+          -1,
+          0.4,
+          0.4
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "tfcc",
+      "name": "Fibrocartílago triangular",
+      "shortLabel": "Fibrocartílago triangular",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "cartilage",
+      "materialId": 2,
+      "color3D": [
+        0.6,
+        0.75,
+        0.8
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.25,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 2.1,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.5,
+          -13,
+          -1,
+          0.35,
+          0.35
+        ],
+        [
+          1.5,
+          -12.5,
+          -1,
+          0.35,
+          0.35
+        ],
+        [
+          1.5,
+          -12,
+          -1,
+          0.35,
+          0.35
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "interosseous",
+      "name": "Membrana interósea",
+      "shortLabel": "Membrana interósea",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "fascia",
+      "materialId": 6,
+      "color3D": [
+        0.82,
+        0.63,
+        0.51
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.62,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.6,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -11,
+          -1,
+          0.25,
+          0.25
+        ],
+        [
+          0,
+          -3.0,
+          -1,
+          0.25,
+          0.25
+        ],
+        [
+          0,
+          5,
+          -1,
+          0.25,
+          0.25
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "deltoid",
+      "name": "Deltoides",
+      "shortLabel": "Deltoides",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2.5,
+          23,
+          0,
+          1.5,
+          1.5
+        ],
+        [
+          -2.5,
+          27.5,
+          0,
+          1.5,
+          1.5
+        ],
+        [
+          -2.5,
+          32,
+          0,
+          1.5,
+          1.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "pec_major",
+      "name": "Pectoral mayor",
+      "shortLabel": "Pectoral mayor",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2,
+          25,
+          3,
+          1.3,
+          1.3
+        ],
+        [
+          2,
+          29.5,
+          3,
+          1.3,
+          1.3
+        ],
+        [
+          2,
+          34,
+          3,
+          1.3,
+          1.3
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "pec_minor",
+      "name": "Pectoral menor",
+      "shortLabel": "Pectoral menor",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2,
+          27,
+          1.6,
+          0.7,
+          0.7
+        ],
+        [
+          2,
+          30.0,
+          1.6,
+          0.7,
+          0.7
+        ],
+        [
+          2,
+          33,
+          1.6,
+          0.7,
+          0.7
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "subscapularis",
+      "name": "Subescapular",
+      "shortLabel": "Subescapular",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2,
+          24,
+          -2,
+          0.9,
+          0.9
+        ],
+        [
+          2,
+          28.0,
+          -2,
+          0.9,
+          0.9
+        ],
+        [
+          2,
+          32,
+          -2,
+          0.9,
+          0.9
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "supraspinatus",
+      "name": "Supraespinoso",
+      "shortLabel": "Supraespinoso",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          29,
+          -2,
+          0.8,
+          0.8
+        ],
+        [
+          0,
+          31.0,
+          -2,
+          0.8,
+          0.8
+        ],
+        [
+          0,
+          33,
+          -2,
+          0.8,
+          0.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "infraspinatus",
+      "name": "Infraespinoso",
+      "shortLabel": "Infraespinoso",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          24,
+          -3,
+          0.8,
+          0.8
+        ],
+        [
+          0,
+          27.0,
+          -3,
+          0.8,
+          0.8
+        ],
+        [
+          0,
+          30,
+          -3,
+          0.8,
+          0.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "teres_minor",
+      "name": "Redondo menor",
+      "shortLabel": "Redondo menor",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          23,
+          -3,
+          0.6,
+          0.6
+        ],
+        [
+          -1,
+          26.0,
+          -3,
+          0.6,
+          0.6
+        ],
+        [
+          -1,
+          29,
+          -3,
+          0.6,
+          0.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "teres_major",
+      "name": "Redondo mayor",
+      "shortLabel": "Redondo mayor",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          22,
+          -3,
+          0.8,
+          0.8
+        ],
+        [
+          1,
+          25.0,
+          -3,
+          0.8,
+          0.8
+        ],
+        [
+          1,
+          28,
+          -3,
+          0.8,
+          0.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "latissimus",
+      "name": "Dorsal ancho",
+      "shortLabel": "Dorsal ancho",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2,
+          20,
+          -3,
+          1,
+          1
+        ],
+        [
+          2,
+          24.5,
+          -3,
+          1,
+          1
+        ],
+        [
+          2,
+          29,
+          -3,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "coracobrachialis",
+      "name": "Coracobraquial",
+      "shortLabel": "Coracobraquial",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2,
+          16,
+          1,
+          0.65,
+          0.65
+        ],
+        [
+          2,
+          22.5,
+          1,
+          0.65,
+          0.65
+        ],
+        [
+          2,
+          29,
+          1,
+          0.65,
+          0.65
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "biceps_long",
+      "name": "Bíceps cabeza larga",
+      "shortLabel": "Bíceps cabeza larga",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1,
+          8,
+          1.7,
+          1,
+          1
+        ],
+        [
+          -1,
+          19.0,
+          1.7,
+          1,
+          1
+        ],
+        [
+          -1,
+          30,
+          1.7,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "biceps_short",
+      "name": "Bíceps cabeza corta",
+      "shortLabel": "Bíceps cabeza corta",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          8,
+          1.7,
+          1,
+          1
+        ],
+        [
+          1,
+          18.5,
+          1.7,
+          1,
+          1
+        ],
+        [
+          1,
+          29,
+          1.7,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "brachialis",
+      "name": "Braquial",
+      "shortLabel": "Braquial",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          7,
+          0.3,
+          0.9,
+          0.9
+        ],
+        [
+          0,
+          14.5,
+          0.3,
+          0.9,
+          0.9
+        ],
+        [
+          0,
+          22,
+          0.3,
+          0.9,
+          0.9
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "triceps_long",
+      "name": "Tríceps cabeza larga",
+      "shortLabel": "Tríceps cabeza larga",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          8,
+          -2.5,
+          1,
+          1
+        ],
+        [
+          1,
+          18.5,
+          -2.5,
+          1,
+          1
+        ],
+        [
+          1,
+          29,
+          -2.5,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "triceps_lateral",
+      "name": "Tríceps cabeza lateral",
+      "shortLabel": "Tríceps cabeza lateral",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.4,
+          8,
+          -2.5,
+          1,
+          1
+        ],
+        [
+          -1.4,
+          17.5,
+          -2.5,
+          1,
+          1
+        ],
+        [
+          -1.4,
+          27,
+          -2.5,
+          1,
+          1
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "triceps_medial",
+      "name": "Tríceps cabeza medial",
+      "shortLabel": "Tríceps cabeza medial",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          7,
+          -2.1,
+          0.8,
+          0.8
+        ],
+        [
+          0,
+          13.5,
+          -2.1,
+          0.8,
+          0.8
+        ],
+        [
+          0,
+          20,
+          -2.1,
+          0.8,
+          0.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "brachioradialis",
+      "name": "Braquiorradial",
+      "shortLabel": "Braquiorradial",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2.6,
+          -9,
+          0,
+          0.7,
+          0.7
+        ],
+        [
+          -2.6,
+          1.0,
+          0,
+          0.7,
+          0.7
+        ],
+        [
+          -2.6,
+          11,
+          0,
+          0.7,
+          0.7
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "pronator_teres",
+      "name": "Pronador redondo",
+      "shortLabel": "Pronador redondo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1,
+          -1,
+          1.8,
+          0.7,
+          0.7
+        ],
+        [
+          1,
+          3.0,
+          1.8,
+          0.7,
+          0.7
+        ],
+        [
+          1,
+          7,
+          1.8,
+          0.7,
+          0.7
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "pronator_quadratus",
+      "name": "Pronador cuadrado",
+      "shortLabel": "Pronador cuadrado",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -11,
+          0.6,
+          0.6,
+          0.6
+        ],
+        [
+          0,
+          -9.5,
+          0.6,
+          0.6,
+          0.6
+        ],
+        [
+          0,
+          -8,
+          0.6,
+          0.6,
+          0.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "fds",
+      "name": "Flexor superficial dedos",
+      "shortLabel": "Flexor superficial dedos",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.8,
+          -10,
+          2,
+          0.85,
+          0.85
+        ],
+        [
+          0.8,
+          -2.0,
+          2,
+          0.85,
+          0.85
+        ],
+        [
+          0.8,
+          6,
+          2,
+          0.85,
+          0.85
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "fdp",
+      "name": "Flexor profundo dedos",
+      "shortLabel": "Flexor profundo dedos",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0.8,
+          -11,
+          0.8,
+          0.7,
+          0.7
+        ],
+        [
+          0.8,
+          -3.0,
+          0.8,
+          0.7,
+          0.7
+        ],
+        [
+          0.8,
+          5,
+          0.8,
+          0.7,
+          0.7
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "fpl",
+      "name": "Flexor largo pulgar",
+      "shortLabel": "Flexor largo pulgar",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.3,
+          -11,
+          0.9,
+          0.5,
+          0.5
+        ],
+        [
+          -1.3,
+          -3.5,
+          0.9,
+          0.5,
+          0.5
+        ],
+        [
+          -1.3,
+          4,
+          0.9,
+          0.5,
+          0.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "fcr",
+      "name": "Flexor radial carpo",
+      "shortLabel": "Flexor radial carpo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.5,
+          -11,
+          2,
+          0.5,
+          0.5
+        ],
+        [
+          -1.5,
+          -3.0,
+          2,
+          0.5,
+          0.5
+        ],
+        [
+          -1.5,
+          5,
+          2,
+          0.5,
+          0.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "fcu",
+      "name": "Flexor cubital carpo",
+      "shortLabel": "Flexor cubital carpo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2.4,
+          -11,
+          1,
+          0.6,
+          0.6
+        ],
+        [
+          2.4,
+          -3.0,
+          1,
+          0.6,
+          0.6
+        ],
+        [
+          2.4,
+          5,
+          1,
+          0.6,
+          0.6
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "palmaris",
+      "name": "Palmar largo",
+      "shortLabel": "Palmar largo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -11,
+          2.7,
+          0.35,
+          0.35
+        ],
+        [
+          0,
+          -3.0,
+          2.7,
+          0.35,
+          0.35
+        ],
+        [
+          0,
+          5,
+          2.7,
+          0.35,
+          0.35
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "edc",
+      "name": "Extensor común dedos",
+      "shortLabel": "Extensor común dedos",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          -11,
+          -2.6,
+          0.7,
+          0.7
+        ],
+        [
+          0,
+          -2.5,
+          -2.6,
+          0.7,
+          0.7
+        ],
+        [
+          0,
+          6,
+          -2.6,
+          0.7,
+          0.7
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "ecrl",
+      "name": "Extensor radial largo",
+      "shortLabel": "Extensor radial largo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -2,
+          -11,
+          -2,
+          0.5,
+          0.5
+        ],
+        [
+          -2,
+          -2.0,
+          -2,
+          0.5,
+          0.5
+        ],
+        [
+          -2,
+          7,
+          -2,
+          0.5,
+          0.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "ecrb",
+      "name": "Extensor radial corto",
+      "shortLabel": "Extensor radial corto",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.6,
+          -11,
+          -2.2,
+          0.45,
+          0.45
+        ],
+        [
+          -1.6,
+          -3.0,
+          -2.2,
+          0.45,
+          0.45
+        ],
+        [
+          -1.6,
+          5,
+          -2.2,
+          0.45,
+          0.45
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "ecu",
+      "name": "Extensor cubital carpo",
+      "shortLabel": "Extensor cubital carpo",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          2,
+          -11,
+          -2,
+          0.5,
+          0.5
+        ],
+        [
+          2,
+          -2.5,
+          -2,
+          0.5,
+          0.5
+        ],
+        [
+          2,
+          6,
+          -2,
+          0.5,
+          0.5
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "supinator",
+      "name": "Supinador",
+      "shortLabel": "Supinador",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.5,
+          0,
+          -0.4,
+          0.85,
+          0.85
+        ],
+        [
+          -1.5,
+          3.0,
+          -0.4,
+          0.85,
+          0.85
+        ],
+        [
+          -1.5,
+          6,
+          -0.4,
+          0.85,
+          0.85
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "thenar",
+      "name": "Tenar",
+      "shortLabel": "Tenar",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          -1.8,
+          -21,
+          1,
+          0.8,
+          0.8
+        ],
+        [
+          -1.8,
+          -17.5,
+          1,
+          0.8,
+          0.8
+        ],
+        [
+          -1.8,
+          -14,
+          1,
+          0.8,
+          0.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "hypothenar",
+      "name": "Hipotenar",
+      "shortLabel": "Hipotenar",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "muscle",
+      "materialId": 3,
+      "color3D": [
+        0.65,
+        0.26,
+        0.23
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.4,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.7,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": false,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          1.8,
+          -21,
+          1,
+          0.8,
+          0.8
+        ],
+        [
+          1.8,
+          -17.5,
+          1,
+          0.8,
+          0.8
+        ],
+        [
+          1.8,
+          -14,
+          1,
+          0.8,
+          0.8
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    },
+    {
+      "id": "biceps_tendon",
+      "name": "Tendón distal bíceps",
+      "shortLabel": "Tendón distal bíceps",
+      "region": "right-arm-shoulder",
+      "layer": "structures",
+      "group": "tendon",
+      "materialId": 5,
+      "color3D": [
+        0.83,
+        0.79,
+        0.65
+      ],
+      "opacity3D": 1,
+      "echogenicity": 0.8,
+      "wallEchogenicity": 0.65,
+      "acousticImpedance": 1.8,
+      "acousticShadow": false,
+      "isAirArtifact": false,
+      "hollowLumen": false,
+      "pulsatileArtery": false,
+      "compressibleVein": false,
+      "isNerve": false,
+      "isTendon": true,
+      "dopplerFlowDir": {
+        "vector": [
+          0,
+          0,
+          0
+        ],
+        "peakVelocityCmS": 0,
+        "pattern": "none"
+      },
+      "centerlineCm": [
+        [
+          0,
+          5,
+          2,
+          0.25,
+          0.25
+        ],
+        [
+          0,
+          7.0,
+          2,
+          0.25,
+          0.25
+        ],
+        [
+          0,
+          9,
+          2,
+          0.25,
+          0.25
+        ]
+      ],
+      "parentAnchorId": null,
+      "couinaudSegment": null,
+      "frame": "arm",
+      "provenance": "B"
+    }
+  ]
+}

@@ -1,0 +1,487 @@
+{
+  "units": "cm",
+  "provenance": "B",
+  "cuts": [
+    {
+      "id": "wrist",
+      "frame": "arm",
+      "originCm": [
+        0,
+        -11,
+        5.5
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 8,
+      "widthCm": 12,
+      "targets": [
+        "radial_a",
+        "ulnar_a",
+        "median"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": true,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "forearm",
+      "frame": "arm",
+      "originCm": [
+        0,
+        -2,
+        5.5
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 8,
+      "widthCm": 12,
+      "targets": [
+        "radius",
+        "ulna",
+        "radial_a"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": true,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "elbow",
+      "frame": "arm",
+      "originCm": [
+        0,
+        7,
+        5.7
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 8,
+      "widthCm": 12,
+      "targets": [
+        "brachial",
+        "median",
+        "biceps_tendon"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": true,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "arm",
+      "frame": "arm",
+      "originCm": [
+        0,
+        18.5,
+        5.7
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 9,
+      "widthCm": 12,
+      "targets": [
+        "brachial",
+        "humerus",
+        "biceps_long"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": true,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "axilla",
+      "frame": "arm",
+      "originCm": [
+        0,
+        27,
+        5.7
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 10,
+      "widthCm": 12,
+      "targets": [
+        "axillary_a",
+        "axillary_v",
+        "pec_major"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": true,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "interscalene",
+      "frame": "trunk",
+      "originCm": [
+        -6,
+        17,
+        4
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 9,
+      "widthCm": 12,
+      "targets": [
+        "scalene_ant",
+        "scalene_mid",
+        "root_C5"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": false,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "supraclavicular",
+      "frame": "trunk",
+      "originCm": [
+        -8,
+        12.8,
+        4
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 10,
+      "widthCm": 12,
+      "targets": [
+        "subclavian_a",
+        "upper",
+        "pleural_dome"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": false,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "infraclavicular",
+      "frame": "trunk",
+      "originCm": [
+        -11,
+        10,
+        4
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 9,
+      "widthCm": 12,
+      "targets": [
+        "axillary_a",
+        "lat_cord",
+        "post_cord"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": false,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "jugular",
+      "frame": "trunk",
+      "originCm": [
+        -4,
+        17,
+        4
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 9,
+      "widthCm": 12,
+      "targets": [
+        "cca",
+        "ijv",
+        "vagus"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": true,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "hepatic",
+      "frame": "trunk",
+      "originCm": [
+        -5,
+        -7,
+        6
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 13,
+      "widthCm": 12,
+      "targets": [
+        "retro_ivc",
+        "rhv",
+        "mhv",
+        "lhv"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": false,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "portal",
+      "frame": "trunk",
+      "originCm": [
+        -4,
+        -9.8,
+        6
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 13,
+      "widthCm": 12,
+      "targets": [
+        "rpv",
+        "lpv",
+        "portal"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": false,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    },
+    {
+      "id": "ruq",
+      "frame": "trunk",
+      "originCm": [
+        -8,
+        -10.5,
+        6
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ],
+      "lateral": [
+        1,
+        0,
+        0
+      ],
+      "depthDirection": [
+        0,
+        0,
+        -1
+      ],
+      "depthCm": 13,
+      "widthCm": 12,
+      "targets": [
+        "right_lobe",
+        "right_kidney",
+        "morison"
+      ],
+      "provenance": "B",
+      "compression": {
+        "enabled": false,
+        "model": "qualitative"
+      },
+      "doppler": {
+        "enabled": true,
+        "convention": "BART"
+      }
+    }
+  ]
+}

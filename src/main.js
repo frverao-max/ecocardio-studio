@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219q";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219q";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219q";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261219r";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261219r";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261219r";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,25 +22,26 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261219q";
+} from "./mesh-builders.js?v=20261219r";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261219q";
-import { Viewport3D } from "./webgl3d.js?v=20261219q";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261219q";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261219q";
-import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219q";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219q";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219q";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219q";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219q";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219q";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219q";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219q";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219q";
+} from "./cardiopulmonary-kinematics.js?v=20261219r";
+import { buildLiverVasculatureStructures } from "./liver-vasculature.js?v=20261219r";
+import { Viewport3D } from "./webgl3d.js?v=20261219r";
+import { initFloatingMonitor } from "./monitor-window.js?v=20261219r";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261219r";
+import { buildProbeGizmoItems, buildWindowSpotItems, buildSurfaceBlenderGizmo } from "./probe-gizmo.js?v=20261219r";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261219r";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261219r";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261219r";
+import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261219r";
+import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261219r";
+import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261219r";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261219r";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261219r";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -106,6 +107,7 @@ const state = {
   showHeartNih: true,
   showPericardium: true,
   showLiver: true,
+  showLiverVeins: true, // Intrahepatic veins (LHV, Portal Vein, Hepatic Artery, CBD, Gallbladder)
   showNetterExtras: true, // Coronary Sinus + Moderator Band
   showDiaphragm: true, // Diaphragmatic dome
   showLungs: false, // Bilateral lung pleura with cardiac notch (air artifact)
@@ -215,7 +217,10 @@ const surfaceSets = {
 };
 
 const vesselStructures = buildRightArmStructures();
-const extraHeartStructures = buildPericardiumAndLiverStructures();
+const extraHeartStructures = [
+  ...buildPericardiumAndLiverStructures(),
+  ...buildLiverVasculatureStructures(),
+];
 let nihHeartStructures = [];
 let nihKinematicsData = null;
 
@@ -328,6 +333,7 @@ const WINDOW_GUIDE_META = {
     chestPullCm: 0.6,
     depthCm: 21.0,
     showLiver: true,
+  showLiverVeins: true, // Intrahepatic veins (LHV, Portal Vein, Hepatic Artery, CBD, Gallbladder)
   },
   subx_ivc: {
     place: "Epigastrio subxifoideo · Rotate −90° antihorario desde Subx 4C",
@@ -338,6 +344,7 @@ const WINDOW_GUIDE_META = {
     chestPullCm: 0.5,
     depthCm: 21.0,
     showLiver: true,
+  showLiverVeins: true, // Intrahepatic veins (LHV, Portal Vein, Hepatic Artery, CBD, Gallbladder)
   },
 };
 
@@ -1216,7 +1223,7 @@ const floatingMonitor = initFloatingMonitor({
 const popoutBtn = $("btn-monitor-popout");
 let autoCollapsedByDual = false;
 dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219q",
+  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219r",
   onControlChange: (cfg) => {
     applyConsoleConfigToState(cfg);
     if (isBooted) syncUiFromState();
@@ -1268,7 +1275,7 @@ const tvCastBtn = $("btn-monitor-tv");
 let autoCollapsedByTv = false;
 tvCastBridge = new UniversalTvCastBridge({
   receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219q",
+  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219r",
   onRemoteControlChange: (patch) => {
     applyConsoleConfigToState(patch);
     if (isBooted) {
@@ -2859,6 +2866,7 @@ function syncUiFromState() {
   $("heart-toggles").style.display = state.anatomyPack === "heart" ? "flex" : "none";
   $("chk-nerves").checked = state.showNerves;
   if ($("chk-muscles")) $("chk-muscles").checked = state.showMuscles;
+  if ($("chk-liver-veins")) $("chk-liver-veins").checked = state.showLiverVeins;
   $("chk-netter-extras").checked = state.showNetterExtras;
   $("chk-diaphragm").checked = state.showDiaphragm;
   $("chk-lungs").checked = state.showLungs;
@@ -3425,6 +3433,7 @@ $("chk-trachea").addEventListener("change", (e) => { state.showTrachea = e.targe
 $("chk-heart-nih").addEventListener("change", (e) => { state.showHeartNih = e.target.checked; });
 $("chk-pericardium").addEventListener("change", (e) => { state.showPericardium = e.target.checked; });
 $("chk-liver").addEventListener("change", (e) => { state.showLiver = e.target.checked; });
+$("chk-liver-veins")?.addEventListener("change", (e) => { state.showLiverVeins = e.target.checked; });
 $("chk-netter-extras").addEventListener("change", (e) => { state.showNetterExtras = e.target.checked; });
 $("chk-diaphragm").addEventListener("change", (e) => { state.showDiaphragm = e.target.checked; });
 $("chk-lungs").addEventListener("change", (e) => { state.showLungs = e.target.checked; });
@@ -3621,6 +3630,7 @@ function isForearmStructVisible(s) {
 function isExtraHeartStructVisible(s) {
   if (s.id === "pericardium") return state.showPericardium;
   if (s.id === "liver") return state.showLiver;
+  if (s.group === "liver_veins") return state.showLiver && state.showLiverVeins;
   if (s.id === "coronary_sinus" || s.id === "moderator_band") return state.showNetterExtras;
   if (s.id === "diaphragm") return state.showDiaphragm;
   if (s.id === "lungs") return state.showLungs;
@@ -3733,7 +3743,7 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
   const poseSig =
     `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
-    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
+    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showLiverVeins},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.hoveredId || ""}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.showCenterLine ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}`;
   const controlsChanged = poseSig !== last2dSig;
   const isPureCameraMove = isUserInteracting && !controlsChanged && !pulseTick;
@@ -3862,13 +3872,14 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
     if (id === "costal_cartilage") return 2;
     if (id === "diaphragm") return 9;
     if (id === "lungs") return 8;
-    if (id === "liver") return 7;
+    if (id === "liver" || id === "gallbladder") return 7;
     if (id === "skin" || id === "phantom" || id === "pericardium") return 6;
     if (s.isNerve || grp === "nerves") return 10;
     if (s.isTendon || id === "mitral" || id === "tricuspid" || id === "aortic_valve" || id === "pulmonary_valve") return 5;
     if (
       id === "aorta" || id === "desc_aorta" || id === "pulmonary" || id === "pulmonary_veins" ||
       id === "svc" || id === "ivc" || id === "coronaries" || id === "cardiac_veins" || id === "coronary_sinus" ||
+      id === "hepatic_vein_left" || id === "portal_vein" || id === "hepatic_artery" || id === "bile_duct" ||
       grp === "arteries" || grp === "superficial_veins" || grp === "deep_veins"
     ) return 4;
     if (
@@ -3983,22 +3994,24 @@ function renderOnce(forceMonitor = false, pulseTick = false) {
       }
       for (const s of extraHeartStructures) {
         if (!isExtraHeartStructVisible(s)) continue;
+        // Make real AngioTAC liver sleekly translucent in 3D when Venas Hígado is active so the full intrahepatic venous tree glows inside!
+        const liverGlass = s.id === "liver" && state.showLiverVeins;
         drawList.push({
           pickId: s.id,
           tooltipKey: `struct_${s.id}`,
           mesh: s.mesh,
           color3D: s.color3D,
-          opacity: s.opacity3D,
+          opacity: liverGlass ? 0.42 : s.opacity3D,
           visible: true,
           isAnatomy: true,
           materialId: resolveMaterialId(s),
-          shininess: s.shininess ?? (s.id === "liver" ? 56 : 36),
-          noOutline: Boolean(s.noOutline),
+          shininess: s.shininess ?? (s.id === "liver" ? 56 : 44),
+          noOutline: Boolean(s.noOutline) || liverGlass,
           outlineScale: s.outlineScale ?? 0.68,
-          priority: s.id === "pericardium" || s.id === "lungs" ? 0.15 : 0.85,
+          priority: s.id === "pericardium" || s.id === "lungs" || liverGlass ? 0.15 : 0.90,
         });
-        if (s.id === "liver" || s.id === "moderator_band" || s.id === "coronary_sinus") {
-          sliceContourSources.push({ mesh: s.mesh, contourGroup: "heart" });
+        if (s.id === "liver" || s.id === "moderator_band" || s.id === "coronary_sinus" || s.group === "liver_veins") {
+          sliceContourSources.push({ mesh: s.mesh, contourGroup: s.group === "liver_veins" ? (s.pulsatileArtery ? "artery" : "vein") : "heart" });
         }
       }
     }
@@ -4292,7 +4305,7 @@ function computeSceneSignature() {
     `${state.visualStyle},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
-    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
+    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showLiverVeins},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
     `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
     `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`

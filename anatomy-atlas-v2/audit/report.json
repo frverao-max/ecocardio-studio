@@ -1,0 +1,18 @@
+{
+  "structures": 252,
+  "byRegion": {
+    "heart-great-vessels-anchors": 45,
+    "liver-complete-vasculature": 68,
+    "neck-brachial-plexus": 43,
+    "right-arm-shoulder": 54,
+    "systemic-arteries-veins": 42
+  },
+  "sharedParentLinks": 84,
+  "gapsOverHalfMillimeter": [],
+  "invalidData": [],
+  "boneVesselScreen": [],
+  "cuts": 12,
+  "planeTargetMisses": [],
+  "assetHash": "f5df5e96de6c6e186ec9ba9c59dd30913aad3cef6db3e319ed542714231afb9a",
+  "clinicalValidation": false
+}

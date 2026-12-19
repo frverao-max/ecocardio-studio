@@ -1,0 +1,15 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "type":"object",
+ "required":["id","name","shortLabel","region","layer","group","materialId","color3D","opacity3D","echogenicity","wallEchogenicity","acousticImpedance","acousticShadow","isAirArtifact","hollowLumen","pulsatileArtery","compressibleVein","isNerve","isTendon","dopplerFlowDir","centerlineCm","parentAnchorId","couinaudSegment","frame","provenance"],
+ "properties":{
+ "id":{"type":"string","minLength":1},"name":{"type":"string"},"shortLabel":{"type":"string"},"region":{"type":"string"},"group":{"type":"string"},"layer":{"enum":["surface","structures"]},
+ "materialId":{"type":"integer","minimum":1,"maximum":10},"opacity3D":{"$ref":"#/$defs/fraction"},"color3D":{"type":"array","minItems":3,"maxItems":3,"items":{"$ref":"#/$defs/fraction"}},
+ "echogenicity":{"$ref":"#/$defs/fraction"},"wallEchogenicity":{"$ref":"#/$defs/fraction"},"acousticImpedance":{"type":"number","exclusiveMinimum":0},
+ "acousticShadow":{"type":"boolean"},"isAirArtifact":{"type":"boolean"},"hollowLumen":{"type":"boolean"},"pulsatileArtery":{"type":"boolean"},"compressibleVein":{"type":"boolean"},"isNerve":{"type":"boolean"},"isTendon":{"type":"boolean"},
+ "dopplerFlowDir":{"type":"object","required":["vector","peakVelocityCmS","pattern"],"additionalProperties":false,"properties":{"vector":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":-1,"maximum":1}},"peakVelocityCmS":{"type":"number","minimum":0},"pattern":{"enum":["none","monophasic","triphasic","pulsatile"]}}},
+ "centerlineCm":{"type":"array","minItems":2,"items":{"type":"array","minItems":5,"maxItems":5,"prefixItems":[{"type":"number"},{"type":"number"},{"type":"number"},{"type":"number","exclusiveMinimum":0},{"type":"number","exclusiveMinimum":0}]}},
+ "parentAnchorId":{"type":["string","null"]},"couinaudSegment":{"enum":[null,"I","II","III","IVa","IVb","V","VI","VII","VIII"]},"frame":{"enum":["trunk","arm"]},"provenance":{"enum":["A","B"]},
+ "assetMeshId":{"type":"string"},"assetBoundsCm":{"type":"object"},"geometryMode":{"const":"asset-reference"}
+ },"additionalProperties":false,"$defs":{"fraction":{"type":"number","minimum":0,"maximum":1}}
+}

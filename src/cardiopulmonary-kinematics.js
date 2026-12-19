@@ -11,7 +11,7 @@
  *      Diaphragm/Liver descent, Heart caudal shift, Lung lingula advance, and 38% Inspiratory IVC Collapse)
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219q";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219r";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -483,8 +483,8 @@ export function updateCardiopulmonaryHeart(nihHeartStructures, extraHeartStructu
         out[k + 1] = rest[k + 1] - respHeartY;
         out[k + 2] = rest[k + 2];
       }
-    } else if (s.id === "diaphragm" || s.id === "liver") {
-      const dropY = respEnabled ? respState.diaphragmDescentCm * (s.id === "liver" ? 0.85 : 1.0) : 0;
+    } else if (s.id === "diaphragm" || s.id === "liver" || s.group === "liver_veins") {
+      const dropY = respEnabled ? respState.diaphragmDescentCm * (s.id === "diaphragm" ? 1.0 : 0.85) : 0;
       for (let i = 0; i < n; i++) {
         const k = i * 3;
         out[k] = rest[k];

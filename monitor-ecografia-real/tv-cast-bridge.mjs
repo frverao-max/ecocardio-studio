@@ -16,8 +16,8 @@
  * Zero dependencies on Eco Corazón (`src/` or `lib/`).
  */
 
-import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219q";
-import { renderQrSvg } from "./qr-svg.mjs?v=20261219q";
+import { BModeUltrasoundEngine } from "./bmode-engine.mjs?v=20261219r";
+import { renderQrSvg } from "./qr-svg.mjs?v=20261219r";
 
 const PREFS_KEY = "ecocardio_tv_cast_prefs_v1";
 const PEERJS_URLS = [
@@ -126,7 +126,7 @@ function generateRoomCode() {
 export class UniversalTvCastBridge {
   constructor({
     receiverPath = "./tv.html",
-    dualScreenUrl = "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219q",
+    dualScreenUrl = "./monitor-ecografia-real/dual-screen-monitor.html?v=20261219r",
     onStatusChange = null,
     onRemoteControlChange = null,
     onRequestRender = null,
