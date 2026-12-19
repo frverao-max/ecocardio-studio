@@ -7,7 +7,7 @@ import {
   TTE_PROFILES,
   TTE_WINDOWS,
   TteMeasurementEngine,
-} from "./tte-measurement-engine.mjs?v=20261219w";
+} from "./tte-measurement-engine.mjs?v=20261219x";
 
 export function initTteLabView(containerEl) {
   if (!containerEl) return null;

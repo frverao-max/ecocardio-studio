@@ -11,7 +11,7 @@
  *      Diaphragm/Liver descent, Heart caudal shift, Lung lingula advance, and 38% Inspiratory IVC Collapse)
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219w";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261219x";
 
 const DEG2RAD = Math.PI / 180;
 

@@ -9,7 +9,7 @@ Este mapa conecta cada carpeta viva del repositorio web (`ecocardio-studio`) con
 | Pilar | Carpeta en `biblioteca-aprendizaje/` | Módulos de código en `ecocardio-studio/` | Estado |
 | :--- | :--- | :--- | :---: |
 | **01 · Anatomía por Estructura** | `01-anatomia-por-estructura/` (`corazon`, `torax`, `pulmon`, `higado-y-via-biliar`, `cuello-y-plexo-braquial`, `brazo-derecho-y-hombro`, `sistema-arterial-y-venoso`) | `assets/atlas-nih-v1.3/`, `assets/thorax-angiotac/`, `src/mesh-builders.js`, `src/right-arm-anatomy.js`, `src/liver-vasculature.js`, `data/anatomy-catalog.json`, **`anatomy-atlas-v2/`** (252 estructuras auditadas `PASS`) | ✅ Modular |
-| **02 · Mecánicas y Dinámicas** | `02-mecanicas-y-dinamicas/` (ciclo cardíaco, respiración, compresión/torniquete, hemodinamia/Doppler, contacto piel) | `src/cardiopulmonary-kinematics.js`, `lib/cardiac-cycle.mjs`, `lib/hemodynamics.mjs`, `superficie-torax/thorax-surface-field.mjs`, `specs/01..04*.md` | ✅ Activo |
+| **02 · Mecánicas y Dinámicas** | `02-mecanicas-y-dinamicas/` (ciclo cardíaco, respiración, compresión/torniquete, hemodinamia/Doppler, contacto piel) | `src/cardiopulmonary-kinematics.js`, `lib/cardiac-cycle.mjs`, `lib/hemodynamics.mjs`, `superficie-torax/thorax-surface-field.mjs`, `specs/01..07*.md`, **`eco-pulmonar/`**, **`mediciones-ett/`**, **`coach-a5c/`** | ✅ Activo + Aislado |
 | **03 · Interacciones y Navegación** | `03-interacciones-y-navegacion/` (Blender 3D, Personalizar/Atlas HD, Notas y Captura) | `src/axis-gizmo.js`, `src/probe-gizmo.js`, `src/webgl3d.js`, `src/tooltip-catalog.js`, `notas-captura-spen/`, `styles.css` | ✅ Activo |
 | **04 · Optimización Tablet y S-Pen** | `04-optimizacion-tablet-y-spen/` (S-Pen + rechazo palmar, DPR/VAO/LOD táctil) | `lapiz-spen-simulado/` (`spen-physics-engine.mjs`, `spen-overlay-layer.js`), DPR/LOD en `src/webgl3d.js` + `monitor-ecografia-real/bmode-engine.mjs` | ✅ Activo |
 | **05 · Transductor** | `05-transductor/` (geometría sondas, puntero central aguja, 6 movimientos y `Corte 3D`) | `transductor/` (`transductor-model.mjs`, `transductor-specs.mjs`, `transductor-beam.mjs`), `lib/probe-geometry.mjs`, `data/acoustic-windows.json` | ✅ Activo |
@@ -27,5 +27,5 @@ Cada estructura/región mantiene sus propias 5 subcarpetas independientes:
 5. `codigo-y-auditoria/` — Enlaces al código fuente vivo y scripts de verificación.
 
 ## Regla de evolución segura
-- Los módulos nuevos se desarrollan y auditan **aislados** (como `anatomy-atlas-v2/`, `transductor/`, `superficie-torax/`, `monitor-ecografia-real/`, `lapiz-spen-simulado/`, `notas-captura-spen/`).
+- Los módulos nuevos se desarrollan y auditan **aislados** (como `anatomy-atlas-v2/`, `transductor/`, `superficie-torax/`, `monitor-ecografia-real/`, `lapiz-spen-simulado/`, `notas-captura-spen/`, **`eco-pulmonar/`**, **`mediciones-ett/`** y **`coach-a5c/`**).
 - Solo se conectan a `src/main.js` cuando pasan validación matemática + verificación en vivo (0 errores de consola).
