@@ -1,0 +1,243 @@
+{
+  "verifiedAt": "2026-12-19T06:11:44.147Z",
+  "status": "PASS",
+  "failures": [],
+  "inventory": {
+    "totalStructures": 252,
+    "byRegion": {
+      "right-arm-shoulder": 54,
+      "neck-brachial-plexus": 43,
+      "heart-great-vessels-anchors": 45,
+      "systemic-arteries-veins": 42,
+      "liver-complete-vasculature": 68
+    },
+    "provenanceA": {
+      "meshes": 18,
+      "vertices": 137684,
+      "triangles": 273918
+    },
+    "provenanceB": {
+      "meshes": 234,
+      "vertices": 20506,
+      "triangles": 40512
+    },
+    "provenanceAExternal": {
+      "meshes": 4,
+      "vertices": 27227,
+      "triangles": 55553
+    },
+    "biliaryLumenAdapters": 17
+  },
+  "assetsSha256": {
+    "hraGlb": "f5df5e96de6c6e186ec9ba9c59dd30913aad3cef6db3e319ed542714231afb9a",
+    "hraBinGz": "3facfd2541d2a61afcc35a2abe47514b3d989ed119715bf1b38d1cb166bee58c",
+    "thoraxBinGz": "239bb508f148b1c711c09c3090e46bba142bd138b688cb6fa2d3022596559bf5"
+  },
+  "continuity": {
+    "declaredParentLinks": 84,
+    "maxParentGapMm": 0,
+    "sharedCenterlineNodes": 49,
+    "crossSystemNodeWarnings": [
+      {
+        "positionTrunkCm": [
+          -1,
+          -8,
+          1
+        ],
+        "systems": [
+          "artery",
+          "biliary"
+        ],
+        "members": [
+          "ha_l[1]",
+          "ha_I[0]",
+          "ha_II[0]",
+          "ha_III[0]",
+          "ha_IVa[0]",
+          "ha_IVb[0]",
+          "left_hepatic_duct[0]"
+        ]
+      }
+    ],
+    "hraUnionesChecked": 5,
+    "hraUnionesMaxGapMm": 0.1,
+    "hraUnionesDetails": [
+      {
+        "label": "aortic_valve -> ascending_aorta",
+        "gapMm": 0
+      },
+      {
+        "label": "pulmonary_valve -> pulmonary_trunk",
+        "gapMm": 0.07071
+      },
+      {
+        "label": "right_cardiac_atrium -> superior_vena_cava",
+        "gapMm": 0.1
+      },
+      {
+        "label": "right_cardiac_atrium -> inferior_vena_cava_a",
+        "gapMm": 0.070709
+      },
+      {
+        "label": "left_cardiac_atrium -> pulmonary_vein",
+        "gapMm": 0
+      }
+    ]
+  },
+  "dopplerAudit": {
+    "unitNormErrors": 0,
+    "reversedVenousCorrections": [
+      {
+        "id": "retro_ivc",
+        "expectedDestination": "VCI intratorácica (cefálico hacia AD)",
+        "verifiedNegation": true
+      },
+      {
+        "id": "ivc_intrathoracic",
+        "expectedDestination": "Aurícula derecha desde caudal",
+        "verifiedNegation": true
+      },
+      {
+        "id": "svc_intrathoracic",
+        "expectedDestination": "Aurícula derecha desde craneal",
+        "verifiedNegation": true
+      },
+      {
+        "id": "splenic",
+        "expectedDestination": "Confluencia portal (hacia la derecha del paciente)",
+        "verifiedNegation": true
+      },
+      {
+        "id": "smv",
+        "expectedDestination": "Confluencia portal (cefálico)",
+        "verifiedNegation": true
+      }
+    ]
+  },
+  "scanPlanesAudit": {
+    "original12TargetsHit": "34/37",
+    "original12": [
+      {
+        "id": "wrist",
+        "frame": "arm",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 17
+      },
+      {
+        "id": "forearm",
+        "frame": "arm",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 30
+      },
+      {
+        "id": "elbow",
+        "frame": "arm",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 29
+      },
+      {
+        "id": "arm",
+        "frame": "arm",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 22
+      },
+      {
+        "id": "axilla",
+        "frame": "arm",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 26
+      },
+      {
+        "id": "interscalene",
+        "frame": "trunk",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 23
+      },
+      {
+        "id": "supraclavicular",
+        "frame": "trunk",
+        "targetsHit": "1/3",
+        "missed": [
+          "upper",
+          "pleural_dome"
+        ],
+        "contoursInField": 23
+      },
+      {
+        "id": "infraclavicular",
+        "frame": "trunk",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 21
+      },
+      {
+        "id": "jugular",
+        "frame": "trunk",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 24
+      },
+      {
+        "id": "hepatic",
+        "frame": "trunk",
+        "targetsHit": "4/4",
+        "missed": [],
+        "contoursInField": 46
+      },
+      {
+        "id": "portal",
+        "frame": "trunk",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 30
+      },
+      {
+        "id": "ruq",
+        "frame": "trunk",
+        "targetsHit": "2/3",
+        "missed": [
+          "right_kidney"
+        ],
+        "contoursInField": 28
+      }
+    ],
+    "oblique2TargetsHit": "6/6",
+    "oblique2": [
+      {
+        "id": "supraclavicular_oblique",
+        "frame": "trunk",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 18
+      },
+      {
+        "id": "ruq_oblique",
+        "frame": "trunk",
+        "targetsHit": "3/3",
+        "missed": [],
+        "contoursInField": 39
+      }
+    ]
+  },
+  "armFrameComparisonWithEcocardioStudio": {
+    "existingRightArmYRangeCm": [
+      -13.199999809265137,
+      18.5
+    ],
+    "atlasV2SkinYRangeCm": [
+      -24,
+      32
+    ],
+    "existingSkinMaxZCm": 5.7,
+    "atlasV2SkinMaxZCm": 5.6,
+    "existingHumerusCenterZCm": 1.235,
+    "atlasV2HumerusCenterZCm": -1,
+    "note": "Ambos comparten el marco local del brazo (-X radial, +X cubital, +Y proximal, +Z volar) en cm; Atlas V2 extiende el brazo hasta axila/hombro (+32..+35 cm) mientras right-arm-anatomy.js cubre mano a brazo medio (-24.5..+22.5 cm)."
+  }
+}

@@ -18,7 +18,7 @@ import {
   DOPPLER_VENOUS_SIGN_CORRECTIONS,
   BILIARY_LUMEN_IDS,
   estimateAbdomenEnvelopeZ,
-} from "./atlas-contract.mjs?v=20261219v2a";
+} from "./atlas-contract.mjs?v=20261219v2b";
 
 function dist3(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -172,10 +172,10 @@ export function auditHraUniones(hraStructures, uniones) {
   let maxGapMm = 0;
 
   for (const pair of pairs) {
-    const srcName = pair.from || pair.origen || pair.a || pair.meshA;
-    const dstName = pair.to || pair.destino || pair.b || pair.meshB;
-    const idxA = pair.fromVertex ?? pair.vertexA ?? pair.vA ?? pair.indexA;
-    const idxB = pair.toVertex ?? pair.vertexB ?? pair.vB ?? pair.indexB;
+    const srcName = pair.heart || pair.from || pair.origen || pair.a || pair.meshA;
+    const dstName = pair.vessel || pair.to || pair.destino || pair.b || pair.meshB;
+    const idxA = pair.heart_vertex ?? pair.fromVertex ?? pair.vertexA ?? pair.vA ?? pair.indexA;
+    const idxB = pair.vessel_vertex ?? pair.toVertex ?? pair.vertexB ?? pair.vB ?? pair.indexB;
     const meshKeyA = NAME_MAP[srcName] || srcName;
     const meshKeyB = NAME_MAP[dstName] || dstName;
     const structA = byAssetId.get(meshKeyA);

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anatomy Atlas V2 · Banco de Verificación WebGL2 y Ecografía 2D</title>
+  <link rel="stylesheet" href="./workbench.css?v=20261219v2b" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="back-link" href="../index.html" title="Volver al simulador principal ecocardio-studio">← EcoCardio Studio</a>
+      <div class="brand">
+        <h1>Anatomy Atlas V2 · Banco Aislado de Verificación</h1>
+        <span class="subtitle">252 registros (18 A · HRA v1.3 + 234 B paramétricos) + 4 A-externo AngioTAC · WebGL2 &amp; B-Mode 2D</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="audit-badge" class="pill pill-loading">Cargando y auditando…</span>
+      <label class="inline-select">
+        <span>Marco:</span>
+        <select id="frame-mode">
+          <option value="native" selected>Marco nativo del corte (limpio)</option>
+          <option value="unified">Cuerpo unificado (-13,-21,0 cm · auditoría)</option>
+        </select>
+      </label>
+      <label class="inline-select">
+        <span>Estilo 3D:</span>
+        <select id="visual-style">
+          <option value="hyrule" selected>Hyrule</option>
+          <option value="atlas">Atlas HD</option>
+          <option value="paper">Atlas Papel</option>
+          <option value="soft">Studio Soft</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LEFT SIDEBAR: SCAN PLANES, PROVENANCE A/B, REGIONS, PROBE CONTROLS -->
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-head">
+          <h2>Plano de adquisición (24)</h2>
+          <span id="plane-frame-tag" class="tag">trunk</span>
+        </div>
+        <select id="plane-select" class="full-select"></select>
+        <p id="plane-notes" class="plane-notes"></p>
+        <div class="target-pills" id="plane-targets"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Procedencia A vs B</h2>
+          <span class="mini-note">Identidad estricta</span>
+        </div>
+        <div class="toggle-grid">
+          <label class="chk"><input type="checkbox" id="chk-prov-a" checked /><span class="dot dot-a"></span>A · HRA Cardíaco (18)</label>
+          <label class="chk"><input type="checkbox" id="chk-prov-ext" checked /><span class="dot dot-ext"></span>A-ext · Tórax/Híg (4)</label>
+          <label class="chk"><input type="checkbox" id="chk-prov-b" checked /><span class="dot dot-b"></span>B · Paramétrico (234)</label>
+          <label class="chk"><input type="checkbox" id="chk-envelopes" />Envolturas / Fascias</label>
+          <label class="chk"><input type="checkbox" id="chk-couinaud" checked />Couinaud I–VIII (9)</label>
+          <label class="chk"><input type="checkbox" id="chk-slice-cut" />Corte 3D (Clip)</label>
+          <label class="chk"><input type="checkbox" id="chk-contours-3d" checked />Contornos X-Ray 3D</label>
+          <label class="chk"><input type="checkbox" id="chk-probe-3d" checked />Sonda y Haz 3D</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Regiones (5 JSON)</h2>
+          <button id="btn-all-regions" class="btn-xs" type="button">Todas</button>
+        </div>
+        <div id="region-toggles" class="region-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Control de Sonda y Doppler</h2>
+          <button id="btn-reset-probe" class="btn-xs" type="button">Reset</button>
+        </div>
+        <div class="slider-row">
+          <label>Slide Lat <span id="val-slideX">0.0</span> cm</label>
+          <input type="range" id="sl-slideX" min="-6" max="6" step="0.1" value="0" />
+        </div>
+        <div class="slider-row">
+          <label>Slide Elev <span id="val-slideY">0.0</span> cm</label>
+          <input type="range" id="sl-slideY" min="-6" max="6" step="0.1" value="0" />
+        </div>
+        <div class="slider-row">
+          <label>Rotate <span id="val-rotate">0</span>°</label>
+          <input type="range" id="sl-rotate" min="-90" max="90" step="1" value="0" />
+        </div>
+        <div class="slider-row">
+          <label>Tilt <span id="val-tilt">0</span>°</label>
+          <input type="range" id="sl-tilt" min="-45" max="45" step="1" value="0" />
+        </div>
+        <div class="slider-row">
+          <label>Rock <span id="val-rock">0</span>°</label>
+          <input type="range" id="sl-rock" min="-45" max="45" step="1" value="0" />
+        </div>
+        <div class="slider-row">
+          <label>Depth <span id="val-depth">10.0</span> cm</label>
+          <input type="range" id="sl-depth" min="4" max="22" step="0.5" value="10" />
+        </div>
+        <div class="slider-row">
+          <label>Gain <span id="val-gain">100</span>%</label>
+          <input type="range" id="sl-gain" min="50" max="170" step="2" value="100" />
+        </div>
+        <div class="toggle-grid compact-top">
+          <label class="chk"><input type="checkbox" id="chk-doppler" checked />Color Doppler BART</label>
+          <label class="chk"><input type="checkbox" id="chk-doppler-fix" checked />Corregir 5 venas (Sec. 3)</label>
+          <label class="chk"><input type="checkbox" id="chk-labels-2d" checked />Etiquetas 2D</label>
+          <label class="chk"><input type="checkbox" id="chk-marker-right" />Marca a Derecha</label>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER: WEBGL2 3D VIEWPORT -->
+    <section class="viewport-pane">
+      <canvas id="canvas-3d"></canvas>
+      <div class="viewport-hud-top">
+        <div class="cam-buttons">
+          <button type="button" class="btn-cam" data-cam="cut">Foco corte</button>
+          <button type="button" class="btn-cam" data-cam="heart">Corazón (A)</button>
+          <button type="button" class="btn-cam" data-cam="liver">Hígado y Portal</button>
+          <button type="button" class="btn-cam" data-cam="neck">Cuello / Plexo</button>
+          <button type="button" class="btn-cam" data-cam="arm">Brazo derecho</button>
+        </div>
+        <div id="scene-stats" class="scene-stats">—</div>
+      </div>
+      <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+      <div class="viewport-hud-bottom">
+        Arrastrar: orbitar · Shift+arrastrar o botón derecho: desplazar · Rueda: zoom · Hover sobre malla: inspeccionar contrato (id, procedencia, acústica, Doppler)
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: 2D ULTRASOUND MONITOR + LIVE AUDIT TABS -->
+    <section class="right-pane">
+      <div class="monitor-box">
+        <div class="monitor-head">
+          <h2>Ecografía 2D en vivo (BModeUltrasoundEngine)</h2>
+          <span id="monitor-meta" class="mini-note">—</span>
+        </div>
+        <div class="monitor-canvas-wrap">
+          <canvas id="canvas-2d"></canvas>
+        </div>
+      </div>
+
+      <div class="audit-box">
+        <div class="tabs">
+          <button type="button" class="tab active" data-tab="contours">Contornos en Corte</button>
+          <button type="button" class="tab" data-tab="doppler">Doppler BART 3D</button>
+          <button type="button" class="tab" data-tab="discrepancies">Auditoría y Discrepancias</button>
+        </div>
+        <div class="tab-body" id="tab-contours"></div>
+        <div class="tab-body hidden" id="tab-doppler"></div>
+        <div class="tab-body hidden" id="tab-discrepancies"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./atlas-workbench.js?v=20261219v2b"></script>
+</body>
+</html>

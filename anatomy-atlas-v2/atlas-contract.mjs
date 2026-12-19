@@ -7,7 +7,7 @@
  * are applied declaratively in memory and can be toggled/inspected during verification.
  */
 
-export const ATLAS_V2_VERSION = "20261219v2a";
+export const ATLAS_V2_VERSION = "20261219v2b";
 
 export const REGION_DATASET_FILES = [
   { key: "right-arm-shoulder", label: "Brazo derecho, hombro y axila", file: "data/right-arm-shoulder.json" },
