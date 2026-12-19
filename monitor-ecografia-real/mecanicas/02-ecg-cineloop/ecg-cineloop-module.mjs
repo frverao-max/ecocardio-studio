@@ -53,8 +53,8 @@ export function describeCardiacPhaseTag(phase01) {
  * Almacena snapshots livianos del canvas B-Mode + fase cardíaca/ECG para recorrer cuadro a cuadro al congelar.
  */
 export class CineLoopBuffer {
-  constructor(maxFrames = 96) {
-    this.maxFrames = maxFrames;
+  constructor(maxFrames = 48) {
+    this.maxFrames = Math.min(48, maxFrames);
     this.frames = [];
     this.cursor = 0;
     this.isPlaying = false;
@@ -69,12 +69,15 @@ export class CineLoopBuffer {
 
   capture(sourceCanvas, { cyclePhase = 0, hrBpm = 72, depthCm = 6, nowMs = performance.now() } = {}) {
     if (!sourceCanvas || sourceCanvas.width < 16 || sourceCanvas.height < 16) return;
-    // Capturar aprox. a 24-30 fps en el ring buffer para abarcar ~3-4 segundos completos (~3-4 ciclos R-R)
-    if (nowMs - this._lastCaptureMs < 36) return;
+    // Capturar aprox. a 15 fps (48 cuadros = ~3.1 segundos / 3-4 ciclos R-R) con bajo consumo de VRAM
+    if (nowMs - this._lastCaptureMs < 65) return;
     this._lastCaptureMs = nowMs;
 
-    const w = sourceCanvas.width;
-    const h = sourceCanvas.height;
+    const maxW = 256;
+    const maxH = 192;
+    const scale = Math.min(1, maxW / sourceCanvas.width, maxH / sourceCanvas.height);
+    const w = Math.max(32, Math.round(sourceCanvas.width * scale));
+    const h = Math.max(24, Math.round(sourceCanvas.height * scale));
     let slot;
     if (this.frames.length < this.maxFrames) {
       const snapCanvas = document.createElement("canvas");
@@ -102,7 +105,7 @@ export class CineLoopBuffer {
       this.frames.push(slot);
     }
     slot.ctx.clearRect(0, 0, w, h);
-    slot.ctx.drawImage(sourceCanvas, 0, 0);
+    slot.ctx.drawImage(sourceCanvas, 0, 0, w, h);
     this.cursor = this.frames.length - 1;
   }
 

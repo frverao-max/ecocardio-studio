@@ -10,8 +10,8 @@
  * Units: cm. Coordinate frame: +X patient left, +Y superior (head), +Z anterior (chest).
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220b";
-import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220b";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220c";
+import { rotateAroundAxis } from "../lib/probe-geometry.mjs?v=20261220c";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -918,30 +918,45 @@ export class ThoraxSurfaceField {
   applySkinPhysics(skinStructure, contact, insp01 = 0) {
     if (!skinStructure || !skinStructure.restPositions || !skinStructure.mesh) return;
     const indentCm = contact ? contact.effectiveIndentCm : 0;
-    const needsResp = insp01 >= 0.002;
-    const needsIndent = indentCm >= 0.004 && Boolean(contact);
+    const qInsp = insp01 < 0.002 ? 0 : Math.round(insp01 * 64) / 64;
+    const qIndent = indentCm < 0.004 || !contact ? 0 : Math.round(indentCm * 100) / 100;
+    const sp = contact?.surfacePoint || [0, 0, 8];
+    const sig = qIndent > 0
+      ? `${qInsp}|${qIndent}|${Math.round(sp[0] * 10)},${Math.round(sp[1] * 10)},${Math.round(sp[2] * 10)}`
+      : `${qInsp}|0`;
+    if (skinStructure._lastSkinPhysSig === sig) return;
+    skinStructure._lastSkinPhysSig = sig;
+
+    const needsResp = qInsp > 0;
+    const needsIndent = qIndent > 0;
 
     if (!needsResp && !needsIndent) {
       if (skinStructure._wasThoraxDeformed) {
         skinStructure.mesh.positions.set(skinStructure.restPositions);
-        skinStructure.mesh.normals = computeVertexNormals(
-          skinStructure.mesh.positions,
-          skinStructure.mesh.indices
-        );
+        if (skinStructure._restNormals) {
+          skinStructure.mesh.normals.set(skinStructure._restNormals);
+          skinStructure.mesh._normalsDirty = true;
+        }
         skinStructure.mesh.bounds = computeBounds(skinStructure.mesh.positions);
         skinStructure.mesh._gpuVersion = (skinStructure.mesh._gpuVersion || 0) + 1;
-        skinStructure.mesh._normalsDirty = true;
         skinStructure._wasThoraxDeformed = false;
       }
       return;
     }
 
+    if (!skinStructure._restNormals && skinStructure.mesh.normals) {
+      skinStructure._restNormals = new Float32Array(skinStructure.mesh.normals);
+    }
+
     const rest = skinStructure.restPositions;
     const out = skinStructure.mesh.positions;
-    const sp = contact?.surfacePoint || [0, 0, 8];
     const sn = contact?.surfaceNormal || [0, 0, 1];
-    // Tighter indentation radius over rigid zones, slightly broader cushion over soft epigastrium/ICS
+    const spX = sp[0], spY = sp[1], spZ = sp[2];
+    const snX = sn[0], snY = sn[1], snZ = sn[2];
     const sigmaSq = contact && contact.tissueType === "subcostal" ? 11.5 : 6.2;
+    const maxDistSq = sigmaSq * 4.5;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
     for (let i = 0; i < rest.length; i += 3) {
       let x = rest[i];
@@ -949,34 +964,49 @@ export class ThoraxSurfaceField {
       let z = rest[i + 2];
 
       if (needsResp) {
-        const [dx, dy, dz] = computeThoraxRespDelta(x, y, z, insp01);
+        const [dx, dy, dz] = computeThoraxRespDelta(x, y, z, qInsp);
         x += dx;
         y += dy;
         z += dz;
       }
 
       if (needsIndent) {
-        const rx = x - sp[0];
-        const ry = y - sp[1];
-        const rz = z - sp[2];
+        const rx = x - spX;
+        const ry = y - spY;
+        const rz = z - spZ;
         const distSq = rx * rx + ry * ry + rz * rz;
-        if (distSq < sigmaSq * 4.5) {
+        if (distSq < maxDistSq) {
           const w = Math.exp(-distSq / sigmaSq);
-          x -= sn[0] * indentCm * w;
-          y -= sn[1] * indentCm * w;
-          z -= sn[2] * indentCm * w;
+          x -= snX * qIndent * w;
+          y -= snY * qIndent * w;
+          z -= snZ * qIndent * w;
         }
       }
 
       out[i] = x;
       out[i + 1] = y;
       out[i + 2] = z;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
     }
 
-    skinStructure.mesh.normals = computeVertexNormals(out, skinStructure.mesh.indices);
-    skinStructure.mesh.bounds = computeBounds(out);
+    // Only recompute vertex normals when local probe indentation actually creates a dimple!
+    if (needsIndent) {
+      skinStructure.mesh.normals = computeVertexNormals(out, skinStructure.mesh.indices);
+      skinStructure.mesh._normalsDirty = true;
+    }
+    let b = skinStructure.mesh.bounds;
+    if (!b || !b.min) {
+      b = { min: [0, 0, 0], max: [0, 0, 0], center: [0, 0, 0] };
+      skinStructure.mesh.bounds = b;
+    }
+    b.min[0] = minX; b.min[1] = minY; b.min[2] = minZ;
+    b.max[0] = maxX; b.max[1] = maxY; b.max[2] = maxZ;
+    b.center[0] = (minX + maxX) * 0.5;
+    b.center[1] = (minY + maxY) * 0.5;
+    b.center[2] = (minZ + maxZ) * 0.5;
     skinStructure.mesh._gpuVersion = (skinStructure.mesh._gpuVersion || 0) + 1;
-    skinStructure.mesh._normalsDirty = true;
     skinStructure._wasThoraxDeformed = true;
   }
 }

@@ -10,8 +10,8 @@
  * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
-import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220b";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220b";
+import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220c";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220c";
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -187,13 +187,12 @@ void main() {
   vec3 sssTint = vec3(0.0);
   float sssAmt = 0.0;
 
-  // === MATERIAL-AWARE PROCEDURAL ANATOMICAL MICRO-SURFACE ===
+  // === MATERIAL-AWARE PROCEDURAL ANATOMICAL MICRO-SURFACE (1-octave fast GPU noise) ===
   if (uMaterialId == 1) {
-    // Cortical Bone (Sternum, Ribs, Humerus/Radius/Ulna): fine periosteal grain + warm ivory-ochre variation
-    float grain = noise3(vWorldPos * 1.65) * 0.65 + noise3(vWorldPos * 4.2) * 0.35;
+    // Cortical Bone (Sternum, Ribs, Humerus/Radius/Ulna): periosteal grain + warm ivory-ochre variation
+    float grain = noise3(vWorldPos * 1.9);
     float flute = sin(vWorldPos.x * 1.4 + vWorldPos.y * 0.7) * 0.5 + 0.5;
-    float boneShade = mix(1.0, 0.90 + grain * 0.17 + flute * 0.04, detail);
-    // Warm ivory on anterior bone, subtly deeper warm ochre in recesses & posterior arches
+    float boneShade = mix(1.0, 0.90 + grain * 0.16 + flute * 0.04, detail);
     float zDepth = clamp((vWorldPos.z + 7.5) / 16.5, 0.0, 1.0);
     vec3 warmOchre = base * vec3(0.84, 0.77, 0.65);
     base = mix(warmOchre, base * vec3(1.04, 1.02, 0.97), mix(0.55, 0.25 + zDepth * 0.75, detail)) * boneShade;
@@ -209,9 +208,9 @@ void main() {
     sssTint = vec3(0.38, 0.78, 0.84);
     sssAmt = 0.22 * detail;
   } else if (uMaterialId == 3) {
-    // Myocardium & Skeletal Muscle: helical / longitudinal myofibril striations + hemoglobin subsurface wrap
-    float fiberA = sin(vWorldPos.y * 6.8 + vWorldPos.x * 3.4 + noise3(vWorldPos * 1.4) * 2.8);
-    float fiberB = noise3(vWorldPos * vec3(1.8, 3.8, 1.8));
+    // Myocardium & Skeletal Muscle: helical myofibril striations + hemoglobin subsurface wrap
+    float fiberB = noise3(vWorldPos * vec3(1.6, 3.2, 1.6));
+    float fiberA = sin(vWorldPos.y * 6.8 + vWorldPos.x * 3.4 + fiberB * 2.4);
     float striation = 0.91 + (fiberA * 0.055 + fiberB * 0.095);
     base *= mix(1.0, striation, detail);
     specMul = 1.25;
@@ -236,7 +235,6 @@ void main() {
     // Skin & Fibrous Pericardium: Fresnel anatomical glass-shell (ultra-clear center, soft sculpted rim)
     float edgeFadeY = 1.0;
     if (alpha < 0.62) {
-      // Soft vertical feather on tall thoracic skin shell so top/bottom/lateral borders never look cut off
       float yFade = 1.0 - smoothstep(8.2, 11.4, abs(vWorldPos.y));
       float latFade = 1.0 - smoothstep(12.2, 14.8, abs(vWorldPos.x + 0.65));
       edgeFadeY = clamp(yFade * latFade, 0.0, 1.0);
@@ -247,8 +245,8 @@ void main() {
     specMul = 0.80;
     effShininess = 32.0;
   } else if (uMaterialId == 7) {
-    // Liver (Glisson's capsule): moist mahogany specular + subtle lobular micro-variation
-    float lobule = noise3(vWorldPos * 2.2) * 0.7 + noise3(vWorldPos * 5.0) * 0.3;
+    // Liver (Glisson's capsule): moist mahogany specular + lobular micro-variation
+    float lobule = noise3(vWorldPos * 2.4);
     base *= mix(1.0, 0.89 + lobule * 0.18, detail);
     specMul = 1.60;
     effShininess = max(effShininess, 56.0);
@@ -273,9 +271,10 @@ void main() {
     float ang = atan(dp.y, dp.x);
     float trefoil = 2.6 + 0.85 * cos(3.0 * ang - 1.57);
     float tendonMask = 1.0 - smoothstep(trefoil - 0.75, trefoil + 1.15, rad);
-    float radialFibers = sin(ang * 42.0 + noise3(vWorldPos * 1.8) * 2.5) * 0.5 + 0.5;
+    float dNoise = noise3(vWorldPos * 2.1);
+    float radialFibers = sin(ang * 42.0 + dNoise * 2.2) * 0.5 + 0.5;
     vec3 muscleCol = base * mix(0.88, 1.08, radialFibers);
-    vec3 tendonCol = vec3(0.92, 0.89, 0.82) * mix(0.95, 1.05, noise3(vWorldPos * 3.0));
+    vec3 tendonCol = vec3(0.92, 0.89, 0.82) * mix(0.95, 1.05, dNoise);
     base = mix(base, mix(muscleCol, tendonCol, tendonMask * 0.88), detail);
     specMul = mix(1.0, 1.55, tendonMask);
     effShininess = mix(30.0, 58.0, tendonMask);
@@ -1287,9 +1286,12 @@ export class Viewport3D {
       gl.uniform3f(this.outlineLoc.uBeamOrigin, bOrig[0], bOrig[1], bOrig[2]);
       gl.uniform3f(this.outlineLoc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
 
+      const maxOutlineIdx = skipDenseOutline ? 9000 : 18000;
       for (const item of items) {
         if (item.noOutline) continue;
-        if (skipDenseOutline && item.mesh.indices.length > 12000) continue;
+        // Skip heavy inverted-hull double-draw on ultra-dense organic meshes (>18k indices);
+        // the fragment shader already draws crisp Fresnel silhouette crease ink on them!
+        if (item.mesh.indices.length > maxOutlineIdx) continue;
         gl.uniform1f(this.outlineLoc.uClipSide, item.isAnatomy ? activeClipSide : 0.0);
         const scale = item.outlineScale ?? 1.0;
         this.drawOutlineMesh(item.mesh, baseOutlineW * scale);

@@ -8,7 +8,7 @@ import {
   A5C_COACH_STEPS,
   A5C_INFO_POPUPS,
   evaluateLiveWindowQuality,
-} from "./a5c-coach-engine.mjs?v=20261220b";
+} from "./a5c-coach-engine.mjs?v=20261220c";
 
 export function initA5cCoach({ getSnapshot, actions }) {
   const panel = document.createElement("aside");
@@ -352,14 +352,13 @@ export function initA5cCoach({ getSnapshot, actions }) {
   let lastCheckSig = "";
   function updateLive(force = false) {
     if (!isOpen) return;
+    const now = performance.now();
+    if (!force && now - lastUiMs < 180) return;
     const snap = getSnapshot();
     if (!snap || (snap.activeLab !== "thorax" && snap.activeLab !== "tte")) {
       setOpen(false);
       return;
     }
-
-    const now = performance.now();
-    if (!force && now - lastUiMs < 180) return;
     lastUiMs = now;
     frameCounter++;
 

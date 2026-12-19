@@ -8,13 +8,13 @@
  * Zero dependencies on Eco Corazón — 100% static/offline/GitHub-Pages compatible.
  */
 
-import { UltrasoundMonitorConsole } from "./monitor-console.js?v=20261220b";
+import { UltrasoundMonitorConsole } from "./monitor-console.js?v=20261220c";
 
 const PREFS_KEY = "usm_dual_screen_prefs_v1";
 
 export class DualScreenMonitorBridge {
   constructor({
-    popupUrl = "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220b",
+    popupUrl = "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220c",
     channelName = "ecocardio-usm-dual-v1",
     onControlChange = null,
     onHoverChange = null,

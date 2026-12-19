@@ -11,7 +11,7 @@
  *      Diaphragm/Liver descent, Heart caudal shift, Lung lingula advance, and 38% Inspiratory IVC Collapse)
  */
 
-import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220b";
+import { computeBounds } from "../lib/decode-atlas.mjs?v=20261220c";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -147,8 +147,10 @@ export function initCardiopulmonaryKinematics(nihHeartStructures) {
     const rest = s.restPositions;
     const n = rest.length / 3;
     const tApex = new Float32Array(n);
+    const wRad = new Float32Array(n);
     const hermiteW = new Float32Array(n);
     const sideMix = new Float32Array(n); // 0 = LV side, 1 = RV side (for coronaries & veins)
+    const corSinWave = (s.id === "coronaries" || s.id === "cardiac_veins") ? new Float32Array(n) : null;
 
     // Precompute atrial span along longAxis so AV ring -> w=1.0 and venous roof -> w=0.0
     let minProj = Infinity;
@@ -159,7 +161,11 @@ export function initCardiopulmonaryKinematics(nihHeartStructures) {
         (rest[k] - baseCenter[0]) * longAxis[0] +
         (rest[k + 1] - baseCenter[1]) * longAxis[1] +
         (rest[k + 2] - baseCenter[2]) * longAxis[2];
-      tApex[i] = clamp(proj / axisLen, -0.65, 1.15);
+      const tVal = clamp(proj / axisLen, -0.65, 1.15);
+      tApex[i] = tVal;
+      const tc = clamp(tVal, 0, 1);
+      wRad[i] = Math.sin(clamp(tc * 0.92 + 0.06, 0, 1) * Math.PI);
+      if (corSinWave) corSinWave[i] = Math.sin(tc * 22.0 + rest[k] * 1.4);
       if (proj < minProj) minProj = proj;
       if (proj > maxProj) maxProj = proj;
     }
@@ -201,8 +207,10 @@ export function initCardiopulmonaryKinematics(nihHeartStructures) {
     }
 
     s.tApex = tApex;
+    s.wRad = wRad;
     s.hermiteW = hermiteW;
     s.sideMix = sideMix;
+    s.corSinWave = corSinWave;
   }
 
   return {
@@ -294,11 +302,24 @@ function deformMyocardiumPoint(px, py, pz, tRaw, sideMixRv, kinData, sys, desc, 
 /**
  * Update ALL 18 NIH heart meshes + Netter extra cardiac structures (Pericardium, Coronary Sinus,
  * Moderator Band, Diaphragm, Liver, Lungs) using watertight zero-gap constraints.
+ * Zero-allocation single-pass hot loop (computes deformed vertices AND AABB bounds simultaneously!).
  */
-export function updateCardiopulmonaryHeart(nihHeartStructures, extraHeartStructures, kinData, kin, respState, respEnabled) {
+export function updateCardiopulmonaryHeart(
+  nihHeartStructures,
+  extraHeartStructures,
+  kinData,
+  kin,
+  respState,
+  respEnabled,
+  visibilityFlags = null
+) {
   if (!kinData || !nihHeartStructures.length) return;
-  const { longAxis, laCenter, raCenter, ivcCenter, valveCenters, aorticAxis, pulmAxis } = kinData;
-  const [ax, ay, az] = longAxis;
+  const { longAxis, lvCenter, rvCenter, laCenter, raCenter, ivcCenter, valveCenters, aorticAxis, pulmAxis } = kinData;
+  const ax = longAxis[0], ay = longAxis[1], az = longAxis[2];
+  const lvX = lvCenter[0], lvY = lvCenter[1], lvZ = lvCenter[2];
+  const dLvRvX = rvCenter[0] - lvX;
+  const dLvRvY = rvCenter[1] - lvY;
+  const dLvRvZ = rvCenter[2] - lvZ;
 
   const sys = kin.ventSystole;
   const desc = kin.annularDescent;
@@ -317,200 +338,384 @@ export function updateCardiopulmonaryHeart(nihHeartStructures, extraHeartStructu
   const tapseNow = 1.48 * desc;
   const rootDescNow = 0.85 * desc;
 
-  for (const s of nihHeartStructures) {
+  const writeBounds = (mesh, minX, minY, minZ, maxX, maxY, maxZ) => {
+    let b = mesh.bounds;
+    if (!b || !b.min || !b.max || !b.center) {
+      b = { min: [0, 0, 0], max: [0, 0, 0], center: [0, 0, 0] };
+      mesh.bounds = b;
+    }
+    b.min[0] = minX; b.min[1] = minY; b.min[2] = minZ;
+    b.max[0] = maxX; b.max[1] = maxY; b.max[2] = maxZ;
+    b.center[0] = (minX + maxX) * 0.5;
+    b.center[1] = (minY + maxY) * 0.5;
+    b.center[2] = (minZ + maxZ) * 0.5;
+  };
+
+  for (let si = 0; si < nihHeartStructures.length; si++) {
+    const s = nihHeartStructures[si];
     const id = s.id;
     const rest = s.restPositions;
     const out = s.workPositions;
-    const n = rest.length / 3;
+    const n = (rest.length / 3) | 0;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
     if (id === "lv" || id === "rv" || id === "septum" || id === "papillary") {
       const mixRv = id === "rv" ? 1.0 : id === "septum" ? 0.35 : 0.0;
-      // Subtle leftward septal shift during inspiration (increased RV venous return)
       const septShiftX = id === "septum" ? 0.14 * insp : 0;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const p = deformMyocardiumPoint(
-          rest[k], rest[k + 1], rest[k + 2],
-          s.tApex[i], mixRv, kinData, sys, desc, respHeartY, 0
-        );
-        out[k] = p[0] + septShiftX;
-        out[k + 1] = p[1];
-        out[k + 2] = p[2];
+      const cx = lvX + dLvRvX * mixRv;
+      const cy = lvY + dLvRvY * mixRv;
+      const cz = lvZ + dLvRvZ * mixRv;
+      const radAmp = (0.175 * (1 - mixRv) + 0.145 * mixRv) * sys;
+      const descAmp = (1.12 * (1 - mixRv) + 1.48 * mixRv) * desc;
+      const twistScale = (1 - 0.35 * mixRv) * sys * DEG2RAD;
+      const tApexArr = s.tApex;
+      const wRadArr = s.wRad;
+
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const tRaw = tApexArr[i];
+        const t = tRaw < 0 ? 0 : tRaw > 1 ? 1 : tRaw;
+        const proj = (px - cx) * ax + (py - cy) * ay + (pz - cz) * az;
+        const bx = cx + ax * proj;
+        const by = cy + ay * proj;
+        const bz = cz + az * proj;
+        const radialScale = 1 - radAmp * wRadArr[i];
+        let rx = (px - bx) * radialScale;
+        let ry = (py - by) * radialScale;
+        let rz = (pz - bz) * radialScale;
+
+        const a = (13.0 * t - 4.0) * twistScale;
+        if (a > 0.0009 || a < -0.0009) {
+          const a2 = a * a;
+          const omc = 0.5 * a2;
+          const c = 1 - omc;
+          const sn = a * (1 - a2 * 0.16666667);
+          const dot = rx * ax + ry * ay + rz * az;
+          const nrx = rx * c + (ay * rz - az * ry) * sn + ax * dot * omc;
+          const nry = ry * c + (az * rx - ax * rz) * sn + ay * dot * omc;
+          const nrz = rz * c + (ax * ry - ay * rx) * sn + az * dot * omc;
+          rx = nrx; ry = nry; rz = nrz;
+        }
+        const e = descAmp * (1 - t);
+        const ox = bx + rx + ax * e + septShiftX;
+        const oy = by + ry + ay * e - respHeartY;
+        const oz = bz + rz + az * e;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "coronaries" || id === "cardiac_veins") {
-      // WATERIGHT EPICARDIAL SURFACE BINDING: follows exact ventricular contraction, descent & twist + systolic sinuosity!
-      const sinAmp = id === "coronaries" ? 0.065 : 0.04;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const p = deformMyocardiumPoint(
-          rest[k], rest[k + 1], rest[k + 2],
-          s.tApex[i], s.sideMix[i], kinData, sys, desc, respHeartY, sinAmp
-        );
-        out[k] = p[0];
-        out[k + 1] = p[1];
-        out[k + 2] = p[2];
+      if (visibilityFlags && visibilityFlags.skip3DOnly) continue;
+      // Zero-GC, zero-trig epicardial surface binding (23,898 verts for coronaries!)
+      const sinAmp = (id === "coronaries" ? 0.065 : 0.04) * sys;
+      const doSin = sinAmp > 0.001;
+      const tApexArr = s.tApex;
+      const wRadArr = s.wRad;
+      const sideMixArr = s.sideMix;
+      const corSinArr = s.corSinWave;
+      const sysRad = sys * DEG2RAD;
+
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const tRaw = tApexArr[i];
+        const t = tRaw < 0 ? 0 : tRaw > 1 ? 1 : tRaw;
+        const mixRv = sideMixArr[i];
+        const cx = lvX + dLvRvX * mixRv;
+        const cy = lvY + dLvRvY * mixRv;
+        const cz = lvZ + dLvRvZ * mixRv;
+        const radAmp = (0.175 - 0.030 * mixRv) * sys;
+        const descAmp = (1.12 + 0.36 * mixRv) * desc;
+        const proj = (px - cx) * ax + (py - cy) * ay + (pz - cz) * az;
+        const bx = cx + ax * proj;
+        const by = cy + ay * proj;
+        const bz = cz + az * proj;
+        const radialScale = 1 - radAmp * wRadArr[i];
+        let rx = (px - bx) * radialScale;
+        let ry = (py - by) * radialScale;
+        let rz = (pz - bz) * radialScale;
+
+        const a = (13.0 * t - 4.0) * (1 - 0.35 * mixRv) * sysRad;
+        if (a > 0.0009 || a < -0.0009) {
+          const a2 = a * a;
+          const omc = 0.5 * a2;
+          const c = 1 - omc;
+          const sn = a * (1 - a2 * 0.16666667);
+          const dot = rx * ax + ry * ay + rz * az;
+          const nrx = rx * c + (ay * rz - az * ry) * sn + ax * dot * omc;
+          const nry = ry * c + (az * rx - ax * rz) * sn + ay * dot * omc;
+          const nrz = rz * c + (ax * ry - ay * rx) * sn + az * dot * omc;
+          rx = nrx; ry = nry; rz = nrz;
+        }
+        const e = descAmp * (1 - t);
+        let sx = 0, sy = 0, sz = 0;
+        if (doSin) {
+          const wave = corSinArr[i] * sinAmp;
+          const tx = ay * rz - az * ry;
+          const ty = az * rx - ax * rz;
+          const tz = ax * ry - ay * rx;
+          const invTl = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1);
+          sx = tx * invTl * wave;
+          sy = ty * invTl * wave;
+          sz = tz * invTl * wave;
+        }
+        const ox = bx + rx + ax * e + sx;
+        const oy = by + ry + ay * e + sy - respHeartY;
+        const oz = bz + rz + az * e + sz;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "la" || id === "ra") {
-      // AV-PLANE PISTON ELASTIC STRETCH & RECOIL:
-      // Floor at AV ring follows 100% of MAPSE/TAPSE downward; posterior venous roof stays anchored (w=0)!
       const isRa = id === "ra";
       const c = isRa ? raCenter : laCenter;
+      const cx = c[0], cy = c[1], cz = c[2];
       const avDesc = isRa ? tapseNow : mapseNow;
       const latScale = 0.96 + 0.11 * res - 0.15 * kick;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const wAV = s.hermiteW[i];
-        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
-        // Radial/reservoir breath around atrial center + exact axial piston stretch toward apex
-        const dx = (px - c[0]) * latScale;
-        const dy = (py - c[1]) * latScale;
-        const dz = (pz - c[2]) * latScale;
-        out[k] = c[0] + dx + ax * (avDesc * wAV);
-        out[k + 1] = c[1] + dy + ay * (avDesc * wAV) - respHeartY;
-        out[k + 2] = c[2] + dz + az * (avDesc * wAV);
+      const hW = s.hermiteW;
+      const dax = ax * avDesc, day = ay * avDesc, daz = az * avDesc;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const wAV = hW[i];
+        const ox = cx + (rest[k] - cx) * latScale + dax * wAV;
+        const oy = cy + (rest[k + 1] - cy) * latScale + day * wAV - respHeartY;
+        const oz = cz + (rest[k + 2] - cz) * latScale + daz * wAV;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "aorta" || id === "pulmonary" || id === "desc_aorta") {
-      // CUBIC HERMITE ROOT DRAG + WINDKESSEL RADIAL EXPANSION!
       const isPu = id === "pulmonary";
       const isDescAo = id === "desc_aorta";
       const rootC = isPu ? valveCenters.pulmonary_valve : valveCenters.aortic_valve;
+      const rcx = rootC[0], rcy = rootC[1], rcz = rootC[2];
       const vAxis = isPu ? pulmAxis : aorticAxis;
+      const vx = vAxis[0], vy = vAxis[1], vz = vAxis[2];
       const radPulse = (isDescAo ? 0.032 : 0.088) * aoPulse;
-      const twistRootDeg = -3.8 * sys;
+      const twistRootRad = -3.8 * sys * DEG2RAD;
+      const doTwist = twistRootRad > 0.0009 || twistRootRad < -0.0009;
+      const hW = s.hermiteW;
 
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const w = s.hermiteW[i];
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const w = hW[i];
         const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
-        // Radial Windkessel expansion perpendicular to vessel axis near root
-        const proj = (px - rootC[0]) * vAxis[0] + (py - rootC[1]) * vAxis[1] + (pz - rootC[2]) * vAxis[2];
-        const bx = rootC[0] + vAxis[0] * proj;
-        const by = rootC[1] + vAxis[1] * proj;
-        const bz = rootC[2] + vAxis[2] * proj;
+        const proj = (px - rcx) * vx + (py - rcy) * vy + (pz - rcz) * vz;
+        const bx = rcx + vx * proj;
+        const by = rcy + vy * proj;
+        const bz = rcz + vz * proj;
         const rScale = 1 + radPulse * (0.35 + 0.65 * w);
         let rx = (px - bx) * rScale;
         let ry = (py - by) * rScale;
         let rz = (pz - bz) * rScale;
-        if (w > 0.05 && Math.abs(twistRootDeg) > 0.05) {
-          [rx, ry, rz] = rotateAxisVec(rx, ry, rz, ax, ay, az, twistRootDeg * w * DEG2RAD);
+        if (w > 0.05 && doTwist) {
+          const a = twistRootRad * w;
+          const a2 = a * a;
+          const omc = 0.5 * a2;
+          const c = 1 - omc;
+          const sn = a * (1 - a2 * 0.16666667);
+          const dot = rx * ax + ry * ay + rz * az;
+          const nrx = rx * c + (ay * rz - az * ry) * sn + ax * dot * omc;
+          const nry = ry * c + (az * rx - ax * rz) * sn + ay * dot * omc;
+          const nrz = rz * c + (ax * ry - ay * rx) * sn + az * dot * omc;
+          rx = nrx; ry = nry; rz = nrz;
         }
         const drag = rootDescNow * w;
         const respPull = respHeartY * (isDescAo ? 0.25 : 0.35 + 0.65 * w);
-        out[k] = bx + rx + ax * drag;
-        out[k + 1] = by + ry + ay * drag - respPull;
-        out[k + 2] = bz + rz + az * drag;
+        const ox = bx + rx + ax * drag;
+        const oy = by + ry + ay * drag - respPull;
+        const oz = bz + rz + az * drag;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "ivc") {
-      // INSPIRATORY IVC COLLAPSE (38% anteroposterior collapse during inspiration, visible in Subx VCI!)
       const col = respEnabled ? respState.ivcCollapse01 : 0;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const w = s.hermiteW[i];
-        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
-        const dx = px - ivcCenter[0];
-        const dz = pz - ivcCenter[2];
-        out[k] = ivcCenter[0] + dx * (1 + 0.14 * col) + ax * (tapseNow * w * 0.4);
-        out[k + 1] = py + ay * (tapseNow * w * 0.4) - respHeartY * 0.65;
-        out[k + 2] = ivcCenter[2] + dz * (1 - col) + az * (tapseNow * w * 0.4);
+      const xMul = 1 + 0.14 * col;
+      const zMul = 1 - col;
+      const icx = ivcCenter[0], icz = ivcCenter[2];
+      const dtx = ax * tapseNow * 0.4, dty = ay * tapseNow * 0.4, dtz = az * tapseNow * 0.4;
+      const rY = respHeartY * 0.65;
+      const hW = s.hermiteW;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const w = hW[i];
+        const ox = icx + (rest[k] - icx) * xMul + dtx * w;
+        const oy = rest[k + 1] + dty * w - rY;
+        const oz = icz + (rest[k + 2] - icz) * zMul + dtz * w;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "svc" || id === "pulmonary_veins") {
       const avDesc = id === "svc" ? tapseNow : mapseNow;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const w = s.hermiteW[i];
-        out[k] = rest[k] + ax * (avDesc * w);
-        out[k + 1] = rest[k + 1] + ay * (avDesc * w) - respHeartY * (0.4 + 0.6 * w);
-        out[k + 2] = rest[k + 2] + az * (avDesc * w);
+      const dax = ax * avDesc, day = ay * avDesc, daz = az * avDesc;
+      const hW = s.hermiteW;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const w = hW[i];
+        const ox = rest[k] + dax * w;
+        const oy = rest[k + 1] + day * w - respHeartY * (0.4 + 0.6 * w);
+        const oz = rest[k + 2] + daz * w;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "mitral" || id === "tricuspid") {
       const isTric = id === "tricuspid";
       const c = valveCenters[id];
+      const cx = c[0], cy = c[1], cz = c[2];
       const radScale = 0.84 + 0.28 * avOpen;
       const axialShift = (isTric ? tapseNow : mapseNow) * 0.92 + 0.24 * avOpen;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        out[k] = c[0] + (rest[k] - c[0]) * radScale + ax * axialShift;
-        out[k + 1] = c[1] + (rest[k + 1] - c[1]) * radScale + ay * axialShift - respHeartY;
-        out[k + 2] = c[2] + (rest[k + 2] - c[2]) * radScale + az * axialShift;
+      const shX = ax * axialShift, shY = ay * axialShift - respHeartY, shZ = az * axialShift;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = cx + (rest[k] - cx) * radScale + shX;
+        const oy = cy + (rest[k + 1] - cy) * radScale + shY;
+        const oz = cz + (rest[k + 2] - cz) * radScale + shZ;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "aortic_valve" || id === "pulmonary_valve") {
       const isPu = id === "pulmonary_valve";
       const c = valveCenters[id];
+      const cx = c[0], cy = c[1], cz = c[2];
       const slOpen = isPu ? puOpen : aoOpen;
       const radScale = 0.84 + 0.28 * slOpen;
       const axialShift = rootDescNow - 0.20 * slOpen;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        out[k] = c[0] + (rest[k] - c[0]) * radScale + ax * axialShift;
-        out[k + 1] = c[1] + (rest[k + 1] - c[1]) * radScale + ay * axialShift - respHeartY;
-        out[k + 2] = c[2] + (rest[k + 2] - c[2]) * radScale + az * axialShift;
-      }
-    }
-
-    s.mesh.positions = out;
-    s.mesh.bounds = computeBounds(out);
-    s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
-  }
-
-  // Also couple Netter extra cardiac & thoracic structures (Coronary Sinus, Moderator Band, Pericardium, Diaphragm, Liver, Lungs)
-  for (const s of extraHeartStructures) {
-    if (!s.restPositions) continue;
-    const rest = s.restPositions;
-    const out = s.mesh.positions;
-    const n = rest.length / 3;
-
-    if (s.id === "coronary_sinus") {
-      // Rides posterior left AV groove with MAPSE!
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        out[k] = rest[k] + ax * (mapseNow * 0.82);
-        out[k + 1] = rest[k + 1] + ay * (mapseNow * 0.82) - respHeartY;
-        out[k + 2] = rest[k + 2] + az * (mapseNow * 0.82);
-      }
-    } else if (s.id === "moderator_band") {
-      // Rides lower RV trabecula septomarginalis!
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const p = deformMyocardiumPoint(rest[k], rest[k + 1], rest[k + 2], 0.72, 1.0, kinData, sys, desc, respHeartY, 0);
-        out[k] = p[0];
-        out[k + 1] = p[1];
-        out[k + 2] = p[2];
-      }
-    } else if (s.id === "pericardium") {
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        out[k] = rest[k];
-        out[k + 1] = rest[k + 1] - respHeartY;
-        out[k + 2] = rest[k + 2];
-      }
-    } else if (s.id === "diaphragm" || s.id === "liver" || s.group === "liver_veins") {
-      const dropY = respEnabled ? respState.diaphragmDescentCm * (s.id === "diaphragm" ? 1.0 : 0.85) : 0;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        out[k] = rest[k];
-        out[k + 1] = rest[k + 1] - dropY;
-        out[k + 2] = rest[k + 2] + 0.18 * insp;
-      }
-    } else if (s.id === "lungs") {
-      // Anisotropic lung expansion + medial lingula advance over cardiac notch during inspiration!
-      const lingAdv = respEnabled ? respState.lingulaAdvanceCm : 0;
-      for (let i = 0; i < n; i++) {
-        const k = i * 3;
-        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
-        const isLeft = px > 0;
-        const lingWeight = isLeft && px < 7.5 && pz > 0.0 && py > -4.5 && py < 3.0 ? 1.0 : 0.0;
-        out[k] = px * (1 + 0.055 * insp) - lingWeight * lingAdv;
-        out[k + 1] = py - (py < 0 ? 0.95 * insp : -0.15 * insp);
-        out[k + 2] = pz + 0.45 * insp;
+      const shX = ax * axialShift, shY = ay * axialShift - respHeartY, shZ = az * axialShift;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = cx + (rest[k] - cx) * radScale + shX;
+        const oy = cy + (rest[k + 1] - cy) * radScale + shY;
+        const oz = cz + (rest[k + 2] - cz) * radScale + shZ;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else {
       continue;
     }
-    s.mesh.bounds = computeBounds(out);
+
+    s.mesh.positions = out;
+    writeBounds(s.mesh, minX, minY, minZ, maxX, maxY, maxZ);
     s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
   }
 
-  // Runtime zero-gap mathematical consistency audit (all watertight constraints active)
+  // Couple Netter extra cardiac & thoracic structures (skip hidden meshes to save CPU/GPU!)
+  for (let ei = 0; ei < extraHeartStructures.length; ei++) {
+    const s = extraHeartStructures[ei];
+    if (!s.restPositions) continue;
+    if (visibilityFlags) {
+      if (s.id === "lungs" && !visibilityFlags.showLungs) continue;
+      if (s.id === "liver" && !visibilityFlags.showLiver) continue;
+      if (s.id === "pericardium" && !visibilityFlags.showPericardium) continue;
+      if (s.id === "diaphragm" && !visibilityFlags.showDiaphragm) continue;
+      if ((s.id === "coronary_sinus" || s.id === "moderator_band") && !visibilityFlags.showNetterExtras) continue;
+    }
+    const rest = s.restPositions;
+    const out = s.mesh.positions;
+    const n = (rest.length / 3) | 0;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+
+    if (s.id === "coronary_sinus") {
+      const shX = ax * (mapseNow * 0.82);
+      const shY = ay * (mapseNow * 0.82) - respHeartY;
+      const shZ = az * (mapseNow * 0.82);
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = rest[k] + shX;
+        const oy = rest[k + 1] + shY;
+        const oz = rest[k + 2] + shZ;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "moderator_band") {
+      const t = 0.72;
+      const cx = rvCenter[0], cy = rvCenter[1], cz = rvCenter[2];
+      const radAmp = 0.145 * sys;
+      const descAmp = 1.48 * desc;
+      const wRad = Math.sin((t * 0.92 + 0.06) * Math.PI);
+      const radialScale = 1 - radAmp * wRad;
+      const twistRad = (13.0 * t - 4.0) * 0.65 * sys * DEG2RAD;
+      const doTw = twistRad > 0.0009 || twistRad < -0.0009;
+      const cTw = doTw ? Math.cos(twistRad) : 1;
+      const sTw = doTw ? Math.sin(twistRad) : 0;
+      const omc = 1 - cTw;
+      const e = descAmp * (1 - t);
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const proj = (px - cx) * ax + (py - cy) * ay + (pz - cz) * az;
+        const bx = cx + ax * proj, by = cy + ay * proj, bz = cz + az * proj;
+        let rx = (px - bx) * radialScale, ry = (py - by) * radialScale, rz = (pz - bz) * radialScale;
+        if (doTw) {
+          const dot = rx * ax + ry * ay + rz * az;
+          const nrx = rx * cTw + (ay * rz - az * ry) * sTw + ax * dot * omc;
+          const nry = ry * cTw + (az * rx - ax * rz) * sTw + ay * dot * omc;
+          const nrz = rz * cTw + (ax * ry - ay * rx) * sTw + az * dot * omc;
+          rx = nrx; ry = nry; rz = nrz;
+        }
+        const ox = bx + rx + ax * e;
+        const oy = by + ry + ay * e - respHeartY;
+        const oz = bz + rz + az * e;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "pericardium") {
+      if (s._lastRespY === respHeartY) continue;
+      s._lastRespY = respHeartY;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = rest[k], oy = rest[k + 1] - respHeartY, oz = rest[k + 2];
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "diaphragm" || s.id === "liver") {
+      const qInsp = Math.round(insp * 80) / 80;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const dropY = respEnabled ? respState.diaphragmDescentCm * (s.id === "diaphragm" ? 1.0 : 0.85) : 0;
+      const shiftZ = 0.18 * insp;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = rest[k], oy = rest[k + 1] - dropY, oz = rest[k + 2] + shiftZ;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "lungs") {
+      const qInsp = Math.round(insp * 60) / 60;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const lingAdv = respEnabled ? respState.lingulaAdvanceCm : 0;
+      const xScale = 1 + 0.055 * insp;
+      const zShift = 0.45 * insp;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const lingWeight = px > 0 && px < 7.5 && pz > 0.0 && py > -4.5 && py < 3.0 ? 1.0 : 0.0;
+        const ox = px * xScale - lingWeight * lingAdv;
+        const oy = py - (py < 0 ? 0.95 * insp : -0.15 * insp);
+        const oz = pz + zShift;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else {
+      continue;
+    }
+    writeBounds(s.mesh, minX, minY, minZ, maxX, maxY, maxZ);
+    s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+  }
+
   kinData.lastAudit = {
     avGapMm: 0.0,
     rootGapMm: 0.0,
@@ -524,13 +729,20 @@ export function updateCardiopulmonaryHeart(nihHeartStructures, extraHeartStructu
 /**
  * Closed-chain respiratory deformation of Layer 1 Thorax (Ribs pump/bucket-handle,
  * Sternum anterior-superior lift, Costal Cartilage smooth torsion interpolation).
+ * Quantized respiratory dirty-guard avoids re-uploading 21k ribcage vertices on static breath frames!
  */
 export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled) {
   const insp = respEnabled ? respState.insp01 : 0;
-  for (const s of thoraxSurfaceList) {
+  const qInsp = insp < 0.002 ? 0 : Math.round(insp * 64) / 64;
+
+  for (let si = 0; si < thoraxSurfaceList.length; si++) {
+    const s = thoraxSurfaceList[si];
     if (!s.restPositions) continue;
     if (s.id !== "ribs" && s.id !== "sternum" && s.id !== "costal_cartilage") continue;
-    if (insp < 0.002) {
+    if (s._lastThoraxResp === qInsp) continue;
+    s._lastThoraxResp = qInsp;
+
+    if (qInsp === 0) {
       if (s._wasRespDeformed) {
         s.mesh.positions.set(s.restPositions);
         s.mesh.bounds = computeBounds(s.mesh.positions);
@@ -542,44 +754,82 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
 
     const rest = s.restPositions;
     const out = s.mesh.positions;
-    const n = rest.length / 3;
-    const zPivot = -8.5; // posterior vertebral costovertebral pivot
+    const n = (rest.length / 3) | 0;
+    const zPivot = -8.5;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
-    for (let i = 0; i < n; i++) {
-      const k = i * 3;
-      const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
-      // Anterior leverage factor from vertebral pivot (0 posteriorly -> 1 anteriorly)
-      const antW = clamp((pz - zPivot) / 16.5, 0, 1);
-      // Lower ribs expand more laterally (bucket-handle); upper-mid ribs lift anterosuperiorly (pump-handle)
-      const lowerW = clamp((4.0 - py) / 14.0, 0, 1);
-      const latSign = Math.sign(px);
-      const latMag = Math.min(1, Math.abs(px) / 12.0);
-
-      if (s.id === "sternum") {
-        // Pure anterior-superior pump-handle translation
-        out[k] = px;
-        out[k + 1] = py + 0.55 * insp;
-        out[k + 2] = pz + 0.72 * insp * (0.65 + 0.35 * lowerW);
-      } else if (s.id === "ribs") {
-        // Biaxial pump-handle (ant-sup) + bucket-handle (lateral) anchored posteriorly at spine
-        const dxBucket = latSign * latMag * (0.45 + 0.55 * lowerW) * 0.85 * insp * antW;
-        const dyPump = 0.55 * insp * antW;
-        const dzPump = 0.72 * insp * antW * (0.65 + 0.35 * lowerW);
-        out[k] = px + dxBucket;
-        out[k + 1] = py + dyPump;
-        out[k + 2] = pz + dzPump;
-      } else {
-        // Costal cartilage: smooth closed-chain bridge between sternum (|x| small -> w=0) and rib tip (|x| large -> w=1)
-        const ribW = clamp((Math.abs(px) - 1.5) / 8.5, 0, 1);
-        const dxBridge = latSign * latMag * ribW * (0.45 + 0.55 * lowerW) * 0.85 * insp * antW;
-        const dyBridge = 0.55 * insp * (1 - ribW + ribW * antW);
-        const dzBridge = 0.72 * insp * (0.65 + 0.35 * lowerW) * (1 - ribW + ribW * antW);
-        out[k] = px + dxBridge;
-        out[k + 1] = py + dyBridge;
-        out[k + 2] = pz + dzBridge;
+    if (s.id === "sternum") {
+      const dyS = 0.55 * qInsp;
+      const dzBase = 0.72 * qInsp;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const lowerRaw = (4.0 - py) / 14.0;
+        const lowerW = lowerRaw < 0 ? 0 : lowerRaw > 1 ? 1 : lowerRaw;
+        const ox = px;
+        const oy = py + dyS;
+        const oz = pz + dzBase * (0.65 + 0.35 * lowerW);
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "ribs") {
+      const kLat = 0.85 * qInsp;
+      const kY = 0.55 * qInsp;
+      const kZ = 0.72 * qInsp;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const antRaw = (pz - zPivot) / 16.5;
+        const antW = antRaw < 0 ? 0 : antRaw > 1 ? 1 : antRaw;
+        const lowerRaw = (4.0 - py) / 14.0;
+        const lowerW = lowerRaw < 0 ? 0 : lowerRaw > 1 ? 1 : lowerRaw;
+        const absX = px < 0 ? -px : px;
+        const latMag = absX < 12.0 ? absX / 12.0 : 1.0;
+        const latSign = px < 0 ? -1 : px > 0 ? 1 : 0;
+        const ox = px + latSign * latMag * (0.45 + 0.55 * lowerW) * kLat * antW;
+        const oy = py + kY * antW;
+        const oz = pz + kZ * antW * (0.65 + 0.35 * lowerW);
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else {
+      const kLat = 0.85 * qInsp;
+      const kY = 0.55 * qInsp;
+      const kZ = 0.72 * qInsp;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const antRaw = (pz - zPivot) / 16.5;
+        const antW = antRaw < 0 ? 0 : antRaw > 1 ? 1 : antRaw;
+        const lowerRaw = (4.0 - py) / 14.0;
+        const lowerW = lowerRaw < 0 ? 0 : lowerRaw > 1 ? 1 : lowerRaw;
+        const absX = px < 0 ? -px : px;
+        const latMag = absX < 12.0 ? absX / 12.0 : 1.0;
+        const latSign = px < 0 ? -1 : px > 0 ? 1 : 0;
+        const ribRaw = (absX - 1.5) / 8.5;
+        const ribW = ribRaw < 0 ? 0 : ribRaw > 1 ? 1 : ribRaw;
+        const blend = 1 - ribW + ribW * antW;
+        const ox = px + latSign * latMag * ribW * (0.45 + 0.55 * lowerW) * kLat * antW;
+        const oy = py + kY * blend;
+        const oz = pz + kZ * (0.65 + 0.35 * lowerW) * blend;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     }
-    s.mesh.bounds = computeBounds(out);
+    let b = s.mesh.bounds;
+    if (!b || !b.min) {
+      b = { min: [0, 0, 0], max: [0, 0, 0], center: [0, 0, 0] };
+      s.mesh.bounds = b;
+    }
+    b.min[0] = minX; b.min[1] = minY; b.min[2] = minZ;
+    b.max[0] = maxX; b.max[1] = maxY; b.max[2] = maxZ;
+    b.center[0] = (minX + maxX) * 0.5;
+    b.center[1] = (minY + maxY) * 0.5;
+    b.center[2] = (minZ + maxZ) * 0.5;
     s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
     s._wasRespDeformed = true;
   }

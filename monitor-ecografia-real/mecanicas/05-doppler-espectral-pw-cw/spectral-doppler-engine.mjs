@@ -16,8 +16,8 @@
  *   - Auto-Trace en vivo (`Vmax`, `VTI`, `PGmax`, `PGmean`, `VS`, `GC`, `θ`) + `iTouch PW` + Audio Estéreo WebAudio opcional.
  */
 
-import { evaluateCardiacCycle, computeCycleBoundaries } from "../../../lib/cardiac-cycle.mjs?v=20261220b";
-import { wrapNyquist, computeHemodynamics } from "../../../lib/hemodynamics.mjs?v=20261220b";
+import { evaluateCardiacCycle, computeCycleBoundaries } from "../../../lib/cardiac-cycle.mjs?v=20261220c";
+import { wrapNyquist, computeHemodynamics } from "../../../lib/hemodynamics.mjs?v=20261220c";
 
 const SPEED_OF_SOUND_CMS = 154000; // 1540 m/s = 154,000 cm/s
 
@@ -788,10 +788,12 @@ export class SpectralDopplerEngine {
       this.ringCanvas.width = cols;
       this.ringCanvas.height = rows;
       this.ringCtx = this.ringCanvas.getContext("2d", { alpha: false });
-      this.colImg = this.ringCtx.createImageData(1, rows);
+      this.ringImg = this.ringCtx.createImageData(cols, rows);
+      this.colImg = { data: new Uint8ClampedArray(rows * 4) };
     } else {
       this.ringCanvas = null;
       this.ringCtx = null;
+      this.ringImg = null;
       this.colImg = { data: new Uint8ClampedArray(rows * 4) };
     }
 
@@ -852,6 +854,15 @@ export class SpectralDopplerEngine {
     this._curBeatGradSum = 0;
     this._curBeatActiveSec = 0;
     this._recentVtis = [];
+    if (this.ringImg) {
+      const d = this.ringImg.data;
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = 4;
+        d[i + 1] = 7;
+        d[i + 2] = 12;
+        d[i + 3] = 255;
+      }
+    }
     if (this.ringCtx) {
       this.ringCtx.fillStyle = "#04070c";
       this.ringCtx.fillRect(0, 0, this.cols, this.rows);
@@ -1192,19 +1203,18 @@ export class SpectralDopplerEngine {
 
     if (isFrozen) return;
 
-    const dtSec = this._lastSampleMs > 0 ? clamp((nowMs - this._lastSampleMs) / 1000, 0.004, 0.085) : 0.016;
+    const dtSec = this._lastSampleMs > 0 ? clamp((nowMs - this._lastSampleMs) / 1000, 0.004, 0.16) : 0.016;
     this._lastSampleMs = nowMs;
 
     // Sweep speed mapping: 25 mm/s (~6.4s screen), 50 mm/s (~3.2s), 100 mm/s (~1.6s — ASE VTI standard!)
     const screenSec = clamp(160 / Math.max(20, sweepSpeedMmS), 1.0, 7.5);
     const colsPerSec = this.cols / screenSec;
     this._fracCols += colsPerSec * dtSec;
-    const colsToWrite = Math.min(6, Math.floor(this._fracCols));
+    const colsToWrite = Math.min(10, Math.floor(this._fracCols));
     if (colsToWrite <= 0) return;
     this._fracCols -= colsToWrite;
 
     const rows = this.rows;
-    const dst = this.colImg.data;
     const span = Math.max(20, maxVelCms - minVelCms);
     const invRowsM1 = 1 / Math.max(1, rows - 1);
     const gainMul = clamp(pwGain, 0.45, 1.75);
@@ -1213,96 +1223,126 @@ export class SpectralDopplerEngine {
 
     const broad = clamp(sample.broadening, 0.08, 0.96);
     const strength = clamp(sample.signalStrength, 0, 1);
-    const absV = Math.abs(rawVel);
-    const hasBlood = !sample.isWallClutter && strength > 0.08 && absV > 3.5;
-    const vInner = rawVel * (1 - broad);
-    const vOuter = rawVel;
-    const vMinBand = Math.min(vInner, vOuter);
-    const vMaxBand = Math.max(vInner, vOuter);
-    const invBand = 1 / (vOuter - vInner || 1);
-    const bandWidth = Math.max(6.5, vMaxBand - vMinBand);
+    const prevRawVel = Number.isFinite(this._prevSpecRawVel) ? this._prevSpecRawVel : rawVel;
+    this._prevSpecRawVel = rawVel;
     const edgeSigma = Math.max(3.5, 4.5 + broad * 4);
     const invEdgeSigmaSq = 1 / (edgeSigma * edgeSigma);
     const isPwWrap = Boolean(evalOut.geom && evalOut.effScale < 239);
     const hasClick = Boolean(sample.hasCloseClick || sample.hasOpenClick);
     const clickAmp = sample.hasCloseClick ? 0.95 : 0.88;
-    const colSeed = this.writeCol * 31 + ((nowMs * 0.1) | 0);
 
-    // Synthesize 1 crisp Rayleigh-textured spectral column once (10x faster!) and stamp colsToWrite times
-    for (let py = 0; py < rows; py++) {
-      const vBin = maxVelCms - py * invRowsM1 * span;
-      const absBin = Math.abs(vBin);
-      const n1 = hashFast(colSeed, py);
-      const n2 = hashFast(colSeed + 19, py + 7);
-      const rayleigh = 0.28 + 1.25 * (n1 + n2) * 0.5;
-      let energy = 0.028 * rayleigh * gainMul;
+    const startCol = this.writeCol;
+    const cols = this.cols;
+    const ringData = this.ringImg ? this.ringImg.data : null;
+    const rowStride = cols << 2;
+    const baseSeed = ((nowMs * 0.1) | 0);
 
-      const wfAtten = absBin < wallCutoffCms ? (absBin / Math.max(1, wallCutoffCms)) * 0.22 : 1.0;
-
-      if (hasBlood) {
-        let flowEnergy = 0;
-        const maxShift = isPwWrap ? 3 : 1;
-        for (let sh = 0; sh < maxShift; sh++) {
-          const vTest = sh === 0 ? vBin : sh === 1 ? vBin + span : vBin - span;
-          if (vTest >= vMinBand - 10 && vTest <= vMaxBand + 10) {
-            const u = (vTest - vInner) * invBand;
-            let env = 0;
-            if (u >= 0 && u <= 1) {
-              env = 0.46 + 0.54 * u * u;
-            } else {
-              const edgeDist = u < 0 ? -u * bandWidth : (u - 1) * bandWidth;
-              env = Math.exp(-(edgeDist * edgeDist) * invEdgeSigmaSq) * 0.65;
-            }
-            if (env > flowEnergy) flowEnergy = env;
-          }
-        }
-        if (flowEnergy > 0.01) {
-          energy += flowEnergy * strength * (0.48 + 0.68 * rayleigh) * gainMul * wfAtten * 0.94;
-        }
-      } else if (sample.isWallClutter && strength > 0.12) {
-        const distClut = Math.abs(vBin - rawVel);
-        if (distClut < 14) {
-          energy += Math.exp(-(distClut * distClut) / 30.25) * 0.44 * wfAtten * rayleigh * gainMul;
-        }
-      }
-
-      if (hasClick && absBin < 70 && absBin > 3) {
-        const clickEnv = Math.exp(-(absBin * absBin) / 1024);
-        const cVal = clickEnv * clickAmp * (0.78 + 0.22 * n2);
-        if (cVal > energy) energy = cVal;
-      }
-
-      const luma = clamp(Math.sqrt(clamp(energy, 0, 1.25)), 0, 1);
-      const v255 = (luma * 255) | 0;
-      const off = py << 2;
-      if (isAmber) {
-        dst[off] = Math.min(255, (v255 * 1.08) | 0);
-        dst[off + 1] = (v255 * 0.80) | 0;
-        dst[off + 2] = (v255 * 0.40) | 0;
-      } else if (isIce) {
-        dst[off] = (v255 * 0.66) | 0;
-        dst[off + 1] = (v255 * 0.88) | 0;
-        dst[off + 2] = Math.min(255, (v255 * 1.06) | 0);
-      } else {
-        dst[off] = v255;
-        dst[off + 1] = v255;
-        dst[off + 2] = Math.min(255, (v255 * 1.03) | 0);
-      }
-      dst[off + 3] = 255;
-    }
-
-    const traceOk = !sample.isWallClutter && strength > 0.22 && absV > Math.max(10, wallCutoffCms);
-    const traceV = aliased ? evalOut.displayVel : rawVel;
-    const traceFlag = traceOk ? (aliased ? 2 : 1) : 0;
-
+    // Smoothly interpolate velocity across sub-columns directly into ringImg (eliminates stair-stepping!)
     for (let c = 0; c < colsToWrite; c++) {
       const colIdx = this.writeCol;
-      this.traceVelCms[colIdx] = traceOk ? traceV : 0;
-      this.traceValid[colIdx] = traceFlag;
-      if (this.ringCtx) {
-        this.ringCtx.putImageData(this.colImg, colIdx, 0);
+      const frac = colsToWrite === 1 ? 1 : (c + 1) / colsToWrite;
+      const colVel = prevRawVel + (rawVel - prevRawVel) * frac;
+      const absV = Math.abs(colVel);
+      const hasBlood = !sample.isWallClutter && strength > 0.08 && absV > 3.5;
+      const vInner = colVel * (1 - broad);
+      const vOuter = colVel;
+      const vMinBand = vInner < vOuter ? vInner : vOuter;
+      const vMaxBand = vInner > vOuter ? vInner : vOuter;
+      const invBand = 1 / (vOuter - vInner || 1);
+      const bandWidth = Math.max(6.5, vMaxBand - vMinBand);
+      const colHasClick = hasClick && c === colsToWrite - 1;
+      const colSeed = colIdx * 31 + baseSeed;
+
+      const traceOk = !sample.isWallClutter && strength > 0.22 && absV > Math.max(10, wallCutoffCms);
+      let traceV = colVel;
+      let colAliased = aliased;
+      if (isPwWrap && (colVel > maxVelCms || colVel < minVelCms)) {
+        const w = wrapNyquist(colVel, minVelCms, maxVelCms);
+        traceV = w.value;
+        colAliased = w.aliased;
       }
-      this.writeCol = (this.writeCol + 1) % this.cols;
+      this.traceVelCms[colIdx] = traceOk ? traceV : 0;
+      this.traceValid[colIdx] = traceOk ? (colAliased ? 2 : 1) : 0;
+
+      if (ringData) {
+        const colByte = colIdx << 2;
+        for (let py = 0, dOff = colByte; py < rows; py++, dOff += rowStride) {
+          const vBin = maxVelCms - py * invRowsM1 * span;
+          const absBin = vBin < 0 ? -vBin : vBin;
+          const n1 = hashFast(colSeed, py);
+          const n2 = hashFast(colSeed + 19, py + 7);
+          const rayleigh = 0.28 + 1.25 * (n1 + n2) * 0.5;
+          let energy = 0.028 * rayleigh * gainMul;
+
+          const wfAtten = absBin < wallCutoffCms ? (absBin / Math.max(1, wallCutoffCms)) * 0.22 : 1.0;
+
+          if (hasBlood) {
+            let flowEnergy = 0;
+            const maxShift = isPwWrap ? 3 : 1;
+            for (let sh = 0; sh < maxShift; sh++) {
+              const vTest = sh === 0 ? vBin : sh === 1 ? vBin + span : vBin - span;
+              if (vTest >= vMinBand - 10 && vTest <= vMaxBand + 10) {
+                const u = (vTest - vInner) * invBand;
+                let env = 0;
+                if (u >= 0 && u <= 1) {
+                  env = 0.46 + 0.54 * u * u;
+                } else {
+                  const edgeDist = u < 0 ? -u * bandWidth : (u - 1) * bandWidth;
+                  env = Math.exp(-(edgeDist * edgeDist) * invEdgeSigmaSq) * 0.65;
+                }
+                if (env > flowEnergy) flowEnergy = env;
+              }
+            }
+            if (flowEnergy > 0.01) {
+              energy += flowEnergy * strength * (0.48 + 0.68 * rayleigh) * gainMul * wfAtten * 0.94;
+            }
+          } else if (sample.isWallClutter && strength > 0.12) {
+            const distClut = Math.abs(vBin - colVel);
+            if (distClut < 14) {
+              energy += Math.exp(-(distClut * distClut) / 30.25) * 0.44 * wfAtten * rayleigh * gainMul;
+            }
+          }
+
+          if (colHasClick && absBin < 70 && absBin > 3) {
+            const clickEnv = Math.exp(-(absBin * absBin) / 1024);
+            const cVal = clickEnv * clickAmp * (0.78 + 0.22 * n2);
+            if (cVal > energy) energy = cVal;
+          }
+
+          const clampedE = energy < 0 ? 0 : energy > 1.25 ? 1.25 : energy;
+          const luma = Math.sqrt(clampedE);
+          const v255 = luma >= 1 ? 255 : (luma * 255) | 0;
+          if (isAmber) {
+            ringData[dOff] = Math.min(255, (v255 * 1.08) | 0);
+            ringData[dOff + 1] = (v255 * 0.80) | 0;
+            ringData[dOff + 2] = (v255 * 0.40) | 0;
+          } else if (isIce) {
+            ringData[dOff] = (v255 * 0.66) | 0;
+            ringData[dOff + 1] = (v255 * 0.88) | 0;
+            ringData[dOff + 2] = Math.min(255, (v255 * 1.06) | 0);
+          } else {
+            ringData[dOff] = v255;
+            ringData[dOff + 1] = v255;
+            ringData[dOff + 2] = Math.min(255, (v255 * 1.03) | 0);
+          }
+          ringData[dOff + 3] = 255;
+        }
+      }
+      this.writeCol = (colIdx + 1) % cols;
+    }
+
+    // Single dirty-rect putImageData flush (eliminates up to 6 CPU->GPU stalls per frame!)
+    if (this.ringCtx && this.ringImg) {
+      if (startCol + colsToWrite <= cols) {
+        this.ringCtx.putImageData(this.ringImg, 0, 0, startCol, 0, colsToWrite, rows);
+      } else {
+        const firstSpan = cols - startCol;
+        const wrapSpan = colsToWrite - firstSpan;
+        this.ringCtx.putImageData(this.ringImg, 0, 0, startCol, 0, firstSpan, rows);
+        if (wrapSpan > 0) {
+          this.ringCtx.putImageData(this.ringImg, 0, 0, 0, 0, wrapSpan, rows);
+        }
+      }
     }
   }
 

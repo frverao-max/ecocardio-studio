@@ -97,55 +97,63 @@ export function applyTe7ImageFilters(
     }
   }
 
-  // 2. iBeam (0..3) + iClear (0..7): suavizado adaptativo preservador de bordes (bilateral rapido)
+  // 2. iBeam (0..3) + iClear (0..7) + Persistencia temporal (0..7) fusionados en un solo paso sin Math.exp()!
   const beamW = clamp(Number(iBeamLevel) || 0, 0, 3) * 0.14;
   const clearLvl = clamp(Number(iClearLevel) || 0, 0, 7);
-  if ((beamW > 0.01 || clearLvl > 0) && scratchBuf && scratchBuf.length >= total) {
+  const pLvl = clamp(Number(persistenceLevel) || 0, 0, 7);
+  const doSpatial = (beamW > 0.01 || clearLvl > 0) && scratchBuf && scratchBuf.length >= total;
+  const doPersist = pLvl > 0 && !isFrozen && prevLumaBuf && prevLumaBuf.length >= total;
+
+  if (doSpatial) {
     const edgeSigma = 0.08 + clearLvl * 0.022;
     const invTwoSig2 = 1 / (2 * edgeSigma * edgeSigma);
     const clearMix = clearLvl > 0 ? Math.min(0.82, 0.14 + clearLvl * 0.095) : 0;
+    const invClearMix = 1 - clearMix;
+    const keepCenter = 1 - 2 * beamW;
+    const pWeight = doPersist ? Math.min(0.74, pLvl * 0.105) : 0;
+    const keepNew = 1 - pWeight;
 
     for (let r = 0; r < numRays; r++) {
       const base = r * numSamples;
-      const rPrev = r > 0 ? (r - 1) * numSamples : base;
-      const rNext = r < numRays - 1 ? (r + 1) * numSamples : base;
+      const rPrev = r > 0 ? base - numSamples : base;
+      const rNext = r < numRays - 1 ? base + numSamples : base;
       for (let s = 0; s < numSamples; s++) {
-        const c = lumaBuf[base + s];
-        const sPrev = s > 0 ? s - 1 : 0;
-        const sNext = s < numSamples - 1 ? s + 1 : numSamples - 1;
-
+        const idx = base + s;
+        const c = lumaBuf[idx];
         const vL = lumaBuf[rPrev + s];
         const vR = lumaBuf[rNext + s];
-        const vU = lumaBuf[base + sPrev];
-        const vD = lumaBuf[base + sNext];
 
-        let out = c;
-        // iBeam: promediado lateral suave
-        if (beamW > 0.01) {
-          out = c * (1 - 2 * beamW) + (vL + vR) * beamW;
-        }
-        // iClear: bilateral 4-vecinos preservando saltos de borde > edgeSigma
+        let out = beamW > 0.01 ? c * keepCenter + (vL + vR) * beamW : c;
+
+        // iClear bilateral 4-vecinos con kernel racional 1/(1 + z + 0.5*z^2) (~5x más rápido que Math.exp)
         if (clearMix > 0) {
-          const dL = vL - c;
-          const dR = vR - c;
-          const dU = vU - c;
-          const dD = vD - c;
-          const wL = Math.exp(-(dL * dL) * invTwoSig2);
-          const wR = Math.exp(-(dR * dR) * invTwoSig2);
-          const wU = Math.exp(-(dU * dU) * invTwoSig2);
-          const wD = Math.exp(-(dD * dD) * invTwoSig2);
+          const vU = lumaBuf[s > 0 ? idx - 1 : idx];
+          const vD = lumaBuf[s < numSamples - 1 ? idx + 1 : idx];
+          const zL = (vL - c) * (vL - c) * invTwoSig2;
+          const zR = (vR - c) * (vR - c) * invTwoSig2;
+          const zU = (vU - c) * (vU - c) * invTwoSig2;
+          const zD = (vD - c) * (vD - c) * invTwoSig2;
+          const wL = 1 / (1 + zL + 0.5 * zL * zL);
+          const wR = 1 / (1 + zR + 0.5 * zR * zR);
+          const wU = 1 / (1 + zU + 0.5 * zU * zU);
+          const wD = 1 / (1 + zD + 0.5 * zD * zD);
           const bilat = (c + wL * vL + wR * vR + wU * vU + wD * vD) / (1 + wL + wR + wU + wD);
-          out = out * (1 - clearMix) + bilat * clearMix;
+          out = out * invClearMix + bilat * clearMix;
         }
-        scratchBuf[base + s] = out;
+        if (doPersist) {
+          const blended = out * keepNew + prevLumaBuf[idx] * pWeight;
+          scratchBuf[idx] = blended;
+          prevLumaBuf[idx] = blended;
+        } else {
+          scratchBuf[idx] = out;
+        }
       }
     }
     lumaBuf.set(scratchBuf.subarray(0, total));
-  }
-
-  // 3. Persistencia temporal (0..7)
-  const pLvl = clamp(Number(persistenceLevel) || 0, 0, 7);
-  if (pLvl > 0 && !isFrozen && prevLumaBuf && prevLumaBuf.length >= total) {
+    if (!doPersist && prevLumaBuf && prevLumaBuf.length >= total) {
+      prevLumaBuf.set(lumaBuf.subarray(0, total));
+    }
+  } else if (doPersist) {
     const pWeight = Math.min(0.74, pLvl * 0.105);
     const keepNew = 1 - pWeight;
     for (let i = 0; i < total; i++) {

@@ -10,8 +10,8 @@
  *   - `cable`      : cable flexible proximal
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220b";
-import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261220b";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220c";
+import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261220c";
 
 export { PROBE_SPECS };
 
