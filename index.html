@@ -6,18 +6,17 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261220g" />
-  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220g" />
-  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220g" />
-  <link rel="stylesheet" href="./monitor-ecografia-real/monitor-real.css?v=20261220g" />
-  <link rel="stylesheet" href="./coach-a5c/a5c-coach.css?v=20261220g" />
+  <link rel="stylesheet" href="./styles.css?v=20261220h" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220h" />
+  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220h" />
+  <link rel="stylesheet" href="./coach-a5c/a5c-coach.css?v=20261220h" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <h1>Eco Corazón</h1>
       <span class="brand-level">Level 1</span>
-      <span class="brand-sub">3-Layer Transducer &amp; Live Monitor</span>
+      <span class="brand-sub">3-Layer Transducer &amp; Surface Mechanics</span>
     </div>
 
     <nav class="lab-bar" aria-label="Level 1 Training Labs">
@@ -198,31 +197,6 @@
           <label class="check-pill">
             <input id="cust-show-spots" type="checkbox" checked />
             <span>Guías de Ventanas 3D</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- 5. MECÁNICAS MODULARES MINDRAY TE7 (ACTIVAR / USAR / QUITAR) -->
-      <div class="cust-section">
-        <div class="cust-label">5. Mecánicas Mindray TE7 (Activar / Probar / Quitar)</div>
-        <div class="cust-row">
-          <label class="check-pill">
-            <input id="cust-mech-telemetry" type="checkbox" checked />
-            <span>01 · Telemetría MI / TIS-TIB-TIC + Presets (Ocular ≤ 0.23)</span>
-          </label>
-          <label class="check-pill">
-            <input id="cust-mech-ecg-cine" type="checkbox" checked />
-            <span>02 · ECG Verde Sincronizado + Cine Loop (Freeze)</span>
-          </label>
-        </div>
-        <div class="cust-row">
-          <label class="check-pill">
-            <input id="cust-mech-tgc8-filters" type="checkbox" checked />
-            <span>03 · TGC 8 Bandas + iTouch + PSH/iClear/iBeam/Lock 10s</span>
-          </label>
-          <label class="check-pill">
-            <input id="cust-mech-mmode" type="checkbox" checked />
-            <span>04 · Modo M Real + Free Xros M (0–360°) + Color M</span>
           </label>
         </div>
       </div>
@@ -790,56 +764,6 @@
     </section>
   </main>
 
-  <!-- FLOATING, COLLAPSIBLE, DRAGGABLE & RESIZABLE ULTRASOUND MONITOR -->
-  <section id="monitor-window" class="monitor-window" aria-label="Live Ultrasound Monitor">
-    <div id="monitor-header" class="monitor-header" data-tooltip="ctrl_monitor_drag">
-      <div class="monitor-title">
-        <span id="monitor-live-dot" class="live-indicator"></span>
-        <span>ECO 2D · LIVE</span>
-      </div>
-      <div class="monitor-header-actions">
-        <button type="button" class="btn-icon monitor-size-btn" data-size="sm" title="Pequeño">S</button>
-        <button type="button" class="btn-icon monitor-size-btn" data-size="md" title="Mediano">M</button>
-        <button type="button" class="btn-icon monitor-size-btn" data-size="lg" title="Grande">L</button>
-        <button type="button" class="btn-icon monitor-size-btn" data-size="xl" title="Extra Grande (pantalla de estudio casi completa)">XL</button>
-        <button id="btn-monitor-popout" type="button" class="btn-sm is-amber" data-tooltip="ctrl_dual_screen" title="Enviar monitor a 2.ª pantalla (monitor externo o tablet como 2.ª pantalla)">↗ 2.ª</button>
-        <button id="btn-monitor-tv" type="button" class="btn-sm" data-tooltip="ctrl_tv_cast" title="Transmitir monitor ecográfico a Smart TV (Samsung, LG, Android TV, Chromecast, Código + QR en vivo)">📺 TV</button>
-        <button id="btn-monitor-collapse" type="button" class="btn-sm">Collapse</button>
-      </div>
-    </div>
-
-    <div class="monitor-body">
-      <canvas id="canvas-2d"></canvas>
-    </div>
-
-    <div id="monitor-controls" class="monitor-controls">
-      <div class="monitor-row">
-        <div class="segmented" style="flex:1;" data-tooltip="ctrl_marker_side">
-          <button id="btn-marker-left" type="button" class="is-amber">Marker: L</button>
-          <button id="btn-marker-right" type="button">Marker: R</button>
-        </div>
-        <button id="btn-freeze" type="button" class="btn-sm" data-tooltip="ctrl_freeze">Freeze</button>
-        <label class="check-pill">
-          <input id="chk-labels-2d" type="checkbox" checked />
-          <span>Labels</span>
-        </label>
-      </div>
-
-      <div class="knob-pair">
-        <div class="knob-box" data-tooltip="ctrl_gain">
-          <div class="knob-head"><strong>Gain</strong><span id="val-gain">100%</span></div>
-          <input id="sl-gain" type="range" min="35" max="155" step="1" value="100" />
-        </div>
-        <div class="knob-box" data-tooltip="ctrl_depth">
-          <div class="knob-head"><strong>Depth</strong><span id="val-depth">6.5 cm</span></div>
-          <input id="sl-depth" type="range" min="3.5" max="24" step="0.5" value="6.5" />
-        </div>
-      </div>
-    </div>
-
-    <div id="monitor-resize" class="monitor-resize-handle" title="Drag to resize monitor"></div>
-  </section>
-
   <!-- EDUCATIONAL HOVER TOOLTIP -->
   <div id="edu-tooltip" class="edu-tooltip" role="tooltip">
     <div class="edu-tooltip-head">
@@ -894,6 +818,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261220g"></script>
+  <script type="module" src="./src/main.js?v=20261220h"></script>
 </body>
 </html>

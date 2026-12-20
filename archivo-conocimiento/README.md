@@ -24,4 +24,9 @@ Este directorio conserva de forma ordenada y desacoplada toda la **anatomía, co
   - [`../eco-pulmonar/lung-lab-view.js`](../eco-pulmonar/lung-lab-view.js)
   - [`../eco-pulmonar/lung-lab.css`](../eco-pulmonar/lung-lab.css)
 
-> **Estado en Eco Corazón:** Ninguno de estos módulos se importa, descarga ni renderiza en la aplicación principal (`index.html` / `src/main.js`), garantizando 0 ms de carga y máximo rendimiento en Ecocardiografía y Mediciones ETT.
+## 3. Monitor de Ultrasonido 2D (`ECO 2D · LIVE`, Mindray TE7, Doppler y Shader GLSL) — Aislado
+- **Arquitectura y hoja de ruta aislada:** [`monitor-ultrasonido/ARQUITECTURA-MONITOR-ULTRASONIDO.md`](./monitor-ultrasonido/ARQUITECTURA-MONITOR-ULTRASONIDO.md)
+- **Laboratorio autónomo ejecutable (sin 3D):** [`../monitor-ecografia-real/monitor-aislado.html`](../monitor-ecografia-real/monitor-aislado.html)
+- **Motor y módulos conservados intactos:** [`../monitor-ecografia-real/`](../monitor-ecografia-real/) (`bmode-engine.mjs`, `monitor-console.js`, `ultrasoundReliefShader.js`, `mecanicas/01..05`, `dual-screen-monitor.html`, `tv-receiver.html`) y [`../src/monitor-window.js`](../src/monitor-window.js).
+
+> **Estado en Eco Corazón:** Ninguno de estos módulos se importa, descarga ni renderiza en la aplicación principal (`index.html` / `src/main.js`), garantizando 0 ms de carga y máximo rendimiento para depurar la mecánica 3D de transductor y superficie torácica.

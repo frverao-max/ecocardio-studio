@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220g";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220g";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220g";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220h";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220h";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220h";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,31 +22,27 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261220g";
+} from "./mesh-builders.js?v=20261220h";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261220g";
-import { Viewport3D } from "./webgl3d.js?v=20261220g";
-import { initFloatingMonitor } from "./monitor-window.js?v=20261220g";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261220g";
+} from "./cardiopulmonary-kinematics.js?v=20261220h";
+import { Viewport3D } from "./webgl3d.js?v=20261220h";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261220h";
 import {
   buildProbeGizmoItems,
   buildWindowSpotItems,
   buildSurfaceBlenderGizmo,
   buildThoraxContactHaloItem,
-} from "./probe-gizmo.js?v=20261220g";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220g";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220g";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220g";
-import { UltrasoundMonitorConsole } from "../monitor-ecografia-real/monitor-console.js?v=20261220g";
-import { DualScreenMonitorBridge } from "../monitor-ecografia-real/dual-screen-bridge.mjs?v=20261220g";
-import { UniversalTvCastBridge } from "../monitor-ecografia-real/tv-cast-bridge.mjs?v=20261220g";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220g";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220g";
-import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220g";
+} from "./probe-gizmo.js?v=20261220h";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220h";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220h";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220h";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220h";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220h";
+import { initA5cCoach } from "../coach-a5c/a5c-coach-ui.js?v=20261220h";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -586,15 +582,6 @@ function selectCardiacWindow(winId, animate = true) {
   if (cardiacWindowPoses.has(winId)) {
     targetHeartBasePose = cardiacWindowPoses.get(winId);
     if (!animate) currentHeartBasePose = targetHeartBasePose;
-  }
-  if (typeof monitorConsole !== "undefined" && monitorConsole) {
-    monitorConsole.setSettings({ te7Preset: "cardiac" }, true);
-    if (monitorConsole.settings.pwActive && targetHeartBasePose) {
-      monitorConsole._lastPose = targetHeartBasePose;
-      monitorConsole._lastSectorType = "phased";
-      monitorConsole.settings.depthCm = state.depthCm;
-      monitorConsole.snapGateToOptimalLvot(true);
-    }
   }
   if (meta.cam) {
     const baseT = [meta.cam.target[0] * 0.35, meta.cam.target[1], meta.cam.target[2]];
@@ -1281,200 +1268,12 @@ document.addEventListener("pointermove", (e) => {
 });
 
 // =============================================================================
-// RENDERERS, FLOATING MONITOR & OPTIONAL PORTABLE S-PEN LAYER INIT
+// 3D RENDERER & OPTIONAL PORTABLE S-PEN LAYER INIT
+// (Ultrasound 2D Monitor isolated in monitor-ecografia-real/monitor-aislado.html)
 // =============================================================================
 const canvas3d = $("canvas-3d");
-const canvas2d = $("canvas-2d");
 const viewport3d = new Viewport3D(canvas3d);
 let isBooted = false;
-
-let dualScreenBridge = null;
-let tvCastBridge = null;
-
-function getCurrentMonitorContextLabel() {
-  if (state.activeLab === "thorax") {
-    return `Lab 2 · Corazón y Tórax · ${String(state.activeWindowId || "plax").toUpperCase()}`;
-  }
-  if (state.activeLab === "tte") {
-    return `Lab 3 · Mediciones ETT · ${String(state.activeWindowId || "a5c").toUpperCase()}`;
-  }
-  const lvl = (FOREARM_LEVEL_META[state.forearmLevel] || FOREARM_LEVEL_META.mid).label;
-  return `Lab 1 · Brazo Derecho · ${lvl}`;
-}
-
-function applyConsoleConfigToState(cfg) {
-  if (!cfg) return;
-  if (cfg.markerSide != null) state.markerSide = cfg.markerSide;
-  if (cfg.gain != null) state.gain = cfg.gain;
-  if (cfg.depthCm != null) state.depthCm = cfg.depthCm;
-  if (cfg.isFrozen != null) state.isFrozen = cfg.isFrozen;
-  if (cfg.showLabels != null) state.showLabels2D = cfg.showLabels;
-  if (cfg.labelMode != null) state.labelMode2D = cfg.labelMode;
-  else if (cfg.showLabels != null) state.labelMode2D = cfg.showLabels ? "margin" : "off";
-  if (cfg.tgcNear != null) state.tgcNear = cfg.tgcNear;
-  if (cfg.tgcMid != null) state.tgcMid = cfg.tgcMid;
-  if (cfg.tgcFar != null) state.tgcFar = cfg.tgcFar;
-  if (cfg.dynamicRangeDb != null) state.dynamicRangeDb = cfg.dynamicRangeDb;
-  if (cfg.focusCm != null) state.focusCm = cfg.focusCm;
-  if (cfg.chroma != null) state.chroma = cfg.chroma;
-  if (cfg.colorDoppler != null) state.colorDoppler = cfg.colorDoppler;
-  if (cfg.tourniquet != null) state.tourniquet = Boolean(cfg.tourniquet);
-  if (cfg.showCenterLine != null) state.showCenterLine = Boolean(cfg.showCenterLine);
-  if (cfg.quality != null) state.monitorQuality = cfg.quality;
-}
-
-const monitorConsole = new UltrasoundMonitorConsole({
-  canvas: canvas2d,
-  controlsHost: $("monitor-controls"),
-  initialSettings: {
-    markerSide: state.markerSide,
-    gain: state.gain,
-    depthCm: state.depthCm,
-    isFrozen: state.isFrozen,
-    showLabels: state.showLabels2D,
-    labelMode: state.labelMode2D,
-    tgcNear: state.tgcNear,
-    tgcMid: state.tgcMid,
-    tgcFar: state.tgcFar,
-    dynamicRangeDb: state.dynamicRangeDb,
-    focusCm: state.focusCm,
-    chroma: state.chroma,
-    colorDoppler: state.colorDoppler,
-    tourniquet: state.tourniquet,
-    showCenterLine: state.showCenterLine,
-    quality: state.monitorQuality,
-    mechTelemetry: state.mechTelemetry,
-    mechEcgCine: state.mechEcgCine,
-    mechTgc8Filters: state.mechTgc8Filters,
-    mechMMode: state.mechMMode,
-  },
-  onChange: (cfg) => {
-    applyConsoleConfigToState(cfg);
-    if (isBooted) syncUiFromState();
-  },
-  onPinsChange: (pins) => {
-    dualScreenBridge?.syncFromMain({ pinnedIds: pins });
-  },
-  onRequestRender: () => {
-    if (isBooted) renderOnce(true);
-  },
-});
-const monitor2d = monitorConsole;
-
-const floatingMonitor = initFloatingMonitor({
-  windowEl: $("monitor-window"),
-  headerEl: $("monitor-header"),
-  resizeHandleEl: $("monitor-resize"),
-  collapseBtn: $("btn-monitor-collapse"),
-  sizeBtns: document.querySelectorAll(".monitor-size-btn"),
-  onResize: () => { if (isBooted) renderOnce(true); },
-});
-
-const popoutBtn = $("btn-monitor-popout");
-let autoCollapsedByDual = false;
-dualScreenBridge = new DualScreenMonitorBridge({
-  popupUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220g",
-  onControlChange: (cfg) => {
-    applyConsoleConfigToState(cfg);
-    if (isBooted) syncUiFromState();
-  },
-  onHoverChange: (id) => {
-    if (state.hoveredId !== id) {
-      state.hoveredId = id;
-      if (isBooted) renderOnce(true);
-    }
-  },
-  onStatusChange: (status) => {
-    if (popoutBtn) {
-      popoutBtn.classList.toggle("is-active", status.isOpen);
-      popoutBtn.classList.toggle("is-amber", !status.isOpen);
-      popoutBtn.textContent = status.isOpen ? "● 2.ª ON" : "↗ 2.ª";
-    }
-    if (status.isOpen) {
-      if (status.autoCollapseMain && !floatingMonitor.isCollapsed()) {
-        floatingMonitor.setCollapsed(true);
-        autoCollapsedByDual = true;
-      } else if (!status.autoCollapseMain && autoCollapsedByDual) {
-        floatingMonitor.setCollapsed(false);
-        autoCollapsedByDual = false;
-      }
-    } else if (autoCollapsedByDual) {
-      floatingMonitor.setCollapsed(false);
-      autoCollapsedByDual = false;
-    }
-  },
-  onRequestRender: () => {
-    if (isBooted) renderOnce(true);
-  },
-});
-state.monitorQuality = dualScreenBridge.getPrefs().quality || "hd";
-
-popoutBtn?.addEventListener("click", () => {
-  hideTooltip(true);
-  const ok = dualScreenBridge.toggle({
-    settings: monitorConsole.getSettings(),
-    probeSpec: PROBE_SPECS[state.probeType],
-    contextLabel: getCurrentMonitorContextLabel(),
-  });
-  if (ok === false && !dualScreenBridge.isOpen) {
-    hoverReadoutEl.textContent = "Permite ventanas emergentes (pop-ups) en tu navegador para abrir la 2.ª Pantalla.";
-  }
-});
-
-const tvCastBtn = $("btn-monitor-tv");
-let autoCollapsedByTv = false;
-tvCastBridge = new UniversalTvCastBridge({
-  receiverPath: "./tv.html",
-  dualScreenUrl: "./monitor-ecografia-real/dual-screen-monitor.html?v=20261220g",
-  onRemoteControlChange: (patch) => {
-    applyConsoleConfigToState(patch);
-    if (isBooted) {
-      syncUiFromState();
-      renderOnce(true);
-    }
-  },
-  onStatusChange: (status) => {
-    if (tvCastBtn) {
-      const live = status.clientCount > 0;
-      tvCastBtn.classList.toggle("is-active", live);
-      tvCastBtn.classList.toggle("is-amber", status.isStreaming && !live);
-      tvCastBtn.textContent = live ? `● TV (${status.clientCount})` : status.isStreaming ? "📺 Sala ON" : "📺 TV";
-    }
-    if (status.clientCount > 0) {
-      if (status.autoCollapseMain && !floatingMonitor.isCollapsed()) {
-        floatingMonitor.setCollapsed(true);
-        autoCollapsedByTv = true;
-      } else if (!status.autoCollapseMain && autoCollapsedByTv) {
-        floatingMonitor.setCollapsed(false);
-        autoCollapsedByTv = false;
-      }
-      if (isBooted) renderOnce(true);
-    } else if (autoCollapsedByTv) {
-      floatingMonitor.setCollapsed(false);
-      autoCollapsedByTv = false;
-    }
-  },
-  onRequestRender: () => {
-    if (isBooted) renderOnce(true);
-  },
-  onOpenDualCine: () => {
-    dualScreenBridge.setPrefs({ extLayout: "cine" });
-    dualScreenBridge.open({
-      settings: monitorConsole.getSettings(),
-      probeSpec: PROBE_SPECS[state.probeType],
-      contextLabel: getCurrentMonitorContextLabel(),
-    });
-  },
-});
-
-tvCastBtn?.addEventListener("click", () => {
-  hideTooltip(true);
-  tvCastBridge.syncState({
-    settings: monitorConsole.getSettings(),
-    contextLabel: getCurrentMonitorContextLabel(),
-  });
-  tvCastBridge.toggleModal();
-});
 
 spenLayer = new StylusOverlayLayer({
   stageEl: document.querySelector(".stage-wrap"),
@@ -1518,8 +1317,8 @@ const notesCaptureStudio = new NotesCaptureStudio({
   },
   getCaptureTargets: () => ({
     stageCanvas: canvas3d,
-    monitorWindow: $("monitor-window"),
-    monitorCanvas: canvas2d,
+    monitorWindow: null,
+    monitorCanvas: null,
     backgroundColor: PALETTE_CAPTURE_BG[state.visualStyle] || "#dce8e3",
   }),
 });
@@ -2910,28 +2709,6 @@ canvas3d.addEventListener("wheel", (e) => {
   state.camera.distance = clampNum(state.camera.distance + e.deltaY * 0.015, 8.0, 48.0);
 }, { passive: false });
 
-// 2D Monitor hover picking (Mouse + S-Pen hover only — hand-safe positioning!)
-canvas2d.addEventListener("pointermove", (e) => {
-  if (e.pointerType === "touch") return;
-  const rect = canvas2d.getBoundingClientRect();
-  const hitStruct = monitor2d.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
-  if (hitStruct) {
-    state.hoveredId = hitStruct.id;
-    const tt = lookupStructureTooltip(hitStruct.id);
-    if (tt) {
-      hoverReadoutEl.textContent = `2D Monitor Hover: ${tt.term}`;
-      showTooltip(tt, e.clientX, e.clientY, "ui", e.pointerType);
-    }
-  } else {
-    state.hoveredId = null;
-    hideTooltip();
-  }
-});
-canvas2d.addEventListener("pointerleave", () => {
-  state.hoveredId = null;
-  hideTooltip();
-});
-
 // =============================================================================
 // UI SYNC & LEVEL 1 TRAINING LABS
 // =============================================================================
@@ -3035,16 +2812,6 @@ function syncUiFromState() {
   $("val-gizmo-opacity").textContent = `${Math.round(state.gizmoOpacity * 100)}%`;
   $("cust-show-gizmo").checked = state.showProbeGizmo;
   $("cust-show-spots").checked = state.showWindowSpots;
-  if ($("cust-mech-telemetry")) $("cust-mech-telemetry").checked = state.mechTelemetry;
-  if ($("cust-mech-ecg-cine")) $("cust-mech-ecg-cine").checked = state.mechEcgCine;
-  if ($("cust-mech-tgc8-filters")) $("cust-mech-tgc8-filters").checked = state.mechTgc8Filters;
-  if ($("cust-mech-mmode")) $("cust-mech-mmode").checked = state.mechMMode;
-  monitorConsole.setSettings({
-    mechTelemetry: state.mechTelemetry,
-    mechEcgCine: state.mechEcgCine,
-    mechTgc8Filters: state.mechTgc8Filters,
-    mechMMode: state.mechMMode,
-  }, true);
 
   // Labs, Right Forearm Levels Card, Cardiac Windows Card & Real-3D Coach Lab 3
   setActiveButtons(["lab-orientation", "lab-thorax", "lab-tte"], `lab-${state.activeLab}`);
@@ -3279,40 +3046,6 @@ function syncUiFromState() {
   $("btn-play-pulse").textContent = state.playPulse ? "Pause Pulse" : "Play Pulse";
   $("btn-play-pulse").classList.toggle("is-active", state.playPulse);
   $("val-bpm").textContent = state.bpm;
-
-  // Monitor controls (delegated to portable monitor-ecografia-real/ UltrasoundMonitorConsole + DualScreenMonitorBridge)
-  $("monitor-live-dot").classList.toggle("is-frozen", state.isFrozen);
-  const spec = PROBE_SPECS[state.probeType];
-  const monCfg = {
-    markerSide: state.markerSide,
-    gain: state.gain,
-    depthCm: state.depthCm,
-    isFrozen: state.isFrozen,
-    showLabels: state.showLabels2D,
-    labelMode: state.labelMode2D,
-    tgcNear: state.tgcNear,
-    tgcMid: state.tgcMid,
-    tgcFar: state.tgcFar,
-    dynamicRangeDb: state.dynamicRangeDb,
-    focusCm: state.focusCm,
-    chroma: state.chroma,
-    colorDoppler: state.colorDoppler,
-    tourniquet: state.tourniquet,
-    showCenterLine: state.showCenterLine,
-    quality: state.monitorQuality,
-  };
-  monitorConsole.syncProbeSpec(spec);
-  monitorConsole.setSettings(monCfg, true);
-  dualScreenBridge?.syncFromMain({
-    settings: monCfg,
-    probeSpec: spec,
-    pinnedIds: monitorConsole.pinnedIds,
-  });
-  dualScreenBridge?.updateContextLabel(getCurrentMonitorContextLabel());
-  tvCastBridge?.syncState({
-    settings: monCfg,
-    contextLabel: getCurrentMonitorContextLabel(),
-  });
   updateGestureHud();
 }
 
@@ -3372,13 +3105,12 @@ function applyLabPreset(labId) {
     state.probeType = "phased";
     state.markerSide = "right";
     state.gain = 1.05;
-    monitorConsole.setSettings({ te7Preset: "cardiac" }, true);
     selectCardiacWindow("plax", false);
     $("lab-status").innerHTML =
-      "<strong>Lab 2 · Corazón y Tórax (Netter):</strong> Toca <strong>PLAX · PSAX · A4C · A5C · Subx</strong>; activa <strong>PW</strong> en ECO 2D para arrastrar el Gate <strong>[=]</strong> en tiempo real.";
+      "<strong>Lab 2 · Corazón y Tórax (Netter):</strong> Toca <strong>🧭 Explorar</strong> o <strong>PLAX · PSAX · A4C · A5C · Subx</strong>; practica contacto de superficie, relieves y <strong>💧 Gel</strong> en 3D.";
     return;
   } else if (labId === "tte") {
-    // Lab 3 uses the REAL 3D Thorax + REAL NIH Heart + REAL ECO 2D · LIVE Triplex (B + Color + Movable PW Gate)!
+    // Lab 3 runs on the REAL 3D Thorax + REAL NIH Heart + Coach 3D (2D Ultrasound Monitor isolated separately)
     state.surfaceType = "thorax";
     state.anatomyPack = "heart";
     state.probeType = "phased";
@@ -3387,30 +3119,10 @@ function applyLabPreset(labId) {
     state.isFrozen = false;
     state.colorDoppler = true;
     selectCardiacWindow("a5c", false);
-    const a5cPose = getActiveProbePose();
-    monitorConsole._lastPose = a5cPose;
-    monitorConsole._lastSectorType = "phased";
-    monitorConsole.setSettings(
-      {
-        te7Preset: "cardiac",
-        depthCm: state.depthCm,
-        colorDoppler: true,
-        mModeActive: false,
-        pwActive: true,
-        pwMode: "PW",
-        pwSvGateMm: 4,
-        pwScaleCms: 100,
-        pwBaselineShift: 0.28,
-      },
-      true
-    );
-    monitorConsole.snapGateToOptimalLvot(true);
-    monitorConsole.engine.spectralEngine.reset();
-    monitorConsole.syncUi();
     ensureA5cCoachController();
     a5cCoachController.setOpen(true, "a5c");
     $("lab-status").innerHTML =
-      "<strong>Lab 3 · Mediciones ETT (A5C · Triplex B + Color + PW/CW):</strong> Arrastra el Gate <strong>[=]</strong> al TSVI (−5 mm de Ao) y sigue el Coach 3D ASE.";
+      "<strong>Lab 3 · Mediciones ETT (A5C · Guía 3D):</strong> Practica el posicionamiento anatómico sobre el tórax 3D y las ventanas cardíacas con el Coach 3D.";
     renderOnce(true);
     return;
   }
@@ -3425,33 +3137,28 @@ $("lab-thorax").addEventListener("click", () => applyLabPreset("thorax"));
 function ensureA5cCoachController() {
   if (a5cCoachController) return a5cCoachController;
   a5cCoachController = initA5cCoach({
-    getSnapshot: () => {
-      const mc = monitorConsole.getSettings();
-      const spec = monitorConsole.getLiveSpectralMetrics();
-      return {
-        activeLab: state.activeLab,
-        activeWindowId: state.activeWindowId,
-        probeType: state.probeType,
-        markerSide: state.markerSide,
-        depthCm: state.depthCm,
-        moves: state.moves,
-        colorDoppler: state.colorDoppler,
-        showLabels2D: state.showLabels2D,
-        isFrozen: state.isFrozen,
-        cyclePhase: state.cyclePhase,
-        heartRateBpm: state.bpm || 72,
-        ribClearance01: lastThoraxContact?.ribClearance ?? 1.0,
-        contact01: lastThoraxContact?.contact ?? 1.0,
-        // Live real 2D/3D Spectral Doppler telemetry!
-        pwActive: Boolean(mc.pwActive),
-        pwMode: mc.pwMode || "PW",
-        pwGateAngleDeg: mc.pwGateAngleDeg ?? 1.5,
-        pwGateDepthCm: mc.pwGateDepthCm ?? 16.5,
-        pwSvGateMm: mc.pwSvGateMm ?? 4,
-        pwScenario: mc.pwScenario || "normal",
-        spectralMetrics: spec,
-      };
-    },
+    getSnapshot: () => ({
+      activeLab: state.activeLab,
+      activeWindowId: state.activeWindowId,
+      probeType: state.probeType,
+      markerSide: state.markerSide,
+      depthCm: state.depthCm,
+      moves: state.moves,
+      colorDoppler: state.colorDoppler,
+      showLabels2D: state.showLabels2D,
+      isFrozen: state.isFrozen,
+      cyclePhase: state.cyclePhase,
+      heartRateBpm: state.bpm || 72,
+      ribClearance01: lastThoraxContact?.acousticWindowQuality01 ?? 1.0,
+      contact01: lastThoraxContact?.contactRatio01 ?? 1.0,
+      pwActive: false,
+      pwMode: "PW",
+      pwGateAngleDeg: 1.5,
+      pwGateDepthCm: 16.5,
+      pwSvGateMm: 4,
+      pwScenario: "normal",
+      spectralMetrics: null,
+    }),
     actions: {
       snapToWindow: (winId) => {
         if (state.anatomyPack !== "heart") {
@@ -3466,79 +3173,19 @@ function ensureA5cCoachController() {
       },
       setColorDoppler: (on) => {
         state.colorDoppler = Boolean(on);
-        monitorConsole.setSettings({ colorDoppler: state.colorDoppler }, true);
         syncUiFromState();
         renderOnce(true);
       },
-      setPwActive: (on) => {
-        const enable = Boolean(on);
-        monitorConsole._lastPose = getActiveProbePose();
-        monitorConsole._lastSectorType = PROBE_SPECS[state.probeType]?.sectorType || "phased";
-        monitorConsole.setSettings({ pwActive: enable, mModeActive: enable ? false : monitorConsole.settings.mModeActive }, true);
-        if (enable) {
-          monitorConsole.snapGateToOptimalLvot(true);
-          monitorConsole.engine.spectralEngine.reset();
-        }
-        monitorConsole.syncUi();
-        renderOnce(true);
-      },
-      setPwMode: (mode) => {
-        const m = mode === "CW" ? "CW" : "PW";
-        monitorConsole.setSettings(
-          {
-            pwActive: true,
-            mModeActive: false,
-            pwMode: m,
-            pwScaleCms: m === "CW" ? Math.max(320, monitorConsole.settings.pwScaleCms) : Math.min(160, monitorConsole.settings.pwScaleCms),
-          },
-          true
-        );
-        monitorConsole.engine.spectralEngine.reset();
-        monitorConsole.syncUi();
-        renderOnce(true);
-      },
+      setPwActive: () => {},
+      setPwMode: () => {},
       snapOptimalLvotGate: () => {
         state.isFrozen = false;
-        monitorConsole._lastPose = getActiveProbePose();
-        monitorConsole._lastSectorType = "phased";
-        monitorConsole.setSettings({ pwActive: true, mModeActive: false, pwMode: "PW", pwSvGateMm: 4, isFrozen: false }, true);
-        monitorConsole.snapGateToOptimalLvot(true);
-        monitorConsole.engine.spectralEngine.reset();
-        monitorConsole.syncUi();
         syncUiFromState();
         renderOnce(true);
       },
-      setGateOffsetFromAoMm: (offsetMm) => {
-        // Move the REAL 2D movable PW gate along the LVOT axis (-14 mm deep in LV .. +3 mm past Ao valve)!
-        const pose = getActiveProbePose();
-        monitorConsole._lastPose = pose;
-        monitorConsole._lastSectorType = "phased";
-        const opt = monitorConsole.engine.spectralEngine.computeOptimalLvotGate(pose, state.depthCm, "phased");
-        // opt is at -5.8 mm; shifting depth by (offsetMm - (-5.8)) * 0.1 cm walks the real 2D gate mm-by-mm!
-        const nextDepth = Math.max(2.5, Math.min(state.depthCm - 0.5, opt.gateDepthCm + (offsetMm + 5.8) * 0.1));
-        monitorConsole.setSettings(
-          {
-            pwActive: true,
-            mModeActive: false,
-            pwGateAngleDeg: opt.gateAngleDeg,
-            pwGateDepthCm: Number(nextDepth.toFixed(2)),
-          },
-          true
-        );
-        monitorConsole.syncUi();
-        renderOnce(true);
-      },
-      setPwSvGateMm: (mm) => {
-        monitorConsole.setSettings({ pwSvGateMm: Number(mm) || 4 }, true);
-        monitorConsole.syncUi();
-        renderOnce(true);
-      },
-      setPwScenario: (scenId) => {
-        monitorConsole.setSettings({ pwScenario: scenId || "normal", pwActive: true, mModeActive: false }, true);
-        monitorConsole.engine.spectralEngine.reset();
-        monitorConsole.syncUi();
-        renderOnce(true);
-      },
+      setGateOffsetFromAoMm: () => {},
+      setPwSvGateMm: () => {},
+      setPwScenario: () => {},
       toggleLabels2D: () => {
         state.showLabels2D = !state.showLabels2D;
         state.labelMode2D = state.showLabels2D ? "margin" : "off";
@@ -4365,112 +4012,9 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     }
   }
 
-  // Render live 2D ultrasound monitor:
-  // - ZERO 2D CPU work while user is purely orbiting, panning, or pinching the 3D camera!
-  // - Adaptive interactive LOD (~3x faster) while actively dragging the transducer, followed by instant Full-HD refinement on release!
-  const now2d = performance.now();
+  // 2D Ultrasound Monitor is isolated in monitor-ecografia-real/monitor-aislado.html
+  // (0 ms 2D B-mode CPU overhead during 3D transducer & thorax surface training!)
   const isUserInteracting = activePointers.size > 0 || Boolean(heldVirtualKey);
-  const mcSig = monitorConsole?.settings;
-  const poseSig =
-    `${localPose.origin[0].toFixed(3)},${localPose.origin[1].toFixed(3)},${localPose.origin[2].toFixed(3)}|` +
-    `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)}|` +
-    `${state.depthCm},${state.gain},${state.markerSide},${state.showLabels2D},${state.labelMode2D},${state.probeType},${state.surfaceType},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showLiver},${state.showPericardium},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${Math.round(comp01 * 100)},${state.useGel ? 1 : 0},${state.hoveredId || ""}|` +
-    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.showCenterLine ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
-    `${mcSig?.pwActive ? 1 : 0},${mcSig?.pwMode || "PW"},${(mcSig?.pwGateAngleDeg ?? 0).toFixed(1)},${(mcSig?.pwGateDepthCm ?? 0).toFixed(2)},${mcSig?.pwSvGateMm ?? 4},${mcSig?.pwScaleCms ?? 140},${(mcSig?.pwBaselineShift ?? 0).toFixed(2)},${mcSig?.pwScenario || "normal"},${mcSig?.pwInvert ? 1 : 0}`;
-  const controlsChanged = poseSig !== last2dSig;
-  const isPureCameraMove = isUserInteracting && !controlsChanged && !pulseTick;
-  const min2dInterval = isUserInteracting ? (state.anatomyPack === "heart" ? 40 : 30) : 26;
-  const shouldRender2d =
-    forceMonitor ||
-    pendingHdRefine2d ||
-    (!state.isFrozen &&
-      !isPureCameraMove &&
-      ((controlsChanged && (!isUserInteracting || now2d - last2dRenderTs >= min2dInterval)) ||
-        (pulseTick && now2d - last2dRenderTs >= min2dInterval)));
-
-  if (shouldRender2d) {
-    // Build 2D sliceable list in true anatomical centimeters BEFORE coupled 3D rig transform
-    const sliceList = [];
-    for (const s of activeSurface) {
-      const subVis =
-        s.id === "ribs" ? state.showRibs
-        : s.id === "costal_cartilage" ? state.showCartilage
-        : s.id === "sternum" ? state.showSternum
-        : s.id === "skin" ? state.showSkin
-        : true;
-      if (!subVis) continue;
-      if (state.showSurface || state.isolatedLayer !== "all") sliceList.push({ ...s, visible: true });
-    }
-    const includeStructInSlice = state.showStructures || state.isolatedLayer !== "all";
-    if (includeStructInSlice) {
-      if (state.anatomyPack === "vessels") {
-        for (const s of vesselStructures) {
-          if (isForearmStructVisible(s)) sliceList.push({ ...s, visible: true });
-        }
-      } else {
-        if (state.showHeartNih) {
-          for (const s of nihHeartStructures) {
-            if (SKIP_2D_SLICE_IDS.has(s.id)) continue;
-            sliceList.push({ ...s, visible: true });
-          }
-        }
-        for (const s of extraHeartStructures) {
-          if (isExtraHeartStructVisible(s)) sliceList.push({ ...s, visible: true });
-        }
-      }
-    }
-
-    const useInteractive2d = isUserInteracting && !forceMonitor && !pendingHdRefine2d;
-    pendingHdRefine2d = false;
-    last2dSig = poseSig;
-    last2dRenderTs = now2d;
-    const monitorFrame = {
-      structures: sliceList,
-      pose: localPose,
-      probeSpec,
-      depthCm: state.depthCm,
-      gain: state.gain,
-      markerSide: state.markerSide,
-      showLabels: state.showLabels2D,
-      labelMode: state.labelMode2D,
-      isFrozen: state.isFrozen,
-      compression01: comp01,
-      hoveredId: state.hoveredId,
-      tgcNear: state.tgcNear,
-      tgcMid: state.tgcMid,
-      tgcFar: state.tgcFar,
-      dynamicRangeDb: state.dynamicRangeDb,
-      focusCm: state.focusCm,
-      chroma: state.chroma,
-      colorDoppler: state.colorDoppler,
-      tourniquet: state.tourniquet,
-      showCenterLine: state.showCenterLine,
-      quality: state.monitorQuality,
-      cyclePhase: state.cyclePhase,
-      pulse01: arterialPulse,
-      tiltDeg: state.moves.tilt,
-      rockDeg: state.moves.rock,
-      rotateDeg: state.moves.rotate,
-      interactive: useInteractive2d,
-      mechTelemetry: state.mechTelemetry,
-      mechEcgCine: state.mechEcgCine,
-      mechTgc8Filters: state.mechTgc8Filters,
-      mechMMode: state.mechMMode,
-      heartRateBpm: state.bpm || 72,
-      thoraxContact: lastThoraxContact,
-    };
-    if (!floatingMonitor.isCollapsed() || forceMonitor) {
-      monitor2d.render(monitorFrame);
-    }
-    if (dualScreenBridge.isOpen) {
-      dualScreenBridge.renderFrame(monitorFrame);
-    }
-    if (tvCastBridge?.hasConnectedTvs) {
-      tvCastBridge.renderFrame(monitorFrame);
-    }
-  }
-
-  // Fast 2D-only pulse tick (skips heavy 330k-tri 3D WebGL draw when camera & probe are stationary!)
   if (skip3D) return;
 
   // Coupled Auto-Align Under Surface 3D rig transform
@@ -4815,26 +4359,9 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     ? { ...probeSpec, footprintWidthCm: probeSpec.footprintWidthCm * rigScale }
     : probeSpec;
 
-  // Fast 0.04ms path: reuse the exact 2D cross-section segments already sliced by monitor2d!
-  // Guarantees 1:1 correlation between the 2D Ultrasound Monitor and the 3D golden contours with zero redundant triangle scans.
-  let sliceContour2D = null;
-  const raw2dSlices = monitor2d?.engine?.lastSlices;
-  if (state.showSliceContours3D && raw2dSlices && raw2dSlices.length > 0 && !floatingMonitor.isCollapsed()) {
-    sliceContour2D = [];
-    for (let i = 0; i < raw2dSlices.length; i++) {
-      const it = raw2dSlices[i];
-      const s = it.structure;
-      if (!s || SKIP_3D_CONTOUR_IDS.has(s.id) || !it.segs || !it.segs.length) continue;
-      const cGrp =
-        VALVE_CONTOUR_IDS.has(s.id) || s.isTendon ? "valve"
-        : s.pulsatileArtery || s.id === "aorta" || s.id === "desc_aorta" ? "artery"
-        : s.compressibleVein || s.id === "ivc" || s.id === "svc" || s.id === "pulmonary" ? "vein"
-        : s.isNerve ? "nerve"
-        : s.group === "bones" ? "bone"
-        : "heart";
-      sliceContour2D.push({ segs: it.segs, contourGroup: cGrp });
-    }
-  }
+  // 3D Slice Contours rendered directly by Viewport3D from native `sliceContourSources`
+  // (2D Ultrasound Monitor isolated in monitor-ecografia-real/monitor-aislado.html)
+  const sliceContour2D = null;
 
   viewport3d.render({
     camera: state.camera,
@@ -4984,8 +4511,7 @@ function computeSceneSignature() {
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.useGel ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
-    `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.gain},${state.depthCm},${state.isFrozen},${state.showLabels2D}|` +
-    `${state.tgcNear.toFixed(2)},${state.tgcMid.toFixed(2)},${state.tgcFar.toFixed(2)},${state.dynamicRangeDb},${state.focusCm.toFixed(1)},${state.chroma},${state.colorDoppler},${state.tourniquet ? 1 : 0},${state.monitorQuality},${dualScreenBridge.isOpen ? 1 : 0},${tvCastBridge?.hasConnectedTvs ? 1 : 0}|` +
+    `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );
 }
@@ -5124,17 +4650,13 @@ function tick(now) {
 
   const isHeart = state.anatomyPack === "heart";
   const isSoft = viewport3d.isSoftwareGpu;
-  const min2dPulseMs = isSoft
-    ? (isHeart ? 110 : 80)
-    : Math.max(46, Math.min(120, emaGpuFrameMs * 1.4));
   const min3dPulseMs = isSoft
-    ? (isHeart ? 340 : 200)
-    : Math.max(isHeart ? 85 : 55, Math.min(200, emaGpuFrameMs * 2.2));
+    ? (isHeart ? 240 : 160)
+    : Math.max(isHeart ? 55 : 42, Math.min(160, emaGpuFrameMs * 1.8));
 
-  const wants2dPulse = canPulse && (now - lastPulseRenderTs >= min2dPulseMs);
   const wants3dPulse = canPulse && (now - last3dPulseTs >= min3dPulseMs);
   const advancePhase = () => {
-    const prevTs = lastPhaseAdvanceTs || lastPulseRenderTs || now;
+    const prevTs = lastPhaseAdvanceTs || last3dPulseTs || now;
     const pulseDt = Math.min(0.25, Math.max(0, (now - prevTs) / 1000));
     lastPhaseAdvanceTs = now;
     if (pulseDt > 0) {
@@ -5145,34 +4667,18 @@ function tick(now) {
     }
   };
 
-  if (sceneChanged || wants2dPulse || wants3dPulse) {
-    const isPulseOnly = !sceneChanged;
-    if (wants2dPulse || wants3dPulse) {
+  if (sceneChanged || wants3dPulse) {
+    if (wants3dPulse) {
       advancePhase();
-      if (wants2dPulse) lastPulseRenderTs = now;
-      if (wants3dPulse || sceneChanged) last3dPulseTs = now;
-      lastSpectralFastTs = now;
+      last3dPulseTs = now;
     } else if (sceneChanged) {
       last3dPulseTs = now;
     }
-    const skip3D = isPulseOnly && !wants3dPulse && !floatingMonitor.isCollapsed();
     lastSceneSig = sig;
     const tRender0 = performance.now();
-    renderOnce(false, wants2dPulse || wants3dPulse, skip3D);
+    renderOnce(false, wants3dPulse, false);
     const renderCostMs = Math.min(400, Math.max(1, performance.now() - tRender0));
     emaGpuFrameMs = emaGpuFrameMs * 0.80 + renderCostMs * 0.20;
-  } else if (
-    canPulse &&
-    monitorConsole?.settings?.pwActive &&
-    !floatingMonitor.isCollapsed() &&
-    now - lastSpectralFastTs >= 20
-  ) {
-    // Tier A: Ultra-fast 50 FPS Spectral PW/CW + ECG sweep (<0.4ms CPU, zero WebGL, zero B-mode re-slice!)
-    advancePhase();
-    lastSpectralFastTs = now;
-    const kinFast = evaluateCardiacCycle(state.cyclePhase, state.bpm);
-    const pulseFast = Math.max(0, Math.min(1, (kinFast.pAoMmHg - 80) / 42));
-    monitor2d.engine.stepSpectralOverlayOnly(state.cyclePhase, pulseFast, state.bpm || 72);
   }
   a5cCoachController?.updateLive();
 
