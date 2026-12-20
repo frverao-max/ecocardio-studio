@@ -9,24 +9,25 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220m";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220m";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220m";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220n";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220n";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220n";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220m";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220n";
+import { buildCutPlaneDrawItems } from "../objetos/transductor/plano-corte.mjs?v=20261220n";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220m";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220n";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220m";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220m";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220m";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220n";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220n";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220n";
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,7 @@ const probeMeshes = {
 const labState = {
   mode: "transducer", // "transducer" | "hand" | "integrated"
   theme: "atlas", // "atlas" | "paper"
+  showCutPlane: true,
   showPhysicsDebug: true,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
@@ -165,6 +167,7 @@ function syncPanels() {
 
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
+  $("btn-cut-plane").classList.toggle("is-active", labState.showCutPlane);
   $("hud-tx-block").hidden = m === "hand";
   $("hud-hand-block").hidden = m === "transducer";
   $("hud-mode-tag").textContent =
@@ -286,6 +289,15 @@ function renderFrame() {
     addProbePart("probe_centerline", pModel.centerLine, [0.32, 0.96, 1.0], { emissive: 0.65 });
     addProbePart("probe_cable", pModel.cable, [0.18, 0.22, 0.28]);
 
+    if (labState.showCutPlane) {
+      drawList.push(
+        ...buildCutPlaneDrawItems(contactPacket.pose, probeSpec, {
+          depthMaxCm: probeSpec.defaultDepthCm,
+          theme: labState.theme,
+        })
+      );
+    }
+
     if (labState.showPhysicsDebug) {
       drawList.push(...buildPhysicsDebug3DItems(contactPacket));
     }
@@ -321,7 +333,7 @@ function renderFrame() {
     beamPose,
     probeSpec,
     depthCm: probeSpec.defaultDepthCm,
-    showBeam: Boolean(beamPose),
+    showBeam: false,
     showCenterLine: Boolean(beamPose),
     sliceCut3D: false,
     showSliceContours3D: false,
@@ -354,6 +366,12 @@ function setMode(nextMode) {
 $("tab-transducer").addEventListener("click", () => setMode("transducer"));
 $("tab-hand").addEventListener("click", () => setMode("hand"));
 $("tab-integrated").addEventListener("click", () => setMode("integrated"));
+
+$("btn-cut-plane").addEventListener("click", () => {
+  labState.showCutPlane = !labState.showCutPlane;
+  syncPanels();
+  renderFrame();
+});
 
 $("btn-debug-physics").addEventListener("click", () => {
   labState.showPhysicsDebug = !labState.showPhysicsDebug;

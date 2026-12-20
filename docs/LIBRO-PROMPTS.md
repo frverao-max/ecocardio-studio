@@ -524,4 +524,5 @@ Una línea por paso terminado.
 | 2026-12-20 | F1-T01 corrección | Signo en ±180° corregido | 8/8 · 10/10 | `bcdf351` | Claude |
 | 2026-12-20 | Libro | Este libro de prompts | — | `9c76464` | — |
 | 2026-12-20 | F1-T04 | Pruebas 3 sondas + tabla de fuentes (parcial) | 5/5 (13/13) · 10/10 | commit F1-T04 | pendiente |
+| 2026-12-20 | F1-T05 | Plano de corte + FOV + botón en laboratorio + 3 capturas | 5/5 (18/18) · 10/10 · 0 err | commit F1-T05 | pendiente |
 | | | | | | |

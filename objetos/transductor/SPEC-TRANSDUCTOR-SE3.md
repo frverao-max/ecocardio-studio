@@ -74,3 +74,20 @@ El simulador define 3 sondas clínicas genéricas en `PROBE_SPECS`. Si `probeSpe
      - `C5-2s` (p. 1): convexa, FOV `76°`, radio convexo `51 mm` *(banda MHz y huella acústica `64 mm`: NO VERIFICADO (sin enlace))*.
 
 > **Nota:** Decisión pendiente de la autora: ajustar footprintWidthCm de phased y curvilinear a valores reales cuando las fichas estén verificadas.
+
+---
+
+## 6. Plano de corte y campo de visión del haz (`objetos/transductor/plano-corte.mjs` · F1-T05)
+
+**Modelo geométrico del simulador** *(PENDIENTE DE VERIFICAR contra física de ultrasonido y geometría exacta de matriz de elementos)*:
+
+- **Proyección mundo ↔ plano de corte:**
+  - `worldToScan(pose, punto)`: dado $\mathbf{d} = \mathbf{p} - \mathbf{p}_0$,
+    $$\text{lateralCm} = \mathbf{d}\cdot\hat{\mathbf{m}},\quad \text{depthCm} = \mathbf{d}\cdot\hat{\mathbf{b}},\quad \text{elevationCm} = \mathbf{d}\cdot\hat{\mathbf{n}}$$
+    donde `elevationCm` es la distancia firmada fuera del plano a lo largo de `planeNormal`.
+  - `scanToWorld(pose, lateralCm, depthCm)`: $\mathbf{p} = \mathbf{p}_0 + \text{lateralCm}\cdot\hat{\mathbf{m}} + \text{depthCm}\cdot\hat{\mathbf{b}}$ (coincide con `lib/probe-geometry.mjs`).
+- **Forma del campo de visión (`isInsideFieldOfView(spec, lateralCm, depthCm, depthMaxCm)`):**
+  - `linear`: rectángulo de ancho $W = \text{footprintWidthCm}$ ($|\text{lateralCm}| \le W/2$) para $0 \le \text{depthCm} \le \text{depthMaxCm}$.
+  - `phased` y `curvilinear`: abanico de apertura $\alpha = \text{apertureDeg}$ con vértice virtual detrás de la piel a distancia
+    $$d_{\text{ápice}} = \frac{W/2}{\tan(\alpha/2)}$$
+    de modo que en piel ($\text{depthCm}=0$) el ancho es $W$, el semi-ancho lateral crece con la profundidad como $(d_{\text{ápice}} + \text{depthCm})\tan(\alpha/2)$, y el límite distal sigue el arco radial $\sqrt{\text{lateralCm}^2 + (\text{depthCm} + d_{\text{ápice}})^2} \le d_{\text{ápice}} + \text{depthMaxCm}$ con $0 \le \text{depthCm} \le \text{depthMaxCm}$.
