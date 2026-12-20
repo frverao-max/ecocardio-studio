@@ -9,35 +9,36 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220q";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220q";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220q";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220r";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220r";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220r";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220r";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220q";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220r";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220q";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220r";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220q";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220q";
+} from "../objetos/transductor/notch.mjs?v=20261220r";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220r";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220q";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220r";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220q";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220q";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220q";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220r";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220r";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220r";
 
 const $ = (id) => document.getElementById(id);
 
@@ -47,6 +48,9 @@ const $ = (id) => document.getElementById(id);
 const surfaceLevel0 = new FlatPlaneSurfaceLevel0();
 const surfaceMesh = surfaceLevel0.buildMesh();
 
+const surfaceInclined = new InclinedPlaneSurfaceLevel1({ angleDeg: 15 });
+let surfaceInclinedMesh = surfaceInclined.buildMesh();
+
 const probeMeshes = {
   linear: buildProbeModel("linear"),
   phased: buildProbeModel("phased"),
@@ -55,6 +59,8 @@ const probeMeshes = {
 
 const labState = {
   mode: "transducer", // "transducer" | "hand" | "integrated"
+  surfaceId: "plano0", // "plano0" | "inclinado"
+  surfaceAngleDeg: 15,
   theme: "atlas", // "atlas" | "paper"
   showCutPlane: true,
   showPhysicsDebug: true,
@@ -171,11 +177,26 @@ function syncPanels() {
   $("tab-hand").classList.toggle("is-active", m === "hand");
   $("tab-integrated").classList.toggle("is-active", m === "integrated");
 
+  $("panel-surface").hidden = m === "hand";
   $("panel-transducer").hidden = m === "hand";
   $("panel-grip").hidden = m !== "integrated";
   $("panel-hand-isolated").hidden = m !== "hand";
   $("panel-hand-fingers").hidden = m !== "hand";
   $("panel-ergonomics").hidden = m === "transducer";
+
+  const isInclined = labState.surfaceId === "inclinado";
+  document.querySelectorAll("[data-surface]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.surface === labState.surfaceId);
+  });
+  $("row-surface-angle").hidden = !isInclined;
+  $("sl-surface-angle").value = String(labState.surfaceAngleDeg);
+  $("val-surface-angle").textContent = `${labState.surfaceAngleDeg}°`;
+  $("lbl-surface-type").textContent = isInclined
+    ? `Inclinado ${labState.surfaceAngleDeg}°`
+    : "Plano 0°";
+  $("lbl-surface-badge").textContent = isInclined
+    ? `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`
+    : "Superficie Nivel 0 · Aislado";
 
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
@@ -384,6 +405,13 @@ function scheduleSmoothTick() {
   });
 }
 
+function getActiveSurfaceAndMesh() {
+  if (labState.surfaceId === "inclinado") {
+    return { surface: surfaceInclined, mesh: surfaceInclinedMesh };
+  }
+  return { surface: surfaceLevel0, mesh: surfaceMesh };
+}
+
 function renderFrame(dtMs = 0) {
   const drawList = [];
   let contactPacket = null;
@@ -391,14 +419,15 @@ function renderFrame(dtMs = 0) {
   let handResult = null;
   let beamPose = null;
   const probeSpec = PROBE_SPECS[labState.tx.probeType] || PROBE_SPECS.linear;
+  const { surface: activeSurface, mesh: activeMesh } = getActiveSurfaceAndMesh();
 
-  // 1. Superficie Nivel 0 (en modos Transductor e Integrado)
+  // 1. Superficie activa (Plano Nivel 0 o Plano Inclinado Nivel 1)
   if (labState.mode !== "hand") {
     drawList.push({
-      id: "surface_nivel0",
-      pickId: "surface_nivel0",
-      label: surfaceLevel0.label,
-      mesh: surfaceMesh,
+      id: activeSurface.id,
+      pickId: activeSurface.id,
+      label: activeSurface.label,
+      mesh: activeMesh,
       color3D: labState.theme === "paper" ? [0.85, 0.78, 0.70] : [0.22, 0.30, 0.38],
       opacity: 0.78,
       isOuterSkin: false,
@@ -417,7 +446,7 @@ function renderFrame(dtMs = 0) {
       labState.tx.slideFrame
     );
     const txInput = { ...labState.tx, slideU: dU, slideV: dV };
-    contactPacket = solveTransducerOnSurface(surfaceLevel0, txInput, probeSpec);
+    contactPacket = solveTransducerOnSurface(activeSurface, txInput, probeSpec);
     poseSmoother.setEnabled(labState.smoothingEnabled);
     const smoothedPose = poseSmoother.update(contactPacket.pose, dtMs);
     displayPacket = labState.smoothingEnabled
@@ -475,7 +504,7 @@ function renderFrame(dtMs = 0) {
     handResult = solveHandCoupledToTransducer(
       displayPacket,
       labState.gripId,
-      surfaceLevel0,
+      activeSurface,
       { handedness: "right" }
     );
     drawList.push(
@@ -579,6 +608,27 @@ $("btn-reset").addEventListener("click", () => {
   $("val-compress").textContent = "12%";
   $("sel-hand-preset").value = "neutral";
   setMode(labState.mode);
+});
+
+// Selector de superficie base (Plano 0 / Inclinado) · F1-S01
+document.querySelectorAll("[data-surface]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.surfaceId = btn.dataset.surface;
+    cancelSmoothTick();
+    poseSmoother.reset(null);
+    syncPanels();
+    renderFrame(0);
+  });
+});
+
+$("sl-surface-angle").addEventListener("input", (e) => {
+  const angle = Number(e.target.value);
+  labState.surfaceAngleDeg = surfaceInclined.setAngleDeg(angle);
+  surfaceInclinedMesh = surfaceInclined.buildMesh();
+  $("val-surface-angle").textContent = `${labState.surfaceAngleDeg}°`;
+  $("lbl-surface-type").textContent = `Inclinado ${labState.surfaceAngleDeg}°`;
+  $("lbl-surface-badge").textContent = `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`;
+  renderFrame(0);
 });
 
 // Botones de tipo de sonda

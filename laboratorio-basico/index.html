@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Laboratorio Básico Aislado · Transductor 150% + Mano 200% + Plano Nivel 0</title>
-  <link rel="stylesheet" href="./lab-basico.css?v=20261220q" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261220r" />
 </head>
 <body>
   <header class="lab-topbar">
     <div class="lab-brand">
       <h1>Ecocardio Studio · Laboratorio Atómico</h1>
-      <span class="lab-badge">Superficie Nivel 0 · Aislado</span>
+      <span id="lbl-surface-badge" class="lab-badge">Superficie Nivel 0 · Aislado</span>
     </div>
 
     <nav class="lab-tabs" role="tablist" aria-label="Modos de prueba aislados">
@@ -30,6 +30,23 @@
 
   <main class="lab-workspace">
     <aside class="lab-sidebar">
+      <!-- PANEL SUPERFICIE BASE (Modos 1 y 3) · F1-S01 -->
+      <section id="panel-surface" class="card">
+        <div class="card-title">
+          <span>Superficie Base</span>
+          <span class="mono" id="lbl-surface-type">Plano 0°</span>
+        </div>
+        <div class="pill-row" role="group" aria-label="Tipo de superficie">
+          <button type="button" class="btn is-active" data-surface="plano0">Plano 0</button>
+          <button type="button" class="btn" data-surface="inclinado">Inclinado</button>
+        </div>
+        <div id="row-surface-angle" class="slider-row" hidden>
+          <label for="sl-surface-angle">Ángulo de inclinación</label>
+          <span class="val mono" id="val-surface-angle">15°</span>
+          <input id="sl-surface-angle" type="range" min="0" max="45" step="1" value="15" />
+        </div>
+      </section>
+
       <!-- PANEL TRANSDUCTOR (Modos 1 y 3) -->
       <section id="panel-transducer" class="card">
         <div class="card-title">
@@ -267,6 +284,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261220q"></script>
+  <script type="module" src="./lab-basico.js?v=20261220r"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | ID | Mecanismo | Fase | Archivo | Prueba | Fuente | Estado |
 |---|---|---|---|---|---|---|
 | F1-S00 | Superficie plano nivel 0 | F1 | `superficies-base/plano-nivel0.mjs` | test-mecanicas #1 | no aplica (geometría) | ✅ |
-| F1-S01 | Plano inclinado | F1 | — | — | — | 🔲 |
+| F1-S01 | Plano inclinado | F1 | `superficies-base/plano-inclinado.mjs` | `tests/f1-s01-plano-inclinado.test.mjs` (6/6) | no aplica (geometría) | ✅ |
 | F1-S02 | Ondulada | F1 | `superficie-torax/surface-sandbox.mjs` (antigua) | — | — | 🟡 migrar al contrato |
 | F1-S03 | Cilindro | F1 | ídem | — | — | 🟡 migrar |
 | F1-S04 | Cúpula | F1 | ídem | — | — | 🟡 migrar |
