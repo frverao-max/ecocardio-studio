@@ -2419,3 +2419,328 @@ button.btn-sm.is-warning:hover {
   }
 }
 
+/* ============================================================================
+   FULL-BLEED PROTAGONIST 3D LAYOUT (v20261220j)
+   ~92% unobstructed 3D viewport · Floating 44px Icon Rail · Auto-Hide Drawer
+   · 1-Line Non-Invasive Inspector · 9-Point Contact Bar · Orientation Compass
+   ============================================================================ */
+.topbar {
+  min-height: 44px;
+  padding: 4px 10px;
+  gap: 8px;
+}
+
+.top-layer-switches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 2px;
+}
+
+.layer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.layer-pill.is-active {
+  background: var(--surface-card);
+  border-color: var(--teal-border);
+  color: var(--text);
+}
+
+.more-menu-wrap {
+  position: relative;
+}
+
+.more-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 196px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 11px;
+  box-shadow: var(--shadow-float);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 120;
+}
+
+.more-menu-popover[hidden] {
+  display: none !important;
+}
+
+.more-menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+}
+
+.more-menu-item:hover {
+  background: var(--surface-inset);
+  border-color: var(--border);
+}
+
+.more-menu-item.is-active {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
+}
+
+/* Full-bleed 100% 3D Stage on ALL viewports */
+.workspace,
+.workspace.is-sidebar-hidden,
+html[data-density="compact"] .workspace {
+  display: block;
+  position: relative;
+  grid-template-columns: none;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* Floating Left 44px Icon Rail */
+.dock-icon-rail {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  z-index: 56;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 13px;
+  box-shadow: var(--shadow-float);
+}
+
+.rail-btn {
+  width: 42px;
+  height: 44px;
+  padding: 3px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.rail-btn span {
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.rail-btn small {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.rail-btn:hover,
+.rail-btn.is-active {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
+}
+
+/* Universal Floating Glass Control Drawer */
+.sidebar {
+  position: absolute;
+  top: 10px;
+  left: 64px;
+  bottom: 10px;
+  width: min(322px, calc(100vw - 78px));
+  border-radius: 14px;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: var(--shadow-float);
+  z-index: 55;
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+  transition: transform 190ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+  padding: 10px 11px 22px;
+}
+
+.sidebar-drawer-bar {
+  display: flex;
+}
+
+.workspace.is-sidebar-hidden .sidebar {
+  transform: translateX(-115%);
+  opacity: 0;
+  pointer-events: none;
+  padding: 10px 11px;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+/* Minimal Stage HUD Top (shifted clear of left icon rail) */
+.stage-hud-top {
+  left: 64px;
+  top: 10px;
+  max-width: calc(100% - 76px);
+  gap: 5px;
+}
+
+.hud-surf-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid var(--teal-border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+
+/* Bottom 1-Line Non-Invasive Inspector + 9-Point Contact Micro-Bar + Notch Compass */
+.stage-hud-bottom {
+  position: absolute;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  left: 64px;
+  right: 204px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 26;
+  min-height: 28px;
+}
+
+.inspector-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+#hover-readout {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.inspector-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.contact-footprint-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+}
+
+.contact-fp-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-right: 3px;
+}
+
+.fp-led {
+  width: 9px;
+  height: 6px;
+  border-radius: 2px;
+  background: #10b981;
+  transition: background-color 90ms ease;
+}
+
+.fp-led.is-gel { background: #22d3ee; }
+.fp-led.is-air { background: #fb7185; box-shadow: 0 0 5px rgba(251, 113, 133, 0.8); }
+.fp-led.is-bone { background: #f59e0b; }
+
+.notch-compass {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--amber-text);
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+/* Keep bottom floating probe dock sleek above the 1-line inspector */
+.touch-dock[data-pad-layout="bottom"] {
+  bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 860px) {
+  .dock-icon-rail {
+    top: auto;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    left: 6px;
+    transform: none;
+    padding: 4px;
+  }
+  .rail-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .rail-btn small { display: none; }
+  .stage-hud-top { left: 50px; max-width: calc(100% - 58px); }
+  .stage-hud-bottom {
+    display: flex;
+    left: 8px;
+    right: 8px;
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  .contact-footprint-bar { display: none; }
+}
+
+

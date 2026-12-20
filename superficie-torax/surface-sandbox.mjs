@@ -1,0 +1,619 @@
+/**
+ * Parametric Surface Sandbox Field (`superficie-torax/surface-sandbox.mjs`)
+ *
+ * Unified analytical surface-geometry, 3D mesh builder, camera raycast, and 9-point
+ * transducer physical coupling engine for practicing probe mechanics across
+ * diverse surface topologies:
+ *   1. `flat`     — Plana (phantom acústico plano uniforme)
+ *   2. `wavy`     — Ondulada (2 prominencias costales rígidas + surco blando central)
+ *   3. `cylinder` — Cilíndrica (curvatura circular en 1 eje tipo extremidad)
+ *   4. `dome`     — Cúpula / Esférica (doble curvatura simultánea en X e Y)
+ *
+ * Exposes the same `solveProbeOnSurface` & `raycastFromCamera` contact contract as
+ * `ThoraxSurfaceField` so 1:1 direct gliding, 9-point air/gel drop-out, bone stops,
+ * 3D contact halo, and tactile footprint strip work seamlessly on every surface.
+ */
+
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220j";
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scale3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const cross3 = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const len3 = (a) => Math.hypot(a[0], a[1], a[2]) || 1e-8;
+const norm3 = (a) => {
+  const l = len3(a);
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+
+function rotateAroundAxis(v, axis, rad) {
+  const u = norm3(axis);
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const d = dot3(u, v);
+  const cr = cross3(u, v);
+  return [
+    v[0] * c + cr[0] * s + u[0] * d * (1 - c),
+    v[1] * c + cr[1] * s + u[1] * d * (1 - c),
+    v[2] * c + cr[2] * s + u[2] * d * (1 - c),
+  ];
+}
+
+function rotateBasisFromTo(vec, fromN, toN) {
+  const f = norm3(fromN);
+  const t = norm3(toN);
+  const d = clamp(dot3(f, t), -1, 1);
+  if (d > 0.99995) return vec;
+  const ax = cross3(f, t);
+  const axLen = Math.hypot(ax[0], ax[1], ax[2]);
+  if (axLen < 1e-6) return vec;
+  return rotateAroundAxis(vec, [ax[0] / axLen, ax[1] / axLen, ax[2] / axLen], Math.acos(d));
+}
+
+export const SANDBOX_SURFACE_CATALOG = {
+  flat: {
+    id: "flat",
+    label: "Plana",
+    shortLabel: "Plana",
+    desc: "Superficie acústica plana uniforme · Ideal para aislar Tilt, Rock, Rotate y Compress con 100% contacto base.",
+    uMin: -8.6,
+    uMax: 8.6,
+    vMin: -7.6,
+    vMax: 7.6,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.34, pitch: 0.42, distance: 24.5, target: [0, 0, 3.8] },
+  },
+  wavy: {
+    id: "wavy",
+    label: "Ondulada (2 Lomas)",
+    shortLabel: "Ondulada",
+    desc: "Relieve continuo con 2 crestas rígidas tipo costilla (x = ±2.9 cm) y surco blando central · Ideal para probar Gel vs Aire y tope óseo.",
+    uMin: -8.4,
+    uMax: 8.4,
+    vMin: -7.4,
+    vMax: 7.4,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.38, pitch: 0.38, distance: 25.0, target: [0, 0, 4.0] },
+  },
+  cylinder: {
+    id: "cylinder",
+    label: "Cilíndrica (1 Eje)",
+    shortLabel: "Cilíndrica",
+    desc: "Curvatura circular constante tipo antebrazo/cuello (R = 5.4 cm) · Entrena seguimiento continuo de normal y desacoplamiento en bordes.",
+    uMin: -7.0,
+    uMax: 7.0,
+    vMin: -8.6,
+    vMax: 8.6,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.42, pitch: 0.28, distance: 25.5, target: [0, 0, 1.8] },
+  },
+  dome: {
+    id: "dome",
+    label: "Cúpula (Doble Curva)",
+    shortLabel: "Cúpula",
+    desc: "Superficie esférica curva en X e Y simultáneamente (R = 11 cm) · Exige pivotar en contacto y usar Gel o Compresión para sellar bordes.",
+    uMin: -6.8,
+    uMax: 6.8,
+    vMin: -6.8,
+    vMax: 6.8,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.36, pitch: 0.36, distance: 25.5, target: [0, 0, 2.8] },
+  },
+};
+
+function buildCylinderMesh(xCenter, yHalf, zCenter, rx, rz, segs = 24) {
+  const pos = [];
+  const idx = [];
+  for (let iy = 0; iy <= 1; iy++) {
+    const y = iy === 0 ? -yHalf : yHalf;
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pos.push(xCenter + Math.cos(a) * rx, y, zCenter + Math.sin(a) * rz);
+    }
+  }
+  const stride = segs + 1;
+  for (let i = 0; i < segs; i++) {
+    const a = i;
+    const b = i + 1;
+    const c = stride + i;
+    const d = stride + i + 1;
+    idx.push(a, c, b, b, c, d);
+  }
+  const positions = new Float32Array(pos);
+  const indices = new Uint32Array(idx);
+  return {
+    positions,
+    indices,
+    normals: computeVertexNormals(positions, indices),
+    bounds: computeBounds(positions),
+  };
+}
+
+export class ParametricSurfaceField {
+  constructor(kind = "flat") {
+    this.kind = SANDBOX_SURFACE_CATALOG[kind] ? kind : "flat";
+    this.spec = SANDBOX_SURFACE_CATALOG[this.kind];
+    this._fpGaps = new Float32Array(9);
+    this._fpTrans = new Float32Array(9);
+    this._fpBone = new Float32Array(9);
+  }
+
+  /**
+   * Height / 3D surface evaluation at canonical surface coordinates (u, v) in cm:
+   *  - flat/wavy: u = x, v = y
+   *  - cylinder:  u = arc-length theta * R, v = y
+   *  - dome:      u = x, v = y on spherical cap z = z0 + sqrt(R^2 - u^2 - v^2)
+   */
+  _surfacePoint(u, v) {
+    if (this.kind === "flat") {
+      return [u, v, 5.6];
+    }
+    if (this.kind === "wavy") {
+      const gL = Math.exp(-Math.pow((u + 2.9) / 1.38, 2));
+      const gR = Math.exp(-Math.pow((u - 2.9) / 1.38, 2));
+      const baseCurve = -0.011 * u * u - 0.005 * v * v;
+      const z = 5.45 + baseCurve + 0.88 * (gL + gR);
+      return [u, v, z];
+    }
+    if (this.kind === "cylinder") {
+      const R = 5.4;
+      const cz = 0.2;
+      const th = clamp(u / R, -1.34, 1.34);
+      return [Math.sin(th) * R, v, cz + Math.cos(th) * R];
+    }
+    // dome
+    const R = 11.2;
+    const cz = -5.4;
+    const r2 = u * u + v * v;
+    const maxR = 7.4;
+    const scale = r2 > maxR * maxR ? maxR / Math.sqrt(r2) : 1;
+    const x = u * scale;
+    const y = v * scale;
+    const z = cz + Math.sqrt(Math.max(4.0, R * R - x * x - y * y));
+    return [x, y, z];
+  }
+
+  classifyTissueAt(u, v) {
+    if (this.kind === "wavy") {
+      const dRidge = Math.min(Math.abs(u + 2.9), Math.abs(u - 2.9));
+      const boneCov = Math.exp(-Math.pow(dRidge / 0.82, 2));
+      if (boneCov > 0.56) {
+        return {
+          type: "rib",
+          label: "Cresta rígida (tipo costilla)",
+          boneCoverage: boneCov,
+          boneBlocked: true,
+          boneClearanceCm: 0.36,
+          maxCompressCm: 0.20,
+          acousticWindowQuality01: 0.22,
+          shortTag: u < 0 ? "Cresta Izq. (Rígida)" : "Cresta Der. (Rígida)",
+        };
+      }
+      const inValley = Math.abs(u) < 1.8;
+      return {
+        type: "intercostal",
+        label: inValley ? "Surco central blando" : "Tejido blando lateral",
+        boneCoverage: boneCov * 0.4,
+        boneBlocked: false,
+        boneClearanceCm: 1.6,
+        maxCompressCm: 0.85,
+        acousticWindowQuality01: inValley ? 0.96 : 0.84,
+        shortTag: inValley ? "Surco Central (Ventana)" : "Flanco Blando",
+      };
+    }
+    if (this.kind === "cylinder") {
+      const absU = Math.abs(u);
+      return {
+        type: "intercostal",
+        label: absU < 2.2 ? "Cara anterior cilíndrica" : "Curvatura lateral cilíndrica",
+        boneCoverage: 0,
+        boneBlocked: false,
+        boneClearanceCm: 2.2,
+        maxCompressCm: 0.72,
+        acousticWindowQuality01: 0.92,
+        shortTag: `Cilindro (arco ${u >= 0 ? "+" : ""}${u.toFixed(1)} cm)`,
+      };
+    }
+    if (this.kind === "dome") {
+      const r = Math.hypot(u, v);
+      return {
+        type: "intercostal",
+        label: r < 2.2 ? "Ápice de cúpula" : "Pendiente esférica (2 ejes)",
+        boneCoverage: 0,
+        boneBlocked: false,
+        boneClearanceCm: 2.2,
+        maxCompressCm: 0.74,
+        acousticWindowQuality01: 0.92,
+        shortTag: `Cúpula (r = ${r.toFixed(1)} cm)`,
+      };
+    }
+    return {
+      type: "intercostal",
+      label: "Superficie plana uniforme",
+      boneCoverage: 0,
+      boneBlocked: false,
+      boneClearanceCm: 2.5,
+      maxCompressCm: 0.78,
+      acousticWindowQuality01: 0.98,
+      shortTag: `Plano (${u.toFixed(1)}, ${v.toFixed(1)} cm)`,
+    };
+  }
+
+  evaluateAt(u, v) {
+    const uC = clamp(u, this.spec.uMin, this.spec.uMax);
+    const vC = clamp(v, this.spec.vMin, this.spec.vMax);
+    const du = 0.14;
+    const dv = 0.14;
+    const point = this._surfacePoint(uC, vC);
+    const pU1 = this._surfacePoint(clamp(uC - du, this.spec.uMin, this.spec.uMax), vC);
+    const pU2 = this._surfacePoint(clamp(uC + du, this.spec.uMin, this.spec.uMax), vC);
+    const pV1 = this._surfacePoint(uC, clamp(vC - dv, this.spec.vMin, this.spec.vMax));
+    const pV2 = this._surfacePoint(uC, clamp(vC + dv, this.spec.vMin, this.spec.vMax));
+
+    const tangentU = norm3(sub3(pU2, pU1)); // +X / +Left
+    const tangentV = norm3(sub3(pV2, pV1)); // +Y / +Superior
+    let normal = norm3(cross3(tangentU, tangentV)); // +Z outward
+    if (normal[2] < 0) normal = [-normal[0], -normal[1], -normal[2]];
+
+    const tissue = this.classifyTissueAt(uC, vC);
+    return { point, normal, tangentU, tangentV, u: uC, v: vC, tissue };
+  }
+
+  projectPoint(worldPt) {
+    let u = worldPt[0];
+    let v = worldPt[1];
+    if (this.kind === "cylinder") {
+      const R = 5.4;
+      const cz = 0.2;
+      const th = clamp(Math.atan2(worldPt[0], worldPt[2] - cz), -1.34, 1.34);
+      u = th * R;
+      v = worldPt[1];
+    }
+    u = clamp(u, this.spec.uMin, this.spec.uMax);
+    v = clamp(v, this.spec.vMin, this.spec.vMax);
+
+    let sample = this.evaluateAt(u, v);
+    for (let iter = 0; iter < 3; iter++) {
+      const diff = sub3(worldPt, sample.point);
+      u = clamp(u + dot3(diff, sample.tangentU), this.spec.uMin, this.spec.uMax);
+      v = clamp(v + dot3(diff, sample.tangentV), this.spec.vMin, this.spec.vMax);
+      sample = this.evaluateAt(u, v);
+    }
+    const signedDistanceCm = dot3(sub3(worldPt, sample.point), sample.normal);
+    return { ...sample, signedDistanceCm };
+  }
+
+  raycastFromCamera(origin, dir) {
+    const uDir = norm3(dir);
+    let prevT = 0.5;
+    let prevP = add3(origin, scale3(uDir, prevT));
+    let prevSd = this.projectPoint(prevP).signedDistanceCm;
+
+    for (let t = 1.1; t <= 72; t += 0.55) {
+      const p = add3(origin, scale3(uDir, t));
+      const sd = this.projectPoint(p).signedDistanceCm;
+      if (prevSd >= 0 && sd <= 0) {
+        let lo = prevT;
+        let hi = t;
+        for (let b = 0; b < 9; b++) {
+          const mid = 0.5 * (lo + hi);
+          const mSd = this.projectPoint(add3(origin, scale3(uDir, mid))).signedDistanceCm;
+          if (mSd >= 0) lo = mid;
+          else hi = mid;
+        }
+        const hitT = 0.5 * (lo + hi);
+        const hitPt = add3(origin, scale3(uDir, hitT));
+        const proj = this.projectPoint(hitPt);
+        // Reject hits outside valid surface bounds
+        if (Math.hypot(hitPt[0] - proj.point[0], hitPt[1] - proj.point[1], hitPt[2] - proj.point[2]) > 0.65) {
+          prevT = t;
+          prevSd = sd;
+          continue;
+        }
+        return { t: hitT, ...proj };
+      }
+      prevT = t;
+      prevSd = sd;
+    }
+    return null;
+  }
+
+  getDefaultBasePose() {
+    const s = this.evaluateAt(this.spec.startU, this.spec.startV);
+    const origin = add3(s.point, scale3(s.normal, 0.04));
+    const beamDir = [-s.normal[0], -s.normal[1], -s.normal[2]];
+    const markDir = norm3([-s.tangentU[0], -s.tangentU[1], -s.tangentU[2]]); // Notch toward -X (right of patient / left screen)
+    const planeNormal = norm3(cross3(beamDir, markDir));
+    return { origin, beamDir, markDir, planeNormal };
+  }
+
+  solveProbeOnSurface(basePose, moves, probeSpec, opts = null) {
+    const useGel = opts?.useGel !== false;
+    const slideX = moves.slideX || 0;
+    const slideY = moves.slideY || 0;
+    const compress01 = clamp((moves.compress || 0) / 100, 0, 1);
+    const rotationDeg = moves.rotate || 0;
+    const tiltDeg = moves.tilt || 0;
+    const rockDeg = moves.rock || 0;
+
+    let curSample = this.projectPoint(basePose.origin);
+    let curBeam = norm3(basePose.beamDir);
+    let curMark = norm3(sub3(basePose.markDir, scale3(curBeam, dot3(basePose.markDir, curBeam))));
+    let curPlaneN = norm3(cross3(curBeam, curMark));
+
+    const totalSlide = Math.hypot(slideX, slideY);
+    if (totalSlide > 1e-4) {
+      const steps = Math.max(2, Math.min(28, Math.ceil(totalSlide / 0.4)));
+      const du = slideX / steps;
+      const dv = slideY / steps;
+      let u = curSample.u;
+      let v = curSample.v;
+      for (let s = 0; s < steps; s++) {
+        const prevN = curSample.normal;
+        u = clamp(u + du, this.spec.uMin + 0.35, this.spec.uMax - 0.35);
+        v = clamp(v + dv, this.spec.vMin + 0.35, this.spec.vMax - 0.35);
+        const nextSample = this.evaluateAt(u, v);
+        curBeam = norm3(rotateBasisFromTo(curBeam, prevN, nextSample.normal));
+        curMark = norm3(rotateBasisFromTo(curMark, prevN, nextSample.normal));
+        curPlaneN = norm3(cross3(curBeam, curMark));
+        curSample = nextSample;
+      }
+    }
+
+    // Apply Rotate -> Tilt -> Rock around the seated contact point
+    let beamDir = curBeam;
+    let markDir = curMark;
+    let planeNormal = curPlaneN;
+
+    if (Math.abs(rotationDeg) > 1e-4) {
+      const rad = (rotationDeg * Math.PI) / 180;
+      markDir = norm3(rotateAroundAxis(markDir, beamDir, rad));
+      planeNormal = norm3(cross3(beamDir, markDir));
+    }
+    if (Math.abs(tiltDeg) > 1e-4) {
+      const rad = (tiltDeg * Math.PI) / 180;
+      beamDir = norm3(rotateAroundAxis(beamDir, markDir, rad));
+      planeNormal = norm3(cross3(beamDir, markDir));
+    }
+    if (Math.abs(rockDeg) > 1e-4) {
+      const rad = (rockDeg * Math.PI) / 180;
+      beamDir = norm3(rotateAroundAxis(beamDir, planeNormal, rad));
+      markDir = norm3(rotateAroundAxis(markDir, planeNormal, rad));
+    }
+
+    // Prevent beam flipping above skin plane
+    const inwardDot = dot3(beamDir, curSample.normal);
+    if (inwardDot > -0.14) {
+      const push = inwardDot + 0.14;
+      beamDir = norm3(sub3(beamDir, scale3(curSample.normal, push)));
+      markDir = norm3(sub3(markDir, scale3(beamDir, dot3(markDir, beamDir))));
+      planeNormal = norm3(cross3(beamDir, markDir));
+    }
+
+    const halfFoot = Math.max(0.85, (probeSpec?.footprintWidthCm || 3.4) * 0.45);
+    const cT = curSample.tissue;
+    const requestedIndentCm = compress01 * 0.78;
+    const effectiveIndentCm = Math.min(requestedIndentCm, cT.maxCompressCm);
+    const hitBoneStop = compress01 > 0.25 && requestedIndentCm > cT.maxCompressCm + 0.03 && cT.boneBlocked;
+
+    let finalOrigin = add3(curSample.point, scale3(curSample.normal, 0.04 - effectiveIndentCm));
+
+    // Anti-penetration guard on lens edges
+    const lProj = this.projectPoint(add3(finalOrigin, scale3(markDir, -halfFoot)));
+    const rProj = this.projectPoint(add3(finalOrigin, scale3(markDir, halfFoot)));
+    const maxPenL = -(lProj.tissue.boneBlocked ? 0.18 : 0.78);
+    const maxPenR = -(rProj.tissue.boneBlocked ? 0.18 : 0.78);
+    let liftOut = 0;
+    if (lProj.signedDistanceCm < maxPenL) liftOut = Math.max(liftOut, maxPenL - lProj.signedDistanceCm);
+    if (rProj.signedDistanceCm < maxPenR) liftOut = Math.max(liftOut, maxPenR - rProj.signedDistanceCm);
+    if (liftOut > 0.002) {
+      finalOrigin = add3(finalOrigin, scale3(curSample.normal, liftOut));
+    }
+
+    // 9-point physical coupling aperture profile
+    const N_FP = 9;
+    const maxBridgeCm = useGel ? 0.35 : 0.045;
+    let maxGapCm = 0;
+    let airDropCount = 0;
+    let transSum = 0;
+    for (let k = 0; k < N_FP; k++) {
+      const uF = (k / (N_FP - 1)) * 2 - 1;
+      const pt = [
+        finalOrigin[0] + markDir[0] * (uF * halfFoot),
+        finalOrigin[1] + markDir[1] * (uF * halfFoot),
+        finalOrigin[2] + markDir[2] * (uF * halfFoot),
+      ];
+      const pr = this.projectPoint(pt);
+      const indentRelief = effectiveIndentCm * (1 - 0.55 * uF * uF);
+      const rawGap = Math.max(0, pr.signedDistanceCm - 0.04 - indentRelief * 0.35);
+      this._fpGaps[k] = rawGap;
+      this._fpBone[k] = pr.tissue.boneCoverage;
+      if (rawGap > maxGapCm) maxGapCm = rawGap;
+
+      let trans = 1.0;
+      if (rawGap > maxBridgeCm) {
+        trans = 0.0;
+        airDropCount++;
+      } else if (rawGap > 0.02) {
+        const frac = rawGap / maxBridgeCm;
+        trans = useGel ? 0.996 * (1.0 - 0.16 * frac) : 0.65 * (1.0 - frac);
+      }
+      this._fpTrans[k] = trans;
+      transSum += trans;
+    }
+
+    const airDropoutPct = Math.round((airDropCount / N_FP) * 100);
+    const contactRatio01 = clamp(transSum / N_FP, 0, 1);
+
+    return {
+      pose: { origin: finalOrigin, beamDir, markDir, planeNormal },
+      contact: {
+        surfacePoint: curSample.point,
+        surfaceNormal: curSample.normal,
+        u: curSample.u,
+        v: curSample.v,
+        effectiveIndentCm,
+        maxAllowedIndentCm: cT.maxCompressCm,
+        tissueType: cT.type,
+        tissueLabel: cT.label,
+        landmark: { shortTag: cT.shortTag, levelLabel: this.spec.label, horizLine: cT.label },
+        nearbyWindow: null,
+        phaseStage: airDropoutPct < 18 && !cT.boneBlocked ? "afinar" : "posicionar",
+        boneBlocked: cT.boneBlocked,
+        hitBoneStop,
+        acousticWindowQuality01: cT.acousticWindowQuality01,
+        contactRatio01,
+        airGapMm: +(maxGapCm * 10).toFixed(1),
+        airDropoutPct,
+        useGel,
+        footprintGapsCm: this._fpGaps,
+        footprintTrans: this._fpTrans,
+        footprintBone: this._fpBone,
+      },
+    };
+  }
+
+  /** Build crisp 3D surface shell + optional subsurface rigid ridges for Layer 1 & Layer 2. */
+  buildSurfaceStructures() {
+    const nu = 44;
+    const nv = 34;
+    const thick = this.kind === "flat" ? 2.4 : 0.85;
+    const positions = [];
+    const indices = [];
+
+    for (let layer = 0; layer < 2; layer++) {
+      for (let j = 0; j <= nv; j++) {
+        const v = this.spec.vMin + (j / nv) * (this.spec.vMax - this.spec.vMin);
+        for (let i = 0; i <= nu; i++) {
+          const u = this.spec.uMin + (i / nu) * (this.spec.uMax - this.spec.uMin);
+          const ev = this.evaluateAt(u, v);
+          const p = layer === 0 ? ev.point : sub3(ev.point, scale3(ev.normal, thick));
+          positions.push(p[0], p[1], p[2]);
+        }
+      }
+    }
+
+    const stride = nu + 1;
+    const layerVerts = (nu + 1) * (nv + 1);
+    for (let j = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++) {
+        const a = j * stride + i;
+        const b = a + 1;
+        const c = (j + 1) * stride + i;
+        const d = c + 1;
+        indices.push(a, b, d, a, d, c);
+      }
+    }
+    const outerIndexCount = indices.length;
+    for (let j = 0; j < nv; j++) {
+      for (let i = 0; i < nu; i++) {
+        const a = j * stride + i + layerVerts;
+        const b = a + 1;
+        const c = (j + 1) * stride + i + layerVerts;
+        const d = c + 1;
+        indices.push(a, d, b, a, c, d);
+      }
+    }
+
+    const posArr = new Float32Array(positions);
+    const idxArr = new Uint32Array(indices);
+    const skinMesh = {
+      positions: posArr,
+      indices: idxArr,
+      renderIndexCount: outerIndexCount,
+      normals: computeVertexNormals(posArr, idxArr),
+      bounds: computeBounds(posArr),
+    };
+
+    const colorByKind = {
+      flat: [0.58, 0.78, 0.80],
+      wavy: [0.85, 0.74, 0.65],
+      cylinder: [0.84, 0.72, 0.64],
+      dome: [0.76, 0.78, 0.86],
+    };
+
+    const out = [
+      {
+        id: "skin",
+        name: `Superficie ${this.spec.label}`,
+        shortLabel: this.spec.shortLabel,
+        layer: "surface",
+        color3D: colorByKind[this.kind] || [0.78, 0.74, 0.68],
+        opacity3D: 0.72,
+        echogenicity: 0.42,
+        acousticImpedance: 0.42,
+        acousticShadow: false,
+        compressible: true,
+        outlineScale: 0.45,
+        shininess: 32,
+        restPositions: new Float32Array(posArr),
+        mesh: skinMesh,
+      },
+    ];
+
+    // Add subsurface rigid acoustic ribs beneath the two ridges in `wavy` mode!
+    if (this.kind === "wavy") {
+      for (const side of [-1, 1]) {
+        const ribMesh = buildCylinderMesh(side * 2.9, 6.8, 4.65, 0.72, 0.42, 20);
+        out.push({
+          id: side < 0 ? "sandbox_rib_l" : "sandbox_rib_r",
+          name: side < 0 ? "Cresta Ósea Simulada (Izq.)" : "Cresta Ósea Simulada (Der.)",
+          shortLabel: "Rib",
+          layer: "surface",
+          group: "bones",
+          color3D: [0.92, 0.87, 0.76],
+          opacity3D: 0.96,
+          echogenicity: 0.96,
+          acousticImpedance: 0.98,
+          acousticShadow: true,
+          compressible: false,
+          outlineScale: 0.55,
+          shininess: 28,
+          restPositions: new Float32Array(ribMesh.positions),
+          mesh: ribMesh,
+        });
+      }
+    } else if (this.kind === "cylinder") {
+      // Central bone shaft inside cylinder to give anatomical reference depth
+      const shaft = buildCylinderMesh(0, 8.0, 0.2, 1.35, 1.35, 22);
+      out.push({
+        id: "sandbox_core",
+        name: "Eje Óseo Central (Cilindro)",
+        shortLabel: "Core",
+        layer: "surface",
+        group: "bones",
+        color3D: [0.91, 0.86, 0.76],
+        opacity3D: 0.95,
+        echogenicity: 0.95,
+        acousticImpedance: 0.98,
+        acousticShadow: true,
+        compressible: false,
+        outlineScale: 0.52,
+        shininess: 24,
+        restPositions: new Float32Array(shaft.positions),
+        mesh: shaft,
+      });
+    }
+
+    return out;
+  }
+}
+
+export function createSandboxSurfaceFields() {
+  return {
+    flat: new ParametricSurfaceField("flat"),
+    wavy: new ParametricSurfaceField("wavy"),
+    cylinder: new ParametricSurfaceField("cylinder"),
+    dome: new ParametricSurfaceField("dome"),
+  };
+}

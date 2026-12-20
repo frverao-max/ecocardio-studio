@@ -8,7 +8,7 @@ import {
   A5C_COACH_STEPS,
   A5C_INFO_POPUPS,
   evaluateLiveWindowQuality,
-} from "./a5c-coach-engine.mjs?v=20261220i";
+} from "./a5c-coach-engine.mjs?v=20261220j";
 
 export function initA5cCoach({ getSnapshot, actions }) {
   const panel = document.createElement("aside");

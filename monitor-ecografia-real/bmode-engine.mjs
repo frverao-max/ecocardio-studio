@@ -35,28 +35,28 @@ import {
   getChromaLut,
   evaluateColorDoppler,
   computeAcousticTelemetry,
-} from "./acoustic-physics.mjs?v=20261220i";
+} from "./acoustic-physics.mjs?v=20261220j";
 import {
   computeTe7BioTelemetry,
   drawTe7BioOverlay,
-} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220i";
+} from "./mecanicas/01-telemetria-te7-mi-ti/te7-telemetry-engine.mjs?v=20261220j";
 import {
   CineLoopBuffer,
   drawClinicalEcgStrip,
-} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261220i";
+} from "./mecanicas/02-ecg-cineloop/ecg-cineloop-module.mjs?v=20261220j";
 import {
   evaluateTgc8Spline,
   applyTe7ImageFilters,
   computeITouchBMode,
   createFlatTgc8,
-} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220i";
-import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261220i";
+} from "./mecanicas/03-tgc8-itouch-filtros/tgc8-itouch-filters.mjs?v=20261220j";
+import { MModeRingEngine } from "./mecanicas/04-modo-m-freexros/mmode-ring-engine.mjs?v=20261220j";
 import {
   SpectralDopplerEngine,
   CARDIAC_FLOW_LANDMARKS,
   CLINICAL_DOPPLER_SCENARIOS,
-} from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220i";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220i";
+} from "./mecanicas/05-doppler-espectral-pw-cw/spectral-doppler-engine.mjs?v=20261220j";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220j";
 
 // Reusable scratch arrays for zero-GC mesh slicing
 let _scratchDists = new Float32Array(32768);
