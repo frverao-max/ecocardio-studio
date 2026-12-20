@@ -4,6 +4,18 @@ description: Reglas fijas del proyecto ecocardio-studio (publicación automátic
 
 # Reglas fijas de `ecocardio-studio`
 
+## PATRÓN ECO CORAZÓN
+
+- Todo es una pieza (mecanismo) desmontable y montable, con ID [FASE]-[LETRA][NN].
+- Cada pieza tiene dos caras: FUNCIÓN REAL (qué hace en la realidad, con fuente) y FUNCIÓN EN CÓDIGO (archivo, entradas, salidas, unidades, prueba).
+- Cada pieza se clasifica: 1 reutilizar · 2 corregir/desarrollar · 3 construir conocida · 4 innovar (propuesta propia).
+- Una pieza nace aislada (.mjs sin DOM + prueba propia) y se monta solo cuando su prueba está en verde.
+- Desmontar una pieza no debe romper las demás.
+- Ciclo: definir salida → prueba → código mínimo → probar (Node + navegador 0 errores + captura) → guardar (ficha, bitácora, commit con ID) → preguntar.
+- Valores reales con fuente; sin fuente: PENDIENTE DE VERIFICAR. No inventar.
+- Nada entra a src/main.js sin autorización explícita.
+- Publicar en GitHub Pages solo con todas las pruebas en verde.
+
 ## Publicación automática en GitHub Pages tras cada cambio verificado
 
 Cada vez que se termine un cambio **verificado** en `ecocardio-studio` (sintaxis comprobada y validación en vivo sin errores):
