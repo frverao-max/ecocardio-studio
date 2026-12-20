@@ -546,4 +546,5 @@ Una línea por paso terminado.
 | 2026-12-20 | F1-T06 | Notch + flecha superficie + pantalla 2D + 2 capturas | 4/4 (22/22) · 10/10 · 0 err | commit F1-T06 | pendiente |
 | 2026-12-20 | F1-T07 | Suavizado exponencial SE(3) + SLERP + interruptor lab + captura | 5/5 (27/27) · 10/10 · 0 err | commit F1-T07 | pendiente |
 | 2026-12-20 | F1-S01 | Plano inclinado 0°–45° + selector lab + 2 capturas | 6/6 (33/33) · 10/10 · 0 err | commit F1-S01 | pendiente |
+| 2026-12-20 | F1-S02 | Superficie ondulada (migrada al contrato) + selector lab + captura | 5/5 (38/38) · 10/10 · 0 err | commit F1-S02 | pendiente |
 | | | | | | |

@@ -9,36 +9,37 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220r";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220r";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220r";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220r";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220s";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220s";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220s";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220s";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220s";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220r";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220s";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220r";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220s";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220r";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220r";
+} from "../objetos/transductor/notch.mjs?v=20261220s";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220s";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220r";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220s";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220r";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220r";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220r";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220s";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220s";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220s";
 
 const $ = (id) => document.getElementById(id);
 
@@ -51,6 +52,10 @@ const surfaceMesh = surfaceLevel0.buildMesh();
 const surfaceInclined = new InclinedPlaneSurfaceLevel1({ angleDeg: 15 });
 let surfaceInclinedMesh = surfaceInclined.buildMesh();
 
+const surfaceWavy = new WavySurfaceLevel2();
+const surfaceWavyMesh = surfaceWavy.buildMesh();
+const surfaceWavyRibs = surfaceWavy.buildSubsurfaceRibMeshes();
+
 const probeMeshes = {
   linear: buildProbeModel("linear"),
   phased: buildProbeModel("phased"),
@@ -59,7 +64,7 @@ const probeMeshes = {
 
 const labState = {
   mode: "transducer", // "transducer" | "hand" | "integrated"
-  surfaceId: "plano0", // "plano0" | "inclinado"
+  surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada"
   surfaceAngleDeg: 15,
   theme: "atlas", // "atlas" | "paper"
   showCutPlane: true,
@@ -185,6 +190,7 @@ function syncPanels() {
   $("panel-ergonomics").hidden = m === "transducer";
 
   const isInclined = labState.surfaceId === "inclinado";
+  const isWavy = labState.surfaceId === "ondulada";
   document.querySelectorAll("[data-surface]").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.surface === labState.surfaceId);
   });
@@ -193,10 +199,14 @@ function syncPanels() {
   $("val-surface-angle").textContent = `${labState.surfaceAngleDeg}°`;
   $("lbl-surface-type").textContent = isInclined
     ? `Inclinado ${labState.surfaceAngleDeg}°`
-    : "Plano 0°";
+    : isWavy
+      ? "Ondulada (2 Lomas)"
+      : "Plano 0°";
   $("lbl-surface-badge").textContent = isInclined
     ? `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`
-    : "Superficie Nivel 0 · Aislado";
+    : isWavy
+      ? "Nivel 2 · Ondulada"
+      : "Superficie Nivel 0 · Aislado";
 
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
@@ -409,6 +419,9 @@ function getActiveSurfaceAndMesh() {
   if (labState.surfaceId === "inclinado") {
     return { surface: surfaceInclined, mesh: surfaceInclinedMesh };
   }
+  if (labState.surfaceId === "ondulada") {
+    return { surface: surfaceWavy, mesh: surfaceWavyMesh };
+  }
   return { surface: surfaceLevel0, mesh: surfaceMesh };
 }
 
@@ -421,20 +434,42 @@ function renderFrame(dtMs = 0) {
   const probeSpec = PROBE_SPECS[labState.tx.probeType] || PROBE_SPECS.linear;
   const { surface: activeSurface, mesh: activeMesh } = getActiveSurfaceAndMesh();
 
-  // 1. Superficie activa (Plano Nivel 0 o Plano Inclinado Nivel 1)
+  // 1. Superficie activa (Plano Nivel 0, Plano Inclinado Nivel 1 u Ondulada Nivel 2)
   if (labState.mode !== "hand") {
+    const isWavy = labState.surfaceId === "ondulada";
     drawList.push({
       id: activeSurface.id,
       pickId: activeSurface.id,
       label: activeSurface.label,
       mesh: activeMesh,
-      color3D: labState.theme === "paper" ? [0.85, 0.78, 0.70] : [0.22, 0.30, 0.38],
-      opacity: 0.78,
+      color3D: isWavy
+        ? labState.theme === "paper"
+          ? [0.85, 0.74, 0.65]
+          : [0.46, 0.36, 0.33]
+        : labState.theme === "paper"
+          ? [0.85, 0.78, 0.70]
+          : [0.22, 0.30, 0.38],
+      opacity: isWavy ? 0.72 : 0.78,
       isOuterSkin: false,
       visible: true,
       shininess: 18,
       priority: 1.0,
     });
+    if (isWavy) {
+      for (const rib of surfaceWavyRibs) {
+        drawList.push({
+          id: rib.id,
+          pickId: rib.id,
+          label: rib.label,
+          mesh: rib.mesh,
+          color3D: [0.92, 0.87, 0.76],
+          opacity: 0.96,
+          visible: true,
+          shininess: 28,
+          priority: 1.4,
+        });
+      }
+    }
   }
 
   // 2. Transductor 150% SE(3) + Contacto de 9 puntos
@@ -610,7 +645,7 @@ $("btn-reset").addEventListener("click", () => {
   setMode(labState.mode);
 });
 
-// Selector de superficie base (Plano 0 / Inclinado) · F1-S01
+// Selector de superficie base (Plano 0 / Inclinado / Ondulada) · F1-S01 / F1-S02
 document.querySelectorAll("[data-surface]").forEach((btn) => {
   btn.addEventListener("click", () => {
     labState.surfaceId = btn.dataset.surface;
