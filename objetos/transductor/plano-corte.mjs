@@ -13,7 +13,7 @@
  *     distal de radio `apexDistCm + depthMaxCm` y `0 <= depthCm <= depthMaxCm`.
  */
 
-import { DEG2RAD, dot3, add3, sub3, scale3 } from "../../superficies-base/surface-contract.mjs?v=20261220n";
+import { DEG2RAD, dot3, add3, sub3, scale3 } from "../../superficies-base/surface-contract.mjs?v=20261220p";
 
 /**
  * Proyecta un punto 3D en mundo al marco del plano de corte del transductor.

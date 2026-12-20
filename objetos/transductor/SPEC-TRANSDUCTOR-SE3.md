@@ -91,3 +91,29 @@ El simulador define 3 sondas clínicas genéricas en `PROBE_SPECS`. Si `probeSpe
   - `phased` y `curvilinear`: abanico de apertura $\alpha = \text{apertureDeg}$ con vértice virtual detrás de la piel a distancia
     $$d_{\text{ápice}} = \frac{W/2}{\tan(\alpha/2)}$$
     de modo que en piel ($\text{depthCm}=0$) el ancho es $W$, el semi-ancho lateral crece con la profundidad como $(d_{\text{ápice}} + \text{depthCm})\tan(\alpha/2)$, y el límite distal sigue el arco radial $\sqrt{\text{lateralCm}^2 + (\text{depthCm} + d_{\text{ápice}})^2} \le d_{\text{ápice}} + \text{depthMaxCm}$ con $0 \le \text{depthCm} \le \text{depthMaxCm}$.
+
+---
+
+## 7. Marcador de orientación (Notch) y convención de pantalla (`objetos/transductor/notch.mjs` · F1-T06)
+
+- **Dirección 3D (`notchWorldDir(pose)`):** apunta siempre a **`+markDir`** de la pose.
+  - En reposo (`rotateDeg = 0°`) sobre `FlatPlaneSurfaceLevel0`: `beamDir = [0, 0, -1]`, `markDir = [1, 0, 0]`, `planeNormal = beamDir × markDir = [0, -1, 0]`.
+  - Al aplicar **`rotateDeg = +90°`** alrededor de `beamDir` (fórmula de Rodrigues en `cinematica-se3.mjs`), `markDir` gira a `[0, -1, 0]`, que coincide con **`+planeNormal` de la pose neutra (`0°`)**.
+- **Convención de pantalla (`notchScreenSide(spec, convencion)`):**
+  - **Cardiológica (`"cardiologica"`):** marcador de orientación en la parte superior **derecha** (`"right"`).
+  - **Radiológica / general (`"radiologica"`):** marcador de orientación en la parte superior **izquierda** (`"left"`).
+  - **Sin convención explícita:** usa `spec.defaultMarkerSide` (`linear: "left"`, `phased: "right"`, `curvilinear: "left"`).
+- **Proyección horizontal (`lateralToScreenX`):**
+  $$x_{\text{px}} = \frac{W_{\text{px}}}{2} + s \cdot \frac{\text{lateralCm}}{\text{halfSpanCm}} \cdot \frac{W_{\text{px}}}{2}, \qquad s = \begin{cases} +1 & \text{si marcador en } \texttt{"right"} \\ -1 & \text{si marcador en } \texttt{"left"} \end{cases}$$
+  De este modo, cualquier estructura en el lado del notch (`lateralCm > 0`) se dibuja siempre del lado del marcador en pantalla (principio *dot matches the dot*). Cambiar de convención invierte izquierda/derecha en pantalla sin alterar la dirección 3D del notch.
+
+### Referencias verificadas (F1-T06)
+
+1. **Anstey J, Bhasin A, Franco-Sadud R, ..., Soni NJ (2026).** *Defining minimum image quality criteria for common diagnostic point-of-care ultrasound images: A position statement of the Society of Hospital Medicine.* Journal of Hospital Medicine, 2026 Feb. PMID: `40977478` · PMCID: `PMC12865264` · DOI: `10.1002/jhm.70156`.
+   - PubMed: https://pubmed.ncbi.nlm.nih.gov/40977478/
+   - PMC: https://pmc.ncbi.nlm.nih.gov/articles/PMC12865264/
+   - Dato verificado (texto completo BioC): consenso 97% para marcador de orientación en la esquina superior **derecha** en imágenes cardíacas (*cardiology*) y esquina superior **izquierda** en pulmón/abdomen/general (*radiology*).
+2. **Goyal P, Minardi J, Sakhuja A (2021).** *Cardiac Ultrasound for the Nephrologist: Know Thy Heart to Know Thy Kidneys.* Advances in Chronic Kidney Disease, 2021 May;28(3):208–217. PMID: `34906305` · PMCID: `PMC8675608` · DOI: `10.1053/j.ackd.2021.04.001`.
+   - PubMed: https://pubmed.ncbi.nlm.nih.gov/34906305/
+   - PMC: https://pmc.ncbi.nlm.nih.gov/articles/PMC8675608/
+   - Dato verificado (texto completo BioC): convención cardiológica ubica el marcador en el lado **derecho** del monitor y aplica el principio *“dot matches the dot”* (las estructuras hacia donde apunta el marcador de la sonda aparecen del lado del marcador en pantalla).

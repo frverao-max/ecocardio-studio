@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Laboratorio Básico Aislado · Transductor 150% + Mano 200% + Plano Nivel 0</title>
-  <link rel="stylesheet" href="./lab-basico.css?v=20261220n" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261220p" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -239,12 +239,30 @@
         </div>
       </div>
 
+      <!-- VISTA 2D ESQUEMÁTICA DEL MARCADOR (NOTCH) · F1-T06 -->
+      <div id="notch-screen-card" class="notch-screen-card">
+        <div class="card-title">
+          <span>Pantalla 2D · Notch</span>
+          <span class="mono" id="lbl-marker-side">Marcador: DER</span>
+        </div>
+        <div class="pill-row" role="group" aria-label="Convención de pantalla">
+          <button type="button" class="btn is-active" data-convention="cardiologica">Cardiológica (Der)</button>
+          <button type="button" class="btn" data-convention="radiologica">Radiológica (Izq)</button>
+        </div>
+        <canvas id="notch-screen-canvas" width="276" height="122"></canvas>
+        <div class="notch-legend">
+          <span><i class="notch-dot"></i> Notch pantalla</span>
+          <span>A (+X mundo)</span>
+          <span>B (−X mundo)</span>
+        </div>
+      </div>
+
       <div class="stage-hint">
         Arrastrar: Orbitar cámara 3D · Shift+Arrastrar o Botón Derecho: Pan · Rueda: Zoom
       </div>
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261220n"></script>
+  <script type="module" src="./lab-basico.js?v=20261220p"></script>
 </body>
 </html>

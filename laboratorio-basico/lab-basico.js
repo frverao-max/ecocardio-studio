@@ -9,25 +9,34 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220n";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220n";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220n";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220p";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220p";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220p";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220n";
-import { buildCutPlaneDrawItems } from "../objetos/transductor/plano-corte.mjs?v=20261220n";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220p";
+import {
+  buildCutPlaneDrawItems,
+  worldToScan,
+} from "../objetos/transductor/plano-corte.mjs?v=20261220p";
+import {
+  SCREEN_CONVENTIONS,
+  notchScreenSide,
+  lateralToScreenX,
+  buildNotchSurfaceArrowDrawItems,
+} from "../objetos/transductor/notch.mjs?v=20261220p";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220n";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220p";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220n";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220n";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220n";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220p";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220p";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220p";
 
 const $ = (id) => document.getElementById(id);
 
@@ -48,6 +57,7 @@ const labState = {
   theme: "atlas", // "atlas" | "paper"
   showCutPlane: true,
   showPhysicsDebug: true,
+  screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
   activeFinger: "thumb", // "thumb" | "index" | "middle" | "ring" | "pinky"
@@ -168,6 +178,10 @@ function syncPanels() {
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
   $("btn-cut-plane").classList.toggle("is-active", labState.showCutPlane);
+  $("notch-screen-card").hidden = m === "hand";
+  document.querySelectorAll("[data-convention]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.convention === labState.screenConvention);
+  });
   $("hud-tx-block").hidden = m === "hand";
   $("hud-hand-block").hidden = m === "transducer";
   $("hud-mode-tag").textContent =
@@ -229,6 +243,116 @@ function updateHud(contactPacket, handResult) {
       ? erg.alerts.map((a) => `<li>${a}</li>`).join("")
       : "<li>Postura articular dentro de zona ergonómica segura (SDMS/Kapandji).</li>";
   }
+}
+
+// Vista 2D esquemática de la pantalla ecográfica mostrando el lado del marcador (F1-T06)
+const NOTCH_REF_POINTS = [
+  { label: "A", worldPt: [2.0, 0.0, -3.5], color: "#38bdf8" },
+  { label: "B", worldPt: [-2.0, 0.0, -3.5], color: "#f472b6" },
+];
+
+function renderNotchScreen(contactPacket, probeSpec) {
+  const screenCanvas = $("notch-screen-canvas");
+  if (!screenCanvas || !contactPacket) return;
+  const ctx = screenCanvas.getContext("2d");
+  if (!ctx) return;
+
+  const w = screenCanvas.width;
+  const h = screenCanvas.height;
+  const isPaper = labState.theme === "paper";
+  const side = notchScreenSide(probeSpec, labState.screenConvention);
+  const markerRight = side === "right";
+
+  $("lbl-marker-side").textContent = markerRight ? "Marcador: DER" : "Marcador: IZQ";
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = isPaper ? "#efe9dc" : "#070c12";
+  ctx.fillRect(0, 0, w, h);
+
+  // Contorno esquemático del FOV (rectángulo si linear, abanico si phased/curvilinear)
+  const padX = 16;
+  const topY = 18;
+  const botY = h - 14;
+  const innerW = w - padX * 2;
+  const cx = w * 0.5;
+  const isFan = probeSpec.sectorType !== "linear" && probeSpec.apertureDeg > 0;
+
+  ctx.save();
+  ctx.beginPath();
+  if (!isFan) {
+    const rw = innerW * 0.72;
+    ctx.rect(cx - rw * 0.5, topY, rw, botY - topY);
+  } else {
+    const topHalf = innerW * 0.16;
+    const botHalf = innerW * 0.48;
+    ctx.moveTo(cx - topHalf, topY);
+    ctx.lineTo(cx + topHalf, topY);
+    ctx.lineTo(cx + botHalf, botY);
+    ctx.quadraticCurveTo(cx, botY + 8, cx - botHalf, botY);
+    ctx.closePath();
+  }
+  ctx.fillStyle = isPaper ? "rgba(20, 128, 108, 0.14)" : "rgba(45, 212, 191, 0.14)";
+  ctx.fill();
+  ctx.strokeStyle = isPaper ? "rgba(20, 128, 108, 0.65)" : "rgba(45, 212, 191, 0.65)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // Eje central vertical punteado
+  ctx.save();
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = isPaper ? "rgba(32, 25, 20, 0.25)" : "rgba(238, 244, 250, 0.22)";
+  ctx.beginPath();
+  ctx.moveTo(cx, topY);
+  ctx.lineTo(cx, botY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Punto ámbar del marcador en la esquina superior derecha ("right") o izquierda ("left")
+  const markerX = markerRight ? w - 22 : 22;
+  const markerY = 14;
+  ctx.beginPath();
+  ctx.arc(markerX, markerY, 6, 0, Math.PI * 2);
+  ctx.fillStyle = "#f5b942";
+  ctx.fill();
+  ctx.strokeStyle = isPaper ? "#78350f" : "#fef3c7";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Etiquetas de orientación en pantalla
+  ctx.font = "bold 10px ui-monospace, SFMono-Regular, monospace";
+  ctx.fillStyle = isPaper ? "#53483f" : "#a4b7ca";
+  ctx.textAlign = "left";
+  ctx.fillText(markerRight ? "← OPUESTO" : "← NOTCH", 8, h - 4);
+  ctx.textAlign = "right";
+  ctx.fillText(markerRight ? "NOTCH →" : "OPUESTO →", w - 8, h - 4);
+
+  // Proyección de 2 puntos fijos de referencia en el mundo (A=+2 cm, B=-2 cm en X)
+  const halfSpanCm = Math.max(2.6, probeSpec.footprintWidthCm * 0.85);
+  for (const ref of NOTCH_REF_POINTS) {
+    const scan = worldToScan(contactPacket.pose, ref.worldPt);
+    const rawX = lateralToScreenX(
+      scan.lateralCm,
+      probeSpec,
+      labState.screenConvention,
+      innerW,
+      { halfSpanCm }
+    );
+    const px = padX + Math.max(10, Math.min(innerW - 10, rawX));
+    const py = topY + 40;
+
+    ctx.beginPath();
+    ctx.arc(px, py, 9, 0, Math.PI * 2);
+    ctx.fillStyle = ref.color;
+    ctx.fill();
+
+    ctx.fillStyle = "#091015";
+    ctx.font = "bold 11px ui-monospace, SFMono-Regular, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(ref.label, px, py + 0.5);
+  }
+  ctx.textBaseline = "alphabetic";
 }
 
 // =============================================================================
@@ -301,6 +425,9 @@ function renderFrame() {
     if (labState.showPhysicsDebug) {
       drawList.push(...buildPhysicsDebug3DItems(contactPacket));
     }
+
+    // Flecha ámbar sobre la superficie indicando la dirección del notch (+markDir) · F1-T06
+    drawList.push(...buildNotchSurfaceArrowDrawItems(contactPacket));
   }
 
   // 3. Mano Biomecánica 200% (Aislada FK o Acoplada al Transductor)
@@ -345,6 +472,9 @@ function renderFrame() {
   });
 
   updateHud(contactPacket, handResult);
+  if (contactPacket && labState.mode !== "hand") {
+    renderNotchScreen(contactPacket, probeSpec);
+  }
 }
 
 // =============================================================================
@@ -413,6 +543,17 @@ document.querySelectorAll("[data-probe]").forEach((btn) => {
     document.querySelectorAll("[data-probe]").forEach((b) => b.classList.toggle("is-active", b === btn));
     const sp = PROBE_SPECS[labState.tx.probeType];
     $("lbl-probe-type").textContent = `${sp.name} ${sp.footprintWidthCm}cm`;
+    renderFrame();
+  });
+});
+
+// Selector de convención de pantalla del marcador (F1-T06)
+document.querySelectorAll("[data-convention]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.screenConvention = btn.dataset.convention;
+    document.querySelectorAll("[data-convention]").forEach((b) => {
+      b.classList.toggle("is-active", b === btn);
+    });
     renderFrame();
   });
 });
