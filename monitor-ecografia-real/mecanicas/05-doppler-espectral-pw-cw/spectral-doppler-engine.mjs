@@ -16,8 +16,8 @@
  *   - Auto-Trace en vivo (`Vmax`, `VTI`, `PGmax`, `PGmean`, `VS`, `GC`, `θ`) + `iTouch PW` + Audio Estéreo WebAudio opcional.
  */
 
-import { evaluateCardiacCycle, computeCycleBoundaries } from "../../../lib/cardiac-cycle.mjs?v=20261220h";
-import { wrapNyquist, computeHemodynamics } from "../../../lib/hemodynamics.mjs?v=20261220h";
+import { evaluateCardiacCycle, computeCycleBoundaries } from "../../../lib/cardiac-cycle.mjs?v=20261220i";
+import { wrapNyquist, computeHemodynamics } from "../../../lib/hemodynamics.mjs?v=20261220i";
 
 const SPEED_OF_SOUND_CMS = 154000; // 1540 m/s = 154,000 cm/s
 

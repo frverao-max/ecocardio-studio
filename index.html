@@ -6,10 +6,9 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261220h" />
-  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220h" />
-  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220h" />
-  <link rel="stylesheet" href="./coach-a5c/a5c-coach.css?v=20261220h" />
+  <link rel="stylesheet" href="./styles.css?v=20261220i" />
+  <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261220i" />
+  <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220i" />
 </head>
 <body>
   <header class="topbar">
@@ -22,7 +21,6 @@
     <nav class="lab-bar" aria-label="Level 1 Training Labs">
       <button id="lab-orientation" type="button" class="is-active" data-tooltip="probe_notch"><span class="lab-full">1. Notch &amp; Right Arm</span><span class="lab-short">1. Right Arm</span></button>
       <button id="lab-thorax" type="button" data-tooltip="struct_ribs"><span class="lab-full">2. Thorax &amp; Heart (Netter)</span><span class="lab-short">2. Heart</span></button>
-      <button id="lab-tte" type="button" data-tooltip="coach_win_a5c"><span class="lab-full">3. Mediciones ETT</span><span class="lab-short">3. Mediciones</span></button>
     </nav>
 
     <div class="topbar-actions">
@@ -305,7 +303,6 @@
           <div class="wg-row"><span class="wg-tag">Qué ver 2D</span><span id="wg-see">VD arriba, septo continuo con aorta, mitral, VI y AI.</span></div>
           <div id="wg-tip" class="wg-tip">Siguiente paso: pulsa <strong>W · Rotate +90°</strong> para pasar de PLAX a PSAX.</div>
         </div>
-        <button id="btn-open-a5c-coach" type="button" class="a5c-coach-trigger is-amber" data-tooltip="hud_coach" title="Abrir guía paso a paso de Apical 5 Cámaras sobre el corazón 3D real">🎯 Coach Clínico A5C (Guía 3D en Vivo)</button>
       </section>
 
       <!-- LAYER 3: PROBE & MOVEMENTS (PRIMARY FOCUS OF LEVEL 1) -->
@@ -638,7 +635,6 @@
             <button id="iso-l3" type="button" class="btn-sm">Only L3 · Probe</button>
           </div>
           <div class="cam-bar">
-            <button id="btn-hud-coach" type="button" class="btn-sm is-amber" data-tooltip="hud_coach" title="Abrir Coach Clínico &amp; Mediciones sobre el Corazón 3D Real y ECO 2D · LIVE">🎯 Coach 3D</button>
             <button id="btn-hud-explore" type="button" class="btn-sm" style="display:none;" title="Ejercicio de recorrido libre 1:1 sobre el tórax para encontrar ventanas por sí solo">🧭 Explorar</button>
             <button id="btn-hud-relief" type="button" class="btn-sm" style="display:none;" title="Resaltar relieves anatómicos de la superficie torácica">👤 Relieves</button>
             <button id="btn-hud-gel" type="button" class="btn-sm is-active" style="display:none;" title="Activar o quitar gel acústico (Z = 1.48 MRayl) para ver desacoplamiento por aire en tiempo real">💧 Gel: SÍ</button>
@@ -818,6 +814,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261220h"></script>
+  <script type="module" src="./src/main.js?v=20261220i"></script>
 </body>
 </html>
