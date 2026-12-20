@@ -108,7 +108,7 @@ Todas las pruebas están en verde. Aplica la regla de publicación de AGENTS.md:
 
 #### F1-T01 · Una prueba por movimiento ✅ *(hecho: ver Historial 5 y 5b)*
 
-#### F1-T04 · Tipos de sonda
+#### F1-T04 · Tipos de sonda ✅ *(hecho: `8b1407f`, fuentes precisadas en `9c76a0b`)*
 ```
 PASO F1-T04 · Sondas lineal, sectorial (phased) y convexa. Aplica el ciclo de AGENTS.md.
 Salida: tests/f1-t04-sondas.test.mjs que compruebe, para cada sonda de transductor/transductor-specs.mjs:
@@ -122,14 +122,31 @@ Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que 
 
 #### F1-T05 · Plano de corte del haz
 ```
-PASO F1-T05 · Plano de corte del haz. Aplica el ciclo de AGENTS.md.
-Salida: tests/f1-t05-plano-corte.test.mjs sobre transductor/transductor-beam.mjs:
-- el plano de corte contiene beamDir y markDir, y su normal es planeNormal,
-- un punto a 5 cm de profundidad bajo el centro de la sonda cae en el plano (lateral 0, profundidad 5 ±0,01),
-- al rotar la sonda 90°, el plano rota 90° con ella.
-En el laboratorio: botón "Mostrar plano de corte" (lámina semitransparente desde la sonda hasta 15 cm de profundidad). Captura en laboratorio-basico/capturas/F1-T05.png.
-Si pasa: MECANISMOS.md, BITACORA.md, commit "F1-T05: ..." y push.
-Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
+PASO F1-T05 · Plano de corte y campo de visión del haz. Aplica el ciclo de AGENTS.md.
+Contexto: transductor/transductor-beam.mjs solo dibuja la línea central; lib/probe-geometry.mjs ya tiene worldToScanPlane y scanPlaneToWorld (los usa la app principal: NO los cambies).
+
+1. SALIDA DEFINIDA: crear objetos/transductor/plano-corte.mjs (sin DOM) que reciba la pose de solveTransducerOnSurface (origin, beamDir, markDir, planeNormal) y una sonda de PROBE_SPECS, con:
+   - worldToScan(pose, punto) → { lateralCm, depthCm, elevationCm } (elevationCm = distancia firmada al plano, a lo largo de planeNormal),
+   - scanToWorld(pose, lateralCm, depthCm) → punto 3D,
+   - isInsideFieldOfView(spec, lateralCm, depthCm, depthMaxCm) → true/false según la forma del haz:
+     linear = rectángulo de ancho footprintWidthCm; phased y curvilinear = abanico de apertura apertureDeg con vértice virtual detrás de la piel a (W/2)/tan(apertura/2). Declara esta geometría en la SPEC como modelo del simulador (PENDIENTE DE VERIFICAR contra física de ultrasonido).
+
+2. PRUEBAS en tests/f1-t05-plano-corte.test.mjs:
+   a) scanToWorld y worldToScan son inversas (ida y vuelta ±0,001 cm) en 20 puntos.
+   b) Coinciden con lib/probe-geometry.mjs (mismo lateral y profundidad ±0,001) para la misma pose.
+   c) Un punto 5 cm bajo el centro de la sonda: lateral 0, profundidad 5, elevación 0 (±0,01).
+   d) Con rotate 90°, un punto que estaba en el plano (lateral 2 cm) pasa a quedar fuera (|elevación| = 2 ±0,01).
+   e) Campo de visión: en la lineal, lateral 2,0 cm a 3 cm de profundidad está dentro y 2,2 cm fuera; en la phased, a 10 cm de profundidad el ancho visible es mayor que en la piel; nada más profundo que depthMaxCm está dentro.
+
+3. LABORATORIO: botón "Mostrar plano de corte" que dibuje una lámina semitransparente con la forma real del campo de visión de la sonda elegida (rectángulo o abanico), desde la piel hasta la profundidad por defecto de la sonda, y que siga a la sonda en los 6 movimientos. Abre el laboratorio: 0 errores de consola. Capturas en laboratorio-basico/capturas/F1-T05-lineal.png, F1-T05-phased.png y F1-T05-convexa.png.
+
+4. No modifiques cinematica-se3.mjs, transductor-specs.mjs, lib/ ni src/. Si una prueba falla, no la ajustes: detente y reporta.
+
+5. Ejecuta node --test "tests/*.test.mjs" y node laboratorio-basico/test-mecanicas.mjs (todo debe seguir en verde).
+
+6. Si pasa: MECANISMOS.md (F1-T05 ✅), BITACORA.md, Anexo de docs/LIBRO-PROMPTS.md. Como cambia lo visible en el laboratorio, aplica la regla de publicación de AGENTS.md (actualizar ?v= en laboratorio-basico y sus imports). Commit "F1-T05: plano de corte y campo de visión" y push.
+
+Responde con: salida de las pruebas, archivos tocados, enlace al laboratorio en vivo, hash del commit y lo que haya fallado.
 ```
 
 #### F1-T06 · Marcador de orientación (notch)
