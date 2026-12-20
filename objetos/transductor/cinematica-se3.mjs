@@ -66,9 +66,10 @@ export function createTransducerState(overrides = {}) {
 /** Aplica imán/snap suave en ángulos clínicos clave (0°, ±45°, ±90°, ±180°) si está activo. */
 export function applyClinicalRotateSnap(deg, enabled = false, thresholdDeg = 4.0) {
   let a = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (a === -180 && deg > 0) a = 180;
   if (!enabled) return a;
   for (const snap of CLINICAL_ROTATE_SNAPS_DEG) {
-    if (Math.abs(a - snap) <= thresholdDeg) return snap === -180 ? 180 : snap;
+    if (Math.abs(a - snap) <= thresholdDeg) return snap;
   }
   return a;
 }
