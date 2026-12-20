@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Monitor de Ultrasonido 2D · Laboratorio Aislado (Eco Corazón)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./monitor-real.css?v=20261220j" />
+  <link rel="stylesheet" href="./monitor-real.css?v=20261220k" />
   <style>
     :root {
       --bg: #0b0e14;
@@ -324,13 +324,13 @@
   </div>
 
   <script type="module">
-    import { decodeAtlasGzip } from "../lib/decode-atlas.mjs?v=20261220j";
-    import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220j";
-    import { createPose } from "../lib/probe-geometry.mjs?v=20261220j";
-    import { PROBE_SPECS, buildPericardiumAndLiverStructures, buildThoraxSurfaceStructures } from "../src/mesh-builders.js?v=20261220j";
-    import { initCardiopulmonaryKinematics, updateCardiopulmonaryHeart } from "../src/cardiopulmonary-kinematics.js?v=20261220j";
-    import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220j";
-    import { UltrasoundMonitorConsole } from "./monitor-console.js?v=20261220j";
+    import { decodeAtlasGzip } from "../lib/decode-atlas.mjs?v=20261220k";
+    import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220k";
+    import { createPose } from "../lib/probe-geometry.mjs?v=20261220k";
+    import { PROBE_SPECS, buildPericardiumAndLiverStructures, buildThoraxSurfaceStructures } from "../src/mesh-builders.js?v=20261220k";
+    import { initCardiopulmonaryKinematics, updateCardiopulmonaryHeart } from "../src/cardiopulmonary-kinematics.js?v=20261220k";
+    import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
+    import { UltrasoundMonitorConsole } from "./monitor-console.js?v=20261220k";
 
     const $ = (id) => document.getElementById(id);
     const thoraxField = new ThoraxSurfaceField();

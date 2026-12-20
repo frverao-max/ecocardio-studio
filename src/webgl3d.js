@@ -10,8 +10,8 @@
  * Blender Hand/Pan camera movement, 3D->2D projection, and ray-picking hover tooltips.
  */
 
-import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220j";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220j";
+import { buildBeamCenterlineMeshes } from "../transductor/transductor-beam.mjs?v=20261220k";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
 
 const VERT_SRC = `#version 300 es
 precision highp float;
@@ -1640,6 +1640,7 @@ export class Viewport3D {
           (item.pickId.startsWith("gizmo_") ||
             item.pickId.startsWith("surf_") ||
             item.pickId.startsWith("probe_") ||
+            item.pickId === "operator_hand" ||
             item.pickId.startsWith("winspot_"))
       );
     const exact = this.pickAtCss(cssX, cssY, { filterFn });

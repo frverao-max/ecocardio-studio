@@ -14,7 +14,7 @@
  * 3D contact halo, and tactile footprint strip work seamlessly on every surface.
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220j";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220k";
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

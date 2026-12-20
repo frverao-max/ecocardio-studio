@@ -276,6 +276,12 @@ export const TOOLTIPS = {
     summary: "Capa del transductor aislado: cuerpo, huella, Notch físico y abanico del plano de corte ultrasónico.",
     screenEffect: "Permite aislar solo el instrumento y su haz para entender exactamente cómo se orienta el plano de imagen en el espacio 3D.",
   },
+  operator_hand: {
+    term: "Mano del Operador",
+    badge: "Agarre Bajo de Lápiz · Anclaje en Piel",
+    summary: "Pulgar, índice y medio controlan la base del transductor; el meñique y borde ulnar se apoyan en la piel para evitar deriva y dar precisión en Tilt/Rock.",
+    screenEffect: "Arrastra directamente sobre la mano o la sonda para deslizarla; alterna Guía / Sólida / OFF con ✋ Mano.",
+  },
   basics_guide: {
     term: "Ultrasound Basics (Guía Rápida)",
     badge: "Fundamentos Nivel 1",

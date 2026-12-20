@@ -8,9 +8,9 @@
  * - Live Educational Hover Tooltips over UI controls, 3D parts (including Notch), and 2D ultrasound structures
  */
 
-import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220j";
-import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220j";
-import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220j";
+import { decodeAtlasGzip, computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261220k";
+import { evaluateCardiacCycle } from "../lib/cardiac-cycle.mjs?v=20261220k";
+import { createPose, applyProbeControls } from "../lib/probe-geometry.mjs?v=20261220k";
 import {
   PROBE_SPECS,
   buildThoraxSurfaceStructures,
@@ -22,27 +22,28 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261220j";
+} from "./mesh-builders.js?v=20261220k";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261220j";
-import { Viewport3D } from "./webgl3d.js?v=20261220j";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261220j";
+} from "./cardiopulmonary-kinematics.js?v=20261220k";
+import { Viewport3D } from "./webgl3d.js?v=20261220k";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261220k";
 import {
   buildProbeGizmoItems,
   buildWindowSpotItems,
   buildSurfaceBlenderGizmo,
   buildThoraxContactHaloItem,
-} from "./probe-gizmo.js?v=20261220j";
-import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220j";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220j";
-import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220j";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220j";
-import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261220j";
-import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220j";
+} from "./probe-gizmo.js?v=20261220k";
+import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220k";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220k";
+import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220k";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
+import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261220k";
+import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
+import { buildOperatorHandDrawItems } from "../transductor/operator-hand-model.mjs?v=20261220k";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -57,6 +58,8 @@ const state = {
   activeLab: "surfaces", // probe | surfaces | orientation | thorax
   sandboxSurface: "wavy", // flat | wavy | cylinder | dome
   sidebarPinned: false,
+  handMode: "ghost", // off | ghost | solid
+  handSide: "right", // right | left
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
   thoraxExploreMode: false, // Free-gliding thorax window-discovery exercise
   thoraxReliefView: false,  // Sculpted body-relief emphasis mode on skin layer
@@ -2410,7 +2413,11 @@ canvas3d.addEventListener("pointerdown", (e) => {
         } else if (state.gestureMode === "orbit" && hitInter.pickId === "probe_notch" && !state.locks.rotate) {
           directDragAxis = "rotate";
           directDragUsedCircular = true;
-        } else if (state.gestureMode === "orbit" && hitInter.pickId.startsWith("probe_") && !state.locks.slide) {
+        } else if (
+          state.gestureMode === "orbit" &&
+          (hitInter.pickId.startsWith("probe_") || hitInter.pickId === "operator_hand") &&
+          !state.locks.slide
+        ) {
           directDragAxis = "slide";
         }
       }
@@ -2921,6 +2928,16 @@ function syncUiFromState() {
     hudGelBtn.classList.toggle("is-warning", !state.useGel);
     hudGelBtn.textContent = state.useGel ? "💧 Gel: SÍ" : "⚠ Sin Gel";
   }
+  const hudHandBtn = $("btn-hud-hand");
+  if (hudHandBtn) {
+    hudHandBtn.classList.toggle("is-active", state.handMode !== "off");
+    hudHandBtn.textContent =
+      state.handMode === "ghost" ? "✋ Mano: Guía"
+      : state.handMode === "solid" ? "✋ Mano: Sólida"
+      : "✋ Mano: OFF";
+  }
+  setActiveButtons(["hand-mode-off", "hand-mode-ghost", "hand-mode-solid"], `hand-mode-${state.handMode}`);
+  setActiveButtons(["hand-side-right", "hand-side-left"], `hand-side-${state.handSide}`);
 
   if ($("card-probe-only")) $("card-probe-only").style.display = isProbeMode ? "flex" : "none";
   if ($("card-surfaces")) $("card-surfaces").style.display = isSurfMode ? "flex" : "none";
@@ -3283,6 +3300,27 @@ $("top-l3")?.addEventListener("click", () => {
   state.showProbe = !state.showProbe;
   syncUiFromState();
 });
+
+// Articulated 3D Operator Hand controls (1-tap cycle: Guía -> Sólida -> OFF + Diestra/Zurda)
+$("btn-hud-hand")?.addEventListener("click", () => {
+  hideTooltip(true);
+  const order = ["ghost", "solid", "off"];
+  const idx = order.indexOf(state.handMode);
+  state.handMode = order[(idx + 1) % order.length];
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-hand-mode]")) {
+  btn.addEventListener("click", () => {
+    state.handMode = btn.dataset.handMode;
+    syncUiFromState();
+  });
+}
+for (const btn of document.querySelectorAll("[data-hand-side]")) {
+  btn.addEventListener("click", () => {
+    state.handSide = btn.dataset.handSide === "left" ? "left" : "right";
+    syncUiFromState();
+  });
+}
 
 // Compact Top-Bar More Tools Popover (`⋯`)
 const moreMenuBtn = $("btn-more-menu");
@@ -4422,6 +4460,58 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
       if (haloItem) drawList.push(haloItem);
     }
 
+    // Articulated 3D Operator Hand (low pencil grip + live pinky/hypothenar skin-anchor IK!)
+    if (state.handMode !== "off") {
+      let projectSurfacePoint = null;
+      if (state.activeLab === "surfaces" && sandboxFields[state.sandboxSurface]) {
+        const sf = sandboxFields[state.sandboxSurface];
+        projectSurfacePoint = (wPt) => {
+          const lPt = hasSurfTf ? inverseTransformPointByRigid(wPt, state.surfaceTransform, surfPivot) : wPt;
+          const pr = sf.projectPoint(lPt);
+          return hasSurfTf
+            ? {
+                ...pr,
+                point: transformPointByRigid(pr.point, state.surfaceTransform, surfPivot),
+                normal: rotateDirByRigid(pr.normal, state.surfaceTransform),
+              }
+            : pr;
+        };
+      } else if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
+        const respH = evaluateRespiration(state.respPhase);
+        const inspH = state.playResp ? respH.insp01 : 0;
+        projectSurfacePoint = (wPt) => {
+          const lPt = hasSurfTf ? inverseTransformPointByRigid(wPt, state.surfaceTransform, surfPivot) : wPt;
+          const pr = thoraxSurfaceField.projectPoint(lPt, inspH);
+          return hasSurfTf
+            ? {
+                ...pr,
+                point: transformPointByRigid(pr.point, state.surfaceTransform, surfPivot),
+                normal: rotateDirByRigid(pr.normal, state.surfaceTransform),
+              }
+            : pr;
+        };
+      } else if (state.activeLab === "orientation" && state.surfaceType === "neck") {
+        projectSurfacePoint = (wPt) => {
+          const lPt = hasSurfTf ? inverseTransformPointByRigid(wPt, state.surfaceTransform, surfPivot) : wPt;
+          const zSurf = rightArmVolarSurfaceZ(lPt[1], lPt[0]);
+          const pt = [lPt[0], lPt[1], zSurf];
+          const n = [0, 0, 1];
+          return hasSurfTf
+            ? { point: transformPointByRigid(pt, state.surfaceTransform, surfPivot), normal: rotateDirByRigid(n, state.surfaceTransform), signedDistanceCm: lPt[2] - zSurf }
+            : { point: pt, normal: n, signedDistanceCm: lPt[2] - zSurf };
+        };
+      }
+      drawList.push(
+        ...buildOperatorHandDrawItems(worldPose, state.probeType, {
+          mode: state.handMode,
+          handedness: state.handSide,
+          rigScale,
+          moves: state.moves,
+          projectSurfacePoint,
+        })
+      );
+    }
+
     // Blender-style 3D Transform Gizmo (isolated 1 ring per axis by default; 3-axis sphere only in Free mode!)
     if (state.showProbeGizmo && !state.probeFixed && state.surfaceLocked) {
       const gizmoAxis =
@@ -4646,7 +4736,7 @@ function computeSceneSignature() {
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.sandboxSurface},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.useGel ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
-    `${state.showProbe},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}|` +
+    `${state.showProbe},${state.handMode},${state.handSide},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}|` +
     `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
   );
 }
