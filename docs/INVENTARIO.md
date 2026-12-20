@@ -19,7 +19,7 @@ Marcas: **VERIFICADO** (probado aquí) · **INFERIDO** (deducido del código, no
 |---|---|
 | `node laboratorio-basico/test-mecanicas.mjs` | ✅ 10/10 (VERIFICADO) |
 | `node anatomy-atlas-v2/audit/verify_full_contract.mjs` | ✅ termina sin error, entrega reporte JSON (VERIFICADO) |
-| `python3 anatomy-atlas-v2/audit/verify_anatomy_continuity.py` | ❌ FALLA: busca `anatomy-atlas-v2/assets/hra-cardiac-atlas.glb`, que está en `assets/atlas-nih-v1.3/` (ruta rota) |
+| `python3 anatomy-atlas-v2/audit/verify_anatomy_continuity.py` | ✅ 252 estructuras, 0 brechas, 0 errores (ruta del `.glb` reparada el 2026-12-20) |
 | Motores de `lib/`, monitor, pulmón, ETT, S-Pen, notas | Sin prueba propia |
 
 ## 2. Tabla por carpeta
@@ -53,7 +53,7 @@ Ruta: 1 reutilizar · 2 corregir/desarrollar · 3 falta construir · 4 innovar. 
 | `lib/hemodynamics.mjs` | Bernoulli, VTI→VS→GC, aliasing | Hemodinamia Doppler | ATLAS, MON | no | 1 (falta prueba) | F6/F7 |
 | `assets/atlas-nih-v1.3/` | Corazón 3D real (18 mallas) | Anatomía cardíaca | todas | hash en manifest | 1 | F3 |
 | `assets/thorax-angiotac/` | Tórax / hígado desde AngioTAC | Anatomía torácica | INFERIDO | no | 1 | F3 |
-| `anatomy-atlas-v2/` | Banco anatómico 252 estructuras + auditoría | Anatomía exacta | ATLAS | parcial (1 falla) | 2 (corregir ruta) | F3 |
+| `anatomy-atlas-v2/` | Banco anatómico 252 estructuras + auditoría | Anatomía exacta | ATLAS | sí (auditoría ✅) | 1 | F3 |
 | `monitor-ecografia-real/` (bmode, acoustic-physics, console, mecanicas 01–05) | Monitor 2D, física acústica, TGC, modo M, Doppler PW/CW, ECG, telemetría | Pantalla del ecógrafo | ATLAS, MON | no | 2 (sin pruebas) | F5/F6 |
 | `monitor-ecografia-real/dual-screen-*`, `tv-cast-bridge.mjs`, `tv-receiver.html`, `qr-svg.mjs` | 2.ª pantalla / TV | Proyección docente | páginas propias; `tv-cast-bridge.mjs` y `dual-screen-bridge.mjs` sin importador | no | 2 (revisar si funcionan) | F5 |
 | `monitor-ecografia-real/ultrasoundReliefShader.js` | Shader de relieve | Imagen 2D | — | no | código muerto | F5 |
@@ -88,4 +88,4 @@ Huérfanos con valor (no borrar, necesitan página propia): `eco-pulmonar/`, `me
 2. **Casi sin pruebas fuera de F1**: monitor, `lib/`, pulmón y ETT no tienen ninguna. Antes de tocarlos, prueba mínima por motor.
 3. **Datos no centralizados**: 5 de 7 `data/*.json` no se leen; constantes viven dentro del código.
 4. **Valores biomecánicos y clínicos sin fuente verificada** (ROM, acoples, umbrales): marcar PENDIENTE y verificar.
-5. **Ruta rota** en la auditoría Python del atlas (`hra-cardiac-atlas.glb`).
+5. ~~Ruta rota en la auditoría Python del atlas~~ → reparada 2026-12-20.

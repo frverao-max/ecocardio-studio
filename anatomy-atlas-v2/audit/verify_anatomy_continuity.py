@@ -42,7 +42,7 @@ for cut in cuts:
             pts=[trunk(s,p)+p[3:] for p in pts] if cut['frame']=='trunk' else [[p[0]+13,p[1]+21,p[2],*p[3:]] for p in pts]
         y=cut['originCm'][1]
         if not min(p[1]-max(p[3:]) for p in pts)<=y<=max(p[1]+max(p[3:]) for p in pts):miss.append((cut['id'],id))
-manifest=json.loads((P/'assets/atlas-manifest.json').read_text()); actual=hashlib.sha256((P/'assets/hra-cardiac-atlas.glb').read_bytes()).hexdigest()
+manifest=json.loads((P/'assets/atlas-manifest.json').read_text()); actual=hashlib.sha256((P.parent/'assets/atlas-nih-v1.3/hra-cardiac-atlas.glb').read_bytes()).hexdigest()
 if actual!=manifest['files']['glb']['sha256']:errors.append('GLB hash mismatch')
 report=dict(structures=len(S),byRegion={d['structures'][0]['region']:len(d['structures']) for d in data if 'structures' in d},sharedParentLinks=sum(bool(s['parentAnchorId']) for s in S.values()),gapsOverHalfMillimeter=gaps,invalidData=errors,boneVesselScreen=collisions,cuts=len(cuts),planeTargetMisses=miss,assetHash=actual,clinicalValidation=False)
 print(json.dumps(report,ensure_ascii=False,indent=2))

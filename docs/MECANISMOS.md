@@ -32,7 +32,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | test #3 (no penetra plano) | no aplica | 🟡 |
 | F1-M09 | Semáforo ergonómico | F1 | ídem | test #3 | PENDIENTE (criterio de riesgo) | 🟡 |
 | F3-A01 | Corazón real NIH HRA v1.3 | F3 | `assets/atlas-nih-v1.3/`, `lib/decode-atlas.mjs` | hash manifest | CC BY 4.0 | 🔗 |
-| F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría (1 script roto) | ver README | 🟡 |
+| F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría Python ✅ + contrato ✅ | ver README | 🟡 (falta validación clínica) |
 | F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | — | PENDIENTE | 🟡 |
 | F5-B02 | Física acústica | F5 | `monitor-ecografia-real/acoustic-physics.mjs` | — | PENDIENTE | 🟡 |
 | F6-K01 | TGC 8 + filtros | F6 | `mecanicas/03-tgc8-itouch-filtros/` | — | — | 🟡 |
