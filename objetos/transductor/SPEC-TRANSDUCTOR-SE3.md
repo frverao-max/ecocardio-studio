@@ -39,3 +39,19 @@ Devuelve:
 - Con `rock = 0, tilt = 0, compress = 0` en Nivel 0: `airGapMm == 0`, `contactRatio01 == 1.0`.
 - Con `rock = 30°, compress = 0, useGel = false` en sonda lineal (`4.2 cm`): elevación $\approx 1.05\text{ cm} > 0.04\text{ cm}$ $\to$ `airDropoutPct > 0`.
 - Aumentar `compress` bajo `rock` moderado reduce `airGapMm` y recupera `contactRatio01` (sinergia *Rock + Compress*).
+
+---
+
+## 5. Catálogo de sondas (`transductor/transductor-specs.mjs`) y fuentes
+
+El simulador define 3 sondas clínicas genéricas en `PROBE_SPECS`. Si `probeSpec` omite `footprintWidthCm`, `cinematica-se3.mjs` utiliza actualmente `4.2 cm` por defecto.
+
+| Sonda (`id`) | Forma del haz (`sectorType`) | Frecuencia (`freqLabel`) | Ancho de huella (`footprintWidthCm`) | Apertura (`apertureDeg`) | Profundidades `min / default / max` (cm) | Estado y fuente |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Linear** (`linear`) | `linear` (rectangular, líneas paralelas) | `10 MHz` | `4.2 cm` (`42 mm`) | `0°` | `3.5 / 6.5 / 10.0` | **Forma, frecuencia y apertura `0°`:** Grogan & Mount, *Ultrasound Physics and Instrumentation*, StatPearls (NCBI Bookshelf NBK570593, PMID 34033355; lineal = haz rectangular de alta frecuencia, rango 5–15 MHz). **Huella `4.2 cm`:** compatible con ficha GE 12L-RS (~42 mm; rango comercial 34–42 mm en Philips L12-4 / Mindray L12-4s / GE 12L-RS). **Profundidades exactas (`3.5 / 6.5 / 10.0 cm`):** PENDIENTE DE VERIFICAR (presets del simulador; literatura confirma uso superficial ≤ 7–10 cm). |
+| **Phased Array** (`phased`) | `phased` (sector desde un punto / huella pequeña) | `2.5 MHz` | `1.7 cm` (`17 mm`) | `82°` | `8.0 / 16.0 / 24.0` | **Forma y frecuencia:** Grogan & Mount, StatPearls NBK570593 / PMID 34033355 (sectorial cardíaca de baja frecuencia, 1.5–5 MHz; Philips S5-1: 1–5 MHz; Mindray P4-2s: 1.5–4.5 MHz). **Huella `1.7 cm`:** PENDIENTE DE VERIFICAR (fichas contrastadas: GE 3Sc-RS ~18–24 mm, Philips S5-1 20.3 mm, Mindray P4-2s 23.4 × 15.2 mm; sin ficha con 17.0 mm exactos). **Apertura `82°`:** PENDIENTE DE VERIFICAR (fichas estándar reportan sector de 90°). **Profundidades exactas (`8.0 / 16.0 / 24.0 cm`):** PENDIENTE DE VERIFICAR (fichas alcanzan hasta 25–30 cm; presets del simulador). |
+| **Curvilinear** (`curvilinear`) | `curvilinear` (abanico desde cara curva) | `3.5 MHz` | `4.8 cm` (`48 mm`) | `66°` | `8.0 / 18.0 / 24.0` | **Forma y frecuencia:** Grogan & Mount, StatPearls NBK570593 / PMID 34033355 (convexa abdominal de baja frecuencia, 2–5 MHz; Philips C5-1: 1–5 MHz; GE 4C-RS: 2–5.5 MHz). **Huella `4.8 cm`:** PENDIENTE DE VERIFICAR (sondas abdominales contrastadas: Mindray C5-2s ~64 mm, GE 4C-RS ~65 mm; sin ficha con 48 mm exactos). **Apertura `66°`:** PENDIENTE DE VERIFICAR (entre GE 4C-RS 58° y Mindray C5-2s 75°–76°, sin ficha exacta en 66°). **Profundidades exactas (`8.0 / 18.0 / 24.0 cm`):** PENDIENTE DE VERIFICAR (fichas alcanzan hasta 30 cm; presets del simulador). |
+
+**Referencias verificadas:**
+1. Grogan SP, Mount CA. *Ultrasound Physics and Instrumentation.* StatPearls [Internet]. Treasure Island (FL): StatPearls Publishing; 2023. NCBI Bookshelf: `https://www.ncbi.nlm.nih.gov/books/NBK570593/` · PubMed: `https://pubmed.ncbi.nlm.nih.gov/34033355/`
+2. Fichas de referencia de sondas clínicas comerciales contrastadas: GE `12L-RS` / `3Sc-RS` / `4C-RS`, Philips `L12-4` / `S5-1` / `C5-1`, Mindray `L12-4s` / `P4-2s` / `C5-2s` (usadas únicamente para contraste de rangos reales; las constantes exactas no coincidentes quedan marcadas como `PENDIENTE DE VERIFICAR`).
