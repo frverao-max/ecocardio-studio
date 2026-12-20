@@ -176,7 +176,7 @@ Contexto: PROBE_SPECS define defaultMarkerSide (linear "left", phased "right", c
 Responde con: salida de las pruebas, archivos tocados, fuente de la convención (o PENDIENTE), enlace al laboratorio en vivo, hash del commit y lo que haya fallado.
 ```
 
-#### F1-T07 · Movimiento suave (inercia)
+#### F1-T07 · Movimiento suave (inercia) ✅ *(hecho: `bee1bed`)*
 ```
 PASO F1-T07 · Suavizado del movimiento. Aplica el ciclo de AGENTS.md.
 Salida: objetos/transductor/suavizado.mjs (sin DOM) que filtre los cambios de pose entre cuadros:
