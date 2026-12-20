@@ -1,0 +1,48 @@
+# Catálogo de mecanismos · ecocardio-studio
+
+Estados: 🔲 pendiente · 🟡 en curso (existe, falta prueba o fuente) · ✅ verificado (prueba en verde + fuente) · 🔗 integrado a la app.
+IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). Cada fila nueva o cambio de estado se hace en el mismo commit que el código.
+
+| ID | Mecanismo | Fase | Archivo | Prueba | Fuente | Estado |
+|---|---|---|---|---|---|---|
+| F1-S00 | Superficie plano nivel 0 | F1 | `superficies-base/plano-nivel0.mjs` | test-mecanicas #1 | no aplica (geometría) | ✅ |
+| F1-S01 | Plano inclinado | F1 | — | — | — | 🔲 |
+| F1-S02 | Ondulada | F1 | `superficie-torax/surface-sandbox.mjs` (antigua) | — | — | 🟡 migrar al contrato |
+| F1-S03 | Cilindro | F1 | ídem | — | — | 🟡 migrar |
+| F1-S04 | Cúpula | F1 | ídem | — | — | 🟡 migrar |
+| F1-S05 | Superficie deformable | F1 | — | — | — | 🔲 |
+| F1-S06 | Costillas (zonas sin ventana) | F1 | — | — | — | 🔲 |
+| F1-S07 | Tórax real con respiración | F1/F7 | `superficie-torax/thorax-surface-field.mjs` | — | PENDIENTE | 🟡 migrar al contrato |
+| F1-T00 | Cuerpo rígido, base ortonormal | F1 | `objetos/transductor/cinematica-se3.mjs` | test #2 | no aplica | ✅ |
+| F1-T01 | 6 movimientos con límites | F1 | ídem | parcial (combinados) | PENDIENTE (límites) | 🟡 falta 1 prueba por movimiento |
+| F1-T02 | Contacto 9 puntos + gel/aire + compresión | F1 | ídem | test #2 | PENDIENTE | 🟡 |
+| F1-T03 | Transductor sobre S1–S4 | F1 | — | — | — | 🔲 |
+| F1-T04 | Sondas lineal/phased/convexa | F1 | `transductor/transductor-specs.mjs` | — | PENDIENTE | 🟡 |
+| F1-T05 | Plano de corte del haz | F1/F5 | `transductor/transductor-beam.mjs` | — | — | 🟡 |
+| F1-T06 | Marcador (notch) | F1 | `src/main.js` (INFERIDO) | — | — | 🟡 |
+| F1-T07 | Inercia y suavizado | F1 | — | — | — | 🔲 |
+| F1-M00 | Esqueleto mano-brazo | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` | — | PENDIENTE (antropometría) | 🟡 |
+| F1-M01 | Muñeca flexo-extensión / desviación | F1 | ídem + `cinematica-mano.mjs` | — | PENDIENTE (ROM) | 🟡 |
+| F1-M02 | Prono-supinación radio/cúbito | F1 | ídem | test #3 | PENDIENTE | 🟡 |
+| F1-M03 | Pulgar CMC/MCF/IF | F1 | ídem | test #3 (oposición) | PENDIENTE | 🟡 |
+| F1-M04 | Dedos MCF/IFP/IFD | F1 | ídem | — | PENDIENTE | 🟡 |
+| F1-M05 | Acoples articulares (IFD≈0,67·IFP) | F1 | ídem | test #3 | PENDIENTE | 🟡 |
+| F1-M06 | Codo y hombro | F1 | — | — | — | 🔲 |
+| F1-M07 | Agarres palmar/lápiz/pinza | F1 | ídem | — | PENDIENTE | 🟡 |
+| F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | test #3 (no penetra plano) | no aplica | 🟡 |
+| F1-M09 | Semáforo ergonómico | F1 | ídem | test #3 | PENDIENTE (criterio de riesgo) | 🟡 |
+| F3-A01 | Corazón real NIH HRA v1.3 | F3 | `assets/atlas-nih-v1.3/`, `lib/decode-atlas.mjs` | hash manifest | CC BY 4.0 | 🔗 |
+| F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría (1 script roto) | ver README | 🟡 |
+| F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | — | PENDIENTE | 🟡 |
+| F5-B02 | Física acústica | F5 | `monitor-ecografia-real/acoustic-physics.mjs` | — | PENDIENTE | 🟡 |
+| F6-K01 | TGC 8 + filtros | F6 | `mecanicas/03-tgc8-itouch-filtros/` | — | — | 🟡 |
+| F6-K02 | Modo M | F6 | `mecanicas/04-modo-m-freexros/` | — | — | 🟡 |
+| F6-K03 | Doppler espectral PW/CW | F6 | `mecanicas/05-doppler-espectral-pw-cw/` | — | — | 🟡 |
+| F6-K04 | ECG + cine-loop | F6 | `mecanicas/02-ecg-cineloop/` | — | — | 🟡 |
+| F6-K05 | Telemetría MI/TI | F6 | `mecanicas/01-telemetria-te7-mi-ti/` | — | — | 🟡 |
+| F6-K06 | Mediciones ETT | F6 | `mediciones-ett/` | — | specs/07 (revisar) | 🟡 huérfano |
+| F7-P01 | Ciclo cardíaco Wiggers + ECG | F7 | `lib/cardiac-cycle.mjs` | — | specs/01 (revisar) | 🔗 sin prueba |
+| F7-P02 | Hemodinamia Doppler | F7 | `lib/hemodynamics.mjs` | — | specs/04 (revisar) | 🟡 |
+| F7-P03 | Cinemática cardiopulmonar | F7 | `src/cardiopulmonary-kinematics.js` | — | PENDIENTE | 🔗 sin prueba |
+| F7-P04 | Pulmón (líneas A/B, deslizamiento) | F7 | `eco-pulmonar/` | — | specs/05–06 (revisar) | 🟡 huérfano |
+| F8-I01 | Coach A5C | F8 | `coach-a5c/` | — | — | 🟡 huérfano |
