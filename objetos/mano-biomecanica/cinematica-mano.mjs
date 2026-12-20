@@ -1,0 +1,523 @@
+/**
+ * Motor Biomecánico de Cinemática Articular de Extremidad Superior (Mano 200%)
+ * (`objetos/mano-biomecanica/cinematica-mano.mjs`).
+ *
+ * CERO dependencias de DOM o WebGL.
+ * Soporta dos modos exactos usando EL MISMO esqueleto anatómico:
+ *   1. `solveIsolatedArmHandFK(jointState, opts)`
+ *      -> Modo "Pieza por Pieza": cada articulación humana (Hombro 3-DoF, Codo 1-DoF,
+ *         Prono-Supinación radiocubital con cruce real del Radio sobre el Cúbito,
+ *         Muñeca 2-DoF, Arco Palmar, Pulgar CMC silla de montar + MCP + IP,
+ *         Dedos 2–5 MCP 2-DoF + PIP + DIP con acoplamiento SORL) se mueve independientemente.
+ *   2. `solveHandCoupledToTransducer(contactPacket, gripId, surfaceField, opts)`
+ *      -> Modo Integrado: mapea las 5 maniobras del transductor (Slide, Rotate, Tilt, Rock,
+ *         Compress) a las articulaciones humanas reales que las ejecutan, calcula el anclaje
+ *         sin penetración del meñique/hipotenar en la `SurfaceField`, y devuelve el mismo
+ *         esqueleto completo + diagnóstico ergonómico WRMSD en vivo.
+ */
+
+import {
+  DEG2RAD,
+  clamp,
+  add3,
+  sub3,
+  scale3,
+  dot3,
+  cross3,
+  norm3,
+  rotateAroundAxis,
+} from "../../superficies-base/surface-contract.mjs?v=20261220m";
+import {
+  SEGMENT_LENGTHS_CM,
+  JOINT_ROM_SPECS,
+  GRIP_PROFILES,
+  HAND_PRESETS,
+  createNeutralHandJoints,
+} from "./anatomia-y-rom.mjs?v=20261220m";
+
+/** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
+function makeFrame(origin, x, y, z) {
+  const xn = norm3(x);
+  const zn = norm3(cross3(xn, y));
+  const yn = norm3(cross3(zn, xn));
+  return { origin: [...origin], x: xn, y: yn, z: zn };
+}
+
+/** Transforma un vector local `[lx, ly, lz]` en un marco `{ origin, x, y, z }` a coordenadas mundo. */
+function frameToWorld(frame, localPt) {
+  return [
+    frame.origin[0] + frame.x[0] * localPt[0] + frame.y[0] * localPt[1] + frame.z[0] * localPt[2],
+    frame.origin[1] + frame.x[1] * localPt[0] + frame.y[1] * localPt[1] + frame.z[1] * localPt[2],
+    frame.origin[2] + frame.x[2] * localPt[0] + frame.y[2] * localPt[1] + frame.z[2] * localPt[2],
+  ];
+}
+
+/** Rota un marco alrededor de uno de sus ejes locales (`"x" | "y" | "z"`) por `angleDeg`. */
+function rotateFrameLocal(frame, axisKey, angleDeg) {
+  if (Math.abs(angleDeg) < 1e-6) return frame;
+  const rad = angleDeg * DEG2RAD;
+  const ax = frame[axisKey];
+  return makeFrame(
+    frame.origin,
+    axisKey === "x" ? frame.x : rotateAroundAxis(frame.x, ax, rad),
+    axisKey === "y" ? frame.y : rotateAroundAxis(frame.y, ax, rad),
+    axisKey === "z" ? frame.z : rotateAroundAxis(frame.z, ax, rad)
+  );
+}
+
+/** Traslada el origen del marco a lo largo de un vector local `[lx, ly, lz]`. */
+function translateFrameLocal(frame, localDelta) {
+  return {
+    origin: frameToWorld(frame, localDelta),
+    x: [...frame.x],
+    y: [...frame.y],
+    z: [...frame.z],
+  };
+}
+
+/** Evalúa si una articulación está en zona `safe`, `caution` o `risk` según WRMSD. */
+function classifyErgonomicZone(value, spec) {
+  if (!spec || spec.safeMin === undefined) return "safe";
+  if (value >= spec.safeMin && value <= spec.safeMax) return "safe";
+  if (value >= spec.cautionMin && value <= spec.cautionMax) return "caution";
+  return "risk";
+}
+
+/**
+ * Evalúa el riesgo ergonómico WRMSD completo del estado articular actual.
+ * @returns {{ score01: number, level: "safe"|"caution"|"risk", perJoint: object, alerts: string[] }}
+ */
+export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
+  const keys = [
+    "shoulderFlexExt",
+    "shoulderAbdAdd",
+    "shoulderRot",
+    "elbowFlex",
+    "forearmPronoSup",
+    "wristFlexExt",
+    "wristRadUln",
+  ];
+  const perJoint = {};
+  const alerts = [];
+  let penalty = extraPinchStress;
+
+  for (const k of keys) {
+    const spec = JOINT_ROM_SPECS[k];
+    const val = joints[k] ?? 0;
+    const zone = classifyErgonomicZone(val, spec);
+    perJoint[k] = { value: +val.toFixed(1), zone, label: spec.label };
+    if (zone === "caution") {
+      penalty += 14;
+    } else if (zone === "risk") {
+      penalty += 30;
+      alerts.push(`${spec.label} (${val.toFixed(0)}°): ${spec.riskNote}`);
+    }
+  }
+
+  const scorePct = clamp(Math.round(penalty), 0, 100);
+  const level = scorePct >= 55 ? "risk" : scorePct >= 25 ? "caution" : "safe";
+  return {
+    scorePct,
+    score01: +(scorePct / 100).toFixed(2),
+    level,
+    perJoint,
+    alerts,
+  };
+}
+
+/**
+ * Construye los 5 dedos (metacarpianos + falanges + articulaciones) a partir del marco del carpo/muñeca.
+ * Marco local del carpo (`wristFrame`):
+ *   +X = radial (lado pulgar; se invierte automáticamente para mano izquierda via `sideSign`)
+ *   +Y = distal (hacia las puntas de los dedos)
+ *   +Z = palmar (hacia el interior de la palma)
+ */
+function buildHandFromWristFrame(wristFrame, joints, sideSign = 1, surfaceField = null, anchorPinky = false) {
+  const S = SEGMENT_LENGTHS_CM;
+  const palmarArchDeg = clamp(joints.palmarArch ?? 6, 0, 25);
+  const sorl = joints.sorlCoupling !== false;
+  const autoOpp = joints.cmcAutoOpposition !== false;
+
+  const palmCenter = frameToWorld(wristFrame, [0, S.wristCarpiLen + 3.2, 0.25]);
+  const thenarCenter = frameToWorld(wristFrame, [sideSign * 2.15, S.wristCarpiLen + 1.4, 0.85]);
+  const hypothenarCenter = frameToWorld(wristFrame, [-sideSign * 2.25, S.wristCarpiLen + 1.5, 0.72]);
+
+  const fingerKeys = ["thumb", "index", "middle", "ring", "pinky"];
+  const fingers = {};
+
+  for (const fk of fingerKeys) {
+    const seg = S.fingers[fk];
+    const jf = joints[fk] || {};
+    const cmcLocal = [seg.cmcOffset[0] * sideSign, seg.cmcOffset[1], seg.cmcOffset[2]];
+
+    // Marco base en la articulación carpometacarpiana (CMC)
+    let cmcFrame = translateFrameLocal(wristFrame, cmcLocal);
+
+    // Arco palmar cubital: 4º y 5º metacarpiano se flexionan suavemente hacia la palma
+    if (fk === "ring") {
+      cmcFrame = rotateFrameLocal(cmcFrame, "x", palmarArchDeg * 0.45);
+      cmcFrame = rotateFrameLocal(cmcFrame, "y", -sideSign * palmarArchDeg * 0.35);
+    } else if (fk === "pinky") {
+      cmcFrame = rotateFrameLocal(cmcFrame, "x", palmarArchDeg * 0.95);
+      cmcFrame = rotateFrameLocal(cmcFrame, "y", -sideSign * palmarArchDeg * 0.75);
+    }
+
+    if (fk === "thumb") {
+      // PULGAR (D1): Articulación CMC en silla de montar (2 DoF activos + pronación axial conjunta!)
+      const cmcFlex = clamp(jf.cmcFlex ?? 12, -15, 50);
+      const cmcAbd = clamp(jf.cmcAbd ?? 24, 0, 60);
+      const cmcPron = autoOpp
+        ? clamp(0.55 * cmcAbd + 0.35 * cmcFlex, 0, 58)
+        : clamp(jf.cmcPron ?? 18, 0, 60);
+      const mcpFlex = clamp(jf.mcpFlex ?? 10, -5, 55);
+      const ipFlex = clamp(jf.ipFlex ?? 8, -10, 80);
+
+      // Orientación base anatómica del trapecio (~38° hacia radial y ~22° hacia palmar)
+      let f = rotateFrameLocal(cmcFrame, "z", -sideSign * 34);
+      f = rotateFrameLocal(f, "x", 18);
+      // Aplicar silla de montar: Abducción palmar (+X), Flexión hacia palma (-Z*sideSign), Pronación conjunta (+Y*sideSign)
+      f = rotateFrameLocal(f, "x", cmcAbd);
+      f = rotateFrameLocal(f, "z", sideSign * cmcFlex * 0.85);
+      f = rotateFrameLocal(f, "y", sideSign * cmcPron);
+
+      const pCmc = [...f.origin];
+      const mcpFrame0 = translateFrameLocal(f, [0, seg.metacarpal, 0]);
+      const mcpFrame = rotateFrameLocal(mcpFrame0, "x", mcpFlex);
+      const pMcp = [...mcpFrame.origin];
+
+      const ipFrame0 = translateFrameLocal(mcpFrame, [0, seg.proximal, 0]);
+      const ipFrame = rotateFrameLocal(ipFrame0, "x", ipFlex);
+      const pIp = [...ipFrame.origin];
+
+      const pTip = frameToWorld(ipFrame, [0, seg.distal, 0]);
+
+      fingers.thumb = {
+        id: "thumb",
+        label: seg.label,
+        radii: seg.radii,
+        angles: { cmcFlex, cmcAbd, cmcPron: +cmcPron.toFixed(1), mcpFlex, ipFlex },
+        joints: [
+          { name: "CMC", pos: pCmc, frame: f },
+          { name: "MCP", pos: pMcp, frame: mcpFrame },
+          { name: "IP", pos: pIp, frame: ipFrame },
+          { name: "TIP", pos: pTip, frame: ipFrame },
+        ],
+        bones: [
+          { name: "Metacarpiano 1", a: pCmc, b: pMcp, radius: seg.radii[0] },
+          { name: "Falange Proximal 1", a: pMcp, b: pIp, radius: seg.radii[1] },
+          { name: "Falange Distal 1", a: pIp, b: pTip, radius: seg.radii[3] },
+        ],
+      };
+    } else {
+      // DEDOS 2–5: Metacarpiano + MCP (2 DoF) + PIP (1 DoF) + DIP (1 DoF, acoplamiento SORL opcional)
+      const mcpFlex = clamp(jf.mcpFlex ?? 14, -15, 95);
+      const mcpAbd = clamp(jf.mcpAbd ?? 0, -18, 18);
+      const pipFlex = clamp(jf.pipFlex ?? 16, 0, 105);
+      const dipFlex = sorl
+        ? clamp(+(pipFlex * 0.67).toFixed(1), 0, 80)
+        : clamp(jf.dipFlex ?? 10, 0, 80);
+
+      // Divergencia anatómica suave de los metacarpianos en la palma
+      const metaFan = fk === "index" ? -4 : fk === "middle" ? 0 : fk === "ring" ? 3.5 : 7.5;
+      const metaFrame = rotateFrameLocal(cmcFrame, "z", sideSign * metaFan);
+      const pCmc = [...metaFrame.origin];
+
+      // MCP (2 DoF: flexión alrededor de +X palmar y abducción/aducción alrededor de +Z)
+      let mcpFrame = translateFrameLocal(metaFrame, [0, seg.metacarpal, 0]);
+      mcpFrame = rotateFrameLocal(mcpFrame, "z", -sideSign * mcpAbd);
+      mcpFrame = rotateFrameLocal(mcpFrame, "x", mcpFlex);
+      const pMcp = [...mcpFrame.origin];
+
+      // PIP (1 DoF bisagra pura alrededor de +X)
+      let pipFrame = translateFrameLocal(mcpFrame, [0, seg.proximal, 0]);
+      pipFrame = rotateFrameLocal(pipFrame, "x", pipFlex);
+      const pPip = [...pipFrame.origin];
+
+      // DIP (1 DoF bisagra pura alrededor de +X)
+      let dipFrame = translateFrameLocal(pipFrame, [0, seg.middle, 0]);
+      dipFrame = rotateFrameLocal(dipFrame, "x", dipFlex);
+      const pDip = [...dipFrame.origin];
+
+      let pTip = frameToWorld(dipFrame, [0, seg.distal, 0]);
+      let skinAnchor = null;
+
+      // Guardia anti-penetración cutánea si existe superficie activa (especialmente Meñique/Anular)
+      if (surfaceField) {
+        const proj = surfaceField.projectPoint(pTip);
+        const minClear = seg.radii[3] + 0.04;
+        if (proj.signedDistanceCm < minClear) {
+          pTip = add3(proj.point, scale3(proj.normal, minClear));
+          if (anchorPinky && (fk === "pinky" || fk === "ring")) {
+            skinAnchor = { point: proj.point, normal: proj.normal, finger: fk };
+          }
+        } else if (anchorPinky && fk === "pinky" && proj.signedDistanceCm < 2.2) {
+          // Atraer suavemente la yema del meñique a apoyar sobre la piel en agarre lápiz bajo
+          pTip = add3(proj.point, scale3(proj.normal, minClear));
+          skinAnchor = { point: proj.point, normal: proj.normal, finger: fk };
+        }
+      }
+
+      fingers[fk] = {
+        id: fk,
+        label: seg.label,
+        radii: seg.radii,
+        angles: { mcpFlex, mcpAbd, pipFlex, dipFlex, sorlCoupled: sorl },
+        skinAnchor,
+        joints: [
+          { name: "CMC", pos: pCmc, frame: metaFrame },
+          { name: "MCP", pos: pMcp, frame: mcpFrame },
+          { name: "PIP", pos: pPip, frame: pipFrame },
+          { name: "DIP", pos: pDip, frame: dipFrame },
+          { name: "TIP", pos: pTip, frame: dipFrame },
+        ],
+        bones: [
+          { name: `Metacarpiano (${fk})`, a: pCmc, b: pMcp, radius: seg.radii[0] },
+          { name: `Falange Proximal (${fk})`, a: pMcp, b: pPip, radius: seg.radii[1] },
+          { name: `Falange Media (${fk})`, a: pPip, b: pDip, radius: seg.radii[2] },
+          { name: `Falange Distal (${fk})`, a: pDip, b: pTip, radius: seg.radii[3] },
+        ],
+      };
+    }
+  }
+
+  return { palmCenter, thenarCenter, hypothenarCenter, fingers };
+}
+
+/**
+ * MODO 1 · CINEMÁTICA DIRECTA AISLADA PIEZA POR PIEZA (Brazo -> Codo -> Radio/Cúbito -> Muñeca -> 5 Dedos).
+ *
+ * El carpo/muñeca se posiciona cerca del origen de estudio para inspeccionar claramente cada hueso,
+ * mientras la cadena completa desde el hombro hasta la punta de los dedos respeta 100% los ángulos reales.
+ */
+export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
+  const joints = createNeutralHandJoints(rawJoints);
+  const S = SEGMENT_LENGTHS_CM;
+  const s = joints.handedness === "left" ? -1 : 1; // +1 derecha, -1 izquierda
+  const anchorAtWrist = opts.anchorAtWrist !== false;
+
+  // 1. Hombro (3 DoF) en origen provisional
+  let shoulderFrame = makeFrame([0, 0, 0], [s, 0, 0], [0, -1, 0], [0, 0, 1]);
+  // +X lateral/radial, +Y a lo largo del húmero hacia el codo, +Z anterior
+  shoulderFrame = rotateFrameLocal(shoulderFrame, "x", joints.shoulderFlexExt);
+  shoulderFrame = rotateFrameLocal(shoulderFrame, "z", -s * joints.shoulderAbdAdd);
+  shoulderFrame = rotateFrameLocal(shoulderFrame, "y", s * joints.shoulderRot);
+
+  // 2. Codo (1 DoF: flexión pura humerocubital alrededor de +X)
+  let elbowFrame = translateFrameLocal(shoulderFrame, [0, S.humerus, 0]);
+  elbowFrame = rotateFrameLocal(elbowFrame, "x", joints.elbowFlex);
+
+  // 3. Antebrazo: CÚBITO fijo + RADIO rotando helicoidalmente en Prono-Supinación!
+  const pronoRad = clamp(joints.forearmPronoSup, -85, 85) * DEG2RAD;
+  const gap = S.forearmInterosseousHalfGap;
+
+  // Cúbito: lado medial (-s*X) del codo hasta la cabeza cubital distal (permanece estacionario al pronar!)
+  const ulnaProx = frameToWorld(elbowFrame, [-s * gap * 0.85, 0, -0.25]);
+  const ulnaDist = frameToWorld(elbowFrame, [-s * gap * 0.72, S.ulna, 0.0]);
+
+  // Radio: cabeza radial lateral (+s*X) pivota en su eje; estiloides radial describe un arco de 170°
+  // alrededor de la cabeza del cúbito: en supinación (+85°) paralelo al cúbito; en pronación (-85°) cruza por delante!
+  const radiusProx = frameToWorld(elbowFrame, [s * gap * 0.95, 0.4, 0.1]);
+  // Ángulo del radio distal respecto al eje radial en posición neutra (0° = pulgar arriba = +Z anterior, +X lateral)
+  const orbitAngle = pronoRad; // 0 = neutro, -85° = pronado (cruza hacia medial/anterior), +85° = supinado (paralelo)
+  const radDistLocalX = -s * gap * 0.72 + s * (gap * 1.85) * Math.cos(orbitAngle + Math.PI * 0.28);
+  const radDistLocalZ = (gap * 1.85) * Math.sin(orbitAngle + Math.PI * 0.28);
+  const radiusDist = frameToWorld(elbowFrame, [radDistLocalX, S.radius, radDistLocalZ]);
+
+  // Marco distal del antebrazo rotado por la prono-supinación (centrado entre radio y cúbito)
+  let forearmDistalFrame = translateFrameLocal(elbowFrame, [0, S.ulna, 0]);
+  // En posición neutra (0°): palma mira hacia medial (-s*X), pulgar hacia +Z.
+  // Para nuestra convención interna de mano (+X radial/pulgar, +Y distal, +Z palmar):
+  forearmDistalFrame = makeFrame(
+    forearmDistalFrame.origin,
+    forearmDistalFrame.z, // +X mano = +Z antebrazo (pulgar arriba en neutro)
+    forearmDistalFrame.y, // +Y mano = eje distal
+    scale3(forearmDistalFrame.x, -s) // +Z palma = hacia medial (-s*X) en neutro
+  );
+  forearmDistalFrame = rotateFrameLocal(forearmDistalFrame, "y", -s * joints.forearmPronoSup);
+
+  // 4. Muñeca (2 DoF: Flexión/Extensión alrededor de +X radial, Desviación Radial/Cubital alrededor de +Z palmar)
+  let wristFrame = rotateFrameLocal(forearmDistalFrame, "x", joints.wristFlexExt);
+  wristFrame = rotateFrameLocal(wristFrame, "z", s * joints.wristRadUln);
+
+  // Si estamos en modo de inspección aislada, centramos la escena en la muñeca/palma para encuadre cómodo
+  const shift = anchorAtWrist
+    ? sub3([0, -2.5, 4.5], wristFrame.origin)
+    : [0, 0, 0];
+
+  const shiftPt = (p) => add3(p, shift);
+  const shiftFrame = (f) => ({
+    origin: shiftPt(f.origin),
+    x: [...f.x],
+    y: [...f.y],
+    z: [...f.z],
+  });
+
+  const sWristFrame = shiftFrame(wristFrame);
+  const sElbowFrame = shiftFrame(elbowFrame);
+  const sShoulderFrame = shiftFrame(shoulderFrame);
+
+  const handParts = buildHandFromWristFrame(sWristFrame, joints, s, opts.surfaceField || null, false);
+  const ergonomics = evaluateHandErgonomics(joints, 0);
+
+  return {
+    mode: "isolated_fk",
+    handedness: joints.handedness,
+    joints,
+    ergonomics,
+    frames: {
+      shoulder: sShoulderFrame,
+      elbow: sElbowFrame,
+      wrist: sWristFrame,
+    },
+    armBones: {
+      humerus: { a: shiftPt(shoulderFrame.origin), b: shiftPt(elbowFrame.origin), radius: 1.55 },
+      ulna: { a: shiftPt(ulnaProx), b: shiftPt(ulnaDist), radius: 0.72 },
+      radius: { a: shiftPt(radiusProx), b: shiftPt(radiusDist), radius: 0.76 },
+    },
+    palmCenter: handParts.palmCenter,
+    thenarCenter: handParts.thenarCenter,
+    hypothenarCenter: handParts.hypothenarCenter,
+    fingers: handParts.fingers,
+    skinAnchors: Object.values(handParts.fingers)
+      .map((f) => f.skinAnchor)
+      .filter(Boolean),
+  };
+}
+
+/**
+ * MODO 2 · MANO BIOMECÁNICA ACOPLADA AL TRANSDUCTOR Y A LA SUPERFICIE.
+ *
+ * Mapea fisiológicamente las 5 maniobras del `ContactPacket` del transductor a los ángulos reales
+ * de Hombro, Codo, Prono-Supinación radiocubital, Muñeca y Dedos según el agarre seleccionado
+ * (`palmar` | `pencil` | `pinch`), y calcula el contacto real del meñique/hipotenar sobre la superficie.
+ */
+export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", surfaceField = null, opts = {}) {
+  const grip = GRIP_PROFILES[gripId] || GRIP_PROFILES.pencil;
+  const handedness = opts.handedness || "right";
+  const s = handedness === "left" ? -1 : 1;
+  const pose = contactPacket.pose;
+  const mv = contactPacket.maneuvers;
+  const comp01 = clamp((mv.compressPct || 0) / 100, 0, 1);
+
+  // 1. Mapeo biomecánico Maniobra -> Articulaciones reales
+  //    - Rotate -> Prono-supinación radiocubital (primaria) + rotación interna de hombro
+  //    - Tilt   -> Flexión/extensión de muñeca (75%) + flexión de codo
+  //    - Rock   -> Desviación radial/cubital de muñeca (70% -> dispara alerta WRMSD si Rock es extremo!)
+  //    - Slide  -> Abducción y flexión de hombro + ajuste de codo (sin doblar la muñeca!)
+  //    - Compress -> Empuje axial + leve incremento de flexión digital de sujeción
+  const forearmPronoSup = clamp(grip.pronoBias - s * mv.rotateDeg * 0.55, -85, 85);
+  const wristFlexExt = clamp(grip.wristBiasFlexExt + mv.tiltDeg * 0.68, -70, 80);
+  const wristRadUln = clamp(grip.wristBiasRadUln + s * mv.rockDeg * 0.72, -20, 40);
+  const shoulderAbdAdd = clamp(14 + Math.max(0, -s * mv.slideU) * 3.8 + comp01 * 8, 0, 120);
+  const shoulderFlexExt = clamp(18 + mv.slideV * 3.2, -30, 120);
+  const shoulderRot = clamp(-s * mv.rotateDeg * 0.25, -70, 70);
+  const elbowFlex = clamp(92 - mv.slideV * 2.4 - comp01 * 12, 35, 135);
+
+  const presetKey =
+    gripId === "palmar" ? "grip_palmar" : gripId === "pinch" ? "grip_pinch_risk" : "grip_pencil";
+  const baseGripJoints = HAND_PRESETS[presetKey].joints;
+
+  const squeeze = comp01 * 10;
+  const joints = createNeutralHandJoints({
+    ...baseGripJoints,
+    handedness,
+    shoulderFlexExt,
+    shoulderAbdAdd,
+    shoulderRot,
+    elbowFlex,
+    forearmPronoSup,
+    wristFlexExt,
+    wristRadUln,
+    thumb: { ...baseGripJoints.thumb, mcpFlex: clamp(baseGripJoints.thumb.mcpFlex + squeeze, 0, 55) },
+    index: { ...baseGripJoints.index, pipFlex: clamp(baseGripJoints.index.pipFlex + squeeze, 0, 105) },
+    middle: { ...baseGripJoints.middle, pipFlex: clamp(baseGripJoints.middle.pipFlex + squeeze, 0, 105) },
+  });
+
+  // 2. Anclar el marco del carpo/muñeca ergonómicamente respecto al marco real del transductor
+  //    Marco del transductor: markDir (+X), planeNormal (+Y), beamDir (+Z hacia la piel)
+  const [ox, oy, oz] = grip.palmOffsetLocal;
+  const compDrop = comp01 * 0.35;
+  const wristOrigin = add3(
+    add3(
+      add3(pose.origin, scale3(pose.markDir, s * ox)),
+      scale3(pose.planeNormal, oy)
+    ),
+    scale3(pose.beamDir, oz + compDrop)
+  );
+
+  // Construir marco de muñeca orientado hacia el cabezal (+Y distal apunta hacia el cuello del transductor)
+  const gripTarget = add3(pose.origin, scale3(pose.beamDir, -1.9));
+  const yDistal = norm3(sub3(gripTarget, wristOrigin)); // distal hacia la sonda
+  const rawPalmZ = sub3(pose.beamDir, scale3(yDistal, dot3(pose.beamDir, yDistal)));
+  const zPalmar = norm3(add3(rawPalmZ, scale3(pose.planeNormal, 0.35)));
+  const xRadial = norm3(cross3(yDistal, zPalmar));
+  let wristFrame = makeFrame(wristOrigin, scale3(xRadial, s), yDistal, zPalmar);
+
+  // Reflejar flexión y desviación de muñeca sobre la orientación proximal del antebrazo
+  let forearmFrame = rotateFrameLocal(wristFrame, "z", -s * wristRadUln * 0.65);
+  forearmFrame = rotateFrameLocal(forearmFrame, "x", -wristFlexExt * 0.65);
+
+  const S = SEGMENT_LENGTHS_CM;
+  const gap = S.forearmInterosseousHalfGap;
+  const pronoRad = forearmPronoSup * DEG2RAD;
+
+  // Codo hacia proximal (-Y del antebrazo)
+  const elbowOrigin = frameToWorld(forearmFrame, [0, -S.ulna, 0]);
+  const elbowFrame = makeFrame(elbowOrigin, forearmFrame.x, forearmFrame.y, forearmFrame.z);
+
+  // Cúbito (lado cubital -s*X) y Radio (cruzando helicoidalmente según prono-supinación!)
+  const ulnaDist = frameToWorld(forearmFrame, [-s * gap * 0.82, 0.2, 0.0]);
+  const ulnaProx = frameToWorld(elbowFrame, [-s * gap * 0.82, 0.0, -0.2]);
+
+  const radDistX = -s * gap * 0.82 + s * (gap * 1.75) * Math.cos(pronoRad * 0.35);
+  const radDistZ = (gap * 1.55) * Math.sin(pronoRad * 0.35);
+  const radiusDist = frameToWorld(forearmFrame, [radDistX, 0.4, radDistZ]);
+  const radiusProx = frameToWorld(
+    elbowFrame,
+    [-s * gap * 0.82 + s * (gap * 1.75) * Math.cos(-pronoRad * 0.65), 0.6, (gap * 1.45) * Math.sin(-pronoRad * 0.65)]
+  );
+
+  // Húmero hacia el hombro proximal (segmento acortado visualmente a 18 cm para que no tape la cámara)
+  const shoulderOrigin = frameToWorld(
+    rotateFrameLocal(elbowFrame, "x", -elbowFlex),
+    [0, -18.0, 0]
+  );
+
+  const handParts = buildHandFromWristFrame(
+    wristFrame,
+    joints,
+    s,
+    surfaceField,
+    grip.usesPinkyAnchor
+  );
+
+  // Evaluar ergonomía WRMSD incluyendo estrés de pinza del agarre + presión aplicada
+  const extraPinch = grip.pinchStressBase * (0.65 + 0.6 * comp01);
+  const ergonomics = evaluateHandErgonomics(joints, extraPinch);
+
+  return {
+    mode: "coupled_transducer",
+    gripId: grip.id,
+    gripLabel: grip.label,
+    handedness,
+    joints,
+    ergonomics,
+    frames: {
+      shoulder: makeFrame(shoulderOrigin, elbowFrame.x, elbowFrame.y, elbowFrame.z),
+      elbow: elbowFrame,
+      wrist: wristFrame,
+    },
+    armBones: {
+      humerus: { a: shoulderOrigin, b: elbowOrigin, radius: 1.45 },
+      ulna: { a: ulnaProx, b: ulnaDist, radius: 0.68 },
+      radius: { a: radiusProx, b: radiusDist, radius: 0.72 },
+    },
+    palmCenter: handParts.palmCenter,
+    thenarCenter: handParts.thenarCenter,
+    hypothenarCenter: handParts.hypothenarCenter,
+    fingers: handParts.fingers,
+    skinAnchors: Object.values(handParts.fingers)
+      .map((f) => f.skinAnchor)
+      .filter(Boolean),
+  };
+}

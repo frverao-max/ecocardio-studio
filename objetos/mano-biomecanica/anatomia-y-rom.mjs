@@ -1,0 +1,304 @@
+/**
+ * Catálogo Antropométrico, Límites Fisiológicos (ROM Kapandji) y Umbrales Ergonómicos WRMSD
+ * (`objetos/mano-biomecanica/anatomia-y-rom.mjs`).
+ *
+ * Unidades: centímetros (cm) y grados (°).
+ * Basado en antropometría media de mano adulta (longitud total mano ≈ 18.5 cm, palma ≈ 8.5 cm).
+ * CERO dependencias de DOM o WebGL.
+ */
+
+export const SEGMENT_LENGTHS_CM = Object.freeze({
+  humerus: 29.5,
+  ulna: 25.5,
+  radius: 24.4,
+  forearmInterosseousHalfGap: 1.45, // Separación lateral radio-cúbito en posición neutra
+  wristCarpiLen: 2.6,
+  palmWidth: 8.2,
+  palmThickness: 2.2,
+
+  // 5 dedos: metacarpiano + falange proximal + falange media (0 en pulgar) + falange distal
+  fingers: {
+    thumb: {
+      label: "Pulgar (D1)",
+      cmcOffset: [2.2, 0.9, 0.55], // Desde centro del carpo (+X radial, +Y distal, +Z palmar)
+      metacarpal: 4.5,
+      proximal: 3.1,
+      middle: 0.0, // Pulgar tiene 2 falanges (proximal + distal)
+      distal: 2.3,
+      radii: [0.68, 0.58, 0.50, 0.42],
+    },
+    index: {
+      label: "Índice (D2)",
+      cmcOffset: [2.15, 1.35, 0.05],
+      metacarpal: 6.7,
+      proximal: 4.0,
+      middle: 2.4,
+      distal: 1.8,
+      radii: [0.54, 0.48, 0.42, 0.34],
+    },
+    middle: {
+      label: "Medio (D3)",
+      cmcOffset: [0.75, 1.45, -0.05],
+      metacarpal: 6.5,
+      proximal: 4.4,
+      middle: 2.7,
+      distal: 1.9,
+      radii: [0.55, 0.49, 0.43, 0.35],
+    },
+    ring: {
+      label: "Anular (D4)",
+      cmcOffset: [-0.75, 1.35, 0.0],
+      metacarpal: 5.9,
+      proximal: 4.1,
+      middle: 2.5,
+      distal: 1.8,
+      radii: [0.52, 0.46, 0.40, 0.33],
+    },
+    pinky: {
+      label: "Meñique (D5)",
+      cmcOffset: [-2.15, 1.15, 0.12],
+      metacarpal: 5.3,
+      proximal: 3.3,
+      middle: 1.9,
+      distal: 1.6,
+      radii: [0.47, 0.42, 0.36, 0.30],
+    },
+  },
+});
+
+/**
+ * Límites fisiológicos (ROM Kapandji) + zonas ergonómicas seguras WRMSD para ecografistas.
+ * - min / max: límites anatómicos reales de la articulación.
+ * - safeMin / safeMax: zona verde segura ergonómicamente.
+ * - cautionMin / cautionMax: zona amarilla de precaución; fuera de ella = rojo WRMSD.
+ */
+export const JOINT_ROM_SPECS = Object.freeze({
+  shoulderFlexExt: {
+    label: "Hombro Flex/Ext",
+    min: -45,
+    max: 165,
+    safeMin: -10,
+    safeMax: 35,
+    cautionMin: -20,
+    cautionMax: 55,
+    riskNote: "Flexión sostenida de hombro > 45° sobrecarga deltoides y manguito rotador",
+  },
+  shoulderAbdAdd: {
+    label: "Hombro Abducción",
+    min: -10,
+    max: 165,
+    safeMin: 0,
+    safeMax: 30,
+    cautionMin: -5,
+    cautionMax: 45,
+    riskNote: "Abducción de hombro > 30° es el principal factor WRMSD en ecografistas",
+  },
+  shoulderRot: {
+    label: "Hombro Rotación Int/Ext",
+    min: -80,
+    max: 80,
+    safeMin: -35,
+    safeMax: 35,
+    cautionMin: -55,
+    cautionMax: 55,
+    riskNote: "Rotación extrema sostenida irrita el tendón del supraespinoso",
+  },
+  elbowFlex: {
+    label: "Codo Flexión",
+    min: 0,
+    max: 145,
+    safeMin: 65,
+    safeMax: 115,
+    cautionMin: 40,
+    cautionMax: 130,
+    riskNote: "Mantener el codo cerca de 90° minimiza tensión en bíceps y epicóndilo",
+  },
+  forearmPronoSup: {
+    label: "Prono-Supinación (Radio/Cúbito)",
+    min: -85, // -85° pronación máxima (palma abajo)
+    max: 85,  // +85° supinación máxima (palma arriba)
+    safeMin: -55,
+    safeMax: 45,
+    cautionMin: -72,
+    cautionMax: 65,
+    riskNote: "Pronación máxima > 70° sostenida favorece epicondilitis lateral y fatiga pronadora",
+  },
+  wristFlexExt: {
+    label: "Muñeca Flex/Ext",
+    min: -70, // extensión (dorsiflexión)
+    max: 80,  // flexión (palmarflexión)
+    safeMin: -15,
+    safeMax: 15,
+    cautionMin: -28,
+    cautionMax: 28,
+    riskNote: "Flexión/extensión de muñeca > 15–28° aumenta presión dentro del túnel carpiano",
+  },
+  wristRadUln: {
+    label: "Muñeca Desv. Radial/Cubital",
+    min: -20, // desviación radial (hacia pulgar)
+    max: 40,  // desviación cubital (hacia meñique)
+    safeMin: -12,
+    safeMax: 20,
+    cautionMin: -18,
+    cautionMax: 25,
+    riskNote: "Desviación cubital > 25° provoca tendinitis de De Quervain y estrés cubital",
+  },
+  palmarArch: {
+    label: "Arco Palmar (CMC 4º-5º)",
+    min: 0,
+    max: 25,
+    safeMin: 0,
+    safeMax: 22,
+    cautionMin: 0,
+    cautionMax: 25,
+    riskNote: "Ahuecamiento palmar fisiológico para abrazar el cabezal",
+  },
+  thumbCmcFlex: { label: "Pulgar CMC Flex/Ext", min: -15, max: 50 },
+  thumbCmcAbd: { label: "Pulgar CMC Abducción", min: 0, max: 60 },
+  thumbMcpFlex: { label: "Pulgar MCP Flexión", min: -5, max: 55 },
+  thumbIpFlex: { label: "Pulgar IP Flexión", min: -10, max: 80 },
+  fingerMcpFlex: { label: "MCP Flexión", min: -15, max: 95 },
+  fingerMcpAbd: { label: "MCP Abducción/Aducción", min: -18, max: 18 },
+  fingerPipFlex: { label: "PIP Flexión", min: 0, max: 105 },
+  fingerDipFlex: { label: "DIP Flexión", min: 0, max: 80 },
+});
+
+/** Crea un estado articular completo en postura neutra anatómica (mano abierta relajada). */
+export function createNeutralHandJoints(overrides = {}) {
+  const base = {
+    handedness: overrides.handedness || "right", // right | left
+    sorlCoupling: overrides.sorlCoupling ?? true, // Acoplamiento tendinoso natural DIP ≈ 0.67 * PIP
+    cmcAutoOpposition: overrides.cmcAutoOpposition ?? true, // Rotación axial conjunta automática del pulgar
+
+    // Cadena proximal (brazo -> codo -> antebrazo -> muñeca)
+    shoulderFlexExt: 15,
+    shoulderAbdAdd: 12,
+    shoulderRot: 0,
+    elbowFlex: 90,
+    forearmPronoSup: 0, // 0° = neutro (pulgar arriba), -85° = pronación, +85° = supinación
+    wristFlexExt: 0,
+    wristRadUln: 0,
+    palmarArch: 6,
+
+    // 5 dedos individuales
+    thumb: { cmcFlex: 12, cmcAbd: 24, cmcPron: 18, mcpFlex: 10, ipFlex: 8 },
+    index: { mcpFlex: 12, mcpAbd: 4, pipFlex: 14, dipFlex: 9 },
+    middle: { mcpFlex: 14, mcpAbd: 0, pipFlex: 16, dipFlex: 11 },
+    ring: { mcpFlex: 16, mcpAbd: -3, pipFlex: 18, dipFlex: 12 },
+    pinky: { mcpFlex: 18, mcpAbd: -6, pipFlex: 20, dipFlex: 13 },
+  };
+  return { ...base, ...overrides };
+}
+
+/** Presets biomecánicos puros y de agarre clínico para probar y comparar en el laboratorio. */
+export const HAND_PRESETS = Object.freeze({
+  neutral: {
+    id: "neutral",
+    label: "Postura Neutra Anatómica",
+    desc: "Muñeca alineada (0°), antebrazo neutro (0°), dedos en cascada fisiológica de reposo.",
+    joints: createNeutralHandJoints(),
+  },
+  pronation_check: {
+    id: "pronation_check",
+    label: "Pronación (-75° · Cruce Radio/Cúbito)",
+    desc: "Demuestra cómo el radio cruza helicoidalmente sobre el cúbito fijo al girar el transductor.",
+    joints: createNeutralHandJoints({
+      forearmPronoSup: -75,
+      wristFlexExt: -5,
+      index: { mcpFlex: 22, mcpAbd: 3, pipFlex: 26, dipFlex: 17 },
+      middle: { mcpFlex: 24, mcpAbd: 0, pipFlex: 28, dipFlex: 19 },
+    }),
+  },
+  kapandji_opposition: {
+    id: "kapandji_opposition",
+    label: "Oposición Pulgar (Kapandji 6)",
+    desc: "Silla de montar CMC en abducción + flexión + pronación axial automática enfrentando la yema al meñique.",
+    joints: createNeutralHandJoints({
+      palmarArch: 18,
+      thumb: { cmcFlex: 42, cmcAbd: 48, cmcPron: 44, mcpFlex: 28, ipFlex: 22 },
+      pinky: { mcpFlex: 42, mcpAbd: 4, pipFlex: 48, dipFlex: 32 },
+    }),
+  },
+  grip_palmar: {
+    id: "grip_palmar",
+    label: "Agarre Palmar Modificado (Ergonómico)",
+    desc: "Recomendado SDMS/SoR: cabezal anidado en palma, muñeca neutra, mínima carga en túnel carpiano.",
+    joints: createNeutralHandJoints({
+      forearmPronoSup: -22,
+      wristFlexExt: -4,
+      wristRadUln: 5,
+      palmarArch: 16,
+      thumb: { cmcFlex: 28, cmcAbd: 38, cmcPron: 32, mcpFlex: 22, ipFlex: 18 },
+      index: { mcpFlex: 38, mcpAbd: 6, pipFlex: 46, dipFlex: 31 },
+      middle: { mcpFlex: 42, mcpAbd: 1, pipFlex: 52, dipFlex: 35 },
+      ring: { mcpFlex: 46, mcpAbd: -2, pipFlex: 54, dipFlex: 36 },
+      pinky: { mcpFlex: 48, mcpAbd: -5, pipFlex: 50, dipFlex: 34 },
+    }),
+  },
+  grip_pencil: {
+    id: "grip_pencil",
+    label: "Agarre Lápiz Bajo (Anclaje Meñique)",
+    desc: "Pulgar + Índice + Medio sujetan cuello bajo; Anular + Meñique descansan sobre la piel como pivote estabilizador.",
+    joints: createNeutralHandJoints({
+      forearmPronoSup: -42,
+      wristFlexExt: -8,
+      wristRadUln: 14,
+      palmarArch: 14,
+      thumb: { cmcFlex: 34, cmcAbd: 42, cmcPron: 36, mcpFlex: 26, ipFlex: 22 },
+      index: { mcpFlex: 46, mcpAbd: 8, pipFlex: 56, dipFlex: 38 },
+      middle: { mcpFlex: 48, mcpAbd: 2, pipFlex: 54, dipFlex: 36 },
+      ring: { mcpFlex: 28, mcpAbd: -6, pipFlex: 34, dipFlex: 22 },
+      pinky: { mcpFlex: 18, mcpAbd: -12, pipFlex: 22, dipFlex: 14 },
+    }),
+  },
+  grip_pinch_risk: {
+    id: "grip_pinch_risk",
+    label: "Pinza Alta + Desv. Cubital (Riesgo WRMSD)",
+    desc: "Ejemplo didáctico de mala postura: desviación cubital > 25° + pronación extrema + pinza tenar.",
+    joints: createNeutralHandJoints({
+      shoulderAbdAdd: 42,
+      forearmPronoSup: -78,
+      wristFlexExt: -26,
+      wristRadUln: 32,
+      palmarArch: 8,
+      thumb: { cmcFlex: 44, cmcAbd: 22, cmcPron: 28, mcpFlex: 42, ipFlex: 48 },
+      index: { mcpFlex: 58, mcpAbd: 10, pipFlex: 72, dipFlex: 48 },
+      middle: { mcpFlex: 54, mcpAbd: 2, pipFlex: 66, dipFlex: 44 },
+      ring: { mcpFlex: 62, mcpAbd: -4, pipFlex: 74, dipFlex: 50 },
+      pinky: { mcpFlex: 66, mcpAbd: -8, pipFlex: 76, dipFlex: 51 },
+    }),
+  },
+});
+
+export const GRIP_PROFILES = Object.freeze({
+  palmar: {
+    id: "palmar",
+    label: "Palmar Modificado (Recomendado)",
+    wristBiasRadUln: 4,
+    wristBiasFlexExt: -3,
+    pronoBias: -22,
+    usesPinkyAnchor: false,
+    pinchStressBase: 12,
+    palmOffsetLocal: [-2.8, -1.2, -3.6], // relativo al transductor (x=markDir, y=planeNormal, z=beamDir)
+  },
+  pencil: {
+    id: "pencil",
+    label: "Lápiz Bajo + Anclaje Meñique",
+    wristBiasRadUln: 12,
+    wristBiasFlexExt: -8,
+    pronoBias: -42,
+    usesPinkyAnchor: true,
+    pinchStressBase: 28,
+    palmOffsetLocal: [-3.5, -1.8, -2.9],
+  },
+  pinch: {
+    id: "pinch",
+    label: "Pinza Alta (Estrés Tenar / WRMSD)",
+    wristBiasRadUln: 22,
+    wristBiasFlexExt: -18,
+    pronoBias: -64,
+    usesPinkyAnchor: false,
+    pinchStressBase: 58,
+    palmOffsetLocal: [-3.9, -2.1, -4.4],
+  },
+});

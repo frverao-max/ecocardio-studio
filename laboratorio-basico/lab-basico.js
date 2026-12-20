@@ -1,0 +1,545 @@
+/**
+ * Controlador del Laboratorio Básico Aislado (`laboratorio-basico/lab-basico.js`).
+ *
+ * Conecta de forma 100% aislada (sin tocar `src/main.js` ni `index.html`):
+ *   - Superficie Nivel 0: `superficies-base/plano-nivel0.mjs`
+ *   - Transductor 150%: `objetos/transductor/cinematica-se3.mjs` + `transductor/transductor-model.mjs`
+ *   - Mano 200%: `objetos/mano-biomecanica/` (`cinematica-mano.mjs`, `mano-mesh-builder.mjs`)
+ *   - Debug Físico 3D: `fisica/debug-visual/physics-debug-3d.mjs`
+ *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
+ */
+
+import { Viewport3D } from "../src/webgl3d.js?v=20261220m";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220m";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220m";
+import {
+  createTransducerState,
+  solveTransducerOnSurface,
+  mapSlideDeltaToSurface,
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220m";
+import {
+  createNeutralHandJoints,
+  HAND_PRESETS,
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220m";
+import {
+  solveIsolatedArmHandFK,
+  solveHandCoupledToTransducer,
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220m";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220m";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220m";
+
+const $ = (id) => document.getElementById(id);
+
+// =============================================================================
+// ESTADO AISLADO DEL LABORATORIO
+// =============================================================================
+const surfaceLevel0 = new FlatPlaneSurfaceLevel0();
+const surfaceMesh = surfaceLevel0.buildMesh();
+
+const probeMeshes = {
+  linear: buildProbeModel("linear"),
+  phased: buildProbeModel("phased"),
+  curvilinear: buildProbeModel("curvilinear"),
+};
+
+const labState = {
+  mode: "transducer", // "transducer" | "hand" | "integrated"
+  theme: "atlas", // "atlas" | "paper"
+  showPhysicsDebug: true,
+  handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
+  gripId: "pencil", // "palmar" | "pencil" | "pinch"
+  activeFinger: "thumb", // "thumb" | "index" | "middle" | "ring" | "pinky"
+
+  tx: createTransducerState({ probeType: "linear", compressPct: 12 }),
+  // Sliders guardan coordenadas en el marco seleccionado para transparencia didáctica
+  slideSliderA: 0,
+  slideSliderB: 0,
+
+  handJoints: createNeutralHandJoints(),
+
+  camera: {
+    yaw: 0.58,
+    pitch: 0.44,
+    distance: 22.5,
+    target: [0, 0, 1.8],
+  },
+};
+
+const CAMERA_PRESETS = {
+  transducer: { yaw: 0.58, pitch: 0.44, distance: 22.0, target: [0, 0, 1.5] },
+  hand: { yaw: 0.42, pitch: 0.22, distance: 34.0, target: [-1.5, -1.5, 4.0] },
+  integrated: { yaw: 0.72, pitch: 0.42, distance: 26.5, target: [-1.5, -0.8, 2.2] },
+};
+
+const canvas = $("lab-canvas");
+const viewport = new Viewport3D(canvas);
+
+// =============================================================================
+// RECONSTRUCCIÓN DE SLIDERS DE DEDOS INDIVIDUALES (MODO MANO 200%)
+// =============================================================================
+function renderFingerSliders() {
+  const wrap = $("finger-sliders-wrap");
+  const fk = labState.activeFinger;
+  const fState = labState.handJoints[fk];
+  const labels = {
+    thumb: "Pulgar (D1 · Silla de Montar)",
+    index: "Índice (D2)",
+    middle: "Medio (D3)",
+    ring: "Anular (D4)",
+    pinky: "Meñique (D5)",
+  };
+  $("lbl-active-finger").textContent = labels[fk];
+
+  const defs =
+    fk === "thumb"
+      ? [
+          { key: "cmcFlex", label: "CMC Flex/Ext (Silla)", min: -15, max: 50 },
+          { key: "cmcAbd", label: "CMC Abducción Palmar", min: 0, max: 60 },
+          {
+            key: "cmcPron",
+            label: "CMC Pronación (Oposición)",
+            min: 0,
+            max: 60,
+            disabled: labState.handJoints.cmcAutoOpposition,
+          },
+          { key: "mcpFlex", label: "MCP Flexión", min: -5, max: 55 },
+          { key: "ipFlex", label: "IP Flexión Distal", min: -10, max: 80 },
+        ]
+      : [
+          { key: "mcpFlex", label: "MCP Flexión", min: -15, max: 95 },
+          { key: "mcpAbd", label: "MCP Abducción / Aducción", min: -18, max: 18 },
+          { key: "pipFlex", label: "PIP Flexión (Bisagra)", min: 0, max: 105 },
+          {
+            key: "dipFlex",
+            label: "DIP Flexión (SORL 0.67×PIP)",
+            min: 0,
+            max: 80,
+            disabled: labState.handJoints.sorlCoupling,
+          },
+        ];
+
+  wrap.innerHTML = "";
+  for (const d of defs) {
+    const val = fState[d.key] ?? 0;
+    const row = document.createElement("div");
+    row.className = "slider-row";
+    row.innerHTML = `
+      <label>${d.label}</label>
+      <span class="val mono" id="fval-${d.key}">${Math.round(val)}°</span>
+      <input type="range" min="${d.min}" max="${d.max}" step="1" value="${val}" ${d.disabled ? "disabled" : ""} />
+    `;
+    const input = row.querySelector("input");
+    const valEl = row.querySelector(".val");
+    input.addEventListener("input", () => {
+      const n = Number(input.value);
+      labState.handJoints[fk][d.key] = n;
+      valEl.textContent = `${n}°`;
+      if (fk !== "thumb" && d.key === "pipFlex" && labState.handJoints.sorlCoupling) {
+        const coupledDip = Math.min(80, Math.round(n * 0.67));
+        labState.handJoints[fk].dipFlex = coupledDip;
+        const dipValEl = wrap.querySelector("#fval-dipFlex");
+        const dipInput = wrap.querySelectorAll("input")[3];
+        if (dipValEl) dipValEl.textContent = `${coupledDip}°`;
+        if (dipInput) dipInput.value = String(coupledDip);
+      }
+      renderFrame();
+    });
+    wrap.appendChild(row);
+  }
+}
+
+// =============================================================================
+// SINCRONIZACIÓN DE UI DESDE ESTADO
+// =============================================================================
+function syncPanels() {
+  const m = labState.mode;
+  $("tab-transducer").classList.toggle("is-active", m === "transducer");
+  $("tab-hand").classList.toggle("is-active", m === "hand");
+  $("tab-integrated").classList.toggle("is-active", m === "integrated");
+
+  $("panel-transducer").hidden = m === "hand";
+  $("panel-grip").hidden = m !== "integrated";
+  $("panel-hand-isolated").hidden = m !== "hand";
+  $("panel-hand-fingers").hidden = m !== "hand";
+  $("panel-ergonomics").hidden = m === "transducer";
+
+  $("debug-hud").hidden = !labState.showPhysicsDebug;
+  $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
+  $("hud-tx-block").hidden = m === "hand";
+  $("hud-hand-block").hidden = m === "transducer";
+  $("hud-mode-tag").textContent =
+    m === "transducer" ? "TX SE(3)" : m === "hand" ? "MANO FK 200%" : "TX + MANO";
+
+  // Sincronizar sliders de mano proximal
+  const j = labState.handJoints;
+  $("sl-prono").value = String(j.forearmPronoSup);
+  $("val-prono").textContent = `${Math.round(j.forearmPronoSup)}°`;
+  $("sl-wrist-fe").value = String(j.wristFlexExt);
+  $("val-wrist-fe").textContent = `${Math.round(j.wristFlexExt)}°`;
+  $("sl-wrist-ru").value = String(j.wristRadUln);
+  $("val-wrist-ru").textContent = `${Math.round(j.wristRadUln)}°`;
+  $("sl-elbow").value = String(j.elbowFlex);
+  $("val-elbow").textContent = `${Math.round(j.elbowFlex)}°`;
+  $("sl-sh-abd").value = String(j.shoulderAbdAdd);
+  $("val-sh-abd").textContent = `${Math.round(j.shoulderAbdAdd)}°`;
+  $("sl-arch").value = String(j.palmarArch);
+  $("val-arch").textContent = `${Math.round(j.palmarArch)}°`;
+  $("chk-sorl").checked = Boolean(j.sorlCoupling);
+  $("chk-cmc-auto").checked = Boolean(j.cmcAutoOpposition);
+
+  renderFingerSliders();
+}
+
+function updateHud(contactPacket, handResult) {
+  if (contactPacket) {
+    $("hud-contact").textContent = `${Math.round(contactPacket.coupling.contactRatio01 * 100)}%`;
+    $("hud-airgap").textContent = `${contactPacket.coupling.airGapMm.toFixed(1)} mm`;
+    $("hud-indent").textContent = `${contactPacket.mechanics.effectiveIndentCm.toFixed(2)} cm`;
+    $("hud-polar").textContent = `${contactPacket.mechanics.polarAngleDeg.toFixed(1)}°`;
+    $("hud-friction").textContent = `μ=${contactPacket.mechanics.slideFriction01.toFixed(2)}`;
+
+    const strip = $("fp-strip");
+    strip.innerHTML = contactPacket.coupling.footprint
+      .map((fp, i) => `<div class="fp-cell ${fp.status}" title="Pt ${i + 1}: gap=${fp.airGapMm}mm T=${fp.transmission01}">${i + 1}</div>`)
+      .join("");
+
+    const warnEl = $("tx-warnings");
+    warnEl.innerHTML = contactPacket.warnings.length
+      ? contactPacket.warnings.map((w) => `<li>${w}</li>`).join("")
+      : "<li>Acople y rango mecánico óptimos.</li>";
+  }
+
+  if (handResult) {
+    const erg = handResult.ergonomics;
+    $("hud-prono").textContent = `${erg.perJoint.forearmPronoSup.value}°`;
+    $("hud-wfe").textContent = `${erg.perJoint.wristFlexExt.value}°`;
+    $("hud-wru").textContent = `${erg.perJoint.wristRadUln.value}°`;
+    $("hud-shabd").textContent = `${erg.perJoint.shoulderAbdAdd.value}°`;
+
+    const badge = $("ergo-badge");
+    badge.className = `ergo-badge ${erg.level}`;
+    const labelMap = { safe: "SEGURO", caution: "PRECAUCIÓN", risk: "RIESGO WRMSD" };
+    badge.textContent = `${labelMap[erg.level]} · ${erg.scorePct}%`;
+
+    const alertsEl = $("ergo-alerts");
+    alertsEl.innerHTML = erg.alerts.length
+      ? erg.alerts.map((a) => `<li>${a}</li>`).join("")
+      : "<li>Postura articular dentro de zona ergonómica segura (SDMS/Kapandji).</li>";
+  }
+}
+
+// =============================================================================
+// RENDER PRINCIPAL DEL FRAME 3D
+// =============================================================================
+function renderFrame() {
+  const drawList = [];
+  let contactPacket = null;
+  let handResult = null;
+  let beamPose = null;
+  const probeSpec = PROBE_SPECS[labState.tx.probeType] || PROBE_SPECS.linear;
+
+  // 1. Superficie Nivel 0 (en modos Transductor e Integrado)
+  if (labState.mode !== "hand") {
+    drawList.push({
+      id: "surface_nivel0",
+      pickId: "surface_nivel0",
+      label: surfaceLevel0.label,
+      mesh: surfaceMesh,
+      color3D: labState.theme === "paper" ? [0.85, 0.78, 0.70] : [0.22, 0.30, 0.38],
+      opacity: 0.78,
+      isOuterSkin: false,
+      visible: true,
+      shininess: 18,
+      priority: 1.0,
+    });
+  }
+
+  // 2. Transductor 150% SE(3) + Contacto de 9 puntos
+  if (labState.mode === "transducer" || labState.mode === "integrated") {
+    const { dU, dV } = mapSlideDeltaToSurface(
+      labState.slideSliderA,
+      labState.slideSliderB,
+      labState.tx.rotateDeg,
+      labState.tx.slideFrame
+    );
+    const txInput = { ...labState.tx, slideU: dU, slideV: dV };
+    contactPacket = solveTransducerOnSurface(surfaceLevel0, txInput, probeSpec);
+    beamPose = contactPacket.pose;
+
+    const pModel = probeMeshes[labState.tx.probeType] || probeMeshes.linear;
+    const addProbePart = (id, localMesh, color3D, extra = {}) => {
+      drawList.push({
+        id,
+        pickId: id,
+        mesh: transformLocalToWorldMesh(localMesh, contactPacket.pose, 1.0),
+        color3D,
+        opacity: 1.0,
+        visible: true,
+        shininess: 36,
+        priority: 4.0,
+        ...extra,
+      });
+    };
+    addProbePart("probe_body", pModel.body, [0.88, 0.91, 0.94]);
+    addProbePart("probe_lens", pModel.lens, [0.26, 0.30, 0.36]);
+    addProbePart("probe_notch", pModel.notch, [0.96, 0.68, 0.14], { emissive: 0.45 });
+    addProbePart("probe_centerline", pModel.centerLine, [0.32, 0.96, 1.0], { emissive: 0.65 });
+    addProbePart("probe_cable", pModel.cable, [0.18, 0.22, 0.28]);
+
+    if (labState.showPhysicsDebug) {
+      drawList.push(...buildPhysicsDebug3DItems(contactPacket));
+    }
+  }
+
+  // 3. Mano Biomecánica 200% (Aislada FK o Acoplada al Transductor)
+  if (labState.mode === "hand") {
+    handResult = solveIsolatedArmHandFK(labState.handJoints, { anchorAtWrist: true });
+    drawList.push(
+      ...buildHandBiomechanicsDrawItems(handResult, {
+        visualMode: labState.handVisualMode,
+        showArm: true,
+      })
+    );
+  } else if (labState.mode === "integrated" && contactPacket) {
+    handResult = solveHandCoupledToTransducer(
+      contactPacket,
+      labState.gripId,
+      surfaceLevel0,
+      { handedness: "right" }
+    );
+    drawList.push(
+      ...buildHandBiomechanicsDrawItems(handResult, {
+        visualMode: labState.handVisualMode,
+        showArm: true,
+      })
+    );
+  }
+
+  viewport.render({
+    camera: labState.camera,
+    drawList,
+    beamPose,
+    probeSpec,
+    depthCm: probeSpec.defaultDepthCm,
+    showBeam: Boolean(beamPose),
+    showCenterLine: Boolean(beamPose),
+    sliceCut3D: false,
+    showSliceContours3D: false,
+    visualStyle: labState.theme === "paper" ? "paper" : "atlas",
+    showInk: true,
+    inkWidthScale: 0.72,
+    detailStrength: 0.65,
+    lightPreset: "anatomical",
+  });
+
+  updateHud(contactPacket, handResult);
+}
+
+// =============================================================================
+// EVENTOS DE INTERFAZ Y CÁMARA 3D
+// =============================================================================
+function setMode(nextMode) {
+  labState.mode = nextMode;
+  const preset = CAMERA_PRESETS[nextMode];
+  labState.camera = {
+    yaw: preset.yaw,
+    pitch: preset.pitch,
+    distance: preset.distance,
+    target: [...preset.target],
+  };
+  syncPanels();
+  renderFrame();
+}
+
+$("tab-transducer").addEventListener("click", () => setMode("transducer"));
+$("tab-hand").addEventListener("click", () => setMode("hand"));
+$("tab-integrated").addEventListener("click", () => setMode("integrated"));
+
+$("btn-debug-physics").addEventListener("click", () => {
+  labState.showPhysicsDebug = !labState.showPhysicsDebug;
+  syncPanels();
+  renderFrame();
+});
+
+$("btn-theme").addEventListener("click", () => {
+  labState.theme = labState.theme === "atlas" ? "paper" : "atlas";
+  document.documentElement.setAttribute("data-theme", labState.theme);
+  renderFrame();
+});
+
+$("btn-reset").addEventListener("click", () => {
+  labState.tx = createTransducerState({ probeType: labState.tx.probeType, compressPct: 12 });
+  labState.slideSliderA = 0;
+  labState.slideSliderB = 0;
+  labState.handJoints = createNeutralHandJoints();
+  $("sl-slide-u").value = "0";
+  $("sl-slide-v").value = "0";
+  $("sl-rotate").value = "0";
+  $("sl-tilt").value = "0";
+  $("sl-rock").value = "0";
+  $("sl-compress").value = "12";
+  $("val-slide-u").textContent = "0.0 cm";
+  $("val-slide-v").textContent = "0.0 cm";
+  $("val-rotate").textContent = "0°";
+  $("val-tilt").textContent = "0°";
+  $("val-rock").textContent = "0°";
+  $("val-compress").textContent = "12%";
+  $("sel-hand-preset").value = "neutral";
+  setMode(labState.mode);
+});
+
+// Botones de tipo de sonda
+document.querySelectorAll("[data-probe]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.tx.probeType = btn.dataset.probe;
+    document.querySelectorAll("[data-probe]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    const sp = PROBE_SPECS[labState.tx.probeType];
+    $("lbl-probe-type").textContent = `${sp.name} ${sp.footprintWidthCm}cm`;
+    renderFrame();
+  });
+});
+
+// Marco Local vs Anatómico
+document.querySelectorAll("[data-slide-frame]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.tx.slideFrame = btn.dataset.slideFrame;
+    document.querySelectorAll("[data-slide-frame]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    renderFrame();
+  });
+});
+
+// Sliders del Transductor
+const bindTxSlider = (id, valId, fmt, onChange) => {
+  const el = $(id);
+  const vEl = $(valId);
+  el.addEventListener("input", () => {
+    const n = Number(el.value);
+    vEl.textContent = fmt(n);
+    onChange(n);
+    renderFrame();
+  });
+};
+bindTxSlider("sl-slide-u", "val-slide-u", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderA = v));
+bindTxSlider("sl-slide-v", "val-slide-v", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderB = v));
+bindTxSlider("sl-rotate", "val-rotate", (v) => `${v}°`, (v) => (labState.tx.rotateDeg = v));
+bindTxSlider("sl-tilt", "val-tilt", (v) => `${v}°`, (v) => (labState.tx.tiltDeg = v));
+bindTxSlider("sl-rock", "val-rock", (v) => `${v}°`, (v) => (labState.tx.rockDeg = v));
+bindTxSlider("sl-compress", "val-compress", (v) => `${v}%`, (v) => (labState.tx.compressPct = v));
+
+$("chk-gel").addEventListener("change", (e) => {
+  labState.tx.useGel = e.target.checked;
+  renderFrame();
+});
+$("chk-snap-rot").addEventListener("change", (e) => {
+  labState.tx.snapRotate = e.target.checked;
+  renderFrame();
+});
+
+// Agarre y visualización de mano
+document.querySelectorAll("[data-grip]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.gripId = btn.dataset.grip;
+    document.querySelectorAll("[data-grip]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    renderFrame();
+  });
+});
+document.querySelectorAll("[data-hand-vis]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.handVisualMode = btn.dataset.handVis;
+    document.querySelectorAll("[data-hand-vis]").forEach((b) => b.classList.toggle("is-active", b.dataset.handVis === labState.handVisualMode));
+    renderFrame();
+  });
+});
+
+// Controles de Mano Aislada (Modo 2)
+$("sel-hand-preset").addEventListener("change", (e) => {
+  const preset = HAND_PRESETS[e.target.value];
+  if (!preset) return;
+  labState.handJoints = JSON.parse(JSON.stringify(preset.joints));
+  syncPanels();
+  renderFrame();
+});
+
+const bindHandSlider = (id, valId, key) => {
+  const el = $(id);
+  const vEl = $(valId);
+  el.addEventListener("input", () => {
+    const n = Number(el.value);
+    labState.handJoints[key] = n;
+    vEl.textContent = `${n}°`;
+    renderFrame();
+  });
+};
+bindHandSlider("sl-prono", "val-prono", "forearmPronoSup");
+bindHandSlider("sl-wrist-fe", "val-wrist-fe", "wristFlexExt");
+bindHandSlider("sl-wrist-ru", "val-wrist-ru", "wristRadUln");
+bindHandSlider("sl-elbow", "val-elbow", "elbowFlex");
+bindHandSlider("sl-sh-abd", "val-sh-abd", "shoulderAbdAdd");
+bindHandSlider("sl-arch", "val-arch", "palmarArch");
+
+$("chk-sorl").addEventListener("change", (e) => {
+  labState.handJoints.sorlCoupling = e.target.checked;
+  renderFingerSliders();
+  renderFrame();
+});
+$("chk-cmc-auto").addEventListener("change", (e) => {
+  labState.handJoints.cmcAutoOpposition = e.target.checked;
+  renderFingerSliders();
+  renderFrame();
+});
+
+document.querySelectorAll("[data-finger]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.activeFinger = btn.dataset.finger;
+    document.querySelectorAll("[data-finger]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    renderFingerSliders();
+  });
+});
+
+// Cámara 3D orbital + pan + zoom (compatible ratón, táctil y S-Pen)
+let dragging = false;
+let panMode = false;
+let lastX = 0;
+let lastY = 0;
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  dragging = true;
+  panMode = e.button === 2 || e.shiftKey;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX;
+  lastY = e.clientY;
+  if (panMode) {
+    viewport.panCamera(labState.camera, dx, dy);
+  } else {
+    labState.camera.yaw -= dx * 0.008;
+    labState.camera.pitch = Math.max(-1.42, Math.min(1.42, labState.camera.pitch + dy * 0.008));
+  }
+  renderFrame();
+});
+const stopDrag = () => {
+  dragging = false;
+};
+canvas.addEventListener("pointerup", stopDrag);
+canvas.addEventListener("pointercancel", stopDrag);
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    labState.camera.distance = Math.max(9.0, Math.min(55.0, labState.camera.distance + e.deltaY * 0.018));
+    renderFrame();
+  },
+  { passive: false }
+);
+window.addEventListener("resize", () => renderFrame());
+
+// Arranque inicial
+syncPanels();
+renderFrame();
