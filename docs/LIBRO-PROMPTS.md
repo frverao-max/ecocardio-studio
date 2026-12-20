@@ -149,7 +149,7 @@ Contexto: transductor/transductor-beam.mjs solo dibuja la línea central; lib/pr
 Responde con: salida de las pruebas, archivos tocados, enlace al laboratorio en vivo, hash del commit y lo que haya fallado.
 ```
 
-#### F1-T06 · Marcador de orientación (notch)
+#### F1-T06 · Marcador de orientación (notch) ✅ *(hecho: `cb9a9ba`; convención cardiológica confirmada por Claude en PubMed: Goyal 2021, DOI 10.1053/j.ackd.2021.04.001)*
 ```
 PASO F1-T06 · Marcador de orientación (notch). Aplica el ciclo de AGENTS.md.
 Contexto: PROBE_SPECS define defaultMarkerSide (linear "left", phased "right", curvilinear "left"). En la imagen ecográfica, el notch corresponde a un lado de la pantalla según la convención (cardiológica: marcador a la derecha de la pantalla; radiológica/general: a la izquierda). Verifica esto con fuente antes de programar; si no hay fuente verificable, PENDIENTE DE VERIFICAR.
