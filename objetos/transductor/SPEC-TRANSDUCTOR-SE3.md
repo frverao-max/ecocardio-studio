@@ -117,3 +117,17 @@ El simulador define 3 sondas clínicas genéricas en `PROBE_SPECS`. Si `probeSpe
    - PubMed: https://pubmed.ncbi.nlm.nih.gov/34906305/
    - PMC: https://pmc.ncbi.nlm.nih.gov/articles/PMC8675608/
    - Dato verificado (texto completo BioC): convención cardiológica ubica el marcador en el lado **derecho** del monitor y aplica el principio *“dot matches the dot”* (las estructuras hacia donde apunta el marcador de la sonda aparecen del lado del marcador en pantalla).
+
+---
+
+## 8. Suavizado del movimiento (`objetos/transductor/suavizado.mjs` · F1-T07)
+
+Filtro sin DOM aplicado a la pose `{ origin, beamDir, markDir, planeNormal }` entre cuadros:
+
+- **Posición (`origin`):** filtro exponencial de primer orden independiente de los cuadros por segundo:
+  $$\alpha(\Delta t) = 1 - e^{-\Delta t / \tau}, \qquad \tau = 65\text{ ms}$$
+  - Tiempo al 95 %: $T_{95} = -\tau \ln(0.05) \approx 194.7\text{ ms} \le 300\text{ ms}$.
+  - Respuesta monótona y críticamente amortiguada: nunca sobrepasa el objetivo (cero rebote).
+  - Umbral de asentamiento (`settlePosEpsCm = 1e-4 cm`, `settleAngleEpsRad = 1e-4 rad`): con la entrada quieta la pose se fija exactamente al objetivo (cero temblor).
+- **Orientación (`beamDir`, `markDir`, `planeNormal`):** interpolación esférica (**SLERP**) de arco más corto sobre cuaternión unitario en $SO(3)$ (conversión de Shepperd desde $R = [\hat{\mathbf{b}}, \hat{\mathbf{m}}, \hat{\mathbf{n}}]$) con re-ortonormalización derecha en cada paso.
+- **Modo apagado (`enabled = false`):** devuelve una copia exacta e inalterada de la pose entregada por `solveTransducerOnSurface`.

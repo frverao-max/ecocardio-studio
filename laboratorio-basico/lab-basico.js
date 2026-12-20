@@ -9,34 +9,35 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220p";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220p";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220p";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220q";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220q";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220q";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220p";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220q";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220p";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220q";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220p";
+} from "../objetos/transductor/notch.mjs?v=20261220q";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220q";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220p";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220q";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220p";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220p";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220p";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220q";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220q";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220q";
 
 const $ = (id) => document.getElementById(id);
 
@@ -57,6 +58,7 @@ const labState = {
   theme: "atlas", // "atlas" | "paper"
   showCutPlane: true,
   showPhysicsDebug: true,
+  smoothingEnabled: true,
   screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
@@ -178,6 +180,7 @@ function syncPanels() {
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
   $("btn-cut-plane").classList.toggle("is-active", labState.showCutPlane);
+  $("chk-smooth").checked = Boolean(labState.smoothingEnabled);
   $("notch-screen-card").hidden = m === "hand";
   document.querySelectorAll("[data-convention]").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.convention === labState.screenConvention);
@@ -356,11 +359,35 @@ function renderNotchScreen(contactPacket, probeSpec) {
 }
 
 // =============================================================================
-// RENDER PRINCIPAL DEL FRAME 3D
+// SUAVIZADO DE POSE SE(3) (F1-T07) + RENDER PRINCIPAL DEL FRAME 3D
 // =============================================================================
-function renderFrame() {
+const poseSmoother = createPoseSmoother({ enabled: labState.smoothingEnabled });
+let smoothRafId = 0;
+let lastSmoothTs = 0;
+
+function cancelSmoothTick() {
+  if (smoothRafId) {
+    cancelAnimationFrame(smoothRafId);
+    smoothRafId = 0;
+  }
+  lastSmoothTs = 0;
+}
+
+function scheduleSmoothTick() {
+  if (smoothRafId) return;
+  lastSmoothTs = performance.now();
+  smoothRafId = requestAnimationFrame((now) => {
+    smoothRafId = 0;
+    const dtMs = Math.min(50, Math.max(1, now - lastSmoothTs));
+    lastSmoothTs = now;
+    renderFrame(dtMs);
+  });
+}
+
+function renderFrame(dtMs = 0) {
   const drawList = [];
   let contactPacket = null;
+  let displayPacket = null;
   let handResult = null;
   let beamPose = null;
   const probeSpec = PROBE_SPECS[labState.tx.probeType] || PROBE_SPECS.linear;
@@ -391,14 +418,19 @@ function renderFrame() {
     );
     const txInput = { ...labState.tx, slideU: dU, slideV: dV };
     contactPacket = solveTransducerOnSurface(surfaceLevel0, txInput, probeSpec);
-    beamPose = contactPacket.pose;
+    poseSmoother.setEnabled(labState.smoothingEnabled);
+    const smoothedPose = poseSmoother.update(contactPacket.pose, dtMs);
+    displayPacket = labState.smoothingEnabled
+      ? { ...contactPacket, pose: smoothedPose }
+      : contactPacket;
+    beamPose = displayPacket.pose;
 
     const pModel = probeMeshes[labState.tx.probeType] || probeMeshes.linear;
     const addProbePart = (id, localMesh, color3D, extra = {}) => {
       drawList.push({
         id,
         pickId: id,
-        mesh: transformLocalToWorldMesh(localMesh, contactPacket.pose, 1.0),
+        mesh: transformLocalToWorldMesh(localMesh, displayPacket.pose, 1.0),
         color3D,
         opacity: 1.0,
         visible: true,
@@ -415,7 +447,7 @@ function renderFrame() {
 
     if (labState.showCutPlane) {
       drawList.push(
-        ...buildCutPlaneDrawItems(contactPacket.pose, probeSpec, {
+        ...buildCutPlaneDrawItems(displayPacket.pose, probeSpec, {
           depthMaxCm: probeSpec.defaultDepthCm,
           theme: labState.theme,
         })
@@ -423,11 +455,11 @@ function renderFrame() {
     }
 
     if (labState.showPhysicsDebug) {
-      drawList.push(...buildPhysicsDebug3DItems(contactPacket));
+      drawList.push(...buildPhysicsDebug3DItems(displayPacket));
     }
 
     // Flecha ámbar sobre la superficie indicando la dirección del notch (+markDir) · F1-T06
-    drawList.push(...buildNotchSurfaceArrowDrawItems(contactPacket));
+    drawList.push(...buildNotchSurfaceArrowDrawItems(displayPacket));
   }
 
   // 3. Mano Biomecánica 200% (Aislada FK o Acoplada al Transductor)
@@ -439,9 +471,9 @@ function renderFrame() {
         showArm: true,
       })
     );
-  } else if (labState.mode === "integrated" && contactPacket) {
+  } else if (labState.mode === "integrated" && displayPacket) {
     handResult = solveHandCoupledToTransducer(
-      contactPacket,
+      displayPacket,
       labState.gripId,
       surfaceLevel0,
       { handedness: "right" }
@@ -471,9 +503,20 @@ function renderFrame() {
     lightPreset: "anatomical",
   });
 
-  updateHud(contactPacket, handResult);
-  if (contactPacket && labState.mode !== "hand") {
-    renderNotchScreen(contactPacket, probeSpec);
+  updateHud(displayPacket, handResult);
+  if (displayPacket && labState.mode !== "hand") {
+    renderNotchScreen(displayPacket, probeSpec);
+  }
+
+  if (
+    contactPacket &&
+    labState.mode !== "hand" &&
+    labState.smoothingEnabled &&
+    !poseSmoother.isSettled(contactPacket.pose)
+  ) {
+    scheduleSmoothTick();
+  } else {
+    cancelSmoothTick();
   }
 }
 
@@ -481,6 +524,8 @@ function renderFrame() {
 // EVENTOS DE INTERFAZ Y CÁMARA 3D
 // =============================================================================
 function setMode(nextMode) {
+  cancelSmoothTick();
+  poseSmoother.reset(null);
   labState.mode = nextMode;
   const preset = CAMERA_PRESETS[nextMode];
   labState.camera = {
@@ -592,6 +637,12 @@ $("chk-gel").addEventListener("change", (e) => {
 $("chk-snap-rot").addEventListener("change", (e) => {
   labState.tx.snapRotate = e.target.checked;
   renderFrame();
+});
+$("chk-smooth").addEventListener("change", (e) => {
+  labState.smoothingEnabled = e.target.checked;
+  poseSmoother.setEnabled(labState.smoothingEnabled);
+  if (!labState.smoothingEnabled) cancelSmoothTick();
+  renderFrame(0);
 });
 
 // Agarre y visualización de mano

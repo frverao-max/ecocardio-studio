@@ -544,4 +544,5 @@ Una línea por paso terminado.
 | 2026-12-20 | F1-T05 | Plano de corte + FOV + botón en laboratorio + 3 capturas | 5/5 (18/18) · 10/10 · 0 err | commit F1-T05 | pendiente |
 | 2026-12-20 | UI-NAV | Enlace bidireccional Eco Corazón ↔ Laboratorio F1 (autorizado, sin tocar src/main.js) | 18/18 · 10/10 · 0 err | commit UI-NAV | pendiente |
 | 2026-12-20 | F1-T06 | Notch + flecha superficie + pantalla 2D + 2 capturas | 4/4 (22/22) · 10/10 · 0 err | commit F1-T06 | pendiente |
+| 2026-12-20 | F1-T07 | Suavizado exponencial SE(3) + SLERP + interruptor lab + captura | 5/5 (27/27) · 10/10 · 0 err | commit F1-T07 | pendiente |
 | | | | | | |
