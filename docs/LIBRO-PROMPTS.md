@@ -44,8 +44,8 @@ Registro de las instrucciones entregadas a **Antigravity (AG)**, con lo que resp
 | 2 | **P1 · Inventario** | Claude | Mapear todo el código: función real, función en código, pruebas, duplicados | `docs/INVENTARIO.md` y `docs/MECANISMOS.md`; 6 duplicados, código sin uso, 5 brechas | `2ad0d5e` |
 | 3 | **P2 · Hoja de ruta** | Claude | 9 fases con su condición de cierre; reparar la auditoría del atlas | `docs/HOJA-DE-RUTA.md`; auditoría del atlas pasa (252 estructuras, 0 errores) | `f171a9a` |
 | 4 | **Ordenar skills** | AG | Dejar solo las skills útiles para este proyecto | De 56 a 11 skills activas; `.agents/` fuera de GitHub | sin commit (queda en el PC) |
-| 5 | **F1-T01 · Movimientos** | AG | Una prueba por cada movimiento del transductor | 7/8 pasan. **Defecto real:** a +180° el motor informa −180°. AG se detuvo sin esconderlo | pendiente |
-| 5b | **F1-T01 · Corrección** | AG | Conservar el signo en ±180°, con o sin imán de ángulos | *(en curso)* | *(pendiente)* |
+| 5 | **F1-T01 · Movimientos** | AG | Una prueba por cada movimiento del transductor | 7/8 pasan. **Defecto real:** a +180° el motor informa −180°. AG se detuvo sin esconderlo | ver 5b |
+| 5b | **F1-T01 · Corrección** | AG | Conservar el signo en ±180°, con o sin imán de ángulos | 8/8 y 10/10. Defecto corregido con 2 líneas; Claude lo revisó y está bien | `bcdf351` |
 
 ---
 
@@ -56,7 +56,7 @@ Se usan cuando hace falta, en cualquier fase.
 ### R1 · Reinicio (al abrir AG cada día)
 ```
 Ejecuta git pull origin main. Lee AGENTS.md, docs/HOJA-DE-RUTA.md, docs/MECANISMOS.md, docs/LIBRO-PROMPTS.md y las últimas 10 líneas de laboratorio-basico/BITACORA.md.
-Corre node --test tests/ y node laboratorio-basico/test-mecanicas.mjs.
+Corre node --test "tests/*.test.mjs" y node laboratorio-basico/test-mecanicas.mjs.
 Dime en máximo 10 líneas: fase activa, último paso cerrado, pruebas (verde/rojo), qué quedó a medias y cuál es el siguiente prompt del libro.
 No modifiques nada.
 ```
@@ -106,7 +106,7 @@ Todas las pruebas están en verde. Aplica la regla de publicación de AGENTS.md:
 
 ### Bloque A · Transductor
 
-#### F1-T01 · Una prueba por movimiento *(en curso: ver Historial 5 y 5b)*
+#### F1-T01 · Una prueba por movimiento ✅ *(hecho: ver Historial 5 y 5b)*
 
 #### F1-T04 · Tipos de sonda
 ```
@@ -504,4 +504,6 @@ Una línea por paso terminado.
 | 2026-12-20 | P2 | Hoja de ruta + auditoría atlas reparada | atlas ✅ | `f171a9a` | Claude |
 | 2026-12-20 | Skills | 56 → 11 activas | — | (PC) | Claude |
 | 2026-12-20 | F1-T01 | 7/8; defecto ±180° detectado | 7/8 · 10/10 | — | Claude |
+| 2026-12-20 | F1-T01 corrección | Signo en ±180° corregido | 8/8 · 10/10 | `bcdf351` | Claude |
+| 2026-12-20 | Libro | Este libro de prompts | — | `9c76464` | — |
 | | | | | | |
