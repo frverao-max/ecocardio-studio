@@ -120,7 +120,7 @@ Si pasa: MECANISMOS.md (F1-T04 ✅), BITACORA.md, commit "F1-T04: ..." y push.
 Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
 ```
 
-#### F1-T05 · Plano de corte del haz
+#### F1-T05 · Plano de corte del haz ✅ *(hecho: `49af947`)*
 ```
 PASO F1-T05 · Plano de corte y campo de visión del haz. Aplica el ciclo de AGENTS.md.
 Contexto: transductor/transductor-beam.mjs solo dibuja la línea central; lib/probe-geometry.mjs ya tiene worldToScanPlane y scanPlaneToWorld (los usa la app principal: NO los cambies).
@@ -151,12 +151,29 @@ Responde con: salida de las pruebas, archivos tocados, enlace al laboratorio en 
 
 #### F1-T06 · Marcador de orientación (notch)
 ```
-PASO F1-T06 · Marcador (notch). Aplica el ciclo de AGENTS.md.
-Salida:
-- Prueba: el notch siempre apunta a +markDir; con rotate 0° en el plano apunta a la derecha anatómica del paciente según la convención que declares en la SPEC (cardiológica o radiológica, con fuente).
-- Laboratorio: el notch se ve en la sonda y una flecha indica su dirección en la superficie.
-Captura F1-T06.png. MECANISMOS.md, BITACORA.md, commit y push.
-Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
+PASO F1-T06 · Marcador de orientación (notch). Aplica el ciclo de AGENTS.md.
+Contexto: PROBE_SPECS define defaultMarkerSide (linear "left", phased "right", curvilinear "left"). En la imagen ecográfica, el notch corresponde a un lado de la pantalla según la convención (cardiológica: marcador a la derecha de la pantalla; radiológica/general: a la izquierda). Verifica esto con fuente antes de programar; si no hay fuente verificable, PENDIENTE DE VERIFICAR.
+
+1. SALIDA DEFINIDA: crear objetos/transductor/notch.mjs (sin DOM) con:
+   - notchWorldDir(pose) → siempre +markDir de la pose,
+   - notchScreenSide(spec, convencion) → "left" | "right",
+   - lateralToScreenX(lateralCm, spec, convencion, anchoPantallaPx) → posición horizontal en pantalla, de modo que lo que está del lado del notch aparece del lado del marcador en pantalla.
+
+2. PRUEBAS en tests/f1-t06-notch.test.mjs:
+   a) El notch es +markDir en reposo y después de cada uno de los 6 movimientos (y gira con rotate: a 90° apunta a donde antes apuntaba -planeNormal o +planeNormal, según el motor; documenta cuál).
+   b) Un punto en el plano con lateral +2 cm (lado del notch) cae del lado del marcador en pantalla, en ambas convenciones.
+   c) Cambiar de convención invierte la pantalla izquierda/derecha, pero NO cambia la dirección del notch en 3D.
+   d) Rotate 180° invierte qué estructura queda del lado del marcador.
+
+3. LABORATORIO: el notch visible en la sonda (ya existe una marca: reutilízala), una flecha sobre la superficie que muestre su dirección y una pequeña vista "pantalla" (rectángulo 2D esquemático) con el punto del marcador del lado correcto y un selector de convención. 0 errores de consola. Capturas F1-T06-cardio.png y F1-T06-radio.png.
+
+4. No modifiques cinematica-se3.mjs, transductor-specs.mjs, lib/ ni src/. Si una prueba falla, no la ajustes: detente y reporta.
+
+5. Ejecuta node --test "tests/*.test.mjs" y node laboratorio-basico/test-mecanicas.mjs.
+
+6. Si pasa: MECANISMOS.md (F1-T06 ✅), BITACORA.md, Anexo de docs/LIBRO-PROMPTS.md, ?v= del laboratorio (regla de publicación). Commit "F1-T06: notch y convención de pantalla" y push.
+
+Responde con: salida de las pruebas, archivos tocados, fuente de la convención (o PENDIENTE), enlace al laboratorio en vivo, hash del commit y lo que haya fallado.
 ```
 
 #### F1-T07 · Movimiento suave (inercia)
