@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Coach A5C · Módulo Aislado (F8-02)</title>
+  <link rel="stylesheet" href="../styles.css?v=20261221f8" />
+  <style>
+    body { margin:0; background:#09111b; color:#e6eef8; font-family:system-ui,sans-serif; min-height:100vh; }
+    .lab-top { display:flex; align-items:center; gap:10px; padding:8px 12px; background:#0f1926; border-bottom:1px solid #223248; }
+    .lab-top a { color:#e6eef8; text-decoration:none; background:#1b283a; border:1px solid #2b4059; border-radius:6px; padding:5px 10px; font-size:12px; }
+    .coach-stage { padding:16px 20px; max-width:900px; margin:0 0 0 380px; font-size:13px; color:#b8cbe0; }
+    @media (max-width:860px){ .coach-stage { margin:0; } }
+  </style>
+</head>
+<body>
+  <div class="lab-top">
+    <a href="../index.html">← Volver a Eco Corazón</a>
+    <strong style="font-size:13px;">Coach Clínico ETT (A5C) · Laboratorio Aislado (F8-02)</strong>
+  </div>
+  <div class="coach-stage">
+    <h3>Estado simulado de ventana para pruebas del Coach A5C</h3>
+    <p id="coach-state-summary">Ventana activa: A5C · Doppler PW · Gate -5.5 mm · Ángulo 12°</p>
+  </div>
+  <script type="module">
+    import { initA5cCoach } from "./a5c-coach-ui.js?v=20261221f8";
+    const state = {
+      targetWindowId: "a5c",
+      activeWindowId: "a5c",
+      probeType: "phased",
+      markerSide: "right",
+      windowId: "a5c",
+      pwMode: "PW",
+      pwScenario: "normal",
+      pwActive: true,
+      gateOffsetFromAoMm: -5.5,
+      dopplerAngleDeg: 12,
+      moves: { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 },
+      ribClearance01: 1,
+      contact01: 1,
+      vMaxMs: 1.15,
+      vtiCm: 20.0,
+      peakGradMmHg: 5.3,
+      svMl: 65,
+      coLMin: 4.7,
+      lvotDiamCm: 2.05,
+      cyclePhase: 0.18,
+      isFrozen: false,
+      colorDoppler: false,
+      labels2D: true,
+      depthCm: 17,
+    };
+    const sumEl = document.getElementById("coach-state-summary");
+    const syncText = () => {
+      sumEl.textContent = `Ventana: ${state.windowId.toUpperCase()} · ${state.pwMode} (${state.pwScenario}) · Gate ${state.gateOffsetFromAoMm.toFixed(1)} mm · θ ${state.dopplerAngleDeg}°`;
+    };
+    const coach = initA5cCoach({
+      getSnapshot: () => ({ ...state, hemo: { vMaxMs: state.vMaxMs, vtiCm: state.vtiCm, peakGradMmHg: state.peakGradMmHg, svMl: state.svMl, coLMin: state.coLMin, angleDeg: state.dopplerAngleDeg } }),
+      actions: {
+        snapToWindow: (w) => { state.windowId = w; syncText(); coach.updateLive(true); },
+        setPwMode: (m) => { state.pwMode = m; syncText(); coach.updateLive(true); },
+        setPwScenario: (s) => { state.pwScenario = s; syncText(); coach.updateLive(true); },
+        setGateOffsetFromAoMm: (mm) => { state.gateOffsetFromAoMm = mm; syncText(); coach.updateLive(true); },
+        snapOptimalLvotGate: () => { state.gateOffsetFromAoMm = -5.0; syncText(); coach.updateLive(true); },
+        setColorDoppler: (v) => { state.colorDoppler = v; coach.updateLive(true); },
+        setFrozen: (v) => { state.isFrozen = v; coach.updateLive(true); },
+        toggleFreeze: () => { state.isFrozen = !state.isFrozen; coach.updateLive(true); },
+        toggleLabels2D: () => { state.labels2D = !state.labels2D; },
+        misalignForPractice: () => { state.dopplerAngleDeg = 32; syncText(); coach.updateLive(true); },
+      },
+    });
+    coach.setOpen(true, "a5c");
+  </script>
+</body>
+</html>

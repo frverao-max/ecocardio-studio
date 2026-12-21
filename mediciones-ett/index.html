@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mediciones ETT · Módulo Aislado (F8-02)</title>
+  <link rel="stylesheet" href="../styles.css?v=20261221f8" />
+  <style>
+    body { margin:0; background:#09111b; color:#e6eef8; font-family:system-ui,sans-serif; min-height:100vh; display:flex; flex-direction:column; }
+    .lab-top { display:flex; align-items:center; gap:10px; padding:8px 12px; background:#0f1926; border-bottom:1px solid #223248; }
+    .lab-top a { color:#e6eef8; text-decoration:none; background:#1b283a; border:1px solid #2b4059; border-radius:6px; padding:5px 10px; font-size:12px; }
+    #tte-lab-workspace { flex:1; }
+  </style>
+</head>
+<body>
+  <div class="lab-top">
+    <a href="../index.html">← Volver a Eco Corazón</a>
+    <strong style="font-size:13px;">Mediciones ETT · Laboratorio Aislado (F8-02)</strong>
+  </div>
+  <div id="tte-lab-workspace" class="tte-lab-workspace"></div>
+  <script type="module">
+    import { initTteLabView } from "./tte-lab-view.js?v=20261221f8";
+    const view = initTteLabView(document.getElementById("tte-lab-workspace"));
+    view?.setActive(true);
+  </script>
+</body>
+</html>

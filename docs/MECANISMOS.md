@@ -52,4 +52,6 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F7-P04 | Pulmón (líneas A/B, deslizamiento) | F7 | `eco-pulmonar/` | `tests/f7-04-pulmon.test.mjs` | specs/05–06 (revisar) | ✅ |
 | F7-P05 | Motor de respiración (espontánea / PPV) | F7 | `fisica/respiracion-motor.mjs` + `fisica/index.html` | `tests/f7-02-respiracion.test.mjs` (3/3) | PENDIENTE (amplitudes en `docs/PENDIENTES.md`) | ✅ |
 | F7-P06 | Flujos vasculares (arterial pulsátil / venoso fásico) | F7 | `fisica/flujos-vasculares.mjs` + `fisica/index.html` | `tests/f7-03-flujos.test.mjs` (2/2) | acoplado a `F7-P01` + `F7-P05` (PENDIENTE amplitudes) | ✅ |
-| F8-I01 | Coach A5C | F8 | `coach-a5c/` | — | — | 🟡 huérfano |
+| F8-I01 | Coach A5C | F8 | `coach-a5c/` + `coach-a5c/index.html` | `tests/f8-02-huerfanos.test.mjs` | — | ✅ |
+| F8-I02 | Identificación 3D ↔ 2D y Quiz | F8 | `identificacion/modo-identificacion.mjs` + `identificacion/index.html` | `tests/f8-01-identificacion.test.mjs` (2/2) | reutiliza `tooltip-catalog.js` | ✅ |
+| F8-I03 | Páginas aisladas huérfanos (`eco-pulmonar`, `mediciones-ett`, `coach-a5c`) | F8 | `eco-pulmonar/index.html`, `mediciones-ett/index.html`, `coach-a5c/index.html` | `tests/f8-02-huerfanos.test.mjs` (3/3) | motores existentes | ✅ |

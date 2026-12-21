@@ -4,6 +4,13 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F8 · 2026-12-21 — Identificar estructuras y módulos huérfanos (**PUERTA VERDE**)
+
+- **`F8-01` (`F8-I02`):** `identificacion/modo-identificacion.mjs` + `identificacion/index.html` (`?v=20261221f8`) + `tests/f8-01-identificacion.test.mjs` (`2/2`): correspondencia 1:1 entre cada estructura visible en 2D (`PLAX`, `PSAX`, `A4C`, `Subx 4C`, `VCI`) y su malla 3D, más Quiz `"¿Qué es esto?"`.
+- **`F8-02` (`F8-I03`):** páginas aisladas con enlace `← Volver a Eco Corazón` para los 3 módulos huérfanos (`eco-pulmonar/index.html`, `mediciones-ett/index.html`, `coach-a5c/index.html`) + `tests/f8-02-huerfanos.test.mjs` (`3/3`).
+
+---
+
 ## F7 · 2026-12-21 — Mecánicas fisiológicas (**PUERTA VERDE**)
 
 - **`F7-01`:** `tests/f7-01-fisiologia-base.test.mjs` (`2/2`) — ciclo cardíaco a 60/90/120 lpm + orden valvular + hemodinamia calculada a mano (CSA, VS, GC, Bernoulli, PLR, Nyquist).
