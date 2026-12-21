@@ -50,7 +50,16 @@ Ejecutado en Chrome headless (`--use-angle=swiftshader-webgl`, software rasteriz
 | Agarre Lápiz | `laboratorio-basico/capturas/F2-01-antes-agarre-lapiz.png` | `1280×800`, integración `hybrid` + `linear` |
 | Agarre Pinza | `laboratorio-basico/capturas/F2-01-antes-agarre-pinza.png` | `1280×800`, integración `hybrid` + `linear` |
 
-## 5. Objetivos visuales para `F2-02` y `F2-03` (sin cambiar cinemática)
+## 5. Resultados `F2-02` (DESPUÉS — 3 sondas en `transductor/transductor-model.mjs`)
 
-- **`F2-02` (`transductor/transductor-model.mjs`):** siluetas más realistas de carcasa, cuello ergonómico, bisel de lente acústica, muesca *notch* táctil/biselada y protector de cable (*strain relief*), preservando origen `z = 0`, eje `+X` del notch, `centerLine` en `x = 0` y las 5 claves exportadas (`body, lens, notch, centerLine, cable`).
+| Sonda | Antes (`v/t` · ms) | Después (`v/t` · ms) | Captura |
+|---|---|---|---|
+| `linear` | `481v / 880t` · `0.259 ms` | `738v / 1.428t` · `0.335 ms` | `laboratorio-basico/capturas/F2-02-despues-sonda-lineal.png` |
+| `phased` | `467v / 852t` · `0.137 ms` | `738v / 1.428t` · `0.229 ms` | `laboratorio-basico/capturas/F2-02-despues-sonda-phased.png` |
+| `curvilinear` | `495v / 908t` · `0.139 ms` | `738v / 1.428t` · `0.212 ms` | `laboratorio-basico/capturas/F2-02-despues-sonda-convexa.png` |
+
+Desglose por pieza (`F2-02`): `body 310v/616t` · `lens 142v/280t` · `notch 108v/192t` (antes `221v/384t`) · `centerLine 56v/100t` · `cable 122v/240t`.
+
+## 6. Objetivos visuales para `F2-03` (sin cambiar cinemática)
+
 - **`F2-03` (`objetos/mano-biomecanica/mano-mesh-builder.mjs`):** proporciones más naturales de palma, eminencias tenar/hipotenar, dedos y uniones articulares, manteniendo exactamente los 22 huesos, pivotes y rigidez verificados en F1.
