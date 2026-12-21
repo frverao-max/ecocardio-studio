@@ -11,7 +11,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-S03 | Cilindro | F1 | `superficies-base/cilindro.mjs` | `tests/f1-s03-cilindro.test.mjs` (6/6) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
 | F1-S04 | Cúpula | F1 | `superficies-base/cupula.mjs` | `tests/f1-s04-cupula.test.mjs` (6/6) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
 | F1-S05 | Superficie deformable | F1 | `superficies-base/deformable.mjs` | `tests/f1-s05-deformable.test.mjs` (6/6) | PENDIENTE DE VERIFICAR (rigidez/hundimiento) | ✅ |
-| F1-S06 | Costillas (zonas sin ventana) | F1 | — | — | — | 🔲 |
+| F1-S06 | Costillas (zonas sin ventana) | F1 | `superficies-base/costillas.mjs` | `tests/f1-s06-costillas.test.mjs` (6/6) | parcial: Kim 2014 (PMID 24951216); rigidez/tope PENDIENTE | ✅ |
 | F1-S07 | Tórax real con respiración | F1/F7 | `superficie-torax/thorax-surface-field.mjs` | — | PENDIENTE | 🟡 migrar al contrato |
 | F1-T00 | Cuerpo rígido, base ortonormal | F1 | `objetos/transductor/cinematica-se3.mjs` | test #2 | no aplica | ✅ |
 | F1-T01 | 6 movimientos con límites | F1 | ídem | `tests/f1-t01-movimientos.test.mjs` (8/8) | PENDIENTE (límites) | ✅ |
