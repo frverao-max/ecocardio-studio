@@ -9,42 +9,42 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220z";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220z";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220z";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220z";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220z";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220z";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220z";
-import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220z";
-import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261220z";
-import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261220z";
+import { Viewport3D } from "../src/webgl3d.js?v=20261221a";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221a";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221a";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221a";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261221a";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261221a";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261221a";
+import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261221a";
+import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261221a";
+import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261221a";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220z";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261221a";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220z";
+} from "../objetos/transductor/plano-corte.mjs?v=20261221a";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220z";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220z";
+} from "../objetos/transductor/notch.mjs?v=20261221a";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261221a";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220z";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221a";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220z";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220z";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220z";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221a";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221a";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221a";
 
 const $ = (id) => document.getElementById(id);
 
@@ -184,7 +184,7 @@ function renderFingerSliders() {
       labState.handJoints[fk][d.key] = n;
       valEl.textContent = `${n}°`;
       if (fk !== "thumb" && d.key === "pipFlex" && labState.handJoints.sorlCoupling) {
-        const coupledDip = Math.min(80, Math.round(n * 0.67));
+        const coupledDip = Math.min(80, Math.round(n * 0.76));
         labState.handJoints[fk].dipFlex = coupledDip;
         const dipValEl = wrap.querySelector("#fval-dipFlex");
         const dipInput = wrap.querySelectorAll("input")[3];
@@ -283,8 +283,12 @@ function syncPanels() {
   $("val-wrist-ru").textContent = `${Math.round(j.wristRadUln)}°`;
   $("sl-elbow").value = String(j.elbowFlex);
   $("val-elbow").textContent = `${Math.round(j.elbowFlex)}°`;
+  $("sl-sh-flex").value = String(j.shoulderFlexExt);
+  $("val-sh-flex").textContent = `${Math.round(j.shoulderFlexExt)}°`;
   $("sl-sh-abd").value = String(j.shoulderAbdAdd);
   $("val-sh-abd").textContent = `${Math.round(j.shoulderAbdAdd)}°`;
+  $("sl-sh-rot").value = String(j.shoulderRot);
+  $("val-sh-rot").textContent = `${Math.round(j.shoulderRot)}°`;
   $("sl-arch").value = String(j.palmarArch);
   $("val-arch").textContent = `${Math.round(j.palmarArch)}°`;
   $("chk-sorl").checked = Boolean(j.sorlCoupling);
@@ -906,7 +910,9 @@ bindHandSlider("sl-prono", "val-prono", "forearmPronoSup");
 bindHandSlider("sl-wrist-fe", "val-wrist-fe", "wristFlexExt");
 bindHandSlider("sl-wrist-ru", "val-wrist-ru", "wristRadUln");
 bindHandSlider("sl-elbow", "val-elbow", "elbowFlex");
+bindHandSlider("sl-sh-flex", "val-sh-flex", "shoulderFlexExt");
 bindHandSlider("sl-sh-abd", "val-sh-abd", "shoulderAbdAdd");
+bindHandSlider("sl-sh-rot", "val-sh-rot", "shoulderRot");
 bindHandSlider("sl-arch", "val-arch", "palmarArch");
 
 $("chk-sorl").addEventListener("change", (e) => {

@@ -555,5 +555,6 @@ Una línea por paso terminado.
 | 2026-12-20 | F1-T03 | Transductor SE(3) sobre S0–S07 (8 mov. + slide 5 cm) + captura | 8/8 (75/75) · 10/10 · 0 err | commit F1-T03 | pendiente |
 | 2026-12-21 | F1-M-FUENTES | Auditoría de 61 valores numéricos de la mano (22 PMIDs) en `FUENTES.md` | — | `7c22432` | pendiente |
 | 2026-12-21 | F1-M-CORRECCIONES | Acople IFD 0.76, zonas Keir 2007, RULA 3–4, hombro 150/60, MCF -22, perfil operador | 75/75 · 10/10 | `9d8cda6` | pendiente |
-| 2026-12-21 | F1-M01..M05 | Pruebas 5 grupos articulares + clamp ROM proximal/muñeca + rigidez radio | 5/5 (80/80) · 10/10 · 0 err | commit F1-M01..M05 | pendiente |
+| 2026-12-21 | F1-M01..M05 | Pruebas 5 grupos articulares + clamp ROM proximal/muñeca + rigidez radio | 5/5 (80/80) · 10/10 · 0 err | `66987bf` | pendiente |
+| 2026-12-21 | F1-M06 | Pruebas codo/hombro + sliders hombro en lab + captura `F1-M06.png` | 4/4 (84/84) · 10/10 · 0 err | commit F1-M06 | pendiente |
 | | | | | | |

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Laboratorio Básico Aislado · Transductor 150% + Mano 200% + Plano Nivel 0</title>
-  <link rel="stylesheet" href="./lab-basico.css?v=20261220z" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261221a" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -183,9 +183,19 @@
           <input id="sl-elbow" type="range" min="0" max="145" step="1" value="90" />
         </div>
         <div class="slider-row">
+          <label for="sl-sh-flex">Hombro: Ext (-) / Flexión (+)</label>
+          <span class="val mono" id="val-sh-flex">15°</span>
+          <input id="sl-sh-flex" type="range" min="-45" max="165" step="1" value="15" />
+        </div>
+        <div class="slider-row">
           <label for="sl-sh-abd">Hombro: Abducción (WRMSD &gt; 30°)</label>
           <span class="val mono" id="val-sh-abd">12°</span>
-          <input id="sl-sh-abd" type="range" min="-10" max="120" step="1" value="12" />
+          <input id="sl-sh-abd" type="range" min="-10" max="150" step="1" value="12" />
+        </div>
+        <div class="slider-row">
+          <label for="sl-sh-rot">Hombro: Rotación Int (-) / Ext (+)</label>
+          <span class="val mono" id="val-sh-rot">0°</span>
+          <input id="sl-sh-rot" type="range" min="-80" max="60" step="1" value="0" />
         </div>
         <div class="slider-row">
           <label for="sl-arch">Arco Palmar (CMC 4º-5º)</label>
@@ -295,6 +305,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261220z"></script>
+  <script type="module" src="./lab-basico.js?v=20261221a"></script>
 </body>
 </html>
