@@ -15,13 +15,13 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-S07 | Tórax real con respiración | F1/F7 | `superficies-base/torax-real.mjs` (adaptador) | `tests/f1-s07-torax-real.test.mjs` (5/5) | adaptador de thorax-surface-field.mjs; parámetros PENDIENTE | ✅ |
 | F1-T00 | Cuerpo rígido, base ortonormal | F1 | `objetos/transductor/cinematica-se3.mjs` | test #2 | no aplica | ✅ |
 | F1-T01 | 6 movimientos con límites | F1 | ídem | `tests/f1-t01-movimientos.test.mjs` (8/8) | PENDIENTE (límites) | ✅ |
-| F1-T02 | Contacto 9 puntos + gel/aire + compresión | F1 | ídem | test #2 | PENDIENTE | 🟡 |
+| F1-T02 | Contacto 9 puntos + gel/aire + compresión | F1 | ídem | test #2 + `tests/f1-t01-movimientos.test.mjs` (f, h) + `tests/f1-t04-sondas.test.mjs` | PENDIENTE (ver `docs/PENDIENTES.md`) | ✅ |
 | F1-T03 | Transductor sobre S0–S07 | F1 | `objetos/transductor/cinematica-se3.mjs` | `tests/f1-t03-superficies.test.mjs` (8/8) | no aplica (integración SE(3) S0–S07) | ✅ |
 | F1-T04 | Sondas lineal/phased/convexa | F1 | `transductor/transductor-specs.mjs` | `tests/f1-t04-sondas.test.mjs` (5/5) | parcial (ver SPEC-TRANSDUCTOR-SE3.md) | ✅ |
 | F1-T05 | Plano de corte del haz | F1/F5 | `objetos/transductor/plano-corte.mjs` + `transductor/transductor-beam.mjs` | `tests/f1-t05-plano-corte.test.mjs` (5/5) | PENDIENTE (modelo FOV simulador) | ✅ |
 | F1-T06 | Marcador (notch) | F1 | `objetos/transductor/notch.mjs` | `tests/f1-t06-notch.test.mjs` (4/4) | Anstey 2026 (PMC12865264) · Goyal 2021 (PMC8675608) | ✅ |
 | F1-T07 | Inercia y suavizado | F1 | `objetos/transductor/suavizado.mjs` | `tests/f1-t07-suavizado.test.mjs` (5/5) | no aplica (filtro exponencial SE(3)) | ✅ |
-| F1-M00 | Esqueleto mano-brazo | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` | — | parcial: perfiles promedio/hombre (Quddusi 2026, PMID 42666922; ver FUENTES.md) | 🟡 |
+| F1-M00 | Esqueleto mano-brazo | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` | `tests/f1-m-articulaciones.test.mjs` + `tests/f1-m06-codo-hombro.test.mjs` | parcial: perfiles promedio/hombre (Quddusi 2026, PMID 42666922; ver FUENTES.md) | ✅ |
 | F1-M01 | Muñeca flexo-extensión / desviación | F1 | ídem + `cinematica-mano.mjs` | `tests/f1-m-articulaciones.test.mjs` | parcial: ROM + Keir 2007 (PMID 17315846; ver FUENTES.md) | ✅ |
 | F1-M02 | Prono-supinación radio/cúbito | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` + test #3 | parcial (supinación PENDIENTE fuente débil; ver FUENTES.md) | ✅ |
 | F1-M03 | Pulgar CMC/MCF/IF | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` + test #3 (oposición) | PENDIENTE DE VERIFICAR (fuente débil; ver FUENTES.md) | ✅ |

@@ -6,8 +6,8 @@ Regla: una fase se abre solo cuando la puerta de la anterior está en verde. Est
 
 | Fase | Qué se construye | Puerta (condición de cierre) | Qué existe hoy | Estado |
 |---|---|---|---|---|
-| **F1** Simular objetos y movimientos | Superficies S0–S7, transductor T0–T7, mano y brazo M0–M9, integración | Mano y transductor se mueven sobre las 8 superficies sin atravesarlas; 1 prueba por mecanismo | `laboratorio-basico/` (10/10 pruebas), `superficies-base/`, `objetos/` | 🟡 **ACTIVA** |
-| F2 Modelar objetos | Forma visual real de sondas y mano | Las pruebas de F1 siguen en verde con los modelos nuevos | `transductor/transductor-model.mjs`, `mano-mesh-builder.mjs` | 🔲 |
+| **F1** Simular objetos y movimientos | Superficies S0–S7, transductor T0–T7, mano y brazo M0–M9, integración | Mano y transductor se mueven sobre las 8 superficies sin atravesarlas; 1 prueba por mecanismo | `laboratorio-basico/`, `superficies-base/`, `objetos/`, `tests/` (`101/101 + 10/10`, `1.296` combos `F1-I`, `docs/PENDIENTES.md`) | ✅ **CERRADA** (`2026-12-21`, base `3e74358`) |
+| **F2** Modelar objetos | Forma visual real de sondas y mano | Las pruebas de F1 siguen en verde con los modelos nuevos | `transductor/transductor-model.mjs`, `mano-mesh-builder.mjs` | 🟡 **ACTIVA** |
 | F3 Anatomía exacta | Corazón, tórax, pulmón, diafragma, hígado, arterias, venas | Coordenadas comunes (cm) y distancias comprobadas contra fuente | Atlas NIH (18 mallas), `anatomy-atlas-v2/` (252 estructuras, auditoría ✅) | 🟡 adelantada |
 | F4 Visor 3D de aprendizaje | Órbita 360°, paneo, zoom con límites, vistas fijas, aislar estructuras | Aislar cualquier estructura y volver a la vista inicial con un botón | `src/webgl3d.js`, gizmos, Personalizar en app | 🟡 parcial |
 | F5 Monitor 2D en vivo | Corte del haz → modo B en tiempo real | Mover la sonda en 3D cambia el 2D coherentemente (PLAX, PSAX, A4C, subcostal, VCI) | `monitor-ecografia-real/` (sin pruebas) | 🟡 aislado |
@@ -16,12 +16,13 @@ Regla: una fase se abre solo cuando la puerta de la anterior está en verde. Est
 | F8 Identificar estructuras | Etiquetas 3D/2D, modo pregunta | Toda estructura visible en 2D se identifica y corresponde a su malla 3D | `tooltip-catalog.js`, `coach-a5c/` | 🔲 |
 | F9 Sincronización total | Reloj único para 3D, 2D, modo M y Doppler | Un mismo instante se ve igual en todas las vistas | — | 🔲 |
 
-## Próximos pasos de F1 (en orden)
-1. F1-T01: una prueba por cada uno de los 6 movimientos del transductor, con sus límites.
-2. F1-S01: plano inclinado sobre `surface-contract`.
-3. F1-S02 a S04: migrar ondulada, cilindro y cúpula de `surface-sandbox.mjs` al contrato nuevo.
-4. F1-T03: transductor sobre S1–S4 sin perder contacto.
-5. F1-M01 a M05: rangos articulares con fuente verificada (hoy PENDIENTE).
+## Próximos pasos de F2 (escalera propuesta)
+1. F2-01 · Línea base de FPS y capturas actuales (PC y tablet) de las 3 sondas y 3 agarres sin cambiar código.
+2. F2-02 · Forma visual detallada de las 3 sondas (`transductor/transductor-model.mjs`): carcasa, lente acústica, muesca (notch) y cable sin alterar `PROBE_SPECS` ni cinemática.
+3. F2-03 · Forma visual anatómica de mano y brazo (`objetos/mano-biomecanica/mano-mesh-builder.mjs`): proporciones de falanges, articulaciones, piel translúcida/orgánica e iluminación sin mover pivotes ni longitudes.
+4. F2-04 · Paridad de materiales e iluminación en temas Oscuro Atlas y Claro Papel (con verificación de `0` errores y contraste del notch).
+5. F2-05 · Regresión completa (101/101 + 10/10) y comparación antes/después de FPS (≤ 10 % de caída en PC y vista tablet).
 
 ## Bitácora de cambios de esta hoja
 - 2026-12-20 · Creación a partir del inventario P1. Auditoría Python del atlas reparada (ruta del `.glb`): 252 estructuras, 0 brechas, 0 errores.
+- 2026-12-21 · **F1 cerrada (PUERTA VERDE, base `3e74358`).** Todas las pruebas (`101/101` + `10/10` + contrato/continuidad del atlas) y 4 páginas en navegador (`0` errores) verificadas. `docs/PENDIENTES.md` y `CHANGELOG.md` creados. Fase 2 activada.
