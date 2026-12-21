@@ -557,5 +557,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F1-M-CORRECCIONES | Acople IFD 0.76, zonas Keir 2007, RULA 3–4, hombro 150/60, MCF -22, perfil operador | 75/75 · 10/10 | `9d8cda6` | pendiente |
 | 2026-12-21 | F1-M01..M05 | Pruebas 5 grupos articulares + clamp ROM proximal/muñeca + rigidez radio | 5/5 (80/80) · 10/10 · 0 err | `66987bf` | pendiente |
 | 2026-12-21 | F1-M06 | Pruebas codo/hombro + sliders hombro en lab + captura `F1-M06.png` | 4/4 (84/84) · 10/10 · 0 err | `98440b6` | pendiente |
-| 2026-12-21 | F1-M07/M08 | Agarres y seguimiento en 4 sup. sin penetración/deformación + aviso de tope | 4/4 (88/88) · 10/10 · 0 err | commit F1-M07/M08 | pendiente |
+| 2026-12-21 | F1-M07/M08 | Agarres y seguimiento en 4 sup. sin penetración/deformación + aviso de tope | 4/4 (88/88) · 10/10 · 0 err | `2508707` | pendiente |
+| 2026-12-21 | F1-M09 | Semáforo WRMSD exacto en umbrales Keir 2007, Coffin 2012 y RULA 3–4 | 5/5 (93/93) · 10/10 · 0 err | commit F1-M09 | pendiente |
 | | | | | | |

@@ -30,7 +30,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-M06 | Codo y hombro | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` + `cinematica-mano.mjs` | `tests/f1-m06-codo-hombro.test.mjs` (4/4) | Gill 2020 (PMID 33046038), Meng 2019 (PMID 31976331), Morrey 1981 (PMID 7240327), Soucie 2011 (PMID 21070485) | ✅ |
 | F1-M07 | Agarres palmar/lápiz/pinza | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` + `cinematica-mano.mjs` | `tests/f1-m07-m08.test.mjs` | parcial: McGorry 2014 (PMID 24391059); ángulos/offsets PENDIENTE | ✅ |
 | F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | `tests/f1-m07-m08.test.mjs` + test #3 (no penetra plano) | no aplica | ✅ |
-| F1-M09 | Semáforo ergonómico | F1 | ídem | test #3 | RULA muñeca+giro (McAtamney 1993, PMID 15676903) + Keir 2007 (PMID 17315846) | 🟡 |
+| F1-M09 | Semáforo ergonómico | F1 | `objetos/mano-biomecanica/cinematica-mano.mjs` | `tests/f1-m09-ergonomia.test.mjs` (5/5) + test #3 | RULA muñeca+giro (McAtamney 1993, PMID 15676903) + Keir 2007 (PMID 17315846) + Coffin 2012 (PMID 22523026) | ✅ |
 | F3-A01 | Corazón real NIH HRA v1.3 | F3 | `assets/atlas-nih-v1.3/`, `lib/decode-atlas.mjs` | hash manifest | CC BY 4.0 | 🔗 |
 | F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría Python ✅ + contrato ✅ | ver README | 🟡 (falta validación clínica) |
 | F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | — | PENDIENTE | 🟡 |

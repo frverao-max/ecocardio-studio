@@ -35,7 +35,7 @@ import {
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261221b";
+} from "./anatomia-y-rom.mjs?v=20261221c";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {
@@ -93,7 +93,7 @@ function classifyErgonomicZone(value, spec) {
  *   - Umbrales de presión del túnel carpiano de Keir et al. 2007 (PMID 17315846: 25 y 30 mmHg).
  *   - Abducción de hombro ≤ 30° de Coffin 2012 (PMID 22523026).
  *
- * @returns {{ scorePct: number, score01: number, level: "safe"|"caution"|"risk", perJoint: object, alerts: string[], rula: object }}
+ * @returns {{ scorePct: number, score01: number, level: "safe"|"caution"|"risk", perJoint: object, causes: Array<object>, alerts: string[], rula: object }}
  */
 export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
   const keys = [
@@ -106,7 +106,10 @@ export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
     "wristRadUln",
   ];
   const perJoint = {};
+  const causes = [];
   const alerts = [];
+  let maxRank = 0; // 0 = safe, 1 = caution, 2 = risk
+  let rawScore = 0;
 
   for (const k of keys) {
     const spec = JOINT_ROM_SPECS[k];
@@ -114,7 +117,15 @@ export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
     const zone = classifyErgonomicZone(val, spec);
     perJoint[k] = { value: +val.toFixed(1), zone, label: spec.label };
     if (zone === "risk") {
-      alerts.push(`${spec.label} (${val.toFixed(0)}°): ${spec.riskNote}`);
+      maxRank = Math.max(maxRank, 2);
+      rawScore += 32;
+      causes.push({ joint: k, label: spec.label, value: +val.toFixed(1), zone: "risk" });
+      alerts.push(`RIESGO · ${spec.label} (${val.toFixed(1)}°): ${spec.riskNote}`);
+    } else if (zone === "caution") {
+      maxRank = Math.max(maxRank, 1);
+      rawScore += 15;
+      causes.push({ joint: k, label: spec.label, value: +val.toFixed(1), zone: "caution" });
+      alerts.push(`PRECAUCIÓN · ${spec.label} (${val.toFixed(1)}°): ${spec.riskNote}`);
     }
   }
 
@@ -143,30 +154,40 @@ export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
   const rulaWristTwist = prono >= pSpec.safeMin && prono <= pSpec.safeMax ? 1 : 2;
   const rulaWristForearmTotal = rulaWrist + rulaWristTwist; // 2..6
 
-  const rulaBasePenalty =
-    rulaWristForearmTotal <= 2
-      ? 0
-      : rulaWristForearmTotal === 3
-        ? 15
-        : rulaWristForearmTotal === 4
-          ? 28
-          : rulaWristForearmTotal === 5
-            ? 45
-            : 65;
-
-  let proximalPenalty = 0;
-  for (const k of ["shoulderFlexExt", "shoulderAbdAdd", "shoulderRot", "elbowFlex"]) {
-    if (perJoint[k].zone === "caution") proximalPenalty += 8;
-    else if (perJoint[k].zone === "risk") proximalPenalty += 22;
+  if (rulaWristForearmTotal >= 5) {
+    if (maxRank < 2) {
+      causes.push({
+        joint: "rulaWristForearm",
+        label: "RULA Muñeca + Giro (Steps 3–4)",
+        value: rulaWristForearmTotal,
+        zone: "risk",
+      });
+      alerts.push(
+        `RIESGO · RULA Muñeca + Giro (${rulaWristForearmTotal}/6): postura combinada de muñeca y pronosupinación (McAtamney 1993, PMID 15676903)`
+      );
+    }
+    maxRank = 2;
+    rawScore += 20;
   }
 
-  const scorePct = clamp(Math.round(rulaBasePenalty + proximalPenalty + extraPinchStress), 0, 100);
-  const level = scorePct >= 55 ? "risk" : scorePct >= 25 ? "caution" : "safe";
+  if (extraPinchStress >= 50) maxRank = Math.max(maxRank, 2);
+  else if (extraPinchStress >= 25) maxRank = Math.max(maxRank, 1);
+  rawScore += extraPinchStress;
+
+  const level = maxRank === 2 ? "risk" : maxRank === 1 ? "caution" : "safe";
+  const scorePct =
+    level === "risk"
+      ? clamp(Math.max(55, Math.round(rawScore)), 55, 100)
+      : level === "caution"
+        ? clamp(Math.max(25, Math.round(rawScore)), 25, 54)
+        : clamp(Math.round(rawScore), 0, 24);
+
   return {
     scorePct,
     score01: +(scorePct / 100).toFixed(2),
     level,
     perJoint,
+    causes,
     alerts,
     rula: {
       wristScore: rulaWrist,
