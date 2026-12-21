@@ -10,7 +10,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-S02 | Ondulada | F1 | `superficies-base/ondulada.mjs` | `tests/f1-s02-ondulada.test.mjs` (5/5) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
 | F1-S03 | Cilindro | F1 | `superficies-base/cilindro.mjs` | `tests/f1-s03-cilindro.test.mjs` (6/6) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
 | F1-S04 | Cúpula | F1 | `superficies-base/cupula.mjs` | `tests/f1-s04-cupula.test.mjs` (6/6) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
-| F1-S05 | Superficie deformable | F1 | — | — | — | 🔲 |
+| F1-S05 | Superficie deformable | F1 | `superficies-base/deformable.mjs` | `tests/f1-s05-deformable.test.mjs` (6/6) | PENDIENTE DE VERIFICAR (rigidez/hundimiento) | ✅ |
 | F1-S06 | Costillas (zonas sin ventana) | F1 | — | — | — | 🔲 |
 | F1-S07 | Tórax real con respiración | F1/F7 | `superficie-torax/thorax-surface-field.mjs` | — | PENDIENTE | 🟡 migrar al contrato |
 | F1-T00 | Cuerpo rígido, base ortonormal | F1 | `objetos/transductor/cinematica-se3.mjs` | test #2 | no aplica | ✅ |

@@ -9,39 +9,40 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220u";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220u";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220u";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220u";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220u";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220u";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220u";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220v";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220v";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220v";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220v";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220v";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220v";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220v";
+import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220v";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220u";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220v";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220u";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220v";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220u";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220u";
+} from "../objetos/transductor/notch.mjs?v=20261220v";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220v";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220u";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220v";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220u";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220u";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220u";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220v";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220v";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220v";
 
 const $ = (id) => document.getElementById(id);
 
@@ -65,6 +66,10 @@ const surfaceCylinderCore = surfaceCylinder.buildSubsurfaceCoreMesh();
 const surfaceDome = new DomeSurfaceLevel4();
 const surfaceDomeMesh = surfaceDome.buildMesh();
 
+const surfaceDeformable = new DeformableSkinSurfaceLevel5();
+let surfaceDeformableMesh = surfaceDeformable.buildMesh();
+let lastDeformSig = "";
+
 const probeMeshes = {
   linear: buildProbeModel("linear"),
   phased: buildProbeModel("phased"),
@@ -73,7 +78,7 @@ const probeMeshes = {
 
 const labState = {
   mode: "transducer", // "transducer" | "hand" | "integrated"
-  surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro" | "cupula"
+  surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro" | "cupula" | "deformable"
   surfaceAngleDeg: 15,
   theme: "atlas", // "atlas" | "paper"
   showCutPlane: true,
@@ -202,6 +207,7 @@ function syncPanels() {
   const isWavy = labState.surfaceId === "ondulada";
   const isCylinder = labState.surfaceId === "cilindro";
   const isDome = labState.surfaceId === "cupula";
+  const isDeformable = labState.surfaceId === "deformable";
   document.querySelectorAll("[data-surface]").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.surface === labState.surfaceId);
   });
@@ -216,7 +222,9 @@ function syncPanels() {
         ? "Cilíndrica (R=5.4)"
         : isDome
           ? "Cúpula (R=11.2)"
-          : "Plano 0°";
+          : isDeformable
+            ? "Piel Deformable"
+            : "Plano 0°";
   $("lbl-surface-badge").textContent = isInclined
     ? `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`
     : isWavy
@@ -225,7 +233,9 @@ function syncPanels() {
         ? "Nivel 3 · Cilindro"
         : isDome
           ? "Nivel 4 · Cúpula"
-          : "Superficie Nivel 0 · Aislado";
+          : isDeformable
+            ? "Nivel 5 · Deformable"
+            : "Superficie Nivel 0 · Aislado";
 
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
@@ -447,6 +457,9 @@ function getActiveSurfaceAndMesh() {
   if (labState.surfaceId === "cupula") {
     return { surface: surfaceDome, mesh: surfaceDomeMesh };
   }
+  if (labState.surfaceId === "deformable") {
+    return { surface: surfaceDeformable, mesh: surfaceDeformableMesh };
+  }
   return { surface: surfaceLevel0, mesh: surfaceMesh };
 }
 
@@ -459,7 +472,42 @@ function renderFrame(dtMs = 0) {
   const probeSpec = PROBE_SPECS[labState.tx.probeType] || PROBE_SPECS.linear;
   const { surface: activeSurface, mesh: activeMesh } = getActiveSurfaceAndMesh();
 
-  // 1. Superficie activa (Plano 0..Nivel 4)
+  // 2. Transductor 150% SE(3) + Contacto de 9 puntos (resolver antes de la malla para deformación visual en vivo)
+  const isDeformable = labState.surfaceId === "deformable";
+  if (labState.mode === "transducer" || labState.mode === "integrated") {
+    const { dU, dV } = mapSlideDeltaToSurface(
+      labState.slideSliderA,
+      labState.slideSliderB,
+      labState.tx.rotateDeg,
+      labState.tx.slideFrame
+    );
+    const txInput = { ...labState.tx, slideU: dU, slideV: dV };
+    if (isDeformable) surfaceDeformable.releaseIndentation();
+    contactPacket = solveTransducerOnSurface(activeSurface, txInput, probeSpec);
+    poseSmoother.setEnabled(labState.smoothingEnabled);
+    const smoothedPose = poseSmoother.update(contactPacket.pose, dtMs);
+    displayPacket = labState.smoothingEnabled
+      ? { ...contactPacket, pose: smoothedPose }
+      : contactPacket;
+    beamPose = displayPacket.pose;
+
+    if (isDeformable) {
+      const defU = contactPacket.surfaceSample.u;
+      const defV = contactPacket.surfaceSample.v;
+      const defD = contactPacket.mechanics.effectiveIndentCm;
+      const sig = `${defU.toFixed(2)}|${defV.toFixed(2)}|${defD.toFixed(3)}`;
+      if (sig !== lastDeformSig) {
+        surfaceDeformableMesh = surfaceDeformable.buildDeformedMesh({
+          centerU: defU,
+          centerV: defV,
+          depthCm: defD,
+        });
+        lastDeformSig = sig;
+      }
+    }
+  }
+
+  // 1. Superficie activa (Plano 0..Nivel 5)
   if (labState.mode !== "hand") {
     const isWavy = labState.surfaceId === "ondulada";
     const isCylinder = labState.surfaceId === "cilindro";
@@ -468,7 +516,7 @@ function renderFrame(dtMs = 0) {
       id: activeSurface.id,
       pickId: activeSurface.id,
       label: activeSurface.label,
-      mesh: activeMesh,
+      mesh: isDeformable ? surfaceDeformableMesh : activeMesh,
       color3D: isWavy || isCylinder
         ? labState.theme === "paper"
           ? [0.85, 0.74, 0.65]
@@ -477,10 +525,14 @@ function renderFrame(dtMs = 0) {
           ? labState.theme === "paper"
             ? [0.76, 0.78, 0.86]
             : [0.32, 0.36, 0.48]
-          : labState.theme === "paper"
-            ? [0.85, 0.78, 0.70]
-            : [0.22, 0.30, 0.38],
-      opacity: isWavy || isCylinder || isDome ? 0.74 : 0.78,
+          : isDeformable
+            ? labState.theme === "paper"
+              ? [0.88, 0.74, 0.68]
+              : [0.54, 0.38, 0.36]
+            : labState.theme === "paper"
+              ? [0.85, 0.78, 0.70]
+              : [0.22, 0.30, 0.38],
+      opacity: isWavy || isCylinder || isDome || isDeformable ? 0.76 : 0.78,
       isOuterSkin: false,
       visible: true,
       shininess: 18,
@@ -515,22 +567,8 @@ function renderFrame(dtMs = 0) {
     }
   }
 
-  // 2. Transductor 150% SE(3) + Contacto de 9 puntos
-  if (labState.mode === "transducer" || labState.mode === "integrated") {
-    const { dU, dV } = mapSlideDeltaToSurface(
-      labState.slideSliderA,
-      labState.slideSliderB,
-      labState.tx.rotateDeg,
-      labState.tx.slideFrame
-    );
-    const txInput = { ...labState.tx, slideU: dU, slideV: dV };
-    contactPacket = solveTransducerOnSurface(activeSurface, txInput, probeSpec);
-    poseSmoother.setEnabled(labState.smoothingEnabled);
-    const smoothedPose = poseSmoother.update(contactPacket.pose, dtMs);
-    displayPacket = labState.smoothingEnabled
-      ? { ...contactPacket, pose: smoothedPose }
-      : contactPacket;
-    beamPose = displayPacket.pose;
+  // Piezas visuales del transductor + plano de corte + debug físico
+  if (displayPacket) {
 
     const pModel = probeMeshes[labState.tx.probeType] || probeMeshes.linear;
     const addProbePart = (id, localMesh, color3D, extra = {}) => {

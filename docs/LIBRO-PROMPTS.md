@@ -549,4 +549,5 @@ Una línea por paso terminado.
 | 2026-12-20 | F1-S02 | Superficie ondulada (migrada al contrato) + selector lab + captura | 5/5 (38/38) · 10/10 · 0 err | commit F1-S02 | pendiente |
 | 2026-12-20 | F1-S03 | Superficie cilíndrica R=5.4 cm (migrada al contrato) + selector lab + captura | 6/6 (44/44) · 10/10 · 0 err | commit F1-S03 | pendiente |
 | 2026-12-20 | F1-S04 | Superficie en cúpula R=11.2 cm (migrada al contrato) + selector lab + captura | 6/6 (50/50) · 10/10 · 0 err | commit F1-S04 | pendiente |
+| 2026-12-20 | F1-S05 | Piel deformable soporte compacto R=3 cm + dimple en vivo + captura | 6/6 (56/56) · 10/10 · 0 err | commit F1-S05 | pendiente |
 | | | | | | |
