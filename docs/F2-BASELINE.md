@@ -60,6 +60,35 @@ Ejecutado en Chrome headless (`--use-angle=swiftshader-webgl`, software rasteriz
 
 Desglose por pieza (`F2-02`): `body 310v/616t` · `lens 142v/280t` · `notch 108v/192t` (antes `221v/384t`) · `centerLine 56v/100t` · `cable 122v/240t`.
 
-## 6. Objetivos visuales para `F2-03` (sin cambiar cinemática)
+## 6. Resultados `F2-03` / `F2-04` / `F2-05` (Cierre Fase 2 — **PUERTA VERDE**)
 
-- **`F2-03` (`objetos/mano-biomecanica/mano-mesh-builder.mjs`):** proporciones más naturales de palma, eminencias tenar/hipotenar, dedos y uniones articulares, manteniendo exactamente los 22 huesos, pivotes y rigidez verificados en F1.
+### 6a. Mallas optimizadas (`?v=20261221f`, más ligeras que la base `F2-01`)
+
+| Elemento | Antes (`F2-01`) | Después (`F2-05`) | Variación triángulos |
+|---|---:|---:|---:|
+| Sonda `linear` | `481v / 880t` | **`456v / 868t`** | **−1.4 %** |
+| Sonda `phased` | `467v / 852t` | **`430v / 816t`** | **−4.2 %** |
+| Sonda `curvilinear` | `495v / 908t` | **`456v / 868t`** | **−4.4 %** |
+| Mano `skeleton` | `2.490v / 4.238t` | **`1.894v / 3.122t`** | **−26.3 %** |
+| Mano `hybrid` | `3.968v / 6.862t` | **`3.424v / 5.572t`** | **−18.8 %** |
+| Mano `organic` | `1.478v / 2.624t` | **`1.530v / 2.450t`** | **−6.6 %** |
+
+*(Optimización clave: `transformLocalToWorldMesh` ahora rota directamente las normales cacheadas en lugar de ejecutar `computeVertexNormals` cada cuadro.)*
+
+### 6b. Benchmark FPS final (`60` cuadros, Chrome headless)
+
+| Modo / Perfil | Viewport (canvas) | Antes (`F2-01`) | Después (`F2-05`) | Variación FPS | Piso −10 % |
+|---|---|---:|---:|---:|---|
+| **SwiftShader · PC** | `1280×800` (`920×748`) | `0.82 FPS` (`1217.99 ms`) | **`1.54 FPS`** (`648.54 ms`) | **+87.8 %** | `≥ 0.74 FPS` ✅ |
+| **SwiftShader · Tablet** | `820×1180` (`820×632`) | `1.88 FPS` (`531.11 ms`) | **`2.03 FPS`** (`493.02 ms`) | **+8.0 %** | `≥ 1.69 FPS` ✅ |
+| **GPU real (Intel Iris Xe) · PC** | `1280×800` (`920×748`) | — | **`60.36 FPS`** (`16.57 ms`, `p95: 16.8 ms`) | — | `60 FPS` estables ✅ |
+| **GPU real (Intel Iris Xe) · Tablet** | `820×1180` (`820×632`) | — | **`60.33 FPS`** (`16.58 ms`, `p95: 16.7 ms`) | — | `60 FPS` estables ✅ |
+
+*(Nota: en `F2-05` `#chk-smooth` se desactivó durante el barrido de 60 cuadros para medir exactamente 1 `renderFrame()` por `input` sin doble renderizado.)*
+
+### 6c. Capturas DESPUÉS (`0` errores de consola)
+
+- Sondas (`F2-02`): `F2-02-despues-sonda-lineal.png`, `F2-02-despues-sonda-phased.png`, `F2-02-despues-sonda-convexa.png`
+- Mano (`F2-03`): `F2-03-despues-agarre-palmar.png`, `F2-03-despues-agarre-lapiz.png`, `F2-03-despues-agarre-pinza.png`
+- Tema Claro Papel (`F2-04`): `F2-04-tema-papel.png`
+- Integración optimizada (`F2-05`): `F2-05-final-optimizado.png`

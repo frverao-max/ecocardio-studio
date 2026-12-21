@@ -15,14 +15,14 @@
  *   - "hybrid"   : Piel orgánica translúcida envolviendo el esqueleto articular vivo.
  */
 
-import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261221e";
+import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261221f";
 import {
   add3,
   sub3,
   scale3,
   cross3,
   norm3,
-} from "../../superficies-base/surface-contract.mjs?v=20261221e";
+} from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -318,23 +318,23 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
     if (showArm) {
       const hum = handResult.armBones.humerus;
-      appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 12);
+      appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 10);
 
       const uln = handResult.armBones.ulna;
-      appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 10);
+      appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 8);
 
       const rad = handResult.armBones.radius;
-      appendBoneSegment(radiusPos, radiusIdx, rad.a, rad.b, rad.radius * 0.72, rad.radius * 0.92, 10);
+      appendBoneSegment(radiusPos, radiusIdx, rad.a, rad.b, rad.radius * 0.72, rad.radius * 0.92, 8);
     }
 
     // Bloque carpiano anatómico sobre el que se asientan los 5 metacarpianos
     const carpalCenter = add3(wf.origin, scale3(wf.y, 1.1));
-    appendEllipsoid(bonePos, boneIdx, carpalCenter, wf.x, wf.y, wf.z, 2.05, 1.15, 0.82, 6, 10);
+    appendEllipsoid(bonePos, boneIdx, carpalCenter, wf.x, wf.y, wf.z, 2.05, 1.15, 0.82, 5, 8);
 
     // Metacarpianos y 14 falanges
     for (const f of Object.values(handResult.fingers)) {
       for (const b of f.bones) {
-        appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 9);
+        appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 7);
       }
     }
 
@@ -389,7 +389,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
     const wPos = [];
     const wIdx = [];
-    appendSphere(wPos, wIdx, wf.origin, 0.92, 8, 12);
+    appendSphere(wPos, wIdx, wf.origin, 0.92, 6, 9);
     items.push({
       id: "joint_wrist",
       pickId: "joint_wrist",
@@ -406,7 +406,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     if (showArm) {
       const ePos = [];
       const eIdx = [];
-      appendSphere(ePos, eIdx, handResult.frames.elbow.origin, 1.15, 8, 12);
+      appendSphere(ePos, eIdx, handResult.frames.elbow.origin, 1.15, 6, 9);
       items.push({
         id: "joint_elbow",
         pickId: "joint_elbow",
@@ -422,7 +422,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
       const sPos = [];
       const sIdx = [];
-      appendSphere(sPos, sIdx, handResult.frames.shoulder.origin, 1.25, 7, 10);
+      appendSphere(sPos, sIdx, handResult.frames.shoulder.origin, 1.25, 6, 8);
       items.push({
         id: "joint_shoulder",
         pickId: "joint_shoulder",
@@ -444,7 +444,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       for (const j of f.joints) {
         if (j.name === "TIP") continue;
         const rad = j.name === "CMC" ? 0.42 : j.name === "MCP" ? 0.44 : 0.34;
-        appendSphere(jPos, jIdx, j.pos, rad, 6, 8);
+        appendSphere(jPos, jIdx, j.pos, rad, 5, 6);
       }
     }
     items.push({
@@ -468,33 +468,33 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     const isTranslucent = visualMode === "hybrid";
 
     // Puente de muñeca, palma ligeramente más plana dorsovolar, tenar e hipotenar
-    appendEllipsoid(skinPos, skinIdx, wf.origin, wf.x, wf.y, wf.z, 2.18, 1.35, 1.48, 6, 10);
-    appendEllipsoid(skinPos, skinIdx, handResult.palmCenter, wf.x, wf.y, wf.z, 3.40, 3.60, 1.08, 8, 14);
-    appendEllipsoid(skinPos, skinIdx, handResult.thenarCenter, wf.x, wf.y, wf.z, 1.58, 2.05, 1.12, 7, 10);
-    appendEllipsoid(skinPos, skinIdx, handResult.hypothenarCenter, wf.x, wf.y, wf.z, 1.38, 2.25, 1.02, 7, 10);
+    appendEllipsoid(skinPos, skinIdx, wf.origin, wf.x, wf.y, wf.z, 2.18, 1.35, 1.48, 5, 8);
+    appendEllipsoid(skinPos, skinIdx, handResult.palmCenter, wf.x, wf.y, wf.z, 3.40, 3.60, 1.08, 6, 10);
+    appendEllipsoid(skinPos, skinIdx, handResult.thenarCenter, wf.x, wf.y, wf.z, 1.58, 2.05, 1.12, 5, 8);
+    appendEllipsoid(skinPos, skinIdx, handResult.hypothenarCenter, wf.x, wf.y, wf.z, 1.38, 2.25, 1.02, 5, 8);
 
     // Dedos orgánicos con contorno suave y nudillos articulares redondeados (sin huecos al flexionar)
     for (const f of Object.values(handResult.fingers)) {
       for (let i = 0; i < f.bones.length; i++) {
         const b = f.bones[i];
         if (i === 0 && f.id !== "thumb") continue;
-        appendSoftLimbSegment(skinPos, skinIdx, b.a, b.b, b.radius * 1.14, b.radius * 1.07, b.radius * 0.99, 10);
+        appendSoftLimbSegment(skinPos, skinIdx, b.a, b.b, b.radius * 1.14, b.radius * 1.07, b.radius * 0.99, 7);
       }
       for (const j of f.joints) {
         if (j.name === "CMC" || j.name === "TIP") continue;
         const kr = j.name === "MCP" ? f.radii[1] * 1.06 : j.name === "IP" ? f.radii[2] * 1.04 : f.radii[2] * 1.03;
-        appendSphere(skinPos, skinIdx, j.pos, kr, 4, 6);
+        appendSphere(skinPos, skinIdx, j.pos, kr, 4, 5);
       }
       const tip = f.joints[f.joints.length - 1];
-      appendSphere(skinPos, skinIdx, tip.pos, f.radii[3] * 1.02, 6, 8);
+      appendSphere(skinPos, skinIdx, tip.pos, f.radii[3] * 1.02, 5, 6);
     }
 
     // Antebrazo blando con relieve braquiorradial + tapa redondeada de codo
     if (showArm) {
       const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
       const midDist = scale3(add3(handResult.armBones.ulna.b, handResult.armBones.radius.b), 0.5);
-      appendSoftLimbSegment(skinPos, skinIdx, midProx, midDist, 3.25, 3.45, 2.15, 12, wf.z, 0.86);
-      appendSphere(skinPos, skinIdx, midProx, 3.05, 6, 10);
+      appendSoftLimbSegment(skinPos, skinIdx, midProx, midDist, 3.25, 3.45, 2.15, 10, wf.z, 0.86);
+      appendSphere(skinPos, skinIdx, midProx, 3.05, 5, 8);
     }
 
     items.push({

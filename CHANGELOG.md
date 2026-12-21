@@ -4,6 +4,17 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F2 · 2026-12-21 — Modelar objetos (**PUERTA VERDE**)
+
+Modelos visuales mejorados para las 3 sondas y la mano/brazo sin alterar la cinemática de la Fase 1 (`?v=20261221f`).
+
+- **`F2-01` (`b9ae6c6`):** línea base de mallas, FPS y 6 capturas ANTES en `docs/F2-BASELINE.md`.
+- **`F2-02` (`053cfa7`):** carcasa ergonómica, lente biselado, cresta táctil del *notch* en `+X`, `centerLine` al ras y protector de cable (*strain relief*) en `transductor/transductor-model.mjs` + `tests/f2-02-sondas-visual.test.mjs` (`4/4`).
+- **`F2-03/F2-04` (`fcd3390`):** bloque carpiano, esfera de hombro (`joint_shoulder`), puente de muñeca, contorno orgánico suave con nudillos, antebrazo braquiorradial y paletas de materiales para temas Oscuro Atlas y Claro Papel en `mano-mesh-builder.mjs` + `tests/f2-03-mano-visual.test.mjs` (`4/4`).
+- **`F2-05` (cierre):** optimización de teselación y rotación directa de normales cacheadas en `transformLocalToWorldMesh` (todas las mallas quedaron **más ligeras que la base**: sondas `−1.4 %` a `−4.4 %`, mano `skeleton −26.3 %`, `hybrid −18.8 %`, `organic −6.6 %`). Benchmark: SwiftShader PC `+87.8 %` (`1.54 FPS`), Tablet `+8.0 %` (`2.03 FPS`); GPU real (`Intel Iris Xe`): `60.36 FPS` PC / `60.33 FPS` Tablet. Pruebas: `109/109` + `10/10` + auditorías atlas `PASS`, `0` errores de consola.
+
+---
+
 ## F1 · 2026-12-21 — Simular objetos y movimientos (**PUERTA VERDE**)
 
 Base técnica cerrada en `3e74358` con **101/101 pruebas** (`tests/*.test.mjs`), **10/10** (`laboratorio-basico/test-mecanicas.mjs`), auditorías de `anatomy-atlas-v2/` en `PASS` (`252` estructuras, `0` brechas > 0.5 mm, `0` errores) y **0 errores de consola** en las 4 páginas (`index.html`, `laboratorio-basico/`, `anatomy-atlas-v2/`, `monitor-aislado.html`).

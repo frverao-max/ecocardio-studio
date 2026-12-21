@@ -10,8 +10,8 @@
  *   - `cable`      : protector flexible de cable (*strain relief*) + curva suave (marcos Bishop)
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261221e";
-import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261221e";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261221f";
+import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261221f";
 
 export { PROBE_SPECS };
 
@@ -79,7 +79,7 @@ function sampleSectionRy(sections, zQuery) {
  * Cresta táctil biselada (notch) empotrada sobre el hombro +X (+markDir) de la carcasa.
  * Garantiza `bounds.min[0] > 0` y lectura clara desde vistas cenital, lateral y 3/4.
  */
-function buildTactileNotch(xBase, zCenter, halfH = 0.56, depthX = 0.36, halfY = 0.42, latSegs = 8, lonSegs = 12) {
+function buildTactileNotch(xBase, zCenter, halfH = 0.56, depthX = 0.36, halfY = 0.42, latSegs = 6, lonSegs = 10) {
   const pos = [];
   const idx = [];
   const cx = xBase + depthX * 0.22;
@@ -299,19 +299,17 @@ function buildProbeCable(zJoin, zEnd) {
   const dz = zJoin - zEnd; // positivo
   const points = [
     [0, 0, zJoin + 0.15],
-    [0, 0, zJoin - 0.25],
-    [0, 0.02, zJoin - 0.65],
-    [0, 0.05, zJoin - 1.0],
-    [-0.02, 0.09, zJoin - 1.35],
-    [-0.06, 0.15, zJoin - 1.85],
-    [-0.14, 0.26, zJoin - dz * 0.56],
-    [-0.26, 0.42, zJoin - dz * 0.72],
-    [-0.42, 0.62, zJoin - dz * 0.87],
+    [0, 0, zJoin - 0.35],
+    [0, 0.03, zJoin - 0.85],
+    [-0.03, 0.10, zJoin - 1.40],
+    [-0.10, 0.22, zJoin - dz * 0.52],
+    [-0.22, 0.38, zJoin - dz * 0.68],
+    [-0.40, 0.60, zJoin - dz * 0.85],
     [-0.60, 0.84, zEnd],
   ];
   // Protector de cable acanalado sutil (strain relief) hacia cordón flexible uniforme
-  const radii = [0.54, 0.46, 0.39, 0.34, 0.29, 0.25, 0.24, 0.24, 0.24, 0.23];
-  return buildVariableTube(points, radii, 12, true);
+  const radii = [0.54, 0.43, 0.35, 0.28, 0.24, 0.24, 0.24, 0.23];
+  return buildVariableTube(points, radii, 8, true);
 }
 
 /**
@@ -327,26 +325,24 @@ export function buildProbeModel(probeType = "linear") {
   let cable;
   let lensTipZ = -0.02;
   let lensTipRy = 0.42;
+  let bodySegs = 20;
 
   if (probeType === "linear") {
     lens = buildLoftedProbe([
       { z: 0.0, rx: 2.06, ry: 0.36, power: 5.2 },
-      { z: -0.05, rx: 2.14, ry: 0.42, power: 5.2 },
-      { z: -0.15, rx: 2.19, ry: 0.46, power: 5.0 },
-      { z: -0.26, rx: 2.22, ry: 0.48, power: 4.9 },
+      { z: -0.06, rx: 2.14, ry: 0.43, power: 5.2 },
+      { z: -0.20, rx: 2.20, ry: 0.47, power: 5.0 },
       { z: -0.36, rx: 2.24, ry: 0.50, power: 4.8 },
-    ], 28);
+    ], 20);
     bodySections = [
       { z: -0.32, rx: 2.26, ry: 0.54, power: 4.6 },
-      { z: -0.58, rx: 2.36, ry: 0.64, power: 4.4 },
-      { z: -1.10, rx: 2.38, ry: 0.72, power: 4.1 },
-      { z: -1.65, rx: 2.24, ry: 0.77, power: 3.8 },
-      { z: -2.25, rx: 1.78, ry: 0.82, power: 3.3 },
-      { z: -2.95, rx: 1.38, ry: 0.84, power: 2.9 },
+      { z: -0.62, rx: 2.36, ry: 0.65, power: 4.4 },
+      { z: -1.18, rx: 2.38, ry: 0.72, power: 4.1 },
+      { z: -1.85, rx: 2.12, ry: 0.79, power: 3.6 },
+      { z: -2.70, rx: 1.50, ry: 0.84, power: 3.0 },
       { z: -3.75, rx: 1.08, ry: 0.76, power: 2.6 },
-      { z: -4.65, rx: 1.02, ry: 0.74, power: 2.4 },
-      { z: -5.65, rx: 1.08, ry: 0.78, power: 2.4 },
-      { z: -6.65, rx: 0.88, ry: 0.68, power: 2.2 },
+      { z: -4.85, rx: 1.04, ry: 0.75, power: 2.4 },
+      { z: -6.10, rx: 1.00, ry: 0.74, power: 2.3 },
       { z: -7.45, rx: 0.56, ry: 0.52, power: 2.0 },
     ];
     notch = buildTactileNotch(2.28, -1.15, 0.56, 0.36, 0.40);
@@ -365,22 +361,19 @@ export function buildProbeModel(probeType = "linear") {
   } else if (probeType === "curvilinear") {
     lens = buildLoftedProbe([
       { z: 0.06, rx: 2.36, ry: 0.46, power: 4.2, curveZ: 0.48 },
-      { z: 0.0, rx: 2.45, ry: 0.53, power: 4.2, curveZ: 0.48 },
-      { z: -0.14, rx: 2.50, ry: 0.57, power: 4.1, curveZ: 0.46 },
-      { z: -0.30, rx: 2.53, ry: 0.60, power: 4.0, curveZ: 0.44 },
+      { z: -0.02, rx: 2.46, ry: 0.54, power: 4.2, curveZ: 0.47 },
+      { z: -0.22, rx: 2.52, ry: 0.59, power: 4.0, curveZ: 0.45 },
       { z: -0.44, rx: 2.55, ry: 0.62, power: 4.0, curveZ: 0.42 },
-    ], 28);
+    ], 20);
     bodySections = [
       { z: -0.40, rx: 2.56, ry: 0.66, power: 3.9, curveZ: 0.36 },
-      { z: -0.82, rx: 2.58, ry: 0.74, power: 3.6, curveZ: 0.28 },
-      { z: -1.40, rx: 2.46, ry: 0.82, power: 3.3, curveZ: 0.16 },
-      { z: -2.05, rx: 2.16, ry: 0.88, power: 3.1, curveZ: 0.06 },
-      { z: -2.85, rx: 1.72, ry: 0.90, power: 2.8, curveZ: 0.0 },
-      { z: -3.70, rx: 1.34, ry: 0.88, power: 2.6, curveZ: 0.0 },
-      { z: -4.65, rx: 1.08, ry: 0.79, power: 2.4, curveZ: 0.0 },
-      { z: -5.65, rx: 1.04, ry: 0.77, power: 2.3, curveZ: 0.0 },
-      { z: -6.55, rx: 1.00, ry: 0.75, power: 2.2, curveZ: 0.0 },
-      { z: -7.25, rx: 0.80, ry: 0.64, power: 2.1, curveZ: 0.0 },
+      { z: -0.88, rx: 2.58, ry: 0.75, power: 3.6, curveZ: 0.26 },
+      { z: -1.55, rx: 2.40, ry: 0.84, power: 3.2, curveZ: 0.14 },
+      { z: -2.40, rx: 1.98, ry: 0.89, power: 2.9, curveZ: 0.02 },
+      { z: -3.40, rx: 1.48, ry: 0.89, power: 2.7, curveZ: 0.0 },
+      { z: -4.55, rx: 1.10, ry: 0.80, power: 2.4, curveZ: 0.0 },
+      { z: -5.75, rx: 1.04, ry: 0.77, power: 2.3, curveZ: 0.0 },
+      { z: -6.90, rx: 0.90, ry: 0.69, power: 2.1, curveZ: 0.0 },
       { z: -7.90, rx: 0.56, ry: 0.52, power: 2.0, curveZ: 0.0 },
     ];
     notch = buildTactileNotch(2.44, -1.25, 0.58, 0.38, 0.44);
@@ -398,24 +391,22 @@ export function buildProbeModel(probeType = "linear") {
     cable = buildProbeCable(-7.80, -12.0);
   } else {
     // Phased Array (huella pequeña cardíaca para espacios intercostales)
+    bodySegs = 18;
     lens = buildLoftedProbe([
       { z: 0.0, rx: 0.82, ry: 0.54, power: 4.4 },
-      { z: -0.05, rx: 0.88, ry: 0.62, power: 4.2 },
-      { z: -0.15, rx: 0.92, ry: 0.66, power: 4.1 },
-      { z: -0.26, rx: 0.94, ry: 0.68, power: 4.0 },
+      { z: -0.06, rx: 0.89, ry: 0.63, power: 4.2 },
+      { z: -0.20, rx: 0.93, ry: 0.67, power: 4.1 },
       { z: -0.36, rx: 0.96, ry: 0.70, power: 4.0 },
-    ], 28);
+    ], 18);
     bodySections = [
       { z: -0.32, rx: 1.02, ry: 0.76, power: 3.9 },
-      { z: -0.70, rx: 1.24, ry: 0.86, power: 3.6 },
-      { z: -1.35, rx: 1.40, ry: 0.96, power: 3.3 },
-      { z: -2.05, rx: 1.40, ry: 0.96, power: 3.1 },
-      { z: -2.75, rx: 1.28, ry: 0.90, power: 2.9 },
-      { z: -3.45, rx: 1.16, ry: 0.85, power: 2.7 },
+      { z: -0.75, rx: 1.26, ry: 0.87, power: 3.6 },
+      { z: -1.45, rx: 1.40, ry: 0.96, power: 3.3 },
+      { z: -2.20, rx: 1.38, ry: 0.95, power: 3.1 },
+      { z: -3.15, rx: 1.22, ry: 0.88, power: 2.8 },
       { z: -4.25, rx: 1.08, ry: 0.80, power: 2.5 },
-      { z: -5.10, rx: 1.10, ry: 0.81, power: 2.4 },
-      { z: -5.85, rx: 1.12, ry: 0.82, power: 2.4 },
-      { z: -6.95, rx: 0.86, ry: 0.66, power: 2.2 },
+      { z: -5.50, rx: 1.12, ry: 0.82, power: 2.4 },
+      { z: -6.80, rx: 0.90, ry: 0.68, power: 2.2 },
       { z: -7.90, rx: 0.54, ry: 0.50, power: 2.0 },
     ];
     notch = buildTactileNotch(1.30, -1.30, 0.54, 0.34, 0.42);
@@ -433,7 +424,7 @@ export function buildProbeModel(probeType = "linear") {
     cable = buildProbeCable(-7.80, -12.0);
   }
 
-  const body = buildLoftedProbe(bodySections, 28);
+  const body = buildLoftedProbe(bodySections, bodySegs);
   const centerLine = buildCenterLineMesh(centerProfile, lensTipZ, lensTipRy, hw * 0.68);
 
   return { body, lens, notch, centerLine, cable };
@@ -441,10 +432,13 @@ export function buildProbeModel(probeType = "linear") {
 
 /**
  * Transforma un mesh local del transductor a coordenadas del mundo usando `pose`.
+ * Rotación directa de normales cacheadas (evita recalcular `computeVertexNormals` por cuadro).
  */
 export function transformLocalToWorldMesh(localMesh, pose, scale = 1.0) {
   const src = localMesh.positions;
+  const srcNorm = localMesh.normals;
   const dst = new Float32Array(src.length);
+  const dstNormals = new Float32Array(srcNorm.length);
   const [ox, oy, oz] = pose.origin;
   const [mx, my, mz] = pose.markDir;
   const [nx, ny, nz] = pose.planeNormal;
@@ -457,9 +451,19 @@ export function transformLocalToWorldMesh(localMesh, pose, scale = 1.0) {
     dst[i] = ox + mx * lx + nx * ly + bx * lz;
     dst[i + 1] = oy + my * lx + ny * ly + by * lz;
     dst[i + 2] = oz + mz * lx + nz * ly + bz * lz;
+
+    const lnx = srcNorm[i];
+    const lny = srcNorm[i + 1];
+    const lnz = srcNorm[i + 2];
+    dstNormals[i] = mx * lnx + nx * lny + bx * lnz;
+    dstNormals[i + 1] = my * lnx + ny * lny + by * lnz;
+    dstNormals[i + 2] = mz * lnx + nz * lny + bz * lnz;
   }
   return {
-    ...makeMesh(dst, localMesh.indices),
+    positions: dst,
+    normals: dstNormals,
+    indices: localMesh.indices,
+    bounds: computeBounds(dst),
     ephemeral: true,
   };
 }
