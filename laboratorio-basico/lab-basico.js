@@ -43,7 +43,11 @@ import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
 } from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221fco";
+import {
+  parseFcoHandBinary,
+  createFcoHandSkinInstance,
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221fco";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 
 const $ = (id) => document.getElementById(id);
@@ -96,6 +100,7 @@ const labState = {
   smoothingEnabled: true,
   screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
+  useFcoMesh: true,
   operatorProfile: "promedio", // "promedio" | "hombre" | "mujer"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
   activeFinger: "thumb", // "thumb" | "index" | "middle" | "ring" | "pinky"
@@ -687,6 +692,8 @@ function renderFrame(dtMs = 0) {
         visualMode: labState.handVisualMode,
         showArm: true,
         theme: labState.theme,
+        fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
+        useFcoMesh: labState.useFcoMesh,
       })
     );
   } else if (labState.mode === "integrated" && displayPacket) {
@@ -705,6 +712,8 @@ function renderFrame(dtMs = 0) {
         visualMode: labState.handVisualMode,
         showArm: true,
         theme: labState.theme,
+        fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
+        useFcoMesh: labState.useFcoMesh,
       })
     );
   }
@@ -929,6 +938,32 @@ $("sel-operator-profile")?.addEventListener("change", (e) => {
   labState.operatorProfile = e.target.value || "promedio";
   renderFrame();
 });
+
+// Carga asíncrona de la malla 3D de mano de FCO LAB (29,489 vértices · CC BY 4.0)
+let fcoHandSkin = null;
+fetch("../objetos/mano-biomecanica/assets/fco-hand.bin?v=20261221fco")
+  .then((res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status} al cargar fco-hand.bin`);
+    return res.arrayBuffer();
+  })
+  .then((buf) => {
+    fcoHandSkin = createFcoHandSkinInstance(parseFcoHandBinary(buf));
+    renderFrame();
+  })
+  .catch((err) => {
+    console.warn("No se pudo cargar fco-hand.bin; usando mano procedural:", err);
+  });
+
+const syncFcoMeshChecks = (checked) => {
+  labState.useFcoMesh = Boolean(checked);
+  const c1 = $("chk-fco-hand-mesh");
+  const c2 = $("chk-fco-hand-mesh-int");
+  if (c1) c1.checked = labState.useFcoMesh;
+  if (c2) c2.checked = labState.useFcoMesh;
+  renderFrame();
+};
+$("chk-fco-hand-mesh")?.addEventListener("change", (e) => syncFcoMeshChecks(e.target.checked));
+$("chk-fco-hand-mesh-int")?.addEventListener("change", (e) => syncFcoMeshChecks(e.target.checked));
 
 const bindHandSlider = (id, valId, key) => {
   const el = $(id);

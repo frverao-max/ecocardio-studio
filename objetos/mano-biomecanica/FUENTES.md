@@ -146,3 +146,10 @@ Auditoría rigurosa de **cada valor numérico** presente en:
 21. **PMID `41156287`** (`PMC12565125`) — Winder M, Hankus M, Ciekalski M, et al. *J Clin Med*. 2025. DOI `10.3390/jcm14207417`. https://pubmed.ncbi.nlm.nih.gov/41156287/
 22. **PMID `42666922`** (`PMC13523679`) — Quddusi S, Basha PMA, Mohale A, et al. *Cureus*. 2026. DOI `10.7759/cureus.113588`. https://pubmed.ncbi.nlm.nih.gov/42666922/
 23. **PMID `11230943`** — Mall G, Hubig M, Büttner A, Kuznik J, Penning R, Graw M. *Forensic Sci Int*. 2001. DOI `10.1016/s0379-0738(00)00445-x` (n = 79 mujeres adultas, osteometría directa: húmero `30.7 cm`, cúbito `23.8 cm`, radio `22.0 cm` — perfil `"mujer"` añadido en `M-PRO-1`). https://pubmed.ncbi.nlm.nih.gov/11230943/
+
+---
+
+## 7. Recurso 3D externo (`M-PRO-5`)
+
+- **Malla 3D esculpida (`objetos/mano-biomecanica/assets/fco-hand.bin`):** *Hand Model Base Mesh* — **3Dimentional** (`https://sketchfab.com/insectscorch`), Sketchfab `329adc60f55144ef95d08b8867453db3`, licencia **CC BY 4.0** (`https://creativecommons.org/licenses/by/4.0/`).
+- **Adaptación:** segmentación regional y pivotes/pesos del pulgar y dedos procedentes de **FCO LAB 1.15** (`pulgar.mjs`, `viewer.js`), migrados sin Three.js en `objetos/mano-biomecanica/fco-hand-skin.mjs` y articulados en tiempo real por los ángulos e IK de `M-PRO-1..4`. Ver detalles y SHA-256 original en `objetos/mano-biomecanica/assets/CREDITS-FCO-HAND.md`.

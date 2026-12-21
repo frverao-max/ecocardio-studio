@@ -482,13 +482,56 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     });
   }
 
-  // 2. MALLA ORGÁNICA DE TEJIDOS BLANDOS (Muñeca + Palma + Tenar + Hipotenar + Comisuras + Tendones + Dedos + Uñas + Antebrazo)
+  // 2. MALLA ORGÁNICA DE TEJIDOS BLANDOS
+  // Si se suministra `opts.fcoHandSkin` (M-PRO-5), se usa la malla esculpida 3D de FCO LAB
+  // (29,489 vértices, CC BY 4.0) articulada en vivo con los ángulos biomecánicos M-PRO-1..4.
   if (includeOrganic) {
-    const skinPos = [];
-    const skinIdx = [];
-    const nailPos = [];
-    const nailIdx = [];
     const isTranslucent = visualMode === "hybrid";
+    const useFcoMesh = Boolean(opts.fcoHandSkin) && opts.useFcoMesh !== false;
+
+    if (useFcoMesh) {
+      const fcoMesh = opts.fcoHandSkin.updatePose(handResult, {
+        handedness: opts.handedness || handResult.handedness || "right",
+      });
+      items.push({
+        id: "hand_fco_skin",
+        pickId: "hand_fco_skin",
+        label: `Mano 3D FCO LAB (${handResult.handedness === "left" ? "Izquierda" : "Derecha"} · CC BY 4.0)`,
+        mesh: fcoMesh,
+        color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
+        opacity: isTranslucent ? palette.hybridOpacity : 0.96,
+        noOutline: isTranslucent,
+        visible: true,
+        shininess: isTranslucent ? 16 : 26,
+        priority: isTranslucent ? 1.5 : 4.1,
+      });
+
+      // Antebrazo blando para conectar suavemente con la muñeca de la malla FCO
+      if (showArm) {
+        const armPos = [];
+        const armIdx = [];
+        const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
+        const midDist = scale3(add3(handResult.armBones.ulna.b, handResult.armBones.radius.b), 0.5);
+        appendSoftLimbSegment(armPos, armIdx, midProx, midDist, 3.25, 3.45, 2.25, 10, wf.z, 0.86);
+        appendSphere(armPos, armIdx, midProx, 3.05, 5, 8);
+        items.push({
+          id: "hand_organic_forearm",
+          pickId: "hand_organic_forearm",
+          label: "Antebrazo",
+          mesh: finalizeMesh(armPos, armIdx),
+          color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
+          opacity: isTranslucent ? palette.hybridOpacity : 0.96,
+          noOutline: isTranslucent,
+          visible: true,
+          shininess: isTranslucent ? 16 : 24,
+          priority: isTranslucent ? 1.4 : 4.0,
+        });
+      }
+    } else {
+      const skinPos = [];
+      const skinIdx = [];
+      const nailPos = [];
+      const nailIdx = [];
 
     // Puente de muñeca, palma ligeramente más plana dorsovolar, tenar e hipotenar
     appendEllipsoid(skinPos, skinIdx, wf.origin, wf.x, wf.y, wf.z, 2.18, 1.35, 1.48, 4, 7);
@@ -560,45 +603,46 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       appendSphere(skinPos, skinIdx, midProx, 3.05, 4, 7);
     }
 
-    items.push({
-      id: "hand_organic_skin",
-      pickId: "hand_organic_skin",
-      label: `Mano Anatómica (${handResult.handedness === "right" ? "Derecha" : "Izquierda"})`,
-      mesh: finalizeMesh(skinPos, skinIdx),
-      color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
-      opacity: isTranslucent ? palette.hybridOpacity : palette.organicOpacity,
-      noOutline: isTranslucent,
-      visible: true,
-      shininess: isTranslucent ? 16 : 24,
-      priority: isTranslucent ? 1.5 : 4.1,
-    });
+      items.push({
+        id: "hand_organic_skin",
+        pickId: "hand_organic_skin",
+        label: `Mano Anatómica (${handResult.handedness === "right" ? "Derecha" : "Izquierda"})`,
+        mesh: finalizeMesh(skinPos, skinIdx),
+        color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
+        opacity: isTranslucent ? palette.hybridOpacity : palette.organicOpacity,
+        noOutline: isTranslucent,
+        visible: true,
+        shininess: isTranslucent ? 16 : 24,
+        priority: isTranslucent ? 1.5 : 4.1,
+      });
 
-    if (nailIdx.length > 0 && !isTranslucent) {
-      items.push({
-        id: "hand_organic_nails",
-        pickId: null,
-        label: "Uñas dorsales",
-        mesh: finalizeMesh(nailPos, nailIdx),
-        color3D: palette.nail,
-        opacity: 0.98,
-        noOutline: true,
-        visible: true,
-        shininess: 58,
-        priority: 4.3,
-      });
-    } else if (nailIdx.length > 0 && isTranslucent) {
-      items.push({
-        id: "hand_organic_nails",
-        pickId: null,
-        label: "Uñas dorsales",
-        mesh: finalizeMesh(nailPos, nailIdx),
-        color3D: palette.nail,
-        opacity: 0.55,
-        noOutline: true,
-        visible: true,
-        shininess: 46,
-        priority: 1.7,
-      });
+      if (nailIdx.length > 0 && !isTranslucent) {
+        items.push({
+          id: "hand_organic_nails",
+          pickId: null,
+          label: "Uñas dorsales",
+          mesh: finalizeMesh(nailPos, nailIdx),
+          color3D: palette.nail,
+          opacity: 0.98,
+          noOutline: true,
+          visible: true,
+          shininess: 58,
+          priority: 4.3,
+        });
+      } else if (nailIdx.length > 0 && isTranslucent) {
+        items.push({
+          id: "hand_organic_nails",
+          pickId: null,
+          label: "Uñas dorsales",
+          mesh: finalizeMesh(nailPos, nailIdx),
+          color3D: palette.nail,
+          opacity: 0.55,
+          noOutline: true,
+          visible: true,
+          shininess: 46,
+          priority: 1.7,
+        });
+      }
     }
   }
 

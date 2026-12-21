@@ -1,0 +1,489 @@
+/**
+ * Motor de deformación (skinning) biomecánico para la malla 3D de mano de FCO LAB
+ * (`objetos/mano-biomecanica/fco-hand-skin.mjs` — M-PRO-5, puro, sin DOM ni Three.js).
+ *
+ * Fuente de la malla:
+ *   Hand Model Base Mesh — 3Dimentional (https://sketchfab.com/insectscorch) · CC BY 4.0
+ *   Adaptada en FCO LAB 1.15 (`hand.bin`, 29,489 vértices, 58,880 triángulos, coords en mm).
+ *   Regiones, pivotes y pesos del pulgar adaptados de FCO LAB (`pulgar.mjs` y `viewer.js`).
+ */
+
+const DEG2RAD = Math.PI / 180;
+
+const smoothstep = (x, a, b) => {
+  if (x <= a) return 0;
+  if (x >= b) return 1;
+  const t = (x - a) / (b - a);
+  return t * t * (3 - 2 * t);
+};
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+// Pivotes exactos de FCO LAB (mm) en espacio local de reposo (mano izquierda)
+export const FCO_THUMB_CENTERS = [
+  [-32.0, -10.0, 22.0], // CMC
+  [-36.5, 5.7, 24.6],   // MCP
+  [-38.6, 18.4, 26.7],  // IP
+  [-41.5, 32.0, 28.8],  // TIP
+];
+
+const FCO_THUMB_AXES_RAW = [
+  [0.47, 0.0, -0.88],
+  [0.30, 0.0, -0.95],
+  [0.26, 0.0, -0.97],
+];
+
+const FCO_THUMB_AXES = FCO_THUMB_AXES_RAW.map(([x, y, z]) => {
+  const len = Math.hypot(x, y, z);
+  return [x / len, y / len, z / len];
+});
+
+export const FCO_FINGER_JOINTS = {
+  1: [[-22, 17, -11], [-22, 46, -12], [-22, 68, -4], [-22, 85, 2]], // Índice
+  2: [[-4, 18, -16], [-4, 51, -16], [-4, 76, -9], [-4, 98, 2]],     // Medio
+  3: [[14, 17, -13], [14, 49, -13], [14, 73, -8], [14, 93, 3]],     // Anular
+  4: [[31, 12, -10], [31, 34, -11], [31, 50, -8], [31, 64, -3]],    // Meñique
+};
+
+// Alineación de la base de la muñeca de FCO LAB al origen de wristFrame (mm)
+const X_CENTER_MM = -3.0;
+const Y_WRIST_MM = -48.0;
+const Z_CENTER_MM = -6.0;
+
+/** Segmentación regional exacta de FCO LAB (`viewer.js`). */
+export function fcoRegion(x, y, z) {
+  if (z > 4 && x < -16 && y > -13 && (x < -26 || z > 17)) return 0; // Pulgar
+  if (y < -47) return 6; // Muñeca
+  if (y > 13 && z < 14) {
+    const id = x < -13.5 ? 1 : x < 5 ? 2 : x < 23.1 ? 3 : 4;
+    if (y > (id === 4 ? 13 : 19)) return id;
+  }
+  return 5; // Palma
+}
+
+/**
+ * Parsea el archivo binario `fco-hand.bin` (cabecera JSON 1024 B + Float32 XYZ + Uint16 índices).
+ * @param {ArrayBuffer|Uint8Array} input
+ */
+export function parseFcoHandBinary(input) {
+  const bytes = input instanceof Uint8Array
+    ? input
+    : new Uint8Array(input);
+  if (bytes.byteLength < 1024) {
+    throw new Error("fco-hand.bin inválido: menor a 1024 bytes");
+  }
+  const decoder = new TextDecoder("utf-8");
+  const headerText = decoder.decode(bytes.subarray(0, 1024)).replace(/\0+$/g, "").trim();
+  const header = JSON.parse(headerText);
+  const points = header.points | 0;
+  const faces = header.faces | 0;
+  const posByteLen = points * 3 * 4;
+  const idxByteLen = faces * 3 * 2;
+  if (bytes.byteLength < 1024 + posByteLen + idxByteLen) {
+    throw new Error("fco-hand.bin truncado");
+  }
+
+  // Copiar a buffers alineados (seguro en Node Buffer con byteOffset arbitrario)
+  const restPositions = new Float32Array(points * 3);
+  const posView = new DataView(bytes.buffer, bytes.byteOffset + 1024, posByteLen);
+  for (let i = 0; i < points * 3; i++) {
+    restPositions[i] = posView.getFloat32(i * 4, true);
+  }
+
+  const indicesLeft = new Uint32Array(faces * 3);
+  const indicesRight = new Uint32Array(faces * 3);
+  const idxView = new DataView(bytes.buffer, bytes.byteOffset + 1024 + posByteLen, idxByteLen);
+  for (let f = 0; f < faces; f++) {
+    const f3 = f * 3;
+    const a = idxView.getUint16(f3 * 2, true);
+    const b = idxView.getUint16((f3 + 1) * 2, true);
+    const c = idxView.getUint16((f3 + 2) * 2, true);
+    indicesLeft[f3] = a;
+    indicesLeft[f3 + 1] = b;
+    indicesLeft[f3 + 2] = c;
+    // Mano derecha refleja X -> -X, por lo que se invierte el winding para mantener volumen positivo y normales externas
+    indicesRight[f3] = a;
+    indicesRight[f3 + 1] = c;
+    indicesRight[f3 + 2] = b;
+  }
+
+  const regions = new Uint8Array(points);
+  const wBase = new Float32Array(points);
+  const wJ0 = new Float32Array(points);
+  const wJ1 = new Float32Array(points);
+  const wJ2 = new Float32Array(points);
+
+  for (let i = 0; i < points; i++) {
+    const i3 = i * 3;
+    const x = restPositions[i3];
+    const y = restPositions[i3 + 1];
+    const z = restPositions[i3 + 2];
+    const r = fcoRegion(x, y, z);
+    regions[i] = r;
+
+    if (r === 0) {
+      // Pesos exactos de pulgar.mjs
+      const mask = smoothstep(-x, 16, 28) * smoothstep(z, 4, 17);
+      wBase[i] = mask;
+      wJ0[i] = smoothstep(y, -13, 5) * mask;
+      wJ1[i] = smoothstep(y, -2, 13.4) * mask;
+      wJ2[i] = smoothstep(y, 12, 24.8) * mask;
+    } else if (r >= 1 && r <= 4) {
+      const joints = FCO_FINGER_JOINTS[r];
+      wBase[i] = smoothstep(y, joints[0][1], joints[0][1] + 12);
+      wJ0[i] = 1.0;
+      wJ1[i] = smoothstep(y, joints[1][1] - 4, joints[1][1] + 4);
+      wJ2[i] = smoothstep(y, joints[2][1] - 4, joints[2][1] + 4);
+    }
+  }
+
+  return {
+    header,
+    points,
+    faces,
+    restPositions,
+    indicesLeft,
+    indicesRight,
+    regions,
+    wBase,
+    wJ0,
+    wJ1,
+    wJ2,
+  };
+}
+
+/** Volumen signado (mm³ o cm³ según entrada) para verificar orientación/winding externo (> 0). */
+export function computeSignedVolume(positions, indices) {
+  let vol = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i] * 3;
+    const b = indices[i + 1] * 3;
+    const c = indices[i + 2] * 3;
+    const ax = positions[a];
+    const ay = positions[a + 1];
+    const az = positions[a + 2];
+    const bx = positions[b];
+    const by = positions[b + 1];
+    const bz = positions[b + 2];
+    const cx = positions[c];
+    const cy = positions[c + 1];
+    const cz = positions[c + 2];
+    vol +=
+      ax * (by * cz - bz * cy) +
+      ay * (bz * cx - bx * cz) +
+      az * (bx * cy - by * cx);
+  }
+  return vol / 6;
+}
+
+// Rotación de Rodrigues en sitio (devuelve los 3 componentes vía variables externas para 0 asignaciones)
+let _rx = 0;
+let _ry = 0;
+let _rz = 0;
+function rotAroundPivot(px, py, pz, cx, cy, cz, ax, ay, az, sinA, cosA) {
+  const vx = px - cx;
+  const vy = py - cy;
+  const vz = pz - cz;
+  const kdot = (ax * vx + ay * vy + az * vz) * (1 - cosA);
+  _rx = cx + vx * cosA + (ay * vz - az * vy) * sinA + ax * kdot;
+  _ry = cy + vy * cosA + (az * vx - ax * vz) * sinA + ay * kdot;
+  _rz = cz + vz * cosA + (ax * vy - ay * vx) * sinA + az * kdot;
+}
+
+function buildPoseSignature(angles, wf, handedness, profileScale) {
+  const r1 = (v) => Math.round(v * 10);
+  const r3 = (v) => Math.round(v * 1000);
+  const parts = [
+    handedness,
+    r3(profileScale),
+    r3(wf.origin[0]), r3(wf.origin[1]), r3(wf.origin[2]),
+    r3(wf.x[0]), r3(wf.x[1]), r3(wf.x[2]),
+    r3(wf.y[0]), r3(wf.y[1]), r3(wf.y[2]),
+    r3(wf.z[0]), r3(wf.z[1]), r3(wf.z[2]),
+  ];
+  for (let i = 0; i < angles.length; i++) parts.push(r1(angles[i]));
+  return parts.join("|");
+}
+
+/**
+ * Crea una instancia persistente de malla deformable compatible con `Viewport3D`.
+ * @param {ReturnType<typeof parseFcoHandBinary>} parsed
+ */
+export function createFcoHandSkinInstance(parsed) {
+  const { points, restPositions, indicesLeft, indicesRight, regions, wBase, wJ0, wJ1, wJ2 } = parsed;
+  const positions = new Float32Array(points * 3);
+  const normals = new Float32Array(points * 3);
+  const mesh = {
+    positions,
+    normals,
+    indices: indicesRight,
+    bounds: {
+      min: [0, 0, 0],
+      max: [0, 0, 0],
+      center: [0, 0, 0],
+      radius: 10,
+    },
+    _gpuVersion: 0,
+    _normalsDirty: true,
+    ephemeral: false,
+  };
+
+  let lastSig = "";
+
+  // Scratch para ejes del pulgar rotados por abducción (0 asignaciones por vértice)
+  const thAxX = new Float64Array(3);
+  const thAxY = new Float64Array(3);
+  const thAxZ = new Float64Array(3);
+
+  function updatePose(handResult, opts = {}) {
+    const wf = handResult.frames?.wrist;
+    if (!wf) throw new Error("handResult.frames.wrist requerido");
+    const handedness = (opts.handedness || handResult.handedness || "right") === "left" ? "left" : "right";
+    const isRight = handedness === "right";
+
+    // Escala proporcional según longitud del metacarpiano medio del perfil de operador
+    let profileScale = opts.profileScale;
+    if (profileScale === undefined || !Number.isFinite(profileScale)) {
+      const mBones = handResult.fingers?.middle?.bones;
+      if (mBones && mBones[0]) {
+        const a = mBones[0].a;
+        const b = mBones[0].b;
+        const mcLen = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        profileScale = clamp(mcLen / 6.5, 0.82, 1.22);
+      } else {
+        profileScale = 1.0;
+      }
+    }
+
+    const fT = handResult.fingers?.thumb?.angles || {};
+    const fI = handResult.fingers?.index?.angles || {};
+    const fM = handResult.fingers?.middle?.angles || {};
+    const fR = handResult.fingers?.ring?.angles || {};
+    const fP = handResult.fingers?.pinky?.angles || {};
+
+    // Conservadores para evitar pliegues/auto-intersecciones excesivas en la malla de piel
+    const tCmcFlex = clamp(fT.cmcFlex ?? 0, -15, 50);
+    const tCmcAbd = clamp(fT.cmcAbd ?? 20, 0, 60);
+    const tMcpFlex = clamp(fT.mcpFlex ?? 0, -10, 55);
+    const tIpFlex = clamp(fT.ipFlex ?? 0, -10, 75);
+    const tSpreadZ = clamp((tCmcAbd - 20) * 0.45, -12, 22);
+    const tPalmAbdX = clamp((tCmcAbd - 20) * 0.55, -14, 24);
+
+    const fingerAngles = [
+      [0, 0, 0, 0],
+      [clamp(fI.mcpFlex ?? 0, -22, 85), clamp(fI.mcpAbd ?? 0, -18, 18), clamp(fI.pipFlex ?? 0, 0, 100), clamp(fI.dipFlex ?? 0, 0, 78)],
+      [clamp(fM.mcpFlex ?? 0, -22, 85), clamp(fM.mcpAbd ?? 0, -18, 18), clamp(fM.pipFlex ?? 0, 0, 100), clamp(fM.dipFlex ?? 0, 0, 78)],
+      [clamp(fR.mcpFlex ?? 0, -22, 85), clamp(fR.mcpAbd ?? 0, -18, 18), clamp(fR.pipFlex ?? 0, 0, 100), clamp(fR.dipFlex ?? 0, 0, 78)],
+      [clamp(fP.mcpFlex ?? 0, -22, 85), clamp(fP.mcpAbd ?? 0, -18, 18), clamp(fP.pipFlex ?? 0, 0, 100), clamp(fP.dipFlex ?? 0, 0, 78)],
+    ];
+
+    const sig = buildPoseSignature(
+      [
+        tCmcFlex, tCmcAbd, tMcpFlex, tIpFlex,
+        ...fingerAngles[1], ...fingerAngles[2], ...fingerAngles[3], ...fingerAngles[4],
+      ],
+      wf,
+      handedness,
+      profileScale
+    );
+    if (sig === lastSig) {
+      return mesh;
+    }
+    lastSig = sig;
+
+    // Ejes locales del pulgar rotados alrededor de +Z por apertura tSpreadZ (pulgar.mjs)
+    const tsRad = tSpreadZ * DEG2RAD;
+    const cosTs = Math.cos(tsRad);
+    const sinTs = Math.sin(tsRad);
+    for (let j = 0; j < 3; j++) {
+      const ax = FCO_THUMB_AXES[j];
+      thAxX[j] = ax[0] * cosTs - ax[1] * sinTs;
+      thAxY[j] = ax[0] * sinTs + ax[1] * cosTs;
+      thAxZ[j] = ax[2];
+    }
+
+    const thFlexRad = [tCmcFlex * DEG2RAD, tMcpFlex * DEG2RAD, tIpFlex * DEG2RAD];
+    const thPalmAbdRad = tPalmAbdX * DEG2RAD;
+    const tC0 = FCO_THUMB_CENTERS[0];
+    const tC1 = FCO_THUMB_CENTERS[1];
+    const tC2 = FCO_THUMB_CENTERS[2];
+
+    // Precomputar radianes de dedos 1..4
+    const fMcpFlexRad = [0, fingerAngles[1][0] * DEG2RAD, fingerAngles[2][0] * DEG2RAD, fingerAngles[3][0] * DEG2RAD, fingerAngles[4][0] * DEG2RAD];
+    const fMcpAbdRad = [0, fingerAngles[1][1] * DEG2RAD, fingerAngles[2][1] * DEG2RAD, fingerAngles[3][1] * DEG2RAD, fingerAngles[4][1] * DEG2RAD];
+    const fPipRad = [0, fingerAngles[1][2] * DEG2RAD, fingerAngles[2][2] * DEG2RAD, fingerAngles[3][2] * DEG2RAD, fingerAngles[4][2] * DEG2RAD];
+    const fDipRad = [0, fingerAngles[1][3] * DEG2RAD, fingerAngles[2][3] * DEG2RAD, fingerAngles[3][3] * DEG2RAD, fingerAngles[4][3] * DEG2RAD];
+
+    const s = 0.1 * profileScale;
+    const xSign = isRight ? -1 : 1;
+    const activeIndices = isRight ? indicesRight : indicesLeft;
+    mesh.indices = activeIndices;
+
+    const ox = wf.origin[0];
+    const oy = wf.origin[1];
+    const oz = wf.origin[2];
+    const wxx = wf.x[0]; const wxy = wf.x[1]; const wxz = wf.x[2];
+    const wyx = wf.y[0]; const wyy = wf.y[1]; const wyz = wf.y[2];
+    const wzx = wf.z[0]; const wzy = wf.z[1]; const wzz = wf.z[2];
+
+    let minX = Infinity; let minY = Infinity; let minZ = Infinity;
+    let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
+
+    for (let i = 0; i < points; i++) {
+      const i3 = i * 3;
+      const rx = restPositions[i3];
+      const ry = restPositions[i3 + 1];
+      const rz = restPositions[i3 + 2];
+      let px = rx;
+      let py = ry;
+      let pz = rz;
+      const reg = regions[i];
+
+      if (reg === 0) {
+        const wb = wBase[i];
+        if (wb > 0) {
+          // 1. Flexión distal-a-proximal (IP → MCP → CMC)
+          const a2 = thFlexRad[2] * wJ2[i];
+          if (Math.abs(a2) > 1e-5) {
+            rotAroundPivot(px, py, pz, tC2[0], tC2[1], tC2[2], thAxX[2], thAxY[2], thAxZ[2], Math.sin(a2), Math.cos(a2));
+            px = _rx; py = _ry; pz = _rz;
+          }
+          const a1 = thFlexRad[1] * wJ1[i];
+          if (Math.abs(a1) > 1e-5) {
+            rotAroundPivot(px, py, pz, tC1[0], tC1[1], tC1[2], thAxX[1], thAxY[1], thAxZ[1], Math.sin(a1), Math.cos(a1));
+            px = _rx; py = _ry; pz = _rz;
+          }
+          const a0 = thFlexRad[0] * wJ0[i];
+          if (Math.abs(a0) > 1e-5) {
+            rotAroundPivot(px, py, pz, tC0[0], tC0[1], tC0[2], thAxX[0], thAxY[0], thAxZ[0], Math.sin(a0), Math.cos(a0));
+            px = _rx; py = _ry; pz = _rz;
+          }
+          // 2. Abducción palmar suave alrededor de +X en CMC
+          const abdX = thPalmAbdRad * wJ0[i];
+          if (Math.abs(abdX) > 1e-5) {
+            rotAroundPivot(px, py, pz, tC0[0], tC0[1], tC0[2], 1, 0, 0, Math.sin(abdX), Math.cos(abdX));
+            px = _rx; py = _ry; pz = _rz;
+          }
+          // 3. Apertura radial en Z en CMC
+          const spZ = tsRad * wJ0[i];
+          if (Math.abs(spZ) > 1e-5) {
+            rotAroundPivot(px, py, pz, tC0[0], tC0[1], tC0[2], 0, 0, 1, Math.sin(spZ), Math.cos(spZ));
+            px = _rx; py = _ry; pz = _rz;
+          }
+        }
+      } else if (reg >= 1 && reg <= 4) {
+        const wb = wBase[i];
+        if (wb > 0) {
+          const joints = FCO_FINGER_JOINTS[reg];
+          const j0 = joints[0];
+          const j1 = joints[1];
+          const j2 = joints[2];
+
+          // DIP (alrededor de +X palmar)
+          const dAng = fDipRad[reg] * wJ2[i];
+          if (Math.abs(dAng) > 1e-5) {
+            const sa = Math.sin(dAng); const ca = Math.cos(dAng);
+            const vy = py - j2[1]; const vz = pz - j2[2];
+            py = j2[1] + vy * ca - vz * sa;
+            pz = j2[2] + vy * sa + vz * ca;
+          }
+          // PIP (alrededor de +X palmar)
+          const pAng = fPipRad[reg] * wJ1[i];
+          if (Math.abs(pAng) > 1e-5) {
+            const sa = Math.sin(pAng); const ca = Math.cos(pAng);
+            const vy = py - j1[1]; const vz = pz - j1[2];
+            py = j1[1] + vy * ca - vz * sa;
+            pz = j1[2] + vy * sa + vz * ca;
+          }
+          // MCP flexión (alrededor de +X palmar) y abducción (alrededor de +Z)
+          const mAng = fMcpFlexRad[reg];
+          if (Math.abs(mAng) > 1e-5) {
+            const sa = Math.sin(mAng); const ca = Math.cos(mAng);
+            const vy = py - j0[1]; const vz = pz - j0[2];
+            py = j0[1] + vy * ca - vz * sa;
+            pz = j0[2] + vy * sa + vz * ca;
+          }
+          const abd = fMcpAbdRad[reg] * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+          if (Math.abs(abd) > 1e-5) {
+            const sa = Math.sin(abd); const ca = Math.cos(abd);
+            const vx = px - j0[0]; const vy = py - j0[1];
+            px = j0[0] + vx * ca - vy * sa;
+            py = j0[1] + vx * sa + vy * ca;
+          }
+          // Blend suave en la unión metacarpofalángica
+          if (wb < 1) {
+            px = rx + (px - rx) * wb;
+            py = ry + (py - ry) * wb;
+            pz = rz + (pz - rz) * wb;
+          }
+        }
+      }
+
+      // Conversión mm → cm y alineación con wristFrame
+      const lx = xSign * (px - X_CENTER_MM) * s;
+      const ly = (py - Y_WRIST_MM) * s;
+      const lz = (pz - Z_CENTER_MM) * s;
+
+      const wx = ox + wxx * lx + wyx * ly + wzx * lz;
+      const wy = oy + wxy * lx + wyy * ly + wzy * lz;
+      const wz = oz + wxz * lx + wyz * ly + wzz * lz;
+      positions[i3] = wx;
+      positions[i3 + 1] = wy;
+      positions[i3 + 2] = wz;
+
+      if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
+      if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
+      if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
+    }
+
+    // Normales suaves en sitio (0 asignaciones)
+    normals.fill(0);
+    for (let i = 0; i < activeIndices.length; i += 3) {
+      const a = activeIndices[i] * 3;
+      const b = activeIndices[i + 1] * 3;
+      const c = activeIndices[i + 2] * 3;
+      const e1x = positions[b] - positions[a];
+      const e1y = positions[b + 1] - positions[a + 1];
+      const e1z = positions[b + 2] - positions[a + 2];
+      const e2x = positions[c] - positions[a];
+      const e2y = positions[c + 1] - positions[a + 1];
+      const e2z = positions[c + 2] - positions[a + 2];
+      const nx = e1y * e2z - e1z * e2y;
+      const ny = e1z * e2x - e1x * e2z;
+      const nz = e1x * e2y - e1y * e2x;
+      normals[a] += nx; normals[a + 1] += ny; normals[a + 2] += nz;
+      normals[b] += nx; normals[b + 1] += ny; normals[b + 2] += nz;
+      normals[c] += nx; normals[c + 1] += ny; normals[c + 2] += nz;
+    }
+    for (let i = 0; i < points * 3; i += 3) {
+      const nx = normals[i];
+      const ny = normals[i + 1];
+      const nz = normals[i + 2];
+      const len = Math.hypot(nx, ny, nz);
+      if (len > 1e-8) {
+        const inv = 1 / len;
+        normals[i] = nx * inv;
+        normals[i + 1] = ny * inv;
+        normals[i + 2] = nz * inv;
+      } else {
+        normals[i] = 0;
+        normals[i + 1] = 1;
+        normals[i + 2] = 0;
+      }
+    }
+
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    mesh.bounds.min[0] = minX; mesh.bounds.min[1] = minY; mesh.bounds.min[2] = minZ;
+    mesh.bounds.max[0] = maxX; mesh.bounds.max[1] = maxY; mesh.bounds.max[2] = maxZ;
+    mesh.bounds.center[0] = cx; mesh.bounds.center[1] = cy; mesh.bounds.center[2] = cz;
+    mesh.bounds.radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz);
+    mesh._normalsDirty = true;
+    mesh._gpuVersion = (mesh._gpuVersion || 0) + 1;
+
+    return mesh;
+  }
+
+  return { mesh, updatePose };
+}
