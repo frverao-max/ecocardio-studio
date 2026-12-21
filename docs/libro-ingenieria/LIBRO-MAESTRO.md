@@ -63,4 +63,5 @@
 | 2026-12-21 | `M-PRO-9` | Atlas Netter 5a ed. completo (20 piezas articuladas) + 5 capas aislables + estiloides sin costura | `65250fd` |
 | 2026-12-21 | `M-PRO-10` | Estudio 3D sobrio, zoom log `1.5–120 cm`, acordeones, atajos, `Lectura Clínica` y 9 paletas + 14 colores | `2ad41bb` |
 | 2026-12-21 | `M-PRO-11` | Libro Vivo de Ingeniería (`docs/libro-ingenieria/`), 10 subcarpetas por estructura y Auto-Calibrador | `ae85eb3` |
-| 2026-12-21 | `M-PRO-11b` | Capítulo 11: extensiones 3D, Optimización Inversa (*Human-in-the-Loop*), taller local S-Pen (0 tokens) y Prompt Maestro FreeLM API | *(commit actual)* |
+| 2026-12-21 | `M-PRO-11b` | Capítulo 11: extensiones 3D, Optimización Inversa (*Human-in-the-Loop*), taller local S-Pen (0 tokens) y Prompt Maestro FreeLM API | `ede5ab9` |
+| 2026-12-21 | `TAB-01..02` | Ergonomía tablet (`1138×640` y `800×1120`): motor puro AABB `tablet-layout-rules.mjs`, cascada CSS limpia, topbar 2 filas (4 cols), cero colisiones (rail/teclado/pulgar/S-Pen), `target="_blank"` y `100dvh` | *(commit actual)* |

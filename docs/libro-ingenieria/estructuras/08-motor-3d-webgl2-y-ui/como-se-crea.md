@@ -21,7 +21,8 @@ Convertir todos los números matemáticos en una **imagen 3D nítida, sobria, r�
 - `src/webgl3d.js` (parámetros opcionales `clearColor`, `maxDpr` y *near/far* adaptativo)
 - `laboratorio-basico/paletas-y-atajos.mjs` (9 paletas sobrias, 14 estructuras personalizables, zoom logarítmico y atajos)
 - `laboratorio-basico/index.html`, `lab-basico.css`, `lab-basico.js`
-- **Pruebas:** `tests/m-pro-10-estudio-ui-zoom-paletas.test.mjs` (`4/4`).
+- `lib/tablet-layout-rules.mjs` (`TAB-01`: motor puro AABB de zonas anti-colisión y estándares táctiles W3C WCAG 2.2 / Apple HIG `44 px`), `styles.css`, `lapiz-spen-simulado/spen-layer.css`, `lapiz-spen-simulado/spen-overlay-layer.js`
+- **Pruebas:** `tests/m-pro-10-estudio-ui-zoom-paletas.test.mjs` (`4/4`) y `tests/tab-01-layout-tablet.test.mjs` (`4/4`).
 
 ## 5. Cómo funciona el traductor (números → píxeles)
 1. **CPU (JS):** arma `drawList` con `Float32Array` de vértices, normales, índices, color RGB y opacidad.
@@ -31,7 +32,8 @@ Convertir todos los números matemáticos en una **imagen 3D nítida, sobria, r�
 
 ## 6. Errores históricos corregidos y aprendizajes
 - **Antes (`M-PRO-10` captura 1):** en pantallas angostas la topbar se solapaba y los acordeones cerrados se aplastaban por falta de `flex-shrink: 0`. **Fix:** `flex-wrap` + ocultado responsivo del título + `flex-shrink: 0` en `details.acc-group`.
-- **Aprendizaje:** separar colores en 2 niveles (Nivel 1: 9 paletas editoriales · Nivel 2: 14 selectores `<input type="color">` guardados en `localStorage`) da control total sin depender de gustos fijos.
+- **Antes (`TAB-01` auditoría tablet `1138×640` y `800×1120`):** el bloque `FULL-BLEED` al final de `styles.css` pisaba los `@media` de tablet, la topbar vertical tenía 3 filas (`L1–L3` antes del título y `repeat(3, 1fr)` con 4 botones), el rail izquierdo tapaba la tecla `Q` y el modo pulgar izquierdo, la consola `✎ S-Pen` caía sobre el rail y el teclado táctil, y `100vh` recortaba laboratorios en Chrome Android. **Fix:** reordenación de cascada CSS, topbar vertical de 2 filas (`repeat(4, 1fr)`), rail arriba-izquierda en vertical, consola S-Pen arriba-derecha con altura dinámica sobre `.blender-nav-cluster`, objetivos `@media (pointer: coarse)` de `40–44 px`, enlaces en pestaña nueva (`target="_blank"`) y `100dvh` global.
+- **Aprendizaje:** separar colores en 2 niveles (Nivel 1: 9 paletas editoriales · Nivel 2: 14 selectores `<input type="color">` guardados en `localStorage`) da control total sin depender de gustos fijos; validar la geometría de regiones flotantes en un módulo puro sin DOM (`tablet-layout-rules.mjs`) evita regresiones de cascada CSS.
 
 ## 7. Cómo reutilizar
-`paletas-y-atajos.mjs` puede conectarse a cualquier otro laboratorio (`visor-3d/`, `fisica/`, `sincronizacion/`) para unificar estética, zoom logarítmico y atajos de teclado.
+`paletas-y-atajos.mjs` y `lib/tablet-layout-rules.mjs` pueden conectarse a cualquier otro laboratorio (`visor-3d/`, `fisica/`, `sincronizacion/`) para unificar estética, zoom logarítmico, atajos y ergonomía anti-colisión en tablet.

@@ -437,13 +437,23 @@ export class StylusOverlayLayer {
     }
 
     if (this.engine.enabled) {
-      // Position console cleanly inside the free stage area (never burying an open sidebar!)
+      // Position console cleanly at TOP-RIGHT inside the free stage area (never burying left rail or touch dock!)
       const rect = this.stageEl.getBoundingClientRect();
+      const consoleW = this.els.consoleEl.offsetWidth || 244;
+      const safeLeft = Math.max(12, Math.round(rect.right - consoleW - 12));
       const hudTop = this.stageEl.querySelector(".stage-hud-top");
-      const safeTop = hudTop ? Math.ceil(hudTop.getBoundingClientRect().bottom) + 8 : Math.round(rect.top + 104);
-      const safeLeft = Math.round(rect.left + 12);
+      const hudRect = hudTop ? hudTop.getBoundingClientRect() : null;
+      const hudOverlapsRight = hudRect && hudRect.right > safeLeft - 8;
+      const safeTop = hudOverlapsRight ? Math.ceil(hudRect.bottom) + 8 : Math.round(rect.top + 10);
+      const blenderEl = this.stageEl.querySelector(".blender-nav-cluster");
+      const bottomLimit = blenderEl
+        ? Math.floor(blenderEl.getBoundingClientRect().top) - 8
+        : window.innerHeight - 16;
+      const finalTop = Math.min(safeTop, Math.max(52, bottomLimit - 190));
       this.els.consoleEl.style.left = `${safeLeft}px`;
-      this.els.consoleEl.style.top = `${Math.min(safeTop, Math.max(52, window.innerHeight - 406))}px`;
+      this.els.consoleEl.style.right = "auto";
+      this.els.consoleEl.style.top = `${finalTop}px`;
+      this.els.consoleEl.style.maxHeight = `${Math.max(180, bottomLimit - finalTop)}px`;
 
       // Position initial simulated pen cleanly at center of stage so user sees it immediately
       const cx = Math.round(rect.left + rect.width * 0.50);

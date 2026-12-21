@@ -159,13 +159,17 @@
   display: none;
 }
 
-/* Floating S-Pen Simulator & Telemetry Console */
+/* Floating S-Pen Simulator & Telemetry Console (top-right, clear of left rail & touch dock · TAB-01) */
 .spen-console {
   position: fixed;
-  top: 152px;
-  left: 12px;
+  top: 58px;
+  right: 12px;
+  left: auto;
   width: 244px;
   max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 244px);
+  display: flex;
+  flex-direction: column;
   background: var(--hud-bg, rgba(248, 245, 234, 0.95));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -232,6 +236,8 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .spen-seg {
@@ -345,8 +351,10 @@
 
 @media (max-width: 900px) {
   .spen-console {
-    top: 156px;
-    left: 10px;
-    width: 244px;
+    top: 100px;
+    right: 10px;
+    left: auto;
+    width: min(244px, calc(100vw - 20px));
+    max-height: calc(100dvh - 300px);
   }
 }

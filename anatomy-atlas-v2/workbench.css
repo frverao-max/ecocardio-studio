@@ -143,6 +143,7 @@ html, body {
 
 .workspace {
   height: calc(100vh - 52px);
+  height: calc(100dvh - 52px);
   display: grid;
   grid-template-columns: 295px 1fr 440px;
   gap: 0;
