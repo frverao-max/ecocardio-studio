@@ -38,12 +38,12 @@ import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221f";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221f";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221f";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 
 const $ = (id) => document.getElementById(id);
@@ -96,6 +96,7 @@ const labState = {
   smoothingEnabled: true,
   screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
+  operatorProfile: "promedio", // "promedio" | "hombre" | "mujer"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
   activeFinger: "thumb", // "thumb" | "index" | "middle" | "ring" | "pinky"
 
@@ -322,6 +323,20 @@ function updateHud(contactPacket, handResult) {
     $("hud-wfe").textContent = `${erg.perJoint.wristFlexExt.value}°`;
     $("hud-wru").textContent = `${erg.perJoint.wristRadUln.value}°`;
     $("hud-shabd").textContent = `${erg.perJoint.shoulderAbdAdd.value}°`;
+
+    const gpEl = $("hud-grip-physics");
+    if (gpEl) {
+      if (handResult.gripPhysics) {
+        const gp = handResult.gripPhysics;
+        gpEl.hidden = false;
+        $("hud-gp-force").textContent = `${gp.activeProbeFingers}d · ${gp.requiredGripForceN.toFixed(1)} N`;
+        $("hud-gp-slip").textContent = `μ=${gp.frictionMu.toFixed(2)} · ${(gp.gripSlipRisk01 * 100).toFixed(0)}%${gp.isSlipping ? "!" : ""}`;
+        $("hud-gp-torque").textContent = `${gp.wristTorqueNm.toFixed(2)} N·m`;
+        $("hud-gp-anchor").textContent = `${gp.skinAnchorSupportN.toFixed(1)} N (${gp.skinAnchorCount})`;
+      } else {
+        gpEl.hidden = true;
+      }
+    }
 
     const badge = $("ergo-badge");
     badge.className = `ergo-badge ${erg.level}`;
@@ -661,9 +676,12 @@ function renderFrame(dtMs = 0) {
     drawList.push(...buildNotchSurfaceArrowDrawItems(displayPacket));
   }
 
-  // 3. Mano Biomecánica 200% (Aislada FK o Acoplada al Transductor)
+  // 3. Mano Biomecánica 200% (Aislada FK o Acoplada al Transductor con IK real + físicas M-PRO)
   if (labState.mode === "hand") {
-    handResult = solveIsolatedArmHandFK(labState.handJoints, { anchorAtWrist: true });
+    handResult = solveIsolatedArmHandFK(labState.handJoints, {
+      anchorAtWrist: true,
+      operatorProfile: labState.operatorProfile,
+    });
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
@@ -676,7 +694,11 @@ function renderFrame(dtMs = 0) {
       displayPacket,
       labState.gripId,
       activeSurface,
-      { handedness: "right" }
+      {
+        handedness: "right",
+        probeType: labState.tx.probeType,
+        operatorProfile: labState.operatorProfile,
+      }
     );
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
@@ -900,6 +922,11 @@ $("sel-hand-preset").addEventListener("change", (e) => {
   if (!preset) return;
   labState.handJoints = JSON.parse(JSON.stringify(preset.joints));
   syncPanels();
+  renderFrame();
+});
+
+$("sel-operator-profile")?.addEventListener("change", (e) => {
+  labState.operatorProfile = e.target.value || "promedio";
   renderFrame();
 });
 

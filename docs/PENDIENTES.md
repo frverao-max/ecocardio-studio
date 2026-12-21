@@ -88,11 +88,12 @@ Lista consolidada de todos los valores **`PENDIENTE DE VERIFICAR`** o **`SIN FUE
 
 ---
 
-## 4. Decisiones abiertas de la autora (`3`)
+## 4. Decisiones abiertas de la autora (`2`)
 
 1. **Ancho de sondas `phased` y `curvilinear`:** decidir si se mantienen los valores genéricos actuales (`1.7 cm` / `4.8 cm`) o se ajustan a una ficha comercial concreta verificada (`SPEC-TRANSDUCTOR-SE3.md` §5).
-2. **Perfil de operador `"mujer"`:** hoy existen `"promedio"` (por defecto) y `"hombre"` (Quddusi 2026, PMID `42666922`); falta elegir una fuente antropométrica femenina verificada en PubMed para añadir el perfil `"mujer"`.
-3. **Supinación y pulgar (MCF/IF):** seleccionar un estudio normativo con muestra adulta amplia que sustituya las 3 fuentes débiles actuales (`Meng 2019` en silla de ruedas y `Dinh 2025` con `n = 5`).
+2. **Supinación y pulgar (MCF/IF):** seleccionar un estudio normativo con muestra adulta amplia que sustituya las 3 fuentes débiles actuales (`Meng 2019` en silla de ruedas y `Dinh 2025` con `n = 5`).
+
+*(Resuelta en `M-PRO-1`: perfil de operador **`"mujer"`** añadido con Mall et al. 2001, `PMID 11230943`, `DOI 10.1016/s0379-0738(00)00445-x`, `n = 79` mujeres adultas, osteometría directa: húmero `30.7`, cúbito `23.8`, radio `22.0 cm`.)*
 
 ---
 
@@ -115,3 +116,6 @@ Lista consolidada de todos los valores **`PENDIENTE DE VERIFICAR`** o **`SIN FUE
 | F7 | `fisica/respiracion-motor.mjs` | Excursión diafragmática (`-1.8 cm`), colapsabilidad (`0.42`), distensibilidad (`0.24`), deslizamiento pleural (`1.4`) | `PENDIENTE DE VERIFICAR` | Parámetros educativos del simulador sin PMID verificado en PubMed. |
 | F7 | `fisica/flujos-vasculares.mjs` | Amplitudes pico de carótida, braquial, VCI, suprahepática, porta y yugular | `PENDIENTE DE VERIFICAR` | Perfiles cualitativos acoplados a ciclo cardíaco y respiración sin tabla normativa verificada. |
 | F9 | `sincronizacion/escenarios-clinicos.mjs` | Factores geométricos 3D/2D (`lvEdvScale`, `wallHypertrophyScale`, `aorticValveMaxOpen`, `ivcCollapsibility`) | `PENDIENTE DE VERIFICAR` | Escalamientos educativos ilustrativos para sincronizar 3D/2D/Modo M con `data/clinical-scenarios.json`. |
+| M-PRO-1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` | Coordenadas y semiejes de `CARPAL_BONES_LOCAL` (8 huesos carpianos en 2 filas) | `PENDIENTE DE VERIFICAR` | Geometría visual simplificada en marco local del carpo sin atlas morfométrico TC citado. |
+| M-PRO-2 | `objetos/mano-biomecanica/brazo-ik.mjs` | Reparto muñeca radiocarpiana `60%` / mediocarpiana `40%` y anclaje proximal de hombro | `PENDIENTE DE VERIFICAR` | Simplificación cinemática educativa; falta cita goniométrica/fluoroscópica exacta. |
+| M-PRO-4 | `objetos/mano-biomecanica/fisica-agarre.mjs` | Fuerza axial (`1.5–18 N`), fricción dedo-carcasa (`μ=0.56` seca; `0.24–0.36` gel), soporte cutáneo y escala de riesgo `gripSlipRisk01` | `PENDIENTE DE VERIFICAR` | Modelo mecánico educativo de Coulomb sin estudio experimental de ergonomía ecográfica citado. |

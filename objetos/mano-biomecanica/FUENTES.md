@@ -145,3 +145,4 @@ Auditoría rigurosa de **cada valor numérico** presente en:
 20. **PMID `40987759`** (`PMC12457649`) — Hussein HAM, Mohamed OI. *Sci Rep*. 2025. DOI `10.1038/s41598-025-15447-1`. https://pubmed.ncbi.nlm.nih.gov/40987759/
 21. **PMID `41156287`** (`PMC12565125`) — Winder M, Hankus M, Ciekalski M, et al. *J Clin Med*. 2025. DOI `10.3390/jcm14207417`. https://pubmed.ncbi.nlm.nih.gov/41156287/
 22. **PMID `42666922`** (`PMC13523679`) — Quddusi S, Basha PMA, Mohale A, et al. *Cureus*. 2026. DOI `10.7759/cureus.113588`. https://pubmed.ncbi.nlm.nih.gov/42666922/
+23. **PMID `11230943`** — Mall G, Hubig M, Büttner A, Kuznik J, Penning R, Graw M. *Forensic Sci Int*. 2001. DOI `10.1016/s0379-0738(00)00445-x` (n = 79 mujeres adultas, osteometría directa: húmero `30.7 cm`, cúbito `23.8 cm`, radio `22.0 cm` — perfil `"mujer"` añadido en `M-PRO-1`). https://pubmed.ncbi.nlm.nih.gov/11230943/

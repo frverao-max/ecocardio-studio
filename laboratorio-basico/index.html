@@ -156,6 +156,15 @@
           <option value="grip_pinch_risk">Pinza Alta + Desv. Cubital (Riesgo WRMSD)</option>
         </select>
 
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label for="sel-operator-profile" style="font-size:11px;color:var(--text-muted);white-space:nowrap;">Perfil óseo:</label>
+          <select id="sel-operator-profile" class="lab-select" style="flex:1;">
+            <option value="promedio">Promedio adulto (base)</option>
+            <option value="hombre">Hombre (Quddusi 2026)</option>
+            <option value="mujer">Mujer (Mall 2001)</option>
+          </select>
+        </div>
+
         <div class="pill-row">
           <button type="button" class="btn" data-hand-vis="skeleton">Esqueleto + Radio/Cúbito</button>
           <button type="button" class="btn is-active" data-hand-vis="hybrid">Híbrido</button>
@@ -275,6 +284,12 @@
             <div class="hud-kv"><span>Muñeca R/U</span><strong class="mono" id="hud-wru">0°</strong></div>
             <div class="hud-kv"><span>Hombro Abd</span><strong class="mono" id="hud-shabd">12°</strong></div>
           </div>
+          <div id="hud-grip-physics" class="hud-grid" style="margin-top:6px;" hidden>
+            <div class="hud-kv"><span>Dedos / Fuerza</span><strong class="mono" id="hud-gp-force">—</strong></div>
+            <div class="hud-kv"><span>Fricción / Slip</span><strong class="mono" id="hud-gp-slip">—</strong></div>
+            <div class="hud-kv"><span>Torque muñeca</span><strong class="mono" id="hud-gp-torque">—</strong></div>
+            <div class="hud-kv"><span>Apoyo cutáneo</span><strong class="mono" id="hud-gp-anchor">—</strong></div>
+          </div>
           <div style="margin-top:6px;font-size:11.5px;color:var(--text-secondary);">
             Radio = <strong style="color:#24e0d1;">Cian</strong> · Cúbito = <strong style="color:#7aa8e0;">Azul</strong> · Articulaciones = Semáforo WRMSD
           </div>
@@ -305,6 +320,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221f"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro"></script>
 </body>
 </html>

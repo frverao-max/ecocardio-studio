@@ -571,5 +571,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F6-01/02/CIERRE | Inventario + 12 pruebas de funciones del ecógrafo, cierre Fase 6 | 137/137 · 10/10 · 0 err | `3e79c54` | pendiente |
 | 2026-12-21 | F7-01..04/CIERRE | Fisiología base, respiración espontánea/PPV, flujos y pulmón, cierre Fase 7 | 145/145 · 10/10 · 0 err | `f93a48e` | pendiente |
 | 2026-12-21 | F8-01/02/CIERRE | Identificación 3D↔2D, quiz y 3 módulos huérfanos, cierre Fase 8 | 150/150 · 10/10 · 0 err | `a6a3534` | pendiente |
-| 2026-12-21 | F9-01/02/CIERRE | Reloj único + escenarios clínicos 3D/2D/M/Doppler, cierre Fase 9 (F1–F9 completo) | 153/153 · 10/10 · Atlas PASS · 0 err | commit F9-CIERRE | pendiente |
+| 2026-12-21 | F9-01/02/CIERRE | Reloj único + escenarios clínicos 3D/2D/M/Doppler, cierre Fase 9 (F1–F9 completo) | 153/153 · 10/10 · Atlas PASS · 0 err | `817de11` | pendiente |
+| 2026-12-21 | M-PRO-1..4 | Mejora profunda de mano: 8 carpianos, uñas, perfil mujer, IK brazo y dedo↔sonda, físicas agarre | 165/165 · 10/10 · 0 err | commit M-PRO-4 | pendiente |
 | | | | | | |

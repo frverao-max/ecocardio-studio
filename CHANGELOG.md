@@ -4,6 +4,15 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## M-PRO · 2026-12-21 — Mejora profunda de la mano (anatomía, IK, agarre y físicas)
+
+- **`M-PRO-1` (`3cbeca5`):** 8 huesos carpianos en 2 filas (`CARPAL_BONES_LOCAL`), apófisis estiloides radial/cubital, olécranon, comisuras interdigitales, tendones extensores dorsales, uñas diferenciadas (`hand_organic_nails`) y perfil antropométrico `"mujer"` verificado en PubMed (Mall et al. 2001, `PMID 11230943`: húmero `30.7`, cúbito `23.8`, radio `22.0 cm`).
+- **`M-PRO-2` (`2cd763b`):** `brazo-ik.mjs` — IK analítica de 2 eslabones con longitudes exactas de húmero, cúbito y radio en modo acoplado (3 perfiles × 3 agarres) y reparto radiocarpiano (60%) / mediocarpiano (40%).
+- **`M-PRO-3` (`ff325d4`):** `agarre-transductor-ik.mjs` — envolvente SDF de las 3 sondas (`error medio < 0.08 cm`), reorientación anatómica real de muñeca para abrazar la carcasa, IK por dedo sin penetración en cabezal ni piel y anclaje cutáneo real del meñique en agarre lápiz + discos de contacto yema↔sonda.
+- **`M-PRO-4`:** `fisica-agarre.mjs` — fuerza axial, fricción seca vs gel (`μ`), fuerza requerida y por dedo, apoyo estabilizador cutáneo, torque en muñeca y riesgo de deslizamiento en vivo en `laboratorio-basico/` (`?v=20261221mpro`), junto al selector de perfil óseo (`Promedio`/`Hombre`/`Mujer`).
+
+---
+
 ## F9 · 2026-12-21 — Sincronización total · Plan F1–F9 completo (**PUERTA VERDE**)
 
 - **`F9-01` (`F9-S01`):** `sincronizacion/reloj-maestro.mjs` (`MasterPhysiologyClock`) + `tests/f9-01-reloj-unico.test.mjs` (`1/1`) — instante único `tSec` y congelación/salto de fase sincronizados en `view3D`, `view2DBMode`, `viewMMode` y `viewDoppler`.

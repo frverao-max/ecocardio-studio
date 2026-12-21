@@ -38,6 +38,7 @@ import {
 } from "./anatomia-y-rom.mjs?v=20261221mpro";
 import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro";
 import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro";
+import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {
@@ -681,6 +682,14 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   const extraPinch = grip.pinchStressBase * (0.65 + 0.6 * comp01);
   const ergonomics = evaluateHandErgonomics(joints, extraPinch);
 
+  // Evaluar físicas de agarre mano ↔ transductor ↔ piel (M-PRO-4)
+  const gripPhysics = evaluateGripPhysics({
+    contactPacket,
+    gripContacts,
+    gripId: grip.id,
+    handFrames: limbIK.frames,
+  });
+
   return {
     mode: "coupled_transducer",
     probeType,
@@ -689,6 +698,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     handedness,
     joints,
     gripContacts,
+    gripPhysics,
     limitReached,
     clampedJoints,
     limitWarnings,
