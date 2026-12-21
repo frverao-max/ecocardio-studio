@@ -4,6 +4,15 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F4 · 2026-12-21 — Visor 3D de aprendizaje estilo Blender (**PUERTA VERDE**)
+
+- **`F4-V01`:** `visor-3d/camara-blender.mjs` — órbita 360°, paneo 4 direcciones, zoom con límites (`[8, 95] cm`), vistas fijas (`frontal`, `lateral`, `superior`, `eje_sonda`), recuperación exacta de vista inicial y adaptadores mouse/teclado/táctil.
+- **`F4-V02`:** `visor-3d/aislar-estructuras.mjs` — aislar estructura/grupo, ocultar, mostrar, transparentar y restaurar estado inicial.
+- **Laboratorio aislado:** `visor-3d/index.html` (`?v=20261221f4`) cargando mallas reales NIH + AngioTAC sobre `Viewport3D` sin modificar `src/main.js`. Enlace `← Volver a Eco Corazón`.
+- Verificación: `tests/f4-visor-3d.test.mjs` (`5/5`), total `118/118 + 10/10`, `0` errores de consola.
+
+---
+
 ## F3 · 2026-12-21 — Anatomía exacta (**PUERTA VERDE**)
 
 - **`F3-01`:** `docs/F3-COORDENADAS.md` inventaría las 5 fuentes anatómicas (NIH HRA v1.3, AngioTAC `atlas-svm`, `anatomy-atlas-v2/`, `src/mesh-builders.js`, `src/right-arm-anatomy.js`) y formaliza el **Sistema de Coordenadas Común Eco Corazón (SCC-EC)** en `cm` (`+X` izquierda paciente, `+Y` superior, `+Z` anterior).

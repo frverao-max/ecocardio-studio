@@ -35,6 +35,8 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F3-A01 | Corazón real NIH HRA v1.3 | F3 | `assets/atlas-nih-v1.3/`, `lib/decode-atlas.mjs` | `tests/f3-anatomia-exacta.test.mjs` (SHA-256 + bounds) | CC BY 4.0 | ✅ |
 | F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría Python ✅ + contrato ✅ + `tests/f3-anatomia-exacta.test.mjs` | ver README (validación clínica pendiente) | ✅ |
 | F3-A03 | Coordenadas anatómicas comunes SCC-EC | F3 | `objetos/anatomia/coordenadas-comunes.mjs` + `docs/F3-COORDENADAS.md` | `tests/f3-anatomia-exacta.test.mjs` (4/4) | parcial: NIH CC BY 4.0 + `atlas-svm` (ver `SPEC-ANATOMIA-COMUN.md`) | ✅ |
+| F4-V01 | Cámara 3D estilo Blender (órbita/paneo/zoom/vistas) | F4 | `visor-3d/camara-blender.mjs` + `visor-3d/index.html` | `tests/f4-visor-3d.test.mjs` (a–d) | no aplica (controlador cámara) | ✅ |
+| F4-V02 | Aislar, ocultar, transparentar y restaurar | F4 | `visor-3d/aislar-estructuras.mjs` + `visor-3d/index.html` | `tests/f4-visor-3d.test.mjs` (e) | no aplica (gestión de visibilidad) | ✅ |
 | F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | — | PENDIENTE | 🟡 |
 | F5-B02 | Física acústica | F5 | `monitor-ecografia-real/acoustic-physics.mjs` | — | PENDIENTE | 🟡 |
 | F6-K01 | TGC 8 + filtros | F6 | `mecanicas/03-tgc8-itouch-filtros/` | — | — | 🟡 |
