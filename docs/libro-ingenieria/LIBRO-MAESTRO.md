@@ -21,7 +21,7 @@
 
 ---
 
-## Las 10 Subcarpetas por Estructura (reutilizables y actualizables)
+## Las 11 Subcarpetas por Estructura (reutilizables y actualizables)
 
 | # | Subcarpeta / Estructura | Qué explica y permite reutilizar |
 |---|---|---|
@@ -35,6 +35,7 @@
 | **08** | [08 · Motor 3D WebGL2 y UI](./estructuras/08-motor-3d-webgl2-y-ui/como-se-crea.md) | Pipeline CPU→WebGL2→GLSL, *near/far* adaptativo, DPR `2×`, zoom log `1.5–120 cm`, *picking*, 9 paletas + 14 colores y atajos de teclado. |
 | **09** | [09 · Anatomía Tórax y Corazón](./estructuras/09-anatomia-torax-y-corazon/como-se-crea.md) | Mallas NIH HRA v1.3 (CC BY 4.0), AngioTAC, `anatomy-atlas-v2/` (252 estructuras), SCC-EC y Visor 3D estilo Blender. |
 | **10** | [10 · Ecografía 2D y Fisiología](./estructuras/10-ecografia-2d-y-fisiologia/como-se-crea.md) | B-Mode, acústica, corte 3D→2D, consola de 14 funciones, ciclo Wiggers, Bernoulli `4v²`, respiración/PPV, pulmón y Reloj Maestro. |
+| **11** | [11 · Optimización Inversa y Taller Local S-Pen (0 Tokens)](./estructuras/11-optimizacion-inversa-y-taller-lapiz/como-se-crea.md) | Extensiones 3D/médicas, Optimización Inversa (*Human-in-the-Loop*), taller local PC con Samsung S-Pen/lápiz simulado y **Prompt Maestro FreeLM API**. |
 
 ---
 
@@ -61,4 +62,5 @@
 | 2026-12-21 | `M-PRO-8` | Alineación carpo↔5 CMC, epífisis radial sólida 5×12 y puño FCO centrado (`0.03 mm`) | `f9e0720` |
 | 2026-12-21 | `M-PRO-9` | Atlas Netter 5a ed. completo (20 piezas articuladas) + 5 capas aislables + estiloides sin costura | `65250fd` |
 | 2026-12-21 | `M-PRO-10` | Estudio 3D sobrio, zoom log `1.5–120 cm`, acordeones, atajos, `Lectura Clínica` y 9 paletas + 14 colores | `2ad41bb` |
-| 2026-12-21 | `M-PRO-11` | Libro Vivo de Ingeniería (`docs/libro-ingenieria/`), 10 subcarpetas por estructura y Auto-Calibrador | *(commit actual)* |
+| 2026-12-21 | `M-PRO-11` | Libro Vivo de Ingeniería (`docs/libro-ingenieria/`), 10 subcarpetas por estructura y Auto-Calibrador | `ae85eb3` |
+| 2026-12-21 | `M-PRO-11b` | Capítulo 11: extensiones 3D, Optimización Inversa (*Human-in-the-Loop*), taller local S-Pen (0 tokens) y Prompt Maestro FreeLM API | *(commit actual)* |

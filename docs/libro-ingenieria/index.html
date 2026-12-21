@@ -136,7 +136,7 @@
   <header class="topbar">
     <div class="brand">
       <h1>Libro Vivo de Ingeniería · EcoCorazón</h1>
-      <span>10 estructuras modulares + Auto-Calibrador</span>
+      <span>11 estructuras modulares + Auto-Calibrador</span>
     </div>
     <input id="search-input" class="search-box" type="search" placeholder="Buscar estructura o fórmula..." />
     <button type="button" class="btn" id="btn-toc">Índice</button>
@@ -153,7 +153,7 @@
       <div class="toc-sec">Inicio</div>
       <a href="#apps">Aplicaciones en Vivo</a>
       <a href="#autocalibrador">Auto-Calibrador en Vivo</a>
-      <div class="toc-sec">10 Estructuras</div>
+      <div class="toc-sec">11 Estructuras</div>
       <div id="toc-structs"></div>
       <div class="toc-sec">Referencias del Repo</div>
       <a href="./LIBRO-MAESTRO.md" target="_blank">LIBRO-MAESTRO.md</a>
@@ -220,7 +220,7 @@
         <div id="cal-output" class="cal-out" hidden></div>
       </section>
 
-      <h3 class="sec-title">10 Subcarpetas Modulares por Estructura</h3>
+      <h3 class="sec-title">11 Subcarpetas Modulares por Estructura</h3>
       <div id="structs-wrap"></div>
     </main>
   </div>
@@ -230,7 +230,7 @@
       calibrateCarpalCmcAlignment,
       calibrateGripStability,
       calibrateTransducerContactWindow,
-    } from "./herramientas/auto-calibrador.mjs?v=20261221mpro11";
+    } from "./herramientas/auto-calibrador.mjs?v=20261221mpro11b";
 
     const STRUCTURES = [
       { id: "01-antebrazo-radio-cubito", num: "01", title: "Antebrazo: Radio, Cúbito y Membrana Interósea" },
@@ -243,6 +243,7 @@
       { id: "08-motor-3d-webgl2-y-ui", num: "08", title: "Motor 3D (WebGL2/GLSL), Zoom Log y UI Editorial" },
       { id: "09-anatomia-torax-y-corazon", num: "09", title: "Anatomía Real de Tórax y Corazón (SCC-EC)" },
       { id: "10-ecografia-2d-y-fisiologia", num: "10", title: "Ecografía 2D (B-Mode), Acústica y Fisiología" },
+      { id: "11-optimizacion-inversa-y-taller-lapiz", num: "11", title: "Optimización Inversa, Extensiones 3D y Taller Local con S-Pen (0 Tokens)" },
     ];
 
     const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -298,7 +299,7 @@
       if (loadedCache.has(item.id)) return;
       const body = detailsEl.querySelector(".md-body");
       try {
-        const res = await fetch(`./estructuras/${item.id}/como-se-crea.md?v=20261221mpro11`);
+        const res = await fetch(`./estructuras/${item.id}/como-se-crea.md?v=20261221mpro11b`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const md = await res.text();
         loadedCache.set(item.id, md);

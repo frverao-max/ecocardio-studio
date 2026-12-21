@@ -31,6 +31,7 @@ const EXPECTED_FOLDERS = [
   "08-motor-3d-webgl2-y-ui",
   "09-anatomia-torax-y-corazon",
   "10-ecografia-2d-y-fisiologia",
+  "11-optimizacion-inversa-y-taller-lapiz",
 ];
 
 test("M-PRO-11 a) Estructura viva de docs/libro-ingenieria/ completa y libro recuerdo intacto", () => {
@@ -50,6 +51,11 @@ test("M-PRO-11 a) Estructura viva de docs/libro-ingenieria/ completa y libro rec
   // Verificar que el primer libro recuerdo permanece intacto
   const legacyBook = "C:\\Users\\frver\\Desktop\\Proyectos_Antigravity_Gemini\\eco-corazon\\Libro-Tecnico-EcoCorazon\\Libro-Tecnico-EcoCorazon.html";
   assert.ok(fs.existsSync(legacyBook), "El primer libro recuerdo debe seguir intacto");
+
+  const ch11 = fs.readFileSync(path.join(base, "estructuras/11-optimizacion-inversa-y-taller-lapiz/como-se-crea.md"), "utf8");
+  assert.ok(ch11.includes("FreeLM API"), "Falta sección de Prompt Maestro FreeLM API en capítulo 11");
+  assert.ok(ch11.includes(".glb"), "Faltan extensiones 3D (.glb) en capítulo 11");
+  assert.ok(ch11.includes("S-Pen") && ch11.includes("0 tokens"), "Falta taller local S-Pen / 0 tokens en capítulo 11");
 });
 
 test("M-PRO-11 b) runCoordinateSearch converge reduciendo error > 99% dentro de límites", () => {
