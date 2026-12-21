@@ -37,6 +37,7 @@ import {
   getSegmentLengths,
 } from "./anatomia-y-rom.mjs?v=20261221mpro";
 import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro";
+import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {
@@ -553,29 +554,71 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     middle: { ...baseGripJoints.middle, pipFlex: midPipClamped },
   });
 
-  // 2. Anclar el marco del carpo/muñeca ergonómicamente respecto al marco real del transductor
-  //    Marco del transductor: markDir (+X), planeNormal (+Y), beamDir (+Z hacia la piel)
-  const [ox, oy, oz] = grip.palmOffsetLocal;
+  // 2. Anclar el marco del carpo/muñeca con la regla anatómica REAL de la mano derecha/izquierda (M-PRO-3):
+  //    En la mano sosteniendo el cabezal (+beamDir hacia piel):
+  //      +X radial (pulgar) -> hacia arriba (-beamDir, lado cable)
+  //      +Y distal (dedos)  -> cruzando la cara de la sonda (+markDir)
+  //      +Z palmar (palma)  -> mirando hacia el eje del transductor (-planeNormal)
+  //    (verificable: cross(x, y) = cross([0,0,-1], [1,0,0]) = [0,-1,0] = z -> marco derecho exacto)
+  const probeType = opts.probeType || contactPacket.probeType || contactPacket.probeSpec?.id || "linear";
+  const gripTargets = computeGripTargets(probeType, grip.id, handedness);
   const compDrop = comp01 * 0.35;
+  const gripZLocal = grip.id === "palmar" ? -3.4 : grip.id === "pencil" ? -2.9 : -3.8;
+  const gripRadOff = grip.id === "palmar" ? -6.2 : grip.id === "pencil" ? -6.4 : -6.8;
+  const gripNormOff = grip.id === "palmar" ? 2.4 : grip.id === "pencil" ? 2.6 : 2.3;
   const wristOrigin = add3(
     add3(
-      add3(pose.origin, scale3(pose.markDir, s * ox)),
-      scale3(pose.planeNormal, oy)
+      add3(pose.origin, scale3(pose.markDir, s * (gripRadOff + gripTargets.wristAnchorDeltaX))),
+      scale3(pose.planeNormal, gripNormOff)
     ),
-    scale3(pose.beamDir, oz + compDrop)
+    scale3(pose.beamDir, gripZLocal + compDrop)
   );
 
-  // Construir marco de muñeca orientado hacia el cabezal (+Y distal apunta hacia el mango del transductor)
-  const gripTarget = add3(pose.origin, scale3(pose.beamDir, -3.5));
-  const rawYDistal = sub3(gripTarget, wristOrigin);
-  const yDistalLen = Math.hypot(rawYDistal[0], rawYDistal[1], rawYDistal[2]);
-  const yDistal = yDistalLen > 1e-4 ? scale3(rawYDistal, 1 / yDistalLen) : [...pose.markDir];
-  const rawPalmZ = sub3(pose.beamDir, scale3(yDistal, dot3(pose.beamDir, yDistal)));
-  const zPalmar = norm3(add3(rawPalmZ, scale3(pose.planeNormal, 0.35)));
-  const xRadial = norm3(cross3(yDistal, zPalmar));
+  // Orientación anatómica exacta del carpo (con leve inclinación distal hacia la piel en agarre lápiz)
+  const tiltY = grip.id === "pencil" ? 0.22 : 0.0;
+  const xRadial = norm3(add3(scale3(pose.beamDir, -1), scale3(pose.markDir, -s * tiltY)));
+  const zPalmar = norm3(scale3(pose.planeNormal, -1));
+  const yDistal = norm3(cross3(zPalmar, scale3(xRadial, s)));
   let wristFrame = makeFrame(wristOrigin, scale3(xRadial, s), yDistal, zPalmar);
 
   const S = getSegmentLengths(opts.operatorProfile);
+
+  // 2b. IK de los 5 dedos sobre la carcasa real de la sonda + anclaje cutáneo (meñique/anular en lápiz)
+  const enableGripIK = opts.enableGripIK !== false;
+  let gripContacts = [];
+  if (enableGripIK) {
+    const palmarArchDeg = clamp(joints.palmarArch ?? 6, 0, 25);
+    for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
+      const seg = S.fingers[fk];
+      const cmcLocal = [seg.cmcOffset[0] * s, seg.cmcOffset[1], seg.cmcOffset[2]];
+      let cmcFrame = translateFrameLocal(wristFrame, cmcLocal);
+      if (fk === "ring") {
+        cmcFrame = rotateFrameLocal(cmcFrame, "x", palmarArchDeg * 0.45);
+        cmcFrame = rotateFrameLocal(cmcFrame, "y", -s * palmarArchDeg * 0.35);
+      } else if (fk === "pinky") {
+        cmcFrame = rotateFrameLocal(cmcFrame, "x", palmarArchDeg * 0.95);
+        cmcFrame = rotateFrameLocal(cmcFrame, "y", -s * palmarArchDeg * 0.75);
+      }
+      const tSpec = gripTargets.fingers[fk];
+      const ikRes = solveFingerIKToTarget({
+        fingerId: fk,
+        cmcFrame,
+        seg,
+        sideSign: s,
+        initialAngles: joints[fk],
+        role: tSpec.role,
+        targetLocal: tSpec.localPoint,
+        targetNormalLocal: tSpec.localNormal,
+        sorl: joints.sorlCoupling !== false,
+        autoOpp: joints.cmcAutoOpposition !== false,
+        probeType,
+        probePose: pose,
+        surfaceField,
+      });
+      joints[fk] = { ...joints[fk], ...ikRes.angles };
+      gripContacts.push(ikRes);
+    }
+  }
 
   // Elevación rígida iterativa anti-penetración (cero estiramiento de falanges sobre cualquier superficie)
   let handParts = buildHandFromWristFrame(
@@ -640,10 +683,12 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
 
   return {
     mode: "coupled_transducer",
+    probeType,
     gripId: grip.id,
     gripLabel: grip.label,
     handedness,
     joints,
+    gripContacts,
     limitReached,
     clampedJoints,
     limitWarnings,

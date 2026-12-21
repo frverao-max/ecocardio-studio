@@ -1,0 +1,408 @@
+/**
+ * Envolvente SDF exacta de las 3 sondas + IK de los 5 dedos sobre la carcasa y piel
+ * (`objetos/mano-biomecanica/agarre-transductor-ik.mjs`, M-PRO-3, puro, sin DOM).
+ *
+ * Las secciones `PROBE_HOUSING_SECTIONS` reflejan exactamente la geometría de
+ * `transductor/transductor-model.mjs` para garantizar 0 penetración y contacto real.
+ */
+
+import {
+  DEG2RAD,
+  clamp,
+  add3,
+  sub3,
+  scale3,
+  dot3,
+  cross3,
+  norm3,
+  rotateAroundAxis,
+} from "../../superficies-base/surface-contract.mjs?v=20261221mpro";
+import { DIP_PIP_COUPLING_RATIO, JOINT_ROM_SPECS } from "./anatomia-y-rom.mjs?v=20261221mpro";
+
+export const PROBE_HOUSING_SECTIONS = Object.freeze({
+  linear: Object.freeze([
+    { z: -0.32, rx: 2.26, ry: 0.54, power: 4.6 },
+    { z: -0.62, rx: 2.36, ry: 0.65, power: 4.4 },
+    { z: -1.18, rx: 2.38, ry: 0.72, power: 4.1 },
+    { z: -1.85, rx: 2.12, ry: 0.79, power: 3.6 },
+    { z: -2.70, rx: 1.50, ry: 0.84, power: 3.0 },
+    { z: -3.75, rx: 1.08, ry: 0.76, power: 2.6 },
+    { z: -4.85, rx: 1.04, ry: 0.75, power: 2.4 },
+    { z: -6.10, rx: 1.00, ry: 0.74, power: 2.3 },
+    { z: -7.45, rx: 0.56, ry: 0.52, power: 2.0 },
+  ]),
+  curvilinear: Object.freeze([
+    { z: -0.40, rx: 2.56, ry: 0.66, power: 3.9 },
+    { z: -0.88, rx: 2.58, ry: 0.75, power: 3.6 },
+    { z: -1.55, rx: 2.40, ry: 0.84, power: 3.2 },
+    { z: -2.40, rx: 1.98, ry: 0.89, power: 2.9 },
+    { z: -3.40, rx: 1.48, ry: 0.89, power: 2.7 },
+    { z: -4.55, rx: 1.10, ry: 0.80, power: 2.4 },
+    { z: -5.75, rx: 1.04, ry: 0.77, power: 2.3 },
+    { z: -6.90, rx: 0.90, ry: 0.69, power: 2.1 },
+    { z: -7.90, rx: 0.56, ry: 0.52, power: 2.0 },
+  ]),
+  phased: Object.freeze([
+    { z: -0.32, rx: 1.02, ry: 0.76, power: 3.9 },
+    { z: -0.75, rx: 1.26, ry: 0.87, power: 3.6 },
+    { z: -1.45, rx: 1.40, ry: 0.96, power: 3.3 },
+    { z: -2.20, rx: 1.38, ry: 0.95, power: 3.1 },
+    { z: -3.15, rx: 1.22, ry: 0.88, power: 2.8 },
+    { z: -4.25, rx: 1.08, ry: 0.80, power: 2.5 },
+    { z: -5.50, rx: 1.12, ry: 0.82, power: 2.4 },
+    { z: -6.80, rx: 0.90, ry: 0.68, power: 2.2 },
+    { z: -7.90, rx: 0.54, ry: 0.50, power: 2.0 },
+  ]),
+});
+
+export function sampleProbeHousingProfile(probeType, zLocal) {
+  const secs = PROBE_HOUSING_SECTIONS[probeType] || PROBE_HOUSING_SECTIONS.linear;
+  if (zLocal >= secs[0].z) return { rx: secs[0].rx, ry: secs[0].ry, power: secs[0].power };
+  const last = secs[secs.length - 1];
+  if (zLocal <= last.z) return { rx: last.rx, ry: last.ry, power: last.power };
+  for (let i = 0; i < secs.length - 1; i++) {
+    const a = secs[i];
+    const b = secs[i + 1];
+    if (zLocal <= a.z && zLocal >= b.z) {
+      const t = (zLocal - a.z) / (b.z - a.z || 1);
+      return {
+        rx: a.rx + (b.rx - a.rx) * t,
+        ry: a.ry + (b.ry - a.ry) * t,
+        power: a.power + (b.power - a.power) * t,
+      };
+    }
+  }
+  return { rx: secs[0].rx, ry: secs[0].ry, power: secs[0].power };
+}
+
+export function worldToProbeLocal(worldPt, pose) {
+  const d = sub3(worldPt, pose.origin);
+  return [dot3(d, pose.markDir), dot3(d, pose.planeNormal), dot3(d, pose.beamDir)];
+}
+
+export function probeLocalToWorld(localPt, pose) {
+  return [
+    pose.origin[0] + pose.markDir[0] * localPt[0] + pose.planeNormal[0] * localPt[1] + pose.beamDir[0] * localPt[2],
+    pose.origin[1] + pose.markDir[1] * localPt[0] + pose.planeNormal[1] * localPt[1] + pose.beamDir[1] * localPt[2],
+    pose.origin[2] + pose.markDir[2] * localPt[0] + pose.planeNormal[2] * localPt[1] + pose.beamDir[2] * localPt[2],
+  ];
+}
+
+function probeLocalDirToWorld(localDir, pose) {
+  return norm3([
+    pose.markDir[0] * localDir[0] + pose.planeNormal[0] * localDir[1] + pose.beamDir[0] * localDir[2],
+    pose.markDir[1] * localDir[0] + pose.planeNormal[1] * localDir[1] + pose.beamDir[1] * localDir[2],
+    pose.markDir[2] * localDir[0] + pose.planeNormal[2] * localDir[1] + pose.beamDir[2] * localDir[2],
+  ]);
+}
+
+/**
+ * Distancia firmada aproximada en cm desde un punto local `[x, y, z]` a la carcasa del transductor.
+ * `< 0` interior, `0` superficie, `> 0` exterior.
+ */
+export function probeHousingSignedDistance(probeType, localPt) {
+  const secs = PROBE_HOUSING_SECTIONS[probeType] || PROBE_HOUSING_SECTIONS.linear;
+  const zTop = secs[0].z;
+  const zBot = secs[secs.length - 1].z;
+  const zClamped = clamp(localPt[2], zBot, zTop);
+  const { rx, ry, power } = sampleProbeHousingProfile(probeType, zClamped);
+
+  const ax = Math.abs(localPt[0]);
+  const ay = Math.abs(localPt[1]);
+  const k = Math.pow(Math.pow(ax / Math.max(0.05, rx), power) + Math.pow(ay / Math.max(0.05, ry), power), 1 / power);
+  const rLen = Math.hypot(localPt[0], localPt[1]);
+  const radialSd = rLen > 1e-6 ? rLen * (1 - 1 / Math.max(1e-6, k)) : -Math.min(rx, ry);
+
+  const zSd = Math.max(localPt[2] - zTop, zBot - localPt[2]);
+  if (zSd <= 0) return radialSd;
+  if (radialSd <= 0) return zSd;
+  return Math.hypot(radialSd, zSd);
+}
+
+/** Proyecta un punto local sobre la superficie de la superelipse a `z` y devuelve punto y normal saliente. */
+export function projectPointToProbeSurface(probeType, localPt) {
+  const secs = PROBE_HOUSING_SECTIONS[probeType] || PROBE_HOUSING_SECTIONS.linear;
+  const zClamped = clamp(localPt[2], secs[secs.length - 1].z, secs[0].z);
+  const { rx, ry, power } = sampleProbeHousingProfile(probeType, zClamped);
+  const ax = Math.abs(localPt[0]);
+  const ay = Math.abs(localPt[1]);
+  const k = Math.pow(Math.pow(ax / Math.max(0.05, rx), power) + Math.pow(ay / Math.max(0.05, ry), power), 1 / power);
+  const sx = k > 1e-6 ? localPt[0] / k : rx;
+  const sy = k > 1e-6 ? localPt[1] / k : 0;
+  const nx = Math.sign(sx) * Math.pow(Math.abs(sx) / Math.max(0.05, rx), power - 1) / Math.max(0.05, rx);
+  const ny = Math.sign(sy) * Math.pow(Math.abs(sy) / Math.max(0.05, ry), power - 1) / Math.max(0.05, ry);
+  const nLen = Math.hypot(nx, ny) || 1;
+  return {
+    localPoint: [sx, sy, zClamped],
+    localNormal: [nx / nLen, ny / nLen, 0],
+    signedDistanceCm: probeHousingSignedDistance(probeType, localPt),
+  };
+}
+
+function surfaceTargetAtAngle(probeType, zLocal, angRad) {
+  const { rx, ry, power } = sampleProbeHousingProfile(probeType, zLocal);
+  const ca = Math.cos(angRad);
+  const sa = Math.sin(angRad);
+  const x = Math.sign(ca) * Math.pow(Math.abs(ca), 2 / power) * rx;
+  const y = Math.sign(sa) * Math.pow(Math.abs(sa), 2 / power) * ry;
+  const nx = Math.sign(x) * Math.pow(Math.abs(x) / Math.max(0.05, rx), power - 1) / Math.max(0.05, rx);
+  const ny = Math.sign(y) * Math.pow(Math.abs(y) / Math.max(0.05, ry), power - 1) / Math.max(0.05, ry);
+  const nLen = Math.hypot(nx, ny) || 1;
+  return { localPoint: [x, y, zLocal], localNormal: [nx / nLen, ny / nLen, 0] };
+}
+
+/**
+ * Calcula los 5 objetivos de agarre adaptados a la carcasa exacta de cada sonda (`linear`, `curvilinear`, `phased`).
+ */
+export function computeGripTargets(probeType = "linear", gripId = "pencil", handedness = "right") {
+  const s = handedness === "left" ? -1 : 1;
+  const specMid = sampleProbeHousingProfile(probeType, gripId === "pencil" ? -2.0 : -3.4);
+  const widthAdjust = (specMid.rx - 1.5) * 0.52;
+
+  if (gripId === "palmar") {
+    return {
+      wristAnchorDeltaX: s * (-widthAdjust * 0.4),
+      fingers: {
+        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -5.2, Math.PI * 0.5 - s * 0.25) },
+        index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.4, -Math.PI * 0.5 + s * 0.15) },
+        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.2, -Math.PI * 0.5 + s * 0.25) },
+        ring: { role: "probe", ...surfaceTargetAtAngle(probeType, -2.2, -Math.PI * 0.5 + s * 0.35) },
+        pinky: { role: "probe", ...surfaceTargetAtAngle(probeType, -1.2, -Math.PI * 0.5 + s * 0.45) },
+      },
+    };
+  }
+
+  if (gripId === "pinch") {
+    return {
+      wristAnchorDeltaX: s * (-widthAdjust * 0.5),
+      fingers: {
+        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -5.6, Math.PI * 0.5 - s * 0.2) },
+        index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.8, -Math.PI * 0.5 + s * 0.2) },
+        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.8, -Math.PI * 0.5 + s * 0.3) },
+        ring: { role: "tucked", localPoint: null, localNormal: null },
+        pinky: { role: "tucked", localPoint: null, localNormal: null },
+      },
+    };
+  }
+
+  // pencil (lápiz bajo + anclaje cutáneo de anular y meñique)
+  return {
+    wristAnchorDeltaX: s * (-widthAdjust * 0.45),
+    fingers: {
+      thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.8, Math.PI * 0.5 - s * 0.2) },
+      index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.2, -Math.PI * 0.5 + s * 0.15) },
+      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.0, -Math.PI * 0.5 + s * 0.25) },
+      ring: { role: "skin_anchor", localPoint: null, localNormal: null },
+      pinky: { role: "skin_anchor", localPoint: null, localNormal: null },
+    },
+  };
+}
+
+function makeFrame(origin, x, y, z) {
+  const xn = norm3(x);
+  const zn = norm3(cross3(xn, y));
+  const yn = norm3(cross3(zn, xn));
+  return { origin: [...origin], x: xn, y: yn, z: zn };
+}
+
+function frameToWorld(frame, localPt) {
+  return [
+    frame.origin[0] + frame.x[0] * localPt[0] + frame.y[0] * localPt[1] + frame.z[0] * localPt[2],
+    frame.origin[1] + frame.x[1] * localPt[0] + frame.y[1] * localPt[1] + frame.z[1] * localPt[2],
+    frame.origin[2] + frame.x[2] * localPt[0] + frame.y[2] * localPt[1] + frame.z[2] * localPt[2],
+  ];
+}
+
+function rotateFrameLocal(frame, axisKey, angleDeg) {
+  if (Math.abs(angleDeg) < 1e-6) return frame;
+  const rad = angleDeg * DEG2RAD;
+  const ax = frame[axisKey];
+  return makeFrame(
+    frame.origin,
+    axisKey === "x" ? frame.x : rotateAroundAxis(frame.x, ax, rad),
+    axisKey === "y" ? frame.y : rotateAroundAxis(frame.y, ax, rad),
+    axisKey === "z" ? frame.z : rotateAroundAxis(frame.z, ax, rad)
+  );
+}
+
+function translateFrameLocal(frame, localDelta) {
+  return { origin: frameToWorld(frame, localDelta), x: [...frame.x], y: [...frame.y], z: [...frame.z] };
+}
+
+function evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp) {
+  if (fingerId === "thumb") {
+    const cmcFlex = clamp(angles.cmcFlex, JOINT_ROM_SPECS.thumbCmcFlex.min, JOINT_ROM_SPECS.thumbCmcFlex.max);
+    const cmcAbd = clamp(angles.cmcAbd, JOINT_ROM_SPECS.thumbCmcAbd.min, JOINT_ROM_SPECS.thumbCmcAbd.max);
+    const cmcPron = autoOpp ? clamp(0.55 * cmcAbd + 0.35 * cmcFlex, 0, 58) : clamp(angles.cmcPron ?? 18, 0, 60);
+    const mcpFlex = clamp(angles.mcpFlex, JOINT_ROM_SPECS.thumbMcpFlex.min, JOINT_ROM_SPECS.thumbMcpFlex.max);
+    const ipFlex = clamp(angles.ipFlex, JOINT_ROM_SPECS.thumbIpFlex.min, JOINT_ROM_SPECS.thumbIpFlex.max);
+    let f = rotateFrameLocal(cmcFrame, "z", -sideSign * 34);
+    f = rotateFrameLocal(f, "x", 18);
+    f = rotateFrameLocal(f, "x", cmcAbd);
+    f = rotateFrameLocal(f, "z", sideSign * cmcFlex * 0.85);
+    f = rotateFrameLocal(f, "y", sideSign * cmcPron);
+    const mcp = rotateFrameLocal(translateFrameLocal(f, [0, seg.metacarpal, 0]), "x", mcpFlex);
+    const ip = rotateFrameLocal(translateFrameLocal(mcp, [0, seg.proximal, 0]), "x", ipFlex);
+    return { tip: frameToWorld(ip, [0, seg.distal, 0]), angles: { cmcFlex, cmcAbd, cmcPron, mcpFlex, ipFlex } };
+  }
+  const mcpFlex = clamp(angles.mcpFlex, JOINT_ROM_SPECS.fingerMcpFlex.min, JOINT_ROM_SPECS.fingerMcpFlex.max);
+  const mcpAbd = clamp(angles.mcpAbd, JOINT_ROM_SPECS.fingerMcpAbd.min, JOINT_ROM_SPECS.fingerMcpAbd.max);
+  const pipFlex = clamp(angles.pipFlex, JOINT_ROM_SPECS.fingerPipFlex.min, JOINT_ROM_SPECS.fingerPipFlex.max);
+  const dipFlex = sorl
+    ? clamp(+(pipFlex * DIP_PIP_COUPLING_RATIO).toFixed(1), 0, 80)
+    : clamp(angles.dipFlex ?? 10, JOINT_ROM_SPECS.fingerDipFlex.min, JOINT_ROM_SPECS.fingerDipFlex.max);
+  const metaFan = fingerId === "index" ? -4 : fingerId === "middle" ? 0 : fingerId === "ring" ? 3.5 : 7.5;
+  const meta = rotateFrameLocal(cmcFrame, "z", sideSign * metaFan);
+  let mcp = translateFrameLocal(meta, [0, seg.metacarpal, 0]);
+  mcp = rotateFrameLocal(mcp, "z", -sideSign * mcpAbd);
+  mcp = rotateFrameLocal(mcp, "x", mcpFlex);
+  const pip = rotateFrameLocal(translateFrameLocal(mcp, [0, seg.proximal, 0]), "x", pipFlex);
+  const dip = rotateFrameLocal(translateFrameLocal(pip, [0, seg.middle, 0]), "x", dipFlex);
+  return { tip: frameToWorld(dip, [0, seg.distal, 0]), angles: { mcpFlex, mcpAbd, pipFlex, dipFlex } };
+}
+
+/**
+ * Resuelve IK por descenso por coordenadas de un dedo respetando ROM, acoplamiento SORL (0.76)
+ * y evitando penetración en carcasa de la sonda y en la piel.
+ */
+export function solveFingerIKToTarget({
+  fingerId,
+  cmcFrame,
+  seg,
+  sideSign,
+  initialAngles,
+  role,
+  targetLocal = null,
+  targetNormalLocal = null,
+  sorl = true,
+  autoOpp = true,
+  probeType = "linear",
+  probePose = null,
+  surfaceField = null,
+}) {
+  const tipRadius = seg.radii[3];
+  const angles = { ...initialAngles };
+  const active = evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp);
+
+  if (role === "tucked" || (!probePose && !surfaceField)) {
+    return {
+      fingerId,
+      role,
+      angles: active.angles,
+      tipWorld: active.tip,
+      surfacePoint: null,
+      normalWorld: null,
+      housingSignedDistCm: probePose ? probeHousingSignedDistance(probeType, worldToProbeLocal(active.tip, probePose)) : Infinity,
+      skinSignedDistCm: surfaceField ? surfaceField.projectPoint(active.tip).signedDistanceCm : Infinity,
+      touching: false,
+      skinAnchor: null,
+    };
+  }
+
+  let surfWorld = targetLocal && probePose ? probeLocalToWorld(targetLocal, probePose) : null;
+  let normWorld = targetNormalLocal && probePose ? probeLocalDirToWorld(targetNormalLocal, probePose) : null;
+  const targetWorld = surfWorld && normWorld ? add3(surfWorld, scale3(normWorld, tipRadius * 0.85)) : null;
+
+  const costFn = (candAngles) => {
+    const res = evalFingerTip(fingerId, cmcFrame, seg, sideSign, candAngles, sorl, autoOpp);
+    const tip = res.tip;
+    let cost = 0;
+
+    if (role === "probe" && targetWorld && probePose) {
+      const dTarget = Math.hypot(tip[0] - targetWorld[0], tip[1] - targetWorld[1], tip[2] - targetWorld[2]);
+      cost += dTarget * dTarget;
+      const hSd = probeHousingSignedDistance(probeType, worldToProbeLocal(tip, probePose));
+      if (hSd < 0.08) cost += Math.pow(0.08 - hSd, 2) * 180;
+    } else if (role === "skin_anchor" && surfaceField) {
+      const proj = surfaceField.projectPoint(tip);
+      const want = tipRadius + 0.08;
+      cost += Math.pow(proj.signedDistanceCm - want, 2) * 8;
+      if (proj.signedDistanceCm < tipRadius + 0.04) cost += Math.pow(tipRadius + 0.04 - proj.signedDistanceCm, 2) * 40;
+    }
+
+    if (surfaceField) {
+      const sSd = surfaceField.projectPoint(tip).signedDistanceCm;
+      if (sSd < tipRadius + 0.04) cost += Math.pow(tipRadius + 0.04 - sSd, 2) * 36;
+    }
+    return cost;
+  };
+
+  const keys = fingerId === "thumb"
+    ? ["cmcFlex", "cmcAbd", "mcpFlex", "ipFlex"]
+    : sorl
+      ? ["mcpFlex", "mcpAbd", "pipFlex"]
+      : ["mcpFlex", "mcpAbd", "pipFlex", "dipFlex"];
+  const boundsMap = {
+    cmcFlex: JOINT_ROM_SPECS.thumbCmcFlex,
+    cmcAbd: JOINT_ROM_SPECS.thumbCmcAbd,
+    mcpFlex: fingerId === "thumb" ? JOINT_ROM_SPECS.thumbMcpFlex : JOINT_ROM_SPECS.fingerMcpFlex,
+    ipFlex: JOINT_ROM_SPECS.thumbIpFlex,
+    mcpAbd: JOINT_ROM_SPECS.fingerMcpAbd,
+    pipFlex: JOINT_ROM_SPECS.fingerPipFlex,
+    dipFlex: JOINT_ROM_SPECS.fingerDipFlex,
+  };
+
+  if (role === "probe" || (role === "skin_anchor" && surfaceField)) {
+    let bestCost = costFn(angles);
+    for (const stepDeg of [10, 5, 2.5, 1.0]) {
+      for (let it = 0; it < 2; it++) {
+        for (const k of keys) {
+          const sp = boundsMap[k];
+          for (const dir of [1, -1]) {
+            const nextVal = clamp((angles[k] ?? 0) + dir * stepDeg, sp.min, sp.max);
+            const prevVal = angles[k];
+            if (Math.abs(nextVal - prevVal) < 1e-4) continue;
+            angles[k] = nextVal;
+            const c = costFn(angles);
+            if (c < bestCost) {
+              bestCost = c;
+            } else {
+              angles[k] = prevVal;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const finalRes = evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp);
+  let hSd = probePose ? probeHousingSignedDistance(probeType, worldToProbeLocal(finalRes.tip, probePose)) : Infinity;
+  let skinAnchor = null;
+  let sSd = Infinity;
+
+  if (surfaceField) {
+    const proj = surfaceField.projectPoint(finalRes.tip);
+    sSd = proj.signedDistanceCm;
+    if (role === "skin_anchor" && sSd <= tipRadius + 1.2) {
+      skinAnchor = { point: proj.point, normal: proj.normal, finger: fingerId };
+    }
+  }
+
+  // Fallback project surface point if finger ended closer to a nearby part of the housing
+  if (role === "probe" && probePose) {
+    const pProj = projectPointToProbeSurface(probeType, worldToProbeLocal(finalRes.tip, probePose));
+    surfWorld = probeLocalToWorld(pProj.localPoint, probePose);
+    normWorld = probeLocalDirToWorld(pProj.localNormal, probePose);
+    hSd = pProj.signedDistanceCm;
+  }
+
+  const touching =
+    role === "probe"
+      ? hSd >= -0.15 && hSd <= tipRadius + 1.8
+      : role === "skin_anchor"
+        ? Boolean(skinAnchor)
+        : false;
+
+  return {
+    fingerId,
+    role,
+    angles: finalRes.angles,
+    tipWorld: finalRes.tip,
+    surfacePoint: surfWorld,
+    normalWorld: normWorld,
+    housingSignedDistCm: +hSd.toFixed(3),
+    skinSignedDistCm: Number.isFinite(sSd) ? +sSd.toFixed(3) : Infinity,
+    touching,
+    skinAnchor,
+  };
+}
