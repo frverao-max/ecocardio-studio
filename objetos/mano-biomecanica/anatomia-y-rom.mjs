@@ -94,7 +94,33 @@ export const OPERATOR_BONE_PROFILES = Object.freeze({
     ulna: 27.78,
     radius: 26.57,
   }),
+  mujer: Object.freeze({
+    id: "mujer",
+    label: "Mujer adulta (Mall 2001, osteometría directa)",
+    source:
+      "Mall et al. 2001, Forensic Sci Int, PMID 11230943, DOI 10.1016/s0379-0738(00)00445-x (n=79 mujeres adultas, edad media 79 años [46–108], osteometría directa Munich/Colonia)",
+    humerus: 30.7,
+    ulna: 23.8,
+    radius: 22.0,
+  }),
 });
+
+/**
+ * 8 huesos carpianos en 2 filas en marco local del carpo (+X radial, +Y distal, +Z palmar).
+ * Coordenadas geométricas locales y semiejes: PENDIENTE DE VERIFICAR contra atlas morfométrico.
+ */
+export const CARPAL_BONES_LOCAL = Object.freeze([
+  // Fila proximal (de radial a cubital)
+  Object.freeze({ id: "scaphoid", label: "Escafoides", row: "proximal", pos: [1.45, 0.45, 0.12], radii: [0.58, 0.46, 0.44] }),
+  Object.freeze({ id: "lunate", label: "Semilunar", row: "proximal", pos: [0.22, 0.36, -0.02], radii: [0.52, 0.42, 0.44] }),
+  Object.freeze({ id: "triquetrum", label: "Piramidal", row: "proximal", pos: [-0.98, 0.40, -0.08], radii: [0.48, 0.38, 0.40] }),
+  Object.freeze({ id: "pisiform", label: "Pisiforme", row: "proximal", pos: [-1.42, 0.42, 0.56], radii: [0.34, 0.32, 0.30] }),
+  // Fila distal (de radial a cubital)
+  Object.freeze({ id: "trapezium", label: "Trapecio", row: "distal", pos: [1.92, 1.18, 0.32], radii: [0.50, 0.42, 0.42] }),
+  Object.freeze({ id: "trapezoid", label: "Trapezoide", row: "distal", pos: [1.05, 1.24, -0.02], radii: [0.42, 0.38, 0.38] }),
+  Object.freeze({ id: "capitate", label: "Grande", row: "distal", pos: [0.05, 1.28, -0.04], radii: [0.56, 0.56, 0.46] }),
+  Object.freeze({ id: "hamate", label: "Ganchoso", row: "distal", pos: [-1.05, 1.18, 0.10], radii: [0.52, 0.48, 0.46] }),
+]);
 
 /** Devuelve `SEGMENT_LENGTHS_CM` ajustado al perfil de operador (`"promedio"` por defecto). */
 export function getSegmentLengths(profileId = "promedio") {
