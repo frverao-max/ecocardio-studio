@@ -9,38 +9,39 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220t";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220t";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220t";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220t";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220t";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220t";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220u";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220u";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220u";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220u";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220u";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220u";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220u";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220t";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220u";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220t";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220u";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220t";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220t";
+} from "../objetos/transductor/notch.mjs?v=20261220u";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220u";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220t";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220u";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220t";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220t";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220t";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220u";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220u";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220u";
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,6 +62,9 @@ const surfaceCylinder = new CylinderSurfaceLevel3();
 const surfaceCylinderMesh = surfaceCylinder.buildMesh();
 const surfaceCylinderCore = surfaceCylinder.buildSubsurfaceCoreMesh();
 
+const surfaceDome = new DomeSurfaceLevel4();
+const surfaceDomeMesh = surfaceDome.buildMesh();
+
 const probeMeshes = {
   linear: buildProbeModel("linear"),
   phased: buildProbeModel("phased"),
@@ -69,7 +73,7 @@ const probeMeshes = {
 
 const labState = {
   mode: "transducer", // "transducer" | "hand" | "integrated"
-  surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro"
+  surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro" | "cupula"
   surfaceAngleDeg: 15,
   theme: "atlas", // "atlas" | "paper"
   showCutPlane: true,
@@ -197,6 +201,7 @@ function syncPanels() {
   const isInclined = labState.surfaceId === "inclinado";
   const isWavy = labState.surfaceId === "ondulada";
   const isCylinder = labState.surfaceId === "cilindro";
+  const isDome = labState.surfaceId === "cupula";
   document.querySelectorAll("[data-surface]").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.surface === labState.surfaceId);
   });
@@ -209,14 +214,18 @@ function syncPanels() {
       ? "Ondulada (2 Lomas)"
       : isCylinder
         ? "Cilíndrica (R=5.4)"
-        : "Plano 0°";
+        : isDome
+          ? "Cúpula (R=11.2)"
+          : "Plano 0°";
   $("lbl-surface-badge").textContent = isInclined
     ? `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`
     : isWavy
       ? "Nivel 2 · Ondulada"
       : isCylinder
         ? "Nivel 3 · Cilindro"
-        : "Superficie Nivel 0 · Aislado";
+        : isDome
+          ? "Nivel 4 · Cúpula"
+          : "Superficie Nivel 0 · Aislado";
 
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
@@ -435,6 +444,9 @@ function getActiveSurfaceAndMesh() {
   if (labState.surfaceId === "cilindro") {
     return { surface: surfaceCylinder, mesh: surfaceCylinderMesh };
   }
+  if (labState.surfaceId === "cupula") {
+    return { surface: surfaceDome, mesh: surfaceDomeMesh };
+  }
   return { surface: surfaceLevel0, mesh: surfaceMesh };
 }
 
@@ -447,10 +459,11 @@ function renderFrame(dtMs = 0) {
   const probeSpec = PROBE_SPECS[labState.tx.probeType] || PROBE_SPECS.linear;
   const { surface: activeSurface, mesh: activeMesh } = getActiveSurfaceAndMesh();
 
-  // 1. Superficie activa (Plano Nivel 0, Plano Inclinado Nivel 1, Ondulada Nivel 2 o Cilíndrica Nivel 3)
+  // 1. Superficie activa (Plano 0..Nivel 4)
   if (labState.mode !== "hand") {
     const isWavy = labState.surfaceId === "ondulada";
     const isCylinder = labState.surfaceId === "cilindro";
+    const isDome = labState.surfaceId === "cupula";
     drawList.push({
       id: activeSurface.id,
       pickId: activeSurface.id,
@@ -460,10 +473,14 @@ function renderFrame(dtMs = 0) {
         ? labState.theme === "paper"
           ? [0.85, 0.74, 0.65]
           : [0.46, 0.36, 0.33]
-        : labState.theme === "paper"
-          ? [0.85, 0.78, 0.70]
-          : [0.22, 0.30, 0.38],
-      opacity: isWavy || isCylinder ? 0.72 : 0.78,
+        : isDome
+          ? labState.theme === "paper"
+            ? [0.76, 0.78, 0.86]
+            : [0.32, 0.36, 0.48]
+          : labState.theme === "paper"
+            ? [0.85, 0.78, 0.70]
+            : [0.22, 0.30, 0.38],
+      opacity: isWavy || isCylinder || isDome ? 0.74 : 0.78,
       isOuterSkin: false,
       visible: true,
       shininess: 18,

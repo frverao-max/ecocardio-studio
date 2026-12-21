@@ -9,7 +9,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-S01 | Plano inclinado | F1 | `superficies-base/plano-inclinado.mjs` | `tests/f1-s01-plano-inclinado.test.mjs` (6/6) | no aplica (geometría) | ✅ |
 | F1-S02 | Ondulada | F1 | `superficies-base/ondulada.mjs` | `tests/f1-s02-ondulada.test.mjs` (5/5) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
 | F1-S03 | Cilindro | F1 | `superficies-base/cilindro.mjs` | `tests/f1-s03-cilindro.test.mjs` (6/6) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
-| F1-S04 | Cúpula | F1 | ídem | — | — | 🟡 migrar |
+| F1-S04 | Cúpula | F1 | `superficies-base/cupula.mjs` | `tests/f1-s04-cupula.test.mjs` (6/6) | migrado de surface-sandbox.mjs (geometría paramétrica) | ✅ |
 | F1-S05 | Superficie deformable | F1 | — | — | — | 🔲 |
 | F1-S06 | Costillas (zonas sin ventana) | F1 | — | — | — | 🔲 |
 | F1-S07 | Tórax real con respiración | F1/F7 | `superficie-torax/thorax-surface-field.mjs` | — | PENDIENTE | 🟡 migrar al contrato |

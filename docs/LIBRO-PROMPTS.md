@@ -548,4 +548,5 @@ Una línea por paso terminado.
 | 2026-12-20 | F1-S01 | Plano inclinado 0°–45° + selector lab + 2 capturas | 6/6 (33/33) · 10/10 · 0 err | commit F1-S01 | pendiente |
 | 2026-12-20 | F1-S02 | Superficie ondulada (migrada al contrato) + selector lab + captura | 5/5 (38/38) · 10/10 · 0 err | commit F1-S02 | pendiente |
 | 2026-12-20 | F1-S03 | Superficie cilíndrica R=5.4 cm (migrada al contrato) + selector lab + captura | 6/6 (44/44) · 10/10 · 0 err | commit F1-S03 | pendiente |
+| 2026-12-20 | F1-S04 | Superficie en cúpula R=11.2 cm (migrada al contrato) + selector lab + captura | 6/6 (50/50) · 10/10 · 0 err | commit F1-S04 | pendiente |
 | | | | | | |
