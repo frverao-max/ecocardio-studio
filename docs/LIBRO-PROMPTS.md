@@ -564,5 +564,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F2-01 | Línea base Fase 2: mallas, FPS (PC/tablet Chrome CDP) y 6 capturas ANTES | 101/101 · 10/10 · 0 err (6 vistas) | `b9ae6c6` | pendiente |
 | 2026-12-21 | F2-02 | Mejora visual de las 3 sondas (carcasa, lente, notch táctil, cable) + 3 capturas DESPUÉS | 4/4 (105/105) · 10/10 · 0 err | `053cfa7` | pendiente |
 | 2026-12-21 | F2-03/F2-04 | Mano anatómica + materiales/contraste Atlas y Papel + 4 capturas DESPUÉS | 4/4 (109/109) · 10/10 · 0 err | `fcd3390` | pendiente |
-| 2026-12-21 | F2-05/CIERRE | Optimización de mallas (< base), benchmark FPS (60 FPS GPU), cierre Fase 2 | 109/109 · 10/10 · Atlas PASS · 0 err | commit F2-CIERRE | pendiente |
+| 2026-12-21 | F2-05/CIERRE | Optimización de mallas (< base), benchmark FPS (60 FPS GPU), cierre Fase 2 | 109/109 · 10/10 · Atlas PASS · 0 err | `fdcb9bb` | pendiente |
+| 2026-12-21 | F3-01/A03/CIERRE | Coordenadas comunes SCC-EC, SHA-256 NIH/AngioTAC, relaciones cardinales, cierre Fase 3 | 113/113 · 10/10 · Atlas PASS · 0 err | commit F3-CIERRE | pendiente |
 | | | | | | |

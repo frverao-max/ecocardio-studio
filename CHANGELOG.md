@@ -4,6 +4,14 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F3 · 2026-12-21 — Anatomía exacta (**PUERTA VERDE**)
+
+- **`F3-01`:** `docs/F3-COORDENADAS.md` inventaría las 5 fuentes anatómicas (NIH HRA v1.3, AngioTAC `atlas-svm`, `anatomy-atlas-v2/`, `src/mesh-builders.js`, `src/right-arm-anatomy.js`) y formaliza el **Sistema de Coordenadas Común Eco Corazón (SCC-EC)** en `cm` (`+X` izquierda paciente, `+Y` superior, `+Z` anterior).
+- **`F3-A03`:** `objetos/anatomia/coordenadas-comunes.mjs` + `SPEC-ANATOMIA-COMUN.md` + `tests/f3-anatomia-exacta.test.mjs` (`4/4`): transformaciones brazo↔tronco (soportando matriz 4×4 column-major) y AngioTAC, integridad SHA-256 de binarios reales, presencia y ordenamiento anatómico cardinal (`lv/rv/la/ra/aorta/desc_aorta/ivc/sternum/ribs/liver/pleura/diaphragm`) y separación brazo↔corazón.
+- Verificación: `113/113 + 10/10`, auditorías `anatomy-atlas-v2/` `PASS` (`252` estructuras, `0` brechas), `0` errores de consola en `anatomy-atlas-v2/`.
+
+---
+
 ## F2 · 2026-12-21 — Modelar objetos (**PUERTA VERDE**)
 
 Modelos visuales mejorados para las 3 sondas y la mano/brazo sin alterar la cinemática de la Fase 1 (`?v=20261221f`).
