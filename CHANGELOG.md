@@ -4,6 +4,14 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F6 · 2026-12-21 — Funciones del ecógrafo (**PUERTA VERDE**)
+
+- **`F6-01`:** `docs/F6-FUNCIONES.md` inventaría las 14 funciones de consola (`gain`, `TGC 8 + iTouch`, `depth`, `focus`, `DR`, `freq`, `freeze/cine + ECG`, `Modo M`, `Doppler Color`, `PW`, `CW`, `ETT`, `presets TE7`, `MI/TI`).
+- **`F6-02`:** `monitor-ecografia-real/consola-funciones.mjs` + `tests/f6-funciones-ecografo.test.mjs` (`12/12`) verificando el sentido físico de cada control sin modificar los motores existentes.
+- Verificación: `137/137 + 10/10`, `0` errores de consola en `monitor-aislado.html`.
+
+---
+
 ## F5 · 2026-12-21 — Monitor ecográfico 2D en vivo (**PUERTA VERDE**)
 
 - **`F5-01`:** `tests/f5-01-monitor-regresion.test.mjs` (`4/4`) — determinismo SHA-256, atenuación diferencial, Fresnel, PSF focal y clasificación de materiales sin alterar `bmode-engine.mjs` ni `acoustic-physics.mjs`.

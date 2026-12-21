@@ -40,12 +40,12 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | `tests/f5-01-monitor-regresion.test.mjs` (SHA-256 + slicing) | ver `SPEC-ULTRASOUND-PHYSICS.md` (PENDIENTE auditoría) | ✅ |
 | F5-B02 | Física acústica | F5 | `monitor-ecografia-real/acoustic-physics.mjs` | `tests/f5-01-monitor-regresion.test.mjs` (4/4) | ver `SPEC-ULTRASOUND-PHYSICS.md` (PENDIENTE auditoría) | ✅ |
 | F5-B03 | Puente corte 3D → 2D sobre anatomía real | F5 | `monitor-ecografia-real/corte-3d-a-2d.mjs` + `corte-lab.html` | `tests/f5-02-corte-anatomia.test.mjs` (3/3) | usa `F1-T05`/`F1-T06`/`F3` | ✅ |
-| F6-K01 | TGC 8 + filtros | F6 | `mecanicas/03-tgc8-itouch-filtros/` | — | — | 🟡 |
-| F6-K02 | Modo M | F6 | `mecanicas/04-modo-m-freexros/` | — | — | 🟡 |
-| F6-K03 | Doppler espectral PW/CW | F6 | `mecanicas/05-doppler-espectral-pw-cw/` | — | — | 🟡 |
-| F6-K04 | ECG + cine-loop | F6 | `mecanicas/02-ecg-cineloop/` | — | — | 🟡 |
-| F6-K05 | Telemetría MI/TI | F6 | `mecanicas/01-telemetria-te7-mi-ti/` | — | — | 🟡 |
-| F6-K06 | Mediciones ETT | F6 | `mediciones-ett/` | — | specs/07 (revisar) | 🟡 huérfano |
+| F6-K01 | TGC 8 + filtros | F6 | `mecanicas/03-tgc8-itouch-filtros/` | `tests/f6-funciones-ecografo.test.mjs` (#2) | ver `docs/F6-FUNCIONES.md` | ✅ |
+| F6-K02 | Modo M | F6 | `mecanicas/04-modo-m-freexros/` | `tests/f6-funciones-ecografo.test.mjs` (#8) | ver `docs/F6-FUNCIONES.md` | ✅ |
+| F6-K03 | Doppler espectral PW/CW | F6 | `mecanicas/05-doppler-espectral-pw-cw/` | `tests/f6-funciones-ecografo.test.mjs` (#10) | ver `docs/F6-FUNCIONES.md` | ✅ |
+| F6-K04 | ECG + cine-loop | F6 | `mecanicas/02-ecg-cineloop/` | `tests/f6-funciones-ecografo.test.mjs` (#7) | ver `docs/F6-FUNCIONES.md` | ✅ |
+| F6-K05 | Telemetría MI/TI | F6 | `mecanicas/01-telemetria-te7-mi-ti/` | `tests/f6-funciones-ecografo.test.mjs` (#12) | FDA `MI ≤ 1.9` / ALARA | ✅ |
+| F6-K06 | Mediciones ETT | F6 | `mediciones-ett/` | `tests/f6-funciones-ecografo.test.mjs` (#11) | specs/07 (revisar) | ✅ |
 | F7-P01 | Ciclo cardíaco Wiggers + ECG | F7 | `lib/cardiac-cycle.mjs` | — | specs/01 (revisar) | 🔗 sin prueba |
 | F7-P02 | Hemodinamia Doppler | F7 | `lib/hemodynamics.mjs` | — | specs/04 (revisar) | 🟡 |
 | F7-P03 | Cinemática cardiopulmonar | F7 | `src/cardiopulmonary-kinematics.js` | — | PENDIENTE | 🔗 sin prueba |
