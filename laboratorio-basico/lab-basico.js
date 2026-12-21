@@ -38,17 +38,25 @@ import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro9";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro10";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro9";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro9";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro10";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro10";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro9";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro10";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
+import {
+  LAB_PALETTES,
+  CUSTOMIZABLE_STRUCTURES,
+  KEYBOARD_SHORTCUTS,
+  resolveLabPalette,
+  computeLogZoomDistance,
+  applyKeyboardMechanicStep,
+} from "./paletas-y-atajos.mjs?v=20261221mpro10";
 
 const $ = (id) => document.getElementById(id);
 
@@ -89,14 +97,43 @@ const probeMeshes = {
   curvilinear: buildProbeModel("curvilinear"),
 };
 
+const PALETTE_STORAGE_KEY = "eco-lab-palette-v1";
+function loadSavedPalettePrefs() {
+  try {
+    const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") return parsed;
+  } catch (_) {}
+  return null;
+}
+function savePalettePrefs() {
+  try {
+    localStorage.setItem(
+      PALETTE_STORAGE_KEY,
+      JSON.stringify({
+        paletteId: labState.paletteId,
+        colorOverrides: labState.colorOverrides,
+        skinOpacityPct: labState.skinOpacityPct,
+      })
+    );
+  } catch (_) {}
+}
+
+const savedPal = loadSavedPalettePrefs();
+
 const labState = {
   mode: "transducer", // "transducer" | "hand" | "integrated"
   surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro" | "cupula" | "deformable" | "costillas" | "torax"
   surfaceAngleDeg: 15,
   surfaceRespPct: 0,
-  theme: "atlas", // "atlas" | "paper"
+  paletteId: savedPal?.paletteId && LAB_PALETTES[savedPal.paletteId] ? savedPal.paletteId : "netter",
+  colorOverrides: savedPal?.colorOverrides && typeof savedPal.colorOverrides === "object" ? savedPal.colorOverrides : {},
+  skinOpacityPct: Number.isFinite(savedPal?.skinOpacityPct) ? savedPal.skinOpacityPct : 38,
+  theme: "paper", // sincronizado desde palette.visualStyle ("paper" | "atlas")
   showCutPlane: true,
   showPhysicsDebug: true,
+  sidebarHidden: false,
   smoothingEnabled: true,
   screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
@@ -275,11 +312,26 @@ function syncPanels() {
                 ? `Nivel 7 · Tórax (${labState.surfaceRespPct}%)`
                 : "Superficie Nivel 0 · Aislado";
 
-  $("debug-hud").hidden = !labState.showPhysicsDebug;
-  $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
+  const btnDebug = $("btn-debug-physics");
+  if (btnDebug) btnDebug.classList.toggle("is-active", labState.showPhysicsDebug);
   $("btn-cut-plane").classList.toggle("is-active", labState.showCutPlane);
   $("chk-smooth").checked = Boolean(labState.smoothingEnabled);
   $("notch-screen-card").hidden = m === "hand";
+  $("lbl-zoom-dist").textContent = `${labState.camera.distance.toFixed(1)} cm`;
+  const ws = $("lab-workspace");
+  if (ws) ws.classList.toggle("sidebar-hidden", Boolean(labState.sidebarHidden));
+  $("chk-gel").checked = Boolean(labState.tx.useGel);
+  const setTxVal = (id, vId, v, fmt) => {
+    const el = $(id); const ve = $(vId);
+    if (el) el.value = String(v);
+    if (ve) ve.textContent = fmt(v);
+  };
+  setTxVal("sl-slide-u", "val-slide-u", labState.slideSliderA, (v) => `${v.toFixed(1)} cm`);
+  setTxVal("sl-slide-v", "val-slide-v", labState.slideSliderB, (v) => `${v.toFixed(1)} cm`);
+  setTxVal("sl-rotate", "val-rotate", labState.tx.rotateDeg, (v) => `${v}°`);
+  setTxVal("sl-tilt", "val-tilt", labState.tx.tiltDeg, (v) => `${v}°`);
+  setTxVal("sl-rock", "val-rock", labState.tx.rockDeg, (v) => `${v}°`);
+  setTxVal("sl-compress", "val-compress", labState.tx.compressPct, (v) => `${v}%`);
   document.querySelectorAll("[data-convention]").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.convention === labState.screenConvention);
   });
@@ -312,6 +364,17 @@ function syncPanels() {
 }
 
 function updateHud(contactPacket, handResult) {
+  const sumEl = $("hud-summary-line");
+  if (sumEl) {
+    if (labState.mode === "hand" && handResult) {
+      const e = handResult.ergonomics;
+      sumEl.textContent = `PS ${e.perJoint.forearmPronoSup.value}° · RULA ${e.rula.wristForearmTotal}/6`;
+    } else if (contactPacket) {
+      sumEl.textContent = `Contacto ${Math.round(contactPacket.coupling.contactRatio01 * 100)}%`;
+    }
+  }
+  const zoomEl = $("lbl-zoom-dist");
+  if (zoomEl) zoomEl.textContent = `${labState.camera.distance.toFixed(1)} cm`;
   if (contactPacket) {
     $("hud-contact").textContent = `${Math.round(contactPacket.coupling.contactRatio01 * 100)}%`;
     $("hud-airgap").textContent = `${contactPacket.coupling.airGapMm.toFixed(1)} mm`;
@@ -579,6 +642,9 @@ function renderFrame(dtMs = 0) {
   }
 
   // 1. Superficie activa (Plano 0..Nivel 7)
+  const pal = resolveLabPalette(labState.paletteId, labState.colorOverrides);
+  const surfCol = pal.rgbByStructure.surface;
+  const probeBodyCol = pal.rgbByStructure.probeBody;
   if (labState.mode !== "hand") {
     const isWavy = labState.surfaceId === "ondulada";
     const isCylinder = labState.surfaceId === "cilindro";
@@ -590,22 +656,8 @@ function renderFrame(dtMs = 0) {
       pickId: activeSurface.id,
       label: activeSurface.label,
       mesh: isDeformable ? surfaceDeformableMesh : activeMesh,
-      color3D: isWavy || isCylinder || isRibs || isThorax
-        ? labState.theme === "paper"
-          ? [0.85, 0.74, 0.65]
-          : [0.46, 0.36, 0.33]
-        : isDome
-          ? labState.theme === "paper"
-            ? [0.76, 0.78, 0.86]
-            : [0.32, 0.36, 0.48]
-          : isDeformable
-            ? labState.theme === "paper"
-              ? [0.88, 0.74, 0.68]
-              : [0.54, 0.38, 0.36]
-            : labState.theme === "paper"
-              ? [0.85, 0.78, 0.70]
-              : [0.22, 0.30, 0.38],
-      opacity: isRibs ? 0.68 : isWavy || isCylinder || isDome || isDeformable || isThorax ? 0.76 : 0.78,
+      color3D: surfCol,
+      opacity: isRibs ? 0.68 : isWavy || isCylinder || isDome || isDeformable || isThorax ? 0.78 : 0.80,
       isOuterSkin: false,
       visible: true,
       shininess: 18,
@@ -672,7 +724,7 @@ function renderFrame(dtMs = 0) {
       });
     };
     const isPaper = labState.theme === "paper";
-    addProbePart("probe_body", pModel.body, isPaper ? [0.84, 0.87, 0.91] : [0.90, 0.93, 0.96], { shininess: 48 });
+    addProbePart("probe_body", pModel.body, probeBodyCol, { shininess: 48 });
     addProbePart("probe_lens", pModel.lens, isPaper ? [0.24, 0.28, 0.34] : [0.20, 0.24, 0.30], { shininess: 62 });
     addProbePart("probe_notch", pModel.notch, isPaper ? [0.90, 0.48, 0.04] : [0.98, 0.66, 0.10], { emissive: isPaper ? 0.25 : 0.48, shininess: 54 });
     addProbePart("probe_centerline", pModel.centerLine, isPaper ? [0.04, 0.62, 0.74] : [0.24, 0.96, 1.0], { emissive: isPaper ? 0.32 : 0.65 });
@@ -708,6 +760,8 @@ function renderFrame(dtMs = 0) {
         showArm: true,
         showUpperArm: false,
         theme: labState.theme,
+        colorOverrides: pal.rgbByStructure,
+        skinOpacity: labState.handLayers.skinTranslucent ? labState.skinOpacityPct / 100 : undefined,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
       })
@@ -730,6 +784,8 @@ function renderFrame(dtMs = 0) {
         showArm: true,
         showUpperArm: false,
         theme: labState.theme,
+        colorOverrides: pal.rgbByStructure,
+        skinOpacity: labState.handLayers.skinTranslucent ? labState.skinOpacityPct / 100 : undefined,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
         probePose: displayPacket.pose,
@@ -754,6 +810,8 @@ function renderFrame(dtMs = 0) {
     inkWidthScale: 0.72,
     detailStrength: 0.65,
     lightPreset: "anatomical",
+    clearColor: pal.clearColor,
+    maxDpr: 2.0,
   });
 
   updateHud(displayPacket, handResult);
@@ -807,11 +865,127 @@ $("btn-debug-physics").addEventListener("click", () => {
   renderFrame();
 });
 
-$("btn-theme").addEventListener("click", () => {
-  labState.theme = labState.theme === "atlas" ? "paper" : "atlas";
-  document.documentElement.setAttribute("data-theme", labState.theme);
+$("btn-toggle-sidebar")?.addEventListener("click", () => {
+  labState.sidebarHidden = !labState.sidebarHidden;
+  syncPanels();
   renderFrame();
 });
+
+function setStatusHint(msg) {
+  const el = $("stage-hint");
+  if (el) el.textContent = msg;
+}
+
+function applyPaletteToUi() {
+  const pal = resolveLabPalette(labState.paletteId, labState.colorOverrides);
+  const root = document.documentElement;
+  labState.theme = pal.visualStyle;
+  root.setAttribute("data-theme", pal.visualStyle);
+  const u = pal.uiTokens;
+  root.style.setProperty("--bg-app", u.bgApp);
+  root.style.setProperty("--surface-panel", u.surfacePanel);
+  root.style.setProperty("--surface-card", u.surfaceCard);
+  root.style.setProperty("--surface-elev", u.surfaceElev);
+  root.style.setProperty("--border-subtle", u.borderSubtle);
+  root.style.setProperty("--border-strong", u.borderStrong);
+  root.style.setProperty("--text-primary", u.textPrimary);
+  root.style.setProperty("--text-secondary", u.textSecondary);
+  root.style.setProperty("--text-muted", u.textMuted);
+  root.style.setProperty("--accent", u.accent);
+  root.style.setProperty("--accent-soft", u.accentSoft);
+  const lbl = $("lbl-palette-name");
+  if (lbl) lbl.textContent = pal.label;
+
+  document.querySelectorAll(".palette-chip").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.palette === pal.id);
+  });
+  for (const s of CUSTOMIZABLE_STRUCTURES) {
+    const inp = $(`col-ov-${s.id}`);
+    if (inp) inp.value = pal.hexByStructure[s.id];
+  }
+  const skEl = $("sl-skin-opacity");
+  const skVal = $("val-skin-opacity");
+  if (skEl) skEl.value = String(labState.skinOpacityPct);
+  if (skVal) skVal.textContent = `${labState.skinOpacityPct}%`;
+}
+
+function buildPaletteAndShortcutMenus() {
+  // Nivel 1: 9 paletas editoriales
+  const pGrid = $("palette-grid");
+  if (pGrid) {
+    pGrid.innerHTML = "";
+    for (const p of Object.values(LAB_PALETTES)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "palette-chip";
+      btn.dataset.palette = p.id;
+      btn.title = p.desc;
+      btn.innerHTML = `
+        <div class="palette-swatches">
+          <div style="background:${p.colors.canvasBg}"></div>
+          <div style="background:${p.colors.bone}"></div>
+          <div style="background:${p.colors.radius}"></div>
+          <div style="background:${p.ui.accent}"></div>
+        </div>
+        <span>${p.label}</span>
+      `;
+      btn.addEventListener("click", () => {
+        labState.paletteId = p.id;
+        labState.colorOverrides = {};
+        savePalettePrefs();
+        applyPaletteToUi();
+        renderFrame();
+        setStatusHint(`Paleta activa: ${p.label}`);
+      });
+      pGrid.appendChild(btn);
+    }
+  }
+
+  // Nivel 2: 14 selectores libres por estructura
+  const list = $("color-override-list");
+  if (list) {
+    list.innerHTML = "";
+    for (const s of CUSTOMIZABLE_STRUCTURES) {
+      const row = document.createElement("label");
+      row.className = "color-item";
+      row.htmlFor = `col-ov-${s.id}`;
+      row.innerHTML = `<span>${s.label}</span><input id="col-ov-${s.id}" type="color" />`;
+      const inp = row.querySelector("input");
+      inp.addEventListener("input", () => {
+        labState.colorOverrides[s.id] = inp.value;
+        savePalettePrefs();
+        renderFrame();
+        setStatusHint(`Color personalizado · ${s.label}: ${inp.value}`);
+      });
+      list.appendChild(row);
+    }
+  }
+
+  $("sl-skin-opacity")?.addEventListener("input", (e) => {
+    labState.skinOpacityPct = Number(e.target.value);
+    const v = $("val-skin-opacity");
+    if (v) v.textContent = `${labState.skinOpacityPct}%`;
+    savePalettePrefs();
+    renderFrame();
+  });
+
+  $("btn-reset-colors")?.addEventListener("click", () => {
+    labState.colorOverrides = {};
+    labState.skinOpacityPct = 38;
+    savePalettePrefs();
+    applyPaletteToUi();
+    renderFrame();
+    setStatusHint("Colores restaurados a la paleta base");
+  });
+
+  // Tabla de atajos
+  const st = $("shortcut-table");
+  if (st) {
+    st.innerHTML = KEYBOARD_SHORTCUTS.map(
+      (s) => `<tr><td>${s.key}</td><td>${s.label}</td><td style="text-align:right;font-size:10.5px;">${s.detail}</td></tr>`
+    ).join("");
+  }
+}
 
 $("btn-reset").addEventListener("click", () => {
   labState.tx = createTransducerState({ probeType: labState.tx.probeType, compressPct: 12 });
@@ -1066,21 +1240,65 @@ document.querySelectorAll("[data-finger]").forEach((btn) => {
   });
 });
 
-// Cámara 3D orbital + pan + zoom (compatible ratón, táctil y S-Pen)
+// Cámara 3D orbital + pan + zoom logarítmico (1.5–120 cm) + pinch multitáctil + doble clic enfocar
+const activePointers = new Map();
+let lastPinchDist = null;
 let dragging = false;
 let panMode = false;
 let lastX = 0;
 let lastY = 0;
 
+function zoomByDelta(deltaY) {
+  labState.camera.distance = computeLogZoomDistance(labState.camera.distance, deltaY, 1.5, 120);
+  const el = $("lbl-zoom-dist");
+  if (el) el.textContent = `${labState.camera.distance.toFixed(1)} cm`;
+  renderFrame();
+}
+
+function focusDefaultView() {
+  const p = CAMERA_PRESETS[labState.mode];
+  labState.camera = { yaw: p.yaw, pitch: p.pitch, distance: p.distance, target: [...p.target] };
+  renderFrame();
+  setStatusHint("Vista reencuadrada (F)");
+}
+
+$("btn-zoom-in")?.addEventListener("click", () => zoomByDelta(-240));
+$("btn-zoom-out")?.addEventListener("click", () => zoomByDelta(240));
+$("btn-focus")?.addEventListener("click", focusDefaultView);
+
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
   canvas.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 2) {
+    const pts = Array.from(activePointers.values());
+    lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    dragging = false;
+    return;
+  }
   dragging = true;
   panMode = e.button === 2 || e.shiftKey;
   lastX = e.clientX;
   lastY = e.clientY;
 });
 canvas.addEventListener("pointermove", (e) => {
+  if (activePointers.has(e.pointerId)) {
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  }
+  // Pellizco multitáctil (pinch-to-zoom) en tablet
+  if (activePointers.size === 2) {
+    const pts = Array.from(activePointers.values());
+    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (lastPinchDist && d > 1) {
+      const ratio = lastPinchDist / d;
+      labState.camera.distance = Math.max(1.5, Math.min(120, labState.camera.distance * ratio));
+      const el = $("lbl-zoom-dist");
+      if (el) el.textContent = `${labState.camera.distance.toFixed(1)} cm`;
+      renderFrame();
+    }
+    lastPinchDist = d;
+    return;
+  }
   if (!dragging) return;
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
@@ -1094,8 +1312,10 @@ canvas.addEventListener("pointermove", (e) => {
   }
   renderFrame();
 });
-const stopDrag = () => {
-  dragging = false;
+const stopDrag = (e) => {
+  if (e && activePointers.has(e.pointerId)) activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) lastPinchDist = null;
+  if (activePointers.size === 0) dragging = false;
 };
 canvas.addEventListener("pointerup", stopDrag);
 canvas.addEventListener("pointercancel", stopDrag);
@@ -1103,13 +1323,106 @@ canvas.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
-    labState.camera.distance = Math.max(9.0, Math.min(55.0, labState.camera.distance + e.deltaY * 0.018));
-    renderFrame();
+    zoomByDelta(e.deltaY);
   },
   { passive: false }
 );
+canvas.addEventListener("dblclick", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const hit = viewport.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
+  if (hit && hit.mesh?.bounds?.center) {
+    const c = hit.mesh.bounds.center;
+    labState.camera.target = [c[0], c[1], c[2]];
+    labState.camera.distance = Math.max(2.5, Math.min(18, (hit.mesh.bounds.radius || 3) * 2.6));
+    renderFrame();
+    setStatusHint(`Enfocado: ${hit.label || hit.pickId || "pieza"}`);
+  }
+});
+
+// Atajos de teclado lógicos (S/R/T/K/C/G/P/N/Q/E/W/U/A/1–5/+/−/F/H/0)
+let heldMechanicKey = null;
+window.addEventListener("keydown", (e) => {
+  const tag = (e.target?.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "select" || tag === "textarea") return;
+  const k = e.key.toLowerCase();
+
+  if (k === "h") {
+    labState.sidebarHidden = !labState.sidebarHidden;
+    syncPanels();
+    renderFrame();
+    setStatusHint(labState.sidebarHidden ? "Panel oculto (H para mostrar)" : "Panel visible");
+    return;
+  }
+  if (k === "f") {
+    focusDefaultView();
+    return;
+  }
+  if (e.key === "+" || e.key === "=") {
+    zoomByDelta(-240);
+    return;
+  }
+  if (e.key === "-" || e.key === "_") {
+    zoomByDelta(240);
+    return;
+  }
+  if (k === "n") {
+    labState.screenConvention =
+      labState.screenConvention === SCREEN_CONVENTIONS.CARDIOLOGICA
+        ? SCREEN_CONVENTIONS.RADIOLOGICA
+        : SCREEN_CONVENTIONS.CARDIOLOGICA;
+    syncPanels();
+    renderFrame();
+    setStatusHint(`Convención Notch: ${labState.screenConvention}`);
+    return;
+  }
+
+  if (["s", "r", "t", "k", "c", "w", "u", "a"].includes(k)) {
+    heldMechanicKey = k;
+    setStatusHint(`Tecla activa [${k.toUpperCase()}] · Usa flechas ← → ↑ ↓ (Shift = fino, 0 = cero)`);
+    return;
+  }
+
+  if (k === "0" && heldMechanicKey) {
+    const msg = applyKeyboardMechanicStep(labState, heldMechanicKey, 0, 0, { reset: true });
+    if (msg) {
+      syncPanels();
+      renderFrame();
+      setStatusHint(msg);
+    }
+    return;
+  }
+
+  if (["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k) && heldMechanicKey) {
+    e.preventDefault();
+    const sx = k === "arrowright" ? 1 : k === "arrowleft" ? -1 : 0;
+    const sy = k === "arrowup" ? 1 : k === "arrowdown" ? -1 : 0;
+    const msg = applyKeyboardMechanicStep(labState, heldMechanicKey, sx, sy, { fine: e.shiftKey });
+    if (msg) {
+      syncPanels();
+      renderFrame();
+      setStatusHint(msg);
+    }
+    return;
+  }
+
+  if (["q", "e", "g", "p", "1", "2", "3", "4", "5"].includes(k)) {
+    const msg = applyKeyboardMechanicStep(labState, k, 0, 0, { fine: e.shiftKey });
+    if (msg) {
+      syncPanels();
+      renderFrame();
+      setStatusHint(msg);
+    }
+  }
+});
+window.addEventListener("keyup", (e) => {
+  if (e.key.toLowerCase() === heldMechanicKey) {
+    heldMechanicKey = null;
+  }
+});
 window.addEventListener("resize", () => renderFrame());
 
 // Arranque inicial
+buildPaletteAndShortcutMenus();
+applyPaletteToUi();
 syncPanels();
 renderFrame();

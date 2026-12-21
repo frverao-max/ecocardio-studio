@@ -13,7 +13,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro9";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro10";
 
 const DEG2RAD = Math.PI / 180;
 

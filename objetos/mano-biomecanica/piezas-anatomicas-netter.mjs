@@ -27,7 +27,7 @@ import {
   norm3,
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
-import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro9";
+import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro10";
 
 /** Catálogo declarativo de todas las piezas anatómicas del Netter modeladas en M-PRO-9. */
 export const NETTER_ANATOMY_CATALOG = Object.freeze([
@@ -330,7 +330,20 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
   const showTendons = Boolean(opts.showTendons);
   const skinOpaque = Boolean(opts.skinOpaque);
   const theme = opts.theme === "paper" ? "paper" : "atlas";
-  const pal = getNetterPalette(theme);
+  const ov = opts.colorOverrides || null;
+  const basePal = getNetterPalette(theme);
+  const pal = ov
+    ? {
+        landmarkBone: ov.landmarkBone || basePal.landmarkBone,
+        membrane: ov.ligament || basePal.membrane,
+        retinaculum: ov.ligament || basePal.retinaculum,
+        ligament: ov.ligament || basePal.ligament,
+        handLigament: ov.ligament || basePal.handLigament,
+        flexorTendon: ov.flexorTendon || basePal.flexorTendon,
+        extensorTendon: ov.extensorTendon || basePal.extensorTendon,
+        pulley: ov.pulley || basePal.pulley,
+      }
+    : basePal;
 
   if ((!showBones && !showLigaments && !showTendons) || skinOpaque) return [];
 

@@ -24,9 +24,9 @@ import {
   norm3,
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
-import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro9";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro9";
-import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro9";
+import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro10";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro10";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -396,7 +396,20 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const showArm = opts.showArm !== false;
   const showUpperArm = opts.showUpperArm !== false;
   const theme = opts.theme === "paper" ? "paper" : "atlas";
-  const palette = getThemePalette(theme);
+  const ov = opts.colorOverrides || null;
+  const basePalette = getThemePalette(theme);
+  const palette = ov
+    ? {
+        ...basePalette,
+        bone: ov.bone || basePalette.bone,
+        radius: ov.radius || basePalette.radius,
+        ulna: ov.ulna || basePalette.ulna,
+        fingerJoints: ov.fingerJoints || basePalette.fingerJoints,
+        skinHybrid: ov.skin || basePalette.skinHybrid,
+        skinOrganic: ov.skin || basePalette.skinOrganic,
+      }
+    : basePalette;
+  const skinOpacityOverride = Number.isFinite(opts.skinOpacity) ? opts.skinOpacity : null;
   const items = [];
   const erg = handResult.ergonomics.perJoint;
   const wf = handResult.frames.wrist;
@@ -674,7 +687,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         pickId: "hand_tfcc",
         label: "TFCC (Fibrocartílago triangular cubitocarpiano)",
         mesh: finalizeMesh(tfPos, tfIdx),
-        color3D: theme === "paper" ? [0.16, 0.64, 0.66] : [0.36, 0.88, 0.90],
+        color3D: ov?.tfcc || (theme === "paper" ? [0.16, 0.64, 0.66] : [0.36, 0.88, 0.90]),
         opacity: skinTranslucent || !showSkin ? 0.82 : 0.45,
         noOutline: true,
         visible: true,
@@ -709,7 +722,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         pickId: "hand_soft_tissues",
         label: "Tendones extensores dorsales",
         mesh: finalizeMesh(stPos, stIdx),
-        color3D: theme === "paper" ? [0.76, 0.68, 0.58] : [0.88, 0.82, 0.74],
+        color3D: ov?.extensorTendon || (theme === "paper" ? [0.76, 0.68, 0.58] : [0.88, 0.82, 0.74]),
         opacity: showSkin && !skinTranslucent ? 0.0 : 0.78,
         noOutline: true,
         visible: !(showSkin && !skinTranslucent),
@@ -728,6 +741,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         showTendons,
         theme,
         skinOpaque: showSkin && !skinTranslucent,
+        colorOverrides: ov,
       })
     );
   }
@@ -743,7 +757,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: `Mano 3D FCO LAB (${handResult.handedness === "left" ? "Izquierda" : "Derecha"} · CC BY 4.0)`,
         mesh: fcoMesh,
         color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
-        opacity: isTranslucent ? palette.hybridOpacity : 0.96,
+        opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : 0.96),
         noOutline: isTranslucent,
         visible: true,
         shininess: isTranslucent ? 16 : 26,
@@ -771,7 +785,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           label: showUpperArm ? "Brazo y antebrazo" : "Antebrazo",
           mesh: finalizeMesh(armPos, armIdx),
           color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
-          opacity: isTranslucent ? palette.hybridOpacity : 0.96,
+          opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : 0.96),
           noOutline: isTranslucent,
           visible: true,
           shininess: isTranslucent ? 16 : 24,
@@ -860,7 +874,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: `Mano Anatómica (${handResult.handedness === "right" ? "Derecha" : "Izquierda"})`,
         mesh: finalizeMesh(skinPos, skinIdx),
         color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
-        opacity: isTranslucent ? palette.hybridOpacity : palette.organicOpacity,
+        opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : palette.organicOpacity),
         noOutline: isTranslucent,
         visible: true,
         shininess: isTranslucent ? 16 : 24,

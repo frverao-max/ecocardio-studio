@@ -717,8 +717,12 @@ export class Viewport3D {
     this.pickables = [];
   }
 
-  resize() {
-    const maxDpr = this.isSoftwareGpu ? 1.0 : this.isTouchDevice ? 1.25 : 1.5;
+  resize(maxDprOverride = null) {
+    const defaultMax = this.isSoftwareGpu ? 1.0 : this.isTouchDevice ? 1.25 : 1.5;
+    const maxDpr =
+      !this.isSoftwareGpu && Number.isFinite(maxDprOverride)
+        ? Math.min(2.0, Math.max(1.0, maxDprOverride))
+        : defaultMax;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));
     const h = Math.max(1, Math.floor(this.canvas.clientHeight * dpr));
@@ -745,7 +749,9 @@ export class Viewport3D {
     const fov = aspect < 1.15
       ? Math.min((64 * Math.PI) / 180, 2 * Math.atan(Math.tan(baseFov * 0.5) / Math.max(0.55, aspect / 1.15)))
       : baseFov;
-    const proj = mat4Perspective(fov, aspect, 0.25, 180);
+    const near = Math.max(0.05, Math.min(0.25, distance * 0.015));
+    const far = Math.max(180, distance * 5);
+    const proj = mat4Perspective(fov, aspect, near, far);
     const view = mat4LookAt(eye, target, up);
     const viewProj = mat4Mul(proj, view);
 
@@ -1230,14 +1236,20 @@ export class Viewport3D {
     detailStrength = 0.80,
     lightPreset = "anatomical",
     fastOutlineMode = false,
+    clearColor = null,
+    maxDpr = null,
   }) {
-    this.resize();
+    this.resize(maxDpr);
     const gl = this.gl;
     const style = STYLE_CONFIG[visualStyle] || STYLE_CONFIG.hyrule;
     const useInk = showInk && style.mode !== 2;
 
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    gl.clearColor(style.clear[0], style.clear[1], style.clear[2], style.clear[3]);
+    if (Array.isArray(clearColor) && clearColor.length >= 3) {
+      gl.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3] ?? 1.0);
+    } else {
+      gl.clearColor(style.clear[0], style.clear[1], style.clear[2], style.clear[3]);
+    }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);

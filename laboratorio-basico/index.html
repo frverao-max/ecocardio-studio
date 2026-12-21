@@ -1,355 +1,367 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="atlas">
+<html lang="es" data-theme="paper">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Laboratorio Básico Aislado · Transductor + Mano pieza a pieza + Plano</title>
-  <link rel="stylesheet" href="./lab-basico.css?v=20261221f" />
+  <title>EcoCorazón Studio · Laboratorio Anatómico 3D</title>
+  <link rel="stylesheet" href="./lab-basico.css?v=20261221mpro10" />
 </head>
 <body>
   <header class="lab-topbar">
     <div class="lab-brand">
-      <h1>Ecocardio Studio · Laboratorio Atómico</h1>
-      <span id="lbl-surface-badge" class="lab-badge">Superficie Nivel 0 · Aislado</span>
+      <button id="btn-toggle-sidebar" type="button" class="btn" title="Ocultar o mostrar el panel lateral (atajo H)">☰ Panel</button>
+      <h1>EcoCorazón · Estudio 3D</h1>
+      <span id="lbl-surface-badge" class="lab-badge">Superficie Nivel 0</span>
     </div>
 
-    <nav class="lab-tabs" role="tablist" aria-label="Modos de prueba aislados">
-      <button id="tab-transducer" type="button" class="lab-tab is-active" role="tab">1. Transductor (150%)</button>
+    <nav class="lab-tabs" role="tablist" aria-label="Modos de estudio">
+      <button id="tab-transducer" type="button" class="lab-tab is-active" role="tab">1. Transductor</button>
       <button id="tab-hand" type="button" class="lab-tab" role="tab">2. Mano pieza a pieza</button>
-      <button id="tab-integrated" type="button" class="lab-tab" role="tab">3. Integración: Mano + Tx + Plano</button>
+      <button id="tab-integrated" type="button" class="lab-tab" role="tab">3. Integración</button>
     </nav>
 
     <div class="lab-actions">
-      <button id="btn-cut-plane" type="button" class="btn is-active" title="Mostrar u ocultar la lámina semitransparente del plano de corte (F1-T05)">◫ Mostrar plano de corte</button>
-      <button id="btn-debug-physics" type="button" class="btn is-amber is-active" title="Activar/ocultar vectores, arcos desde 0° y 9 puntos de contacto">⚙ Debug Físico</button>
-      <button id="btn-theme" type="button" class="btn" title="Cambiar entre tema Oscuro Atlas HD y Claro Papel">◐ Tema</button>
-      <button id="btn-reset" type="button" class="btn" title="Reiniciar sliders y cámara">↺ Reset</button>
-      <a href="../index.html" class="btn" style="text-decoration:none;" title="Volver a la app principal Eco Corazón">← Eco Corazón</a>
+      <button id="btn-cut-plane" type="button" class="btn is-active" title="Mostrar u ocultar el plano de corte (atajo P)">Plano</button>
+      <button id="btn-debug-physics" type="button" class="btn is-active" title="Mostrar u ocultar vectores y puntos de contacto 3D">Vectores</button>
+      <button id="btn-reset" type="button" class="btn" title="Reiniciar controles y vista">↺ Reset</button>
+      <a href="../index.html" class="btn" style="text-decoration:none;" title="Volver a Eco Corazón">← Eco Corazón</a>
     </div>
   </header>
 
-  <main class="lab-workspace">
-    <aside class="lab-sidebar">
-      <!-- PANEL SUPERFICIE BASE (Modos 1 y 3) · F1-S01..S07 -->
-      <section id="panel-surface" class="card">
-        <div class="card-title">
-          <span>Superficie Base</span>
-          <span class="mono" id="lbl-surface-type">Plano 0°</span>
-        </div>
-        <div class="pill-row" role="group" aria-label="Tipo de superficie">
-          <button type="button" class="btn is-active" data-surface="plano0">Plano 0</button>
-          <button type="button" class="btn" data-surface="inclinado">Inclinado</button>
-          <button type="button" class="btn" data-surface="ondulada">Ondulada</button>
-          <button type="button" class="btn" data-surface="cilindro">Cilindro</button>
-          <button type="button" class="btn" data-surface="cupula">Cúpula</button>
-          <button type="button" class="btn" data-surface="deformable">Deformable</button>
-          <button type="button" class="btn" data-surface="costillas">Costillas</button>
-          <button type="button" class="btn" data-surface="torax">Tórax</button>
-        </div>
-        <div id="row-surface-angle" class="slider-row" hidden>
-          <label for="sl-surface-angle">Ángulo de inclinación</label>
-          <span class="val mono" id="val-surface-angle">15°</span>
-          <input id="sl-surface-angle" type="range" min="0" max="45" step="1" value="15" />
-        </div>
-        <div id="row-surface-resp" class="slider-row" hidden>
-          <label for="sl-surface-resp">Respiración (inspiración)</label>
-          <span class="val mono" id="val-surface-resp">0%</span>
-          <input id="sl-surface-resp" type="range" min="0" max="100" step="1" value="0" />
-        </div>
-      </section>
+  <main class="lab-workspace" id="lab-workspace">
+    <aside class="lab-sidebar" aria-label="Controles del estudio 3D">
 
-      <!-- PANEL TRANSDUCTOR (Modos 1 y 3) -->
-      <section id="panel-transducer" class="card">
-        <div class="card-title">
-          <span>Transductor SE(3) · 5 Maniobras</span>
-          <span class="mono" id="lbl-probe-type">Linear 4.2cm</span>
+      <!-- SUPERFICIE -->
+      <details id="panel-surface" class="acc-group" open>
+        <summary>
+          <span class="acc-title">Superficie</span>
+          <span class="acc-meta mono" id="lbl-surface-type">Plano 0°</span>
+        </summary>
+        <div class="acc-body">
+          <div class="pill-row" role="group" aria-label="Tipo de superficie">
+            <button type="button" class="btn is-active" data-surface="plano0">Plano 0</button>
+            <button type="button" class="btn" data-surface="inclinado">Inclinado</button>
+            <button type="button" class="btn" data-surface="ondulada">Ondulada</button>
+            <button type="button" class="btn" data-surface="cilindro">Cilindro</button>
+            <button type="button" class="btn" data-surface="cupula">Cúpula</button>
+            <button type="button" class="btn" data-surface="deformable">Deformable</button>
+            <button type="button" class="btn" data-surface="costillas">Costillas</button>
+            <button type="button" class="btn" data-surface="torax">Tórax</button>
+          </div>
+          <div id="row-surface-angle" class="slider-row" hidden>
+            <label for="sl-surface-angle">Ángulo de inclinación</label>
+            <span class="val mono" id="val-surface-angle">15°</span>
+            <input id="sl-surface-angle" type="range" min="0" max="45" step="1" value="15" />
+          </div>
+          <div id="row-surface-resp" class="slider-row" hidden>
+            <label for="sl-surface-resp">Respiración (inspiración)</label>
+            <span class="val mono" id="val-surface-resp">0%</span>
+            <input id="sl-surface-resp" type="range" min="0" max="100" step="1" value="0" />
+          </div>
         </div>
+      </details>
 
-        <div class="pill-row" role="group" aria-label="Tipo de sonda">
-          <button type="button" class="btn is-active" data-probe="linear">Lineal</button>
-          <button type="button" class="btn" data-probe="phased">Phased</button>
-          <button type="button" class="btn" data-probe="curvilinear">Curvilínea</button>
-        </div>
+      <!-- TRANSDUCTOR -->
+      <details id="panel-transducer" class="acc-group" open>
+        <summary>
+          <span class="acc-title">Transductor</span>
+          <span class="acc-meta mono" id="lbl-probe-type">Lineal 4.2cm</span>
+        </summary>
+        <div class="acc-body">
+          <div class="pill-row" role="group" aria-label="Tipo de sonda">
+            <button type="button" class="btn is-active" data-probe="linear">Lineal</button>
+            <button type="button" class="btn" data-probe="phased">Phased</button>
+            <button type="button" class="btn" data-probe="curvilinear">Curvilínea</button>
+          </div>
+          <div class="pill-row" role="group" aria-label="Marco de deslizamiento">
+            <button type="button" class="btn is-active" data-slide-frame="local">Local Sonda</button>
+            <button type="button" class="btn" data-slide-frame="anatomical">Anatómico</button>
+          </div>
 
-        <div class="pill-row" role="group" aria-label="Marco de deslizamiento">
-          <button type="button" class="btn is-active" data-slide-frame="local" title="In-plane / Out-of-plane siguiendo rotación de la sonda">Slide: Local Sonda</button>
-          <button type="button" class="btn" data-slide-frame="anatomical" title="Ejes fijos U/V de la superficie">Slide: Anatómico</button>
-        </div>
+          <div class="slider-row">
+            <label for="sl-slide-u">Slide U (in-plane) [S]</label>
+            <span class="val mono" id="val-slide-u">0.0 cm</span>
+            <input id="sl-slide-u" type="range" min="-6.5" max="6.5" step="0.1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-slide-v">Slide V (out-of-plane) [S]</label>
+            <span class="val mono" id="val-slide-v">0.0 cm</span>
+            <input id="sl-slide-v" type="range" min="-5.5" max="5.5" step="0.1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-rotate">Rotate (axial) [R]</label>
+            <span class="val mono" id="val-rotate">0°</span>
+            <input id="sl-rotate" type="range" min="-180" max="180" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-tilt">Tilt / Fan [T]</label>
+            <span class="val mono" id="val-tilt">0°</span>
+            <input id="sl-tilt" type="range" min="-45" max="45" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-rock">Rock / Heel-Toe [K]</label>
+            <span class="val mono" id="val-rock">0°</span>
+            <input id="sl-rock" type="range" min="-35" max="35" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-compress">Compress [C]</label>
+            <span class="val mono" id="val-compress">12%</span>
+            <input id="sl-compress" type="range" min="0" max="100" step="1" value="12" />
+          </div>
 
-        <div class="slider-row">
-          <label for="sl-slide-u">1a. Slide In-Plane / U</label>
-          <span class="val mono" id="val-slide-u">0.0 cm</span>
-          <input id="sl-slide-u" type="range" min="-6.5" max="6.5" step="0.1" value="0" />
+          <div class="toggle-row">
+            <label for="chk-gel">Gel acústico (hasta 3.5 mm) [G]</label>
+            <input id="chk-gel" type="checkbox" checked />
+          </div>
+          <div class="toggle-row">
+            <label for="chk-snap-rot">Imán clínico (0° / ±45° / ±90°)</label>
+            <input id="chk-snap-rot" type="checkbox" />
+          </div>
+          <div class="toggle-row">
+            <label for="chk-smooth">Suavizado de movimiento</label>
+            <input id="chk-smooth" type="checkbox" checked />
+          </div>
         </div>
-        <div class="slider-row">
-          <label for="sl-slide-v">1b. Slide Out-of-Plane / V</label>
-          <span class="val mono" id="val-slide-v">0.0 cm</span>
-          <input id="sl-slide-v" type="range" min="-5.5" max="5.5" step="0.1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-rotate">2. Rotate (Eje Haz)</label>
-          <span class="val mono" id="val-rotate">0°</span>
-          <input id="sl-rotate" type="range" min="-180" max="180" step="1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-tilt">3. Tilt / Fan (Fuera de Plano)</label>
-          <span class="val mono" id="val-tilt">0°</span>
-          <input id="sl-tilt" type="range" min="-45" max="45" step="1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-rock">4. Rock / Heel-Toe (En Plano)</label>
-          <span class="val mono" id="val-rock">0°</span>
-          <input id="sl-rock" type="range" min="-35" max="35" step="1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-compress">5. Compress (Normal a Piel)</label>
-          <span class="val mono" id="val-compress">12%</span>
-          <input id="sl-compress" type="range" min="0" max="100" step="1" value="12" />
-        </div>
+      </details>
 
-        <div class="toggle-row">
-          <label for="chk-gel">Gel Acústico (puentea hasta 3.5 mm)</label>
-          <input id="chk-gel" type="checkbox" checked />
+      <!-- AGARRE Y CAPAS (MODO 3) -->
+      <details id="panel-grip" class="acc-group" open hidden>
+        <summary>
+          <span class="acc-title">Agarre y Capas</span>
+          <span class="acc-meta mono" id="lbl-grip-side">Diestra</span>
+        </summary>
+        <div class="acc-body">
+          <div class="pill-row">
+            <button type="button" class="btn" data-grip="palmar">Palmar</button>
+            <button type="button" class="btn is-active" data-grip="pencil">Lápiz</button>
+            <button type="button" class="btn" data-grip="pinch">Pinza</button>
+          </div>
+          <div class="pill-row">
+            <button type="button" class="btn" data-hand-vis="skeleton">Esqueleto</button>
+            <button type="button" class="btn" data-hand-vis="netter">Netter</button>
+            <button type="button" class="btn is-active" data-hand-vis="hybrid">Híbrido</button>
+            <button type="button" class="btn" data-hand-vis="organic">Piel</button>
+          </div>
+          <div class="toggle-row"><label for="chk-layer-bones-int">1 · Huesos y sesamoideos</label><input id="chk-layer-bones-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-joints-int">2 · Articulaciones y eje</label><input id="chk-layer-joints-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-ligaments-int">3 · Ligamentos, TFCC y membrana</label><input id="chk-layer-ligaments-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-tendons-int">4 · Tendones, poleas y capuchón</label><input id="chk-layer-tendons-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-skin-int">5 · Piel 3D (FCO LAB)</label><input id="chk-layer-skin-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-fco-hand-mesh-int">Usar malla esculpida FCO LAB</label><input id="chk-fco-hand-mesh-int" type="checkbox" checked /></div>
         </div>
-        <div class="toggle-row">
-          <label for="chk-snap-rot">Imán / Snap clínico (0° / ±45° / ±90°)</label>
-          <input id="chk-snap-rot" type="checkbox" />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-smooth">Suavizado de movimiento (inercia)</label>
-          <input id="chk-smooth" type="checkbox" checked />
-        </div>
-      </section>
+      </details>
 
-      <!-- PANEL INTEGRACIÓN AGARRE (Solo Modo 3) -->
-      <section id="panel-grip" class="card" hidden>
-        <div class="card-title">
-          <span>Agarre Clínico Mano ↔ Transductor</span>
-          <span class="mono" id="lbl-grip-side">Diestra</span>
-        </div>
-        <div class="pill-row">
-          <button type="button" class="btn" data-grip="palmar">Palmar (Óptimo)</button>
-          <button type="button" class="btn is-active" data-grip="pencil">Lápiz + Meñique</button>
-          <button type="button" class="btn" data-grip="pinch">Pinza (Riesgo)</button>
-        </div>
-        <div class="pill-row">
-          <button type="button" class="btn" data-hand-vis="skeleton">Esqueleto</button>
-          <button type="button" class="btn" data-hand-vis="netter">Anatomía Netter</button>
-          <button type="button" class="btn is-active" data-hand-vis="hybrid">Híbrido</button>
-          <button type="button" class="btn" data-hand-vis="organic">Orgánico</button>
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-bones-int">Capa 1 · Huesos (Radio, Cúbito, Carpo, Sesamoideos)</label>
-          <input id="chk-layer-bones-int" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-joints-int">Capa 2 · Articulaciones y eje prono-sup.</label>
-          <input id="chk-layer-joints-int" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-ligaments-int">Capa 3 · Ligamentos, Retináculos, TFCC y Membrana Interósea</label>
-          <input id="chk-layer-ligaments-int" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-tendons-int">Capa 4 · Tendones (Flexores + Poleas, Extensores + Capuchón)</label>
-          <input id="chk-layer-tendons-int" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-skin-int">Capa 5 · Piel 3D (Malla FCO LAB)</label>
-          <input id="chk-layer-skin-int" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-fco-hand-mesh-int">Usar malla esculpida FCO LAB (CC BY 4.0)</label>
-          <input id="chk-fco-hand-mesh-int" type="checkbox" checked />
-        </div>
-      </section>
-
-      <!-- PANEL MANO PIEZA A PIEZA + ANTEBRAZO (Solo Modo 2, sin brazo) -->
-      <section id="panel-hand-isolated" class="card" hidden>
-        <div class="card-title">
-          <span>Mano + Antebrazo · Pieza a pieza</span>
-          <span class="mono">Radio · Cúbito</span>
-        </div>
-
-        <label for="sel-hand-preset" style="font-size:12px;color:var(--text-secondary);">Preset Biomecánico de Estudio:</label>
-        <select id="sel-hand-preset" class="lab-select">
-          <option value="neutral">Postura Neutra Anatómica</option>
-          <option value="pronation_check">Pronación (-75° · Cruce Radio sobre Cúbito)</option>
-          <option value="kapandji_opposition">Oposición Pulgar (Silla de Montar CMC)</option>
-          <option value="grip_palmar">Agarre Palmar Modificado (Ergonómico)</option>
-          <option value="grip_pencil">Agarre Lápiz Bajo (Anclaje Meñique)</option>
-          <option value="grip_pinch_risk">Pinza Alta + Desv. Cubital (Riesgo WRMSD)</option>
-        </select>
-
-        <div style="display:flex;align-items:center;gap:6px;">
-          <label for="sel-operator-profile" style="font-size:11px;color:var(--text-muted);white-space:nowrap;">Perfil óseo:</label>
-          <select id="sel-operator-profile" class="lab-select" style="flex:1;">
-            <option value="promedio">Promedio adulto (base)</option>
-            <option value="hombre">Hombre (Quddusi 2026)</option>
-            <option value="mujer">Mujer (Mall 2001)</option>
+      <!-- MANO Y ANTEBRAZO (MODO 2) -->
+      <details id="panel-hand-isolated" class="acc-group" open hidden>
+        <summary>
+          <span class="acc-title">Mano, Antebrazo y Capas</span>
+          <span class="acc-meta mono">Radio · Cúbito</span>
+        </summary>
+        <div class="acc-body">
+          <select id="sel-hand-preset" class="lab-select" aria-label="Preset biomecánico">
+            <option value="neutral">Postura Neutra Anatómica</option>
+            <option value="pronation_check">Pronación (-75° · Cruce Radio/Cúbito)</option>
+            <option value="kapandji_opposition">Oposición Pulgar (Silla CMC)</option>
+            <option value="grip_palmar">Agarre Palmar Modificado</option>
+            <option value="grip_pencil">Agarre Lápiz Bajo</option>
+            <option value="grip_pinch_risk">Pinza Alta + Desv. Cubital</option>
           </select>
-        </div>
 
-        <div class="pill-row">
-          <button type="button" class="btn" data-hand-vis="skeleton">Esqueleto + Radio/Cúbito</button>
-          <button type="button" class="btn" data-hand-vis="netter">Anatomía Netter</button>
-          <button type="button" class="btn is-active" data-hand-vis="hybrid">Híbrido</button>
-          <button type="button" class="btn" data-hand-vis="organic">Orgánico</button>
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-bones">Capa 1 · Huesos (Radio, Cúbito, Carpo, Falanges, Sesamoideos)</label>
-          <input id="chk-layer-bones" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-joints">Capa 2 · Articulaciones y eje prono-sup.</label>
-          <input id="chk-layer-joints" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-ligaments">Capa 3 · Ligamentos, Retináculos, TFCC y Membrana Interósea</label>
-          <input id="chk-layer-ligaments" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-tendons">Capa 4 · Tendones (Flexores + Poleas, Extensores + Capuchón)</label>
-          <input id="chk-layer-tendons" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-layer-skin">Capa 5 · Piel 3D (Malla FCO LAB)</label>
-          <input id="chk-layer-skin" type="checkbox" checked />
-        </div>
-        <div class="toggle-row">
-          <label for="chk-fco-hand-mesh">Usar malla esculpida FCO LAB (CC BY 4.0)</label>
-          <input id="chk-fco-hand-mesh" type="checkbox" checked />
-        </div>
+          <select id="sel-operator-profile" class="lab-select" aria-label="Perfil óseo">
+            <option value="promedio">Perfil: Promedio adulto</option>
+            <option value="hombre">Perfil: Hombre (Quddusi 2026)</option>
+            <option value="mujer">Perfil: Mujer (Mall 2001)</option>
+          </select>
 
-        <div class="slider-row">
-          <label for="sl-prono">Antebrazo: Prono (-) / Supinación (+)</label>
-          <span class="val mono" id="val-prono">0°</span>
-          <input id="sl-prono" type="range" min="-85" max="85" step="1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-wrist-fe">Muñeca: Ext (-) / Flexión (+)</label>
-          <span class="val mono" id="val-wrist-fe">0°</span>
-          <input id="sl-wrist-fe" type="range" min="-70" max="80" step="1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-wrist-ru">Muñeca: Radial (-) / Cubital (+)</label>
-          <span class="val mono" id="val-wrist-ru">0°</span>
-          <input id="sl-wrist-ru" type="range" min="-20" max="40" step="1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-arch">Arco Palmar (CMC 4º-5º)</label>
-          <span class="val mono" id="val-arch">6°</span>
-          <input id="sl-arch" type="range" min="0" max="25" step="1" value="6" />
-        </div>
+          <div class="pill-row">
+            <button type="button" class="btn" data-hand-vis="skeleton">Esqueleto</button>
+            <button type="button" class="btn" data-hand-vis="netter">Anatomía Netter</button>
+            <button type="button" class="btn is-active" data-hand-vis="hybrid">Híbrido</button>
+            <button type="button" class="btn" data-hand-vis="organic">Piel</button>
+          </div>
+          <div class="toggle-row"><label for="chk-layer-bones">1 · Huesos, carpo y sesamoideos</label><input id="chk-layer-bones" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-joints">2 · Articulaciones y eje prono-sup.</label><input id="chk-layer-joints" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-ligaments">3 · Ligamentos, retináculos y membrana</label><input id="chk-layer-ligaments" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-tendons">4 · Tendones, poleas y capuchón</label><input id="chk-layer-tendons" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-skin">5 · Piel 3D (FCO LAB)</label><input id="chk-layer-skin" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-fco-hand-mesh">Usar malla esculpida FCO LAB</label><input id="chk-fco-hand-mesh" type="checkbox" checked /></div>
 
-        <div class="toggle-row">
-          <label for="chk-sorl">Acoplamiento Tendinoso SORL (DIP = 0.76·PIP)</label>
-          <input id="chk-sorl" type="checkbox" checked />
+          <div class="slider-row">
+            <label for="sl-prono">Prono-Supinación [Q / E]</label>
+            <span class="val mono" id="val-prono">0°</span>
+            <input id="sl-prono" type="range" min="-85" max="85" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-wrist-fe">Muñeca Ext / Flex [W]</label>
+            <span class="val mono" id="val-wrist-fe">0°</span>
+            <input id="sl-wrist-fe" type="range" min="-70" max="80" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-wrist-ru">Muñeca Radial / Ulnar [U]</label>
+            <span class="val mono" id="val-wrist-ru">0°</span>
+            <input id="sl-wrist-ru" type="range" min="-20" max="40" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-arch">Arco Palmar (CMC 4º-5º) [A]</label>
+            <span class="val mono" id="val-arch">6°</span>
+            <input id="sl-arch" type="range" min="0" max="25" step="1" value="6" />
+          </div>
+          <div class="toggle-row"><label for="chk-sorl">Acople tendinoso SORL (0.76·PIP)</label><input id="chk-sorl" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-cmc-auto">Oposición conjunta CMC pulgar</label><input id="chk-cmc-auto" type="checkbox" checked /></div>
         </div>
-        <div class="toggle-row">
-          <label for="chk-cmc-auto">Oposición Conjunta Automática CMC Pulgar</label>
-          <input id="chk-cmc-auto" type="checkbox" checked />
-        </div>
-      </section>
+      </details>
 
-      <!-- PANEL DEDOS INDIVIDUALES (Solo Modo 2) -->
-      <section id="panel-hand-fingers" class="card" hidden>
-        <div class="card-title">
-          <span>Dedos Pieza por Pieza (14 Falanges)</span>
-          <span class="mono" id="lbl-active-finger">Pulgar (D1)</span>
+      <!-- DEDOS INDIVIDUALES (MODO 2) -->
+      <details id="panel-hand-fingers" class="acc-group" hidden>
+        <summary>
+          <span class="acc-title">Dedos Pieza por Pieza</span>
+          <span class="acc-meta mono" id="lbl-active-finger">Pulgar (D1)</span>
+        </summary>
+        <div class="acc-body">
+          <div class="finger-tabs">
+            <button type="button" class="btn is-active" data-finger="thumb">D1</button>
+            <button type="button" class="btn" data-finger="index">D2</button>
+            <button type="button" class="btn" data-finger="middle">D3</button>
+            <button type="button" class="btn" data-finger="ring">D4</button>
+            <button type="button" class="btn" data-finger="pinky">D5</button>
+          </div>
+          <div id="finger-sliders-wrap" style="display:flex;flex-direction:column;gap:7px;"></div>
         </div>
-        <div class="finger-tabs">
-          <button type="button" class="btn is-active" data-finger="thumb">D1 Pul</button>
-          <button type="button" class="btn" data-finger="index">D2 Índ</button>
-          <button type="button" class="btn" data-finger="middle">D3 Med</button>
-          <button type="button" class="btn" data-finger="ring">D4 Anu</button>
-          <button type="button" class="btn" data-finger="pinky">D5 Meñ</button>
-        </div>
+      </details>
 
-        <!-- Sliders dinámicos según dedo activo -->
-        <div id="finger-sliders-wrap" style="display:flex;flex-direction:column;gap:8px;"></div>
-      </section>
-
-      <!-- SEMAFORO ERGONOMICO WRMSD (Modos 2 y 3) -->
-      <section id="panel-ergonomics" class="card" hidden>
-        <div class="card-title">
-          <span>Diagnóstico Ergonómico WRMSD</span>
+      <!-- ERGONOMÍA WRMSD (MODOS 2 Y 3) -->
+      <details id="panel-ergonomics" class="acc-group" hidden>
+        <summary>
+          <span class="acc-title">Ergonomía WRMSD</span>
           <span id="ergo-badge" class="ergo-badge safe">SEGURO · 0%</span>
+        </summary>
+        <div class="acc-body">
+          <ul id="ergo-alerts" class="alert-list">
+            <li>Postura articular dentro de zona segura clínica.</li>
+          </ul>
         </div>
-        <ul id="ergo-alerts" class="alert-list">
-          <li>Postura articular dentro de zona segura clínica.</li>
-        </ul>
-      </section>
+      </details>
+
+      <!-- COLORES Y PALETAS (2 NIVELES) -->
+      <details id="panel-colors" class="acc-group">
+        <summary>
+          <span class="acc-title">Colores y Paletas</span>
+          <span class="acc-meta" id="lbl-palette-name">Lámina Netter</span>
+        </summary>
+        <div class="acc-body">
+          <div class="sub-label">Nivel 1 · Paletas completas</div>
+          <div id="palette-grid" class="palette-grid"></div>
+
+          <div class="slider-row">
+            <label for="sl-skin-opacity">Transparencia piel 3D</label>
+            <span class="val mono" id="val-skin-opacity">38%</span>
+            <input id="sl-skin-opacity" type="range" min="10" max="100" step="2" value="38" />
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span class="sub-label" style="margin:0;">Nivel 2 · Color por estructura</span>
+            <button type="button" class="btn" id="btn-reset-colors" style="padding:2px 6px;font-size:10.5px;">Restaurar</button>
+          </div>
+          <div id="color-override-list" class="color-override-list"></div>
+        </div>
+      </details>
+
+      <!-- ATAJOS DE TECLADO -->
+      <details id="panel-shortcuts" class="acc-group">
+        <summary>
+          <span class="acc-title">Atajos de Teclado</span>
+          <span class="acc-meta">H = Panel</span>
+        </summary>
+        <div class="acc-body">
+          <table class="shortcut-table" id="shortcut-table"></table>
+          <div style="font-size:11px;color:var(--text-muted);">
+            Mantén la letra y usa flechas <code>← → ↑ ↓</code> (<code>Shift</code> = ajuste fino, <code>0</code> = volver a cero).
+          </div>
+        </div>
+      </details>
     </aside>
 
+    <!-- LIENZO 3D PROTAGONISTA -->
     <section class="lab-stage">
       <canvas id="lab-canvas"></canvas>
 
-      <!-- HUD FLOTANTE DE DEBUG FÍSICO -->
-      <div id="debug-hud" class="debug-hud">
-        <div class="card-title">
-          <span>⚙ Debug Físico en Vivo</span>
-          <span class="mono" id="hud-mode-tag">TX SE(3)</span>
-        </div>
+      <!-- BARRA DESPLEGABLE: LECTURA CLÍNICA / MEDIDAS (antes "Debug Físico en Vivo") -->
+      <details id="clinical-drawer" class="clinical-drawer">
+        <summary>
+          <span>Lectura Clínica / Medidas</span>
+          <span class="mono" id="hud-summary-line">Contacto 100%</span>
+        </summary>
+        <div class="drawer-body">
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);">
+            <span>Telemetría cuantitativa en tiempo real</span>
+            <span class="mono" id="hud-mode-tag">TX SE(3)</span>
+          </div>
 
-        <div id="hud-tx-block">
-          <div class="hud-grid">
-            <div class="hud-kv"><span>Contacto Huella</span><strong class="mono" id="hud-contact">100%</strong></div>
-            <div class="hud-kv"><span>Air Gap Máx</span><strong class="mono" id="hud-airgap">0.0 mm</strong></div>
-            <div class="hud-kv"><span>Indentación Eff</span><strong class="mono" id="hud-indent">0.09 cm</strong></div>
-            <div class="hud-kv"><span>Ángulo Polar</span><strong class="mono" id="hud-polar">0.0°</strong></div>
+          <div id="hud-tx-block">
+            <div class="hud-grid">
+              <div class="hud-kv"><span>Contacto huella</span><strong class="mono" id="hud-contact">100%</strong></div>
+              <div class="hud-kv"><span>Air gap máx</span><strong class="mono" id="hud-airgap">0.0 mm</strong></div>
+              <div class="hud-kv"><span>Indentación</span><strong class="mono" id="hud-indent">0.09 cm</strong></div>
+              <div class="hud-kv"><span>Ángulo polar</span><strong class="mono" id="hud-polar">0.0°</strong></div>
+            </div>
+            <div style="margin-top:6px;font-size:10.5px;color:var(--text-muted);display:flex;justify-content:space-between;">
+              <span>Huella 9 pts (-Notch → +Notch)</span>
+              <span class="mono" id="hud-friction">μ=0.14</span>
+            </div>
+            <div id="fp-strip" class="fp-strip" style="margin-top:3px;"></div>
+            <ul id="tx-warnings" class="alert-list" style="margin-top:5px;"></ul>
           </div>
-          <div style="margin-top:8px;font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;">
-            <span>Huella 9 pts (-Notch → +Notch)</span>
-            <span class="mono" id="hud-friction">μ=0.14</span>
-          </div>
-          <div id="fp-strip" class="fp-strip" style="margin-top:4px;"></div>
-          <ul id="tx-warnings" class="alert-list" style="margin-top:6px;"></ul>
-        </div>
 
-        <div id="hud-hand-block" hidden>
-          <div class="hud-grid">
-            <div class="hud-kv"><span>Prono-Sup</span><strong class="mono" id="hud-prono">0°</strong></div>
-            <div class="hud-kv"><span>Muñeca F/E</span><strong class="mono" id="hud-wfe">0°</strong></div>
-            <div class="hud-kv"><span>Muñeca R/U</span><strong class="mono" id="hud-wru">0°</strong></div>
-            <div class="hud-kv"><span>Radio↔Escaf.</span><strong class="mono" id="hud-rc-dist">—</strong></div>
-          </div>
-          <div id="hud-grip-physics" class="hud-grid" style="margin-top:6px;" hidden>
-            <div class="hud-kv"><span>Dedos / Fuerza</span><strong class="mono" id="hud-gp-force">—</strong></div>
-            <div class="hud-kv"><span>Fricción / Slip</span><strong class="mono" id="hud-gp-slip">—</strong></div>
-            <div class="hud-kv"><span>Torque muñeca</span><strong class="mono" id="hud-gp-torque">—</strong></div>
-            <div class="hud-kv"><span>Apoyo cutáneo</span><strong class="mono" id="hud-gp-anchor">—</strong></div>
-          </div>
-          <div style="margin-top:6px;font-size:11.5px;color:var(--text-secondary);">
-            Radio = <strong style="color:#24e0d1;">Cian</strong> · Cúbito = <strong style="color:#7aa8e0;">Azul</strong> · Articulaciones = Semáforo WRMSD
+          <div id="hud-hand-block" hidden>
+            <div class="hud-grid">
+              <div class="hud-kv"><span>Prono-Sup</span><strong class="mono" id="hud-prono">0°</strong></div>
+              <div class="hud-kv"><span>Muñeca F/E</span><strong class="mono" id="hud-wfe">0°</strong></div>
+              <div class="hud-kv"><span>Muñeca R/U</span><strong class="mono" id="hud-wru">0°</strong></div>
+              <div class="hud-kv"><span>Radio↔Escaf.</span><strong class="mono" id="hud-rc-dist">—</strong></div>
+            </div>
+            <div id="hud-grip-physics" class="hud-grid" style="margin-top:5px;" hidden>
+              <div class="hud-kv"><span>Dedos / Fuerza</span><strong class="mono" id="hud-gp-force">—</strong></div>
+              <div class="hud-kv"><span>Fricción / Slip</span><strong class="mono" id="hud-gp-slip">—</strong></div>
+              <div class="hud-kv"><span>Torque muñeca</span><strong class="mono" id="hud-gp-torque">—</strong></div>
+              <div class="hud-kv"><span>Apoyo cutáneo</span><strong class="mono" id="hud-gp-anchor">—</strong></div>
+            </div>
           </div>
         </div>
-      </div>
+      </details>
 
-      <!-- VISTA 2D ESQUEMÁTICA DEL MARCADOR (NOTCH) · F1-T06 -->
+      <!-- VISTA 2D ESQUEMÁTICA DEL NOTCH -->
       <div id="notch-screen-card" class="notch-screen-card">
         <div class="card-title">
           <span>Pantalla 2D · Notch</span>
-          <span class="mono" id="lbl-marker-side">Marcador: DER</span>
+          <span class="mono" id="lbl-marker-side">DER</span>
         </div>
         <div class="pill-row" role="group" aria-label="Convención de pantalla">
-          <button type="button" class="btn is-active" data-convention="cardiologica">Cardiológica (Der)</button>
-          <button type="button" class="btn" data-convention="radiologica">Radiológica (Izq)</button>
+          <button type="button" class="btn is-active" data-convention="cardiologica">Cardio (Der)</button>
+          <button type="button" class="btn" data-convention="radiologica">Radio (Izq)</button>
         </div>
-        <canvas id="notch-screen-canvas" width="276" height="122"></canvas>
+        <canvas id="notch-screen-canvas" width="248" height="110"></canvas>
         <div class="notch-legend">
-          <span><i class="notch-dot"></i> Notch pantalla</span>
-          <span>A (+X mundo)</span>
-          <span>B (−X mundo)</span>
+          <span><i class="notch-dot"></i> Notch</span>
+          <span>A (+X)</span>
+          <span>B (−X)</span>
         </div>
       </div>
 
-      <div class="stage-hint">
-        Arrastrar: Orbitar cámara 3D · Shift+Arrastrar o Botón Derecho: Pan · Rueda: Zoom
+      <!-- MINI BARRA DE ZOOM LOGARÍTMICO (1,5–120 cm) -->
+      <div class="zoom-bar" role="group" aria-label="Controles de cámara y zoom">
+        <button id="btn-zoom-out" type="button" class="btn" title="Alejar (-)">−</button>
+        <span class="zoom-readout mono" id="lbl-zoom-dist">22.0 cm</span>
+        <button id="btn-zoom-in" type="button" class="btn" title="Acercar (+)">+</button>
+        <button id="btn-focus" type="button" class="btn" title="Reencuadrar vista (F)">F</button>
+      </div>
+
+      <!-- BARRA DE ESTADO DISCRETA (atajo activo / pieza enfocada) -->
+      <div id="stage-hint" class="stage-hint">
+        Arrastrar: Orbitar · Der./Shift: Pan · Rueda/Pellizco: Zoom macro 1,5–120 cm · Doble clic: Enfocar pieza
       </div>
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro9"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro10"></script>
 </body>
 </html>
