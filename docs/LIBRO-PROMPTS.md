@@ -566,5 +566,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F2-03/F2-04 | Mano anatómica + materiales/contraste Atlas y Papel + 4 capturas DESPUÉS | 4/4 (109/109) · 10/10 · 0 err | `fcd3390` | pendiente |
 | 2026-12-21 | F2-05/CIERRE | Optimización de mallas (< base), benchmark FPS (60 FPS GPU), cierre Fase 2 | 109/109 · 10/10 · Atlas PASS · 0 err | `fdcb9bb` | pendiente |
 | 2026-12-21 | F3-01/A03/CIERRE | Coordenadas comunes SCC-EC, SHA-256 NIH/AngioTAC, relaciones cardinales, cierre Fase 3 | 113/113 · 10/10 · Atlas PASS · 0 err | `adfa79c` | pendiente |
-| 2026-12-21 | F4-V01/V02/CIERRE | Visor 3D estilo Blender + aislamiento/transparencia, cierre Fase 4 | 118/118 · 10/10 · 0 err | commit F4-CIERRE | pendiente |
+| 2026-12-21 | F4-V01/V02/CIERRE | Visor 3D estilo Blender + aislamiento/transparencia, cierre Fase 4 | 118/118 · 10/10 · 0 err | `f408535` | pendiente |
+| 2026-12-21 | F5-01/02/CIERRE | Regresión SHA-256 monitor 2D + puente 3D→2D real, cierre Fase 5 | 125/125 · 10/10 · 0 err | commit F5-CIERRE | pendiente |
 | | | | | | |

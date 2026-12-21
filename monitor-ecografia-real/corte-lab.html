@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Corte 3D → 2D en Vivo · Eco Corazón (F5)</title>
+  <style>
+    :root { color-scheme: dark; --bg:#080e16; --panel:#101925; --line:#213146; --txt:#e8f0fa; --mut:#94aac4; --acc:#38bdf8; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, sans-serif; background:var(--bg); color:var(--txt); display:grid; grid-template-rows:auto 1fr; height:100vh; overflow:hidden; }
+    header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
+    header a, button, select { background:#1a2638; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; text-decoration:none; }
+    button.active { background:#0c4a6e; border-color:var(--acc); }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; min-height:0; }
+    .pane { position:relative; min-height:0; border-right:1px solid var(--line); display:flex; flex-direction:column; }
+    .pane-head { padding:6px 10px; font-size:12px; color:var(--mut); background:#0c1420; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+    canvas { flex:1; width:100%; height:100%; display:block; }
+    .controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 12px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; }
+    .controls label { display:flex; align-items:center; gap:6px; }
+    #status { margin-left:auto; font-size:11px; color:#7dd3fc; }
+    @media (max-width:860px){ .grid{ grid-template-columns:1fr; grid-template-rows:1fr 1fr; } .pane{ border-right:0; border-bottom:1px solid var(--line);} }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="../index.html">← Volver a Eco Corazón</a>
+    <strong style="font-size:13px;">Corte 3D → 2D (F5)</strong>
+    <select id="sel-window">
+      <option value="plax">PLAX · Eje largo</option>
+      <option value="psax_ao">PSAX · Aórtica</option>
+      <option value="psax_mv">PSAX · Mitral</option>
+      <option value="a4c">A4C · 4 cámaras</option>
+      <option value="subx_4c">Subcostal · 4C</option>
+      <option value="subx_ivc">Subcostal · VCI</option>
+    </select>
+    <select id="sel-conv">
+      <option value="cardio">Cardiológica (notch der.)</option>
+      <option value="radio">Radiológica (notch izq.)</option>
+    </select>
+    <span id="status">Cargando mallas reales…</span>
+  </header>
+  <div style="display:grid;grid-template-rows:1fr auto;min-height:0;">
+    <div class="grid">
+      <div class="pane">
+        <div class="pane-head"><span>Vista 3D real (NIH + AngioTAC)</span><span id="lbl-3d">—</span></div>
+        <canvas id="gl-canvas"></canvas>
+      </div>
+      <div class="pane">
+        <div class="pane-head"><span>Corte 2D del haz (B-Mode esquemático real)</span><span id="lbl-notch">Notch: der.</span></div>
+        <canvas id="bmode-canvas" width="520" height="420"></canvas>
+      </div>
+    </div>
+    <div class="controls">
+      <label>Inclinación (tilt) <input id="sl-tilt" type="range" min="-25" max="25" value="0" /> <span id="val-tilt">0°</span></label>
+      <label>Basculación (rock) <input id="sl-rock" type="range" min="-20" max="20" value="0" /> <span id="val-rock">0°</span></label>
+      <label>Profundidad <input id="sl-depth" type="range" min="10" max="24" value="17" /> <span id="val-depth">17 cm</span></label>
+    </div>
+  </div>
+  <script type="module" src="./corte-lab.js?v=20261221f5"></script>
+</body>
+</html>

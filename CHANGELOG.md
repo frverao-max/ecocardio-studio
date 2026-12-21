@@ -4,6 +4,14 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F5 · 2026-12-21 — Monitor ecográfico 2D en vivo (**PUERTA VERDE**)
+
+- **`F5-01`:** `tests/f5-01-monitor-regresion.test.mjs` (`4/4`) — determinismo SHA-256, atenuación diferencial, Fresnel, PSF focal y clasificación de materiales sin alterar `bmode-engine.mjs` ni `acoustic-physics.mjs`.
+- **`F5-02` / `F5-B03`:** `monitor-ecografia-real/corte-3d-a-2d.mjs` + `corte-lab.html` (`?v=20261221f5`) + `tests/f5-02-corte-anatomia.test.mjs` (`3/3`) sobre las mallas reales NIH + AngioTAC y ventanas PLAX, PSAX, A4C, Subcostal 4C y Subcostal VCI con *notch* según convención (`cardio`/`radio`).
+- Verificación: `125/125 + 10/10`, `0` errores de consola en `monitor-aislado.html` y `corte-lab.html`.
+
+---
+
 ## F4 · 2026-12-21 — Visor 3D de aprendizaje estilo Blender (**PUERTA VERDE**)
 
 - **`F4-V01`:** `visor-3d/camara-blender.mjs` — órbita 360°, paneo 4 direcciones, zoom con límites (`[8, 95] cm`), vistas fijas (`frontal`, `lateral`, `superior`, `eje_sonda`), recuperación exacta de vista inicial y adaptadores mouse/teclado/táctil.

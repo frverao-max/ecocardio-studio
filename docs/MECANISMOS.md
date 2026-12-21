@@ -37,8 +37,9 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F3-A03 | Coordenadas anatómicas comunes SCC-EC | F3 | `objetos/anatomia/coordenadas-comunes.mjs` + `docs/F3-COORDENADAS.md` | `tests/f3-anatomia-exacta.test.mjs` (4/4) | parcial: NIH CC BY 4.0 + `atlas-svm` (ver `SPEC-ANATOMIA-COMUN.md`) | ✅ |
 | F4-V01 | Cámara 3D estilo Blender (órbita/paneo/zoom/vistas) | F4 | `visor-3d/camara-blender.mjs` + `visor-3d/index.html` | `tests/f4-visor-3d.test.mjs` (a–d) | no aplica (controlador cámara) | ✅ |
 | F4-V02 | Aislar, ocultar, transparentar y restaurar | F4 | `visor-3d/aislar-estructuras.mjs` + `visor-3d/index.html` | `tests/f4-visor-3d.test.mjs` (e) | no aplica (gestión de visibilidad) | ✅ |
-| F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | — | PENDIENTE | 🟡 |
-| F5-B02 | Física acústica | F5 | `monitor-ecografia-real/acoustic-physics.mjs` | — | PENDIENTE | 🟡 |
+| F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | `tests/f5-01-monitor-regresion.test.mjs` (SHA-256 + slicing) | ver `SPEC-ULTRASOUND-PHYSICS.md` (PENDIENTE auditoría) | ✅ |
+| F5-B02 | Física acústica | F5 | `monitor-ecografia-real/acoustic-physics.mjs` | `tests/f5-01-monitor-regresion.test.mjs` (4/4) | ver `SPEC-ULTRASOUND-PHYSICS.md` (PENDIENTE auditoría) | ✅ |
+| F5-B03 | Puente corte 3D → 2D sobre anatomía real | F5 | `monitor-ecografia-real/corte-3d-a-2d.mjs` + `corte-lab.html` | `tests/f5-02-corte-anatomia.test.mjs` (3/3) | usa `F1-T05`/`F1-T06`/`F3` | ✅ |
 | F6-K01 | TGC 8 + filtros | F6 | `mecanicas/03-tgc8-itouch-filtros/` | — | — | 🟡 |
 | F6-K02 | Modo M | F6 | `mecanicas/04-modo-m-freexros/` | — | — | 🟡 |
 | F6-K03 | Doppler espectral PW/CW | F6 | `mecanicas/05-doppler-espectral-pw-cw/` | — | — | 🟡 |
