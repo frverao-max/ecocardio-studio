@@ -14,7 +14,7 @@ Regla: una fase se abre solo cuando la puerta de la anterior está en verde. Est
 | **F6** Funciones del ecógrafo | Ganancia, TGC, profundidad, modo M, Doppler, mediciones | Cada función con su prueba | `docs/F6-FUNCIONES.md`, `consola-funciones.mjs` (`137/137 + 10/10`) | ✅ **CERRADA** (`2026-12-21`) |
 | **F7** Mecánicas fisiológicas | Ciclo cardíaco, respiración, flujos, deslizamiento pleural | Cada curva verificable contra fuente | `fisica/` (`respiracion-motor`, `flujos-vasculares`), `tests/f7-01..04` (`145/145 + 10/10`) | ✅ **CERRADA** (`2026-12-21`) |
 | **F8** Identificar estructuras | Etiquetas 3D/2D, modo pregunta | Toda estructura visible en 2D se identifica y corresponde a su malla 3D | `identificacion/`, `eco-pulmonar/index.html`, `mediciones-ett/index.html`, `coach-a5c/index.html` (`150/150 + 10/10`) | ✅ **CERRADA** (`2026-12-21`) |
-| **F9** Sincronización total | Reloj único para 3D, 2D, modo M y Doppler | Un mismo instante se ve igual en todas las vistas | — | 🟡 **ACTIVA** |
+| **F9** Sincronización total | Reloj único para 3D, 2D, modo M y Doppler | Un mismo instante se ve igual en todas las vistas | `sincronizacion/` (`reloj-maestro.mjs`, `escenarios-clinicos.mjs`, `153/153 + 10/10`, atlas PASS) | ✅ **CERRADA** (`2026-12-21`) |
 
 ## Próximos pasos de F3
 1. F3-01 · Sistema de coordenadas común (`docs/F3-COORDENADAS.md`): inventariar origen, unidades, ejes y licencia de todas las mallas anatómicas.
@@ -30,3 +30,4 @@ Regla: una fase se abre solo cuando la puerta de la anterior está en verde. Est
 - 2026-12-21 · **F6 cerrada (PUERTA VERDE).** Inventario `docs/F6-FUNCIONES.md`, fachada pura `consola-funciones.mjs` y `12/12` pruebas de perillas/modos (`137/137 + 10/10`, `0` errores). Fase 7 activada.
 - 2026-12-21 · **F7 cerrada (PUERTA VERDE).** Pruebas de ciclo cardíaco y hemodinamia (`f7-01`), motor respiración espontánea/PPV (`f7-02`), flujos vasculares arterial/venoso (`f7-03`), eco pulmonar (`f7-04`) y laboratorio `fisica/` (`145/145 + 10/10`, `0` errores). Fase 8 activada.
 - 2026-12-21 · **F8 cerrada (PUERTA VERDE).** Identificación 1:1 3D↔2D + Quiz (`identificacion/`) y páginas aisladas para los 3 módulos huérfanos (`eco-pulmonar/`, `mediciones-ett/`, `coach-a5c/`). `150/150 + 10/10`, `0` errores. Fase 9 activada.
+- 2026-12-21 · **F9 cerrada (PUERTA VERDE) · Plan F1–F9 completo.** Reloj maestro único `MasterPhysiologyClock` + 4 escenarios clínicos sincronizados en 3D/2D/Modo M/Doppler (`sincronizacion/`), `153/153 + 10/10`, auditorías atlas `PASS`, `0` errores.

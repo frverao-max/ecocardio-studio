@@ -55,3 +55,5 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F8-I01 | Coach A5C | F8 | `coach-a5c/` + `coach-a5c/index.html` | `tests/f8-02-huerfanos.test.mjs` | — | ✅ |
 | F8-I02 | Identificación 3D ↔ 2D y Quiz | F8 | `identificacion/modo-identificacion.mjs` + `identificacion/index.html` | `tests/f8-01-identificacion.test.mjs` (2/2) | reutiliza `tooltip-catalog.js` | ✅ |
 | F8-I03 | Páginas aisladas huérfanos (`eco-pulmonar`, `mediciones-ett`, `coach-a5c`) | F8 | `eco-pulmonar/index.html`, `mediciones-ett/index.html`, `coach-a5c/index.html` | `tests/f8-02-huerfanos.test.mjs` (3/3) | motores existentes | ✅ |
+| F9-S01 | Reloj maestro único (`MasterPhysiologyClock`) | F9 | `sincronizacion/reloj-maestro.mjs` + `sincronizacion/index.html` | `tests/f9-01-reloj-unico.test.mjs` (1/1) | acopla F7-P01/P05/P06 | ✅ |
+| F9-S02 | Escenarios clínicos sincronizados 3D/2D/Modo M/Doppler | F9 | `sincronizacion/escenarios-clinicos.mjs` + `sincronizacion/index.html` | `tests/f9-02-escenarios.test.mjs` (2/2) | `data/clinical-scenarios.json` (geom. PENDIENTE) | ✅ |

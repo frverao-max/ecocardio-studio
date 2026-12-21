@@ -102,3 +102,16 @@ Lista consolidada de todos los valores **`PENDIENTE DE VERIFICAR`** o **`SIN FUE
 - **Superficies:** `7`
 - **Mano:** `32` (`3` fuente débil + `29` sin fuente)
 - **Total de valores pendientes en Fase 1:** **`51`** (+ `3` decisiones abiertas de la autora)
+
+---
+
+## 5. Valores pendientes agregados en Fases F3–F9
+
+| Fase | Archivo | Parámetro / grupo | Estado | Por qué falta fuente |
+|---|---|---|---|---|
+| F3 | `assets/thorax-angiotac/ATTRIBUTION.md` | Registro uniforme `scale = 0.90`, `translation = [-0.35, 4.45, -1.65] cm` y holgura retroesternal `~1.65 cm` | `PENDIENTE DE VERIFICAR` | Registro visual/geométrico contra `atlas-svm`, sin serie TAC normativa citada. |
+| F3 | `anatomy-atlas-v2/data/right-arm-shoulder.json` | `shoulderToTrunkTransform = [-13, -21, 0] cm` | `PENDIENTE DE VERIFICAR` | Traslación de unificación brazo→tronco del prototipo educativo. |
+| F5/F6 | `monitor-ecografia-real/acoustic-physics.mjs` | Parámetros PSF (`rayleighRangeCm`), calibración dB TE7, curvas de compresión DR | `PENDIENTE DE VERIFICAR` | Sin contrastación contra manual oficial Mindray TE7. |
+| F7 | `fisica/respiracion-motor.mjs` | Excursión diafragmática (`-1.8 cm`), colapsabilidad (`0.42`), distensibilidad (`0.24`), deslizamiento pleural (`1.4`) | `PENDIENTE DE VERIFICAR` | Parámetros educativos del simulador sin PMID verificado en PubMed. |
+| F7 | `fisica/flujos-vasculares.mjs` | Amplitudes pico de carótida, braquial, VCI, suprahepática, porta y yugular | `PENDIENTE DE VERIFICAR` | Perfiles cualitativos acoplados a ciclo cardíaco y respiración sin tabla normativa verificada. |
+| F9 | `sincronizacion/escenarios-clinicos.mjs` | Factores geométricos 3D/2D (`lvEdvScale`, `wallHypertrophyScale`, `aorticValveMaxOpen`, `ivcCollapsibility`) | `PENDIENTE DE VERIFICAR` | Escalamientos educativos ilustrativos para sincronizar 3D/2D/Modo M con `data/clinical-scenarios.json`. |

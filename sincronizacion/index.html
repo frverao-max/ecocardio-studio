@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sincronización Total · Reloj Único (F9)</title>
+  <style>
+    :root { color-scheme:dark; --bg:#070c14; --panel:#101926; --line:#22344a; --txt:#e8f0fa; --mut:#94aac4; --acc:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); display:grid; grid-template-rows:auto 1fr; min-height:100vh; }
+    header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
+    header a, button, select { background:#1a2638; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; text-decoration:none; }
+    button.active { background:#0c4a6e; border-color:var(--acc); }
+    main { padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; }
+    .card h3 { margin:0; font-size:13px; color:#cbd5e1; display:flex; justify-content:space-between; }
+    canvas { width:100%; height:210px; background:#04080e; border-radius:6px; display:block; }
+    .stat { font-size:12px; color:var(--mut); }
+    #clk-read { margin-left:auto; font-size:12px; color:#7dd3fc; font-variant-numeric:tabular-nums; }
+    @media (max-width:860px){ main{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="../index.html">← Volver a Eco Corazón</a>
+    <strong style="font-size:13px;">Sincronización Total (F9)</strong>
+    <select id="sel-scen">
+      <option value="normal">Normal</option>
+      <option value="low_output">Bajo gasto / Hipovolemia</option>
+      <option value="aortic_stenosis">Estenosis aórtica</option>
+      <option value="afib">Fibrilación auricular (FA)</option>
+    </select>
+    <select id="sel-resp">
+      <option value="spontaneous">Espontánea</option>
+      <option value="mechanical_ppv">Vent. mecánica (PPV)</option>
+    </select>
+    <button id="btn-freeze">Congelar</button>
+    <button id="btn-ed">Telediástole (0.00)</button>
+    <button id="btn-ms">Mesosístole (0.18)</button>
+    <button id="btn-ivrt">RIV (0.38)</button>
+    <span id="clk-read">t=0.00 s · φ=0.00</span>
+  </header>
+  <main>
+    <div class="card">
+      <h3>Vista 3D (estado geométrico sincronizado) <span id="ph-3d">φ=0.00</span></h3>
+      <canvas id="cv-3d" width="520" height="210"></canvas>
+      <div class="stat" id="st-3d">—</div>
+    </div>
+    <div class="card">
+      <h3>Vista 2D B-Mode sincronizada <span id="ph-2d">φ=0.00</span></h3>
+      <canvas id="cv-2d" width="520" height="210"></canvas>
+      <div class="stat" id="st-2d">—</div>
+    </div>
+    <div class="card">
+      <h3>Modo M + ECG sincronizado <span id="ph-mm">φ=0.00</span></h3>
+      <canvas id="cv-mm" width="520" height="210"></canvas>
+      <div class="stat" id="st-mm">—</div>
+    </div>
+    <div class="card">
+      <h3>Doppler Espectral sincronizado <span id="ph-dp">φ=0.00</span></h3>
+      <canvas id="cv-dp" width="520" height="210"></canvas>
+      <div class="stat" id="st-dp">—</div>
+    </div>
+  </main>
+  <script type="module" src="./sync-lab.js?v=20261221f9"></script>
+</body>
+</html>

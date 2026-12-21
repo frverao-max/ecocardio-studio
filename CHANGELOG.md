@@ -4,6 +4,15 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F9 · 2026-12-21 — Sincronización total · Plan F1–F9 completo (**PUERTA VERDE**)
+
+- **`F9-01` (`F9-S01`):** `sincronizacion/reloj-maestro.mjs` (`MasterPhysiologyClock`) + `tests/f9-01-reloj-unico.test.mjs` (`1/1`) — instante único `tSec` y congelación/salto de fase sincronizados en `view3D`, `view2DBMode`, `viewMMode` y `viewDoppler`.
+- **`F9-02` (`F9-S02`):** `sincronizacion/escenarios-clinicos.mjs` + `tests/f9-02-escenarios.test.mjs` (`2/2`) — `normal`, `low_output`, `aortic_stenosis` y `afib` modifican simultáneamente 3D, 2D, Modo M y Doppler.
+- **Laboratorio aislado:** `sincronizacion/index.html` (`?v=20261221f9`) con 4 paneles sincronizados en vivo y enlace `← Volver a Eco Corazón`.
+- **Cierre global:** `153/153 + 10/10`, auditorías `anatomy-atlas-v2/` `PASS` (`252` estructuras, `0` brechas), `0` errores de consola en todos los laboratorios.
+
+---
+
 ## F8 · 2026-12-21 — Identificar estructuras y módulos huérfanos (**PUERTA VERDE**)
 
 - **`F8-01` (`F8-I02`):** `identificacion/modo-identificacion.mjs` + `identificacion/index.html` (`?v=20261221f8`) + `tests/f8-01-identificacion.test.mjs` (`2/2`): correspondencia 1:1 entre cada estructura visible en 2D (`PLAX`, `PSAX`, `A4C`, `Subx 4C`, `VCI`) y su malla 3D, más Quiz `"¿Qué es esto?"`.
