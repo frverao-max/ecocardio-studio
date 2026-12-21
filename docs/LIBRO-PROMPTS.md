@@ -189,7 +189,7 @@ Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que 
 
 ### Bloque B · Superficies
 
-#### F1-S01 · Plano inclinado
+#### F1-S01 · Plano inclinado ✅ *(`bcc247f`)*
 ```
 PASO F1-S01 · Plano inclinado. Aplica el ciclo de AGENTS.md.
 Salida: superficies-base/plano-inclinado.mjs que extienda BaseSurfaceField (mismo contrato que plano-nivel0.mjs), con ángulo configurable 0–45°.
@@ -202,7 +202,7 @@ MECANISMOS.md, BITACORA.md, commit y push.
 Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
 ```
 
-#### F1-S02 a S04 · Ondulada, cilindro y cúpula
+#### F1-S02 a S04 · Ondulada, cilindro y cúpula ✅ *(`96c34bb`, `8726df2`, `72a7470`)*
 ```
 PASO F1-S02/S03/S04 · Migrar superficies al contrato nuevo. Aplica el ciclo de AGENTS.md.
 Hoy existen en superficie-torax/surface-sandbox.mjs (ParametricSurfaceField: wavy, cylinder, dome), que usa la app principal. NO las borres ni las cambies.
@@ -214,7 +214,7 @@ MECANISMOS.md, BITACORA.md, commit "F1-S0X: ..." y push.
 Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
 ```
 
-#### F1-T03 · Transductor sobre las superficies curvas
+#### F1-T03 · Transductor sobre las superficies curvas ✅ *(`8843d64`, lote)*
 ```
 PASO F1-T03 · Transductor sobre S1–S4. Aplica el ciclo de AGENTS.md.
 Salida: tests/f1-t03-superficies.test.mjs que repita las 8 pruebas de F1-T01 sobre plano inclinado, ondulada, cilindro y cúpula.
@@ -225,7 +225,7 @@ MECANISMOS.md, BITACORA.md, commit y push.
 Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
 ```
 
-#### F1-S05 · Piel deformable
+#### F1-S05 · Piel deformable ✅ *(`60e2e64`, lote; valores PENDIENTES)*
 ```
 PASO F1-S05 · Superficie que se hunde con la compresión. Aplica el ciclo de AGENTS.md.
 Salida: superficies-base/deformable.mjs: la piel se hunde bajo la huella según la rigidez del tejido (stiffness01) y vuelve a su forma al soltar.
@@ -235,7 +235,7 @@ Laboratorio + captura. MECANISMOS.md, BITACORA.md, commit y push.
 Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
 ```
 
-#### F1-S06 · Costillas (zonas sin ventana)
+#### F1-S06 · Costillas (zonas sin ventana) ✅ *(`e6093f5`, lote; anchos verificados por Claude en PubMed: Kim 2014, DOI 10.2214/AJR.13.11744)*
 ```
 PASO F1-S06 · Costillas. Aplica el ciclo de AGENTS.md.
 Salida: superficies-base/costillas.mjs: plano con bandas de hueso (costillas) y espacios intercostales; el contrato informa boneBlocked y boneCoverage por punto.
@@ -245,7 +245,7 @@ Laboratorio + captura. MECANISMOS.md, BITACORA.md, commit y push.
 Responde con: salida de las pruebas, archivos tocados, hash del commit y lo que haya fallado.
 ```
 
-#### F1-S07 · Tórax real con respiración
+#### F1-S07 · Tórax real con respiración ✅ *(`f95795d`, lote)*
 ```
 PASO F1-S07 · Tórax real. Aplica el ciclo de AGENTS.md.
 Hoy existe superficie-torax/thorax-surface-field.mjs (ThoraxSurfaceField, con respiración), que usa la app principal. NO la cambies.
