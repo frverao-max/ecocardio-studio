@@ -35,7 +35,8 @@ import {
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261221c";
+} from "./anatomia-y-rom.mjs?v=20261221mpro";
+import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {
@@ -622,34 +623,16 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     }
   }
 
-  // Reflejar flexión y desviación de muñeca sobre la orientación proximal del antebrazo
-  let forearmFrame = rotateFrameLocal(wristFrame, "z", -s * wristRadUln * 0.65);
-  forearmFrame = rotateFrameLocal(forearmFrame, "x", -wristFlexExt * 0.65);
-
-  const gap = S.forearmInterosseousHalfGap;
-  const pronoRad = forearmPronoSup * DEG2RAD;
-
-  // Codo hacia proximal (-Y del antebrazo)
-  const elbowOrigin = frameToWorld(forearmFrame, [0, -S.ulna, 0]);
-  const elbowFrame = makeFrame(elbowOrigin, forearmFrame.x, forearmFrame.y, forearmFrame.z);
-
-  // Cúbito (lado cubital -s*X) y Radio (cruzando helicoidalmente según prono-supinación!)
-  const ulnaDist = frameToWorld(forearmFrame, [-s * gap * 0.82, 0.2, 0.0]);
-  const ulnaProx = frameToWorld(elbowFrame, [-s * gap * 0.82, 0.0, -0.2]);
-
-  const radDistX = -s * gap * 0.82 + s * (gap * 1.75) * Math.cos(pronoRad * 0.35);
-  const radDistZ = (gap * 1.55) * Math.sin(pronoRad * 0.35);
-  const radiusDist = frameToWorld(forearmFrame, [radDistX, 0.4, radDistZ]);
-  const radiusProx = frameToWorld(
-    elbowFrame,
-    [-s * gap * 0.82 + s * (gap * 1.75) * Math.cos(-pronoRad * 0.65), 0.6, (gap * 1.45) * Math.sin(-pronoRad * 0.65)]
-  );
-
-  // Húmero hacia el hombro proximal (segmento acortado visualmente a 18 cm para que no tape la cámara)
-  const shoulderOrigin = frameToWorld(
-    rotateFrameLocal(elbowFrame, "x", -elbowFlex),
-    [0, -18.0, 0]
-  );
+  // 3. Cinemática Inversa real hombro–codo–antebrazo–muñeca (M-PRO-2: longitudes exactas de húmero, cúbito y radio)
+  const limbIK = solveUpperLimbIK({
+    wristFrame,
+    handedness,
+    forearmPronoSup,
+    wristFlexExt,
+    wristRadUln,
+    shoulderHint: opts.shoulderHint || null,
+    segmentLengths: S,
+  });
 
   // Evaluar ergonomía WRMSD incluyendo estrés de pinza del agarre + presión aplicada
   const extraPinch = grip.pinchStressBase * (0.65 + 0.6 * comp01);
@@ -665,16 +648,11 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     clampedJoints,
     limitWarnings,
     ergonomics,
-    frames: {
-      shoulder: makeFrame(shoulderOrigin, elbowFrame.x, elbowFrame.y, elbowFrame.z),
-      elbow: elbowFrame,
-      wrist: wristFrame,
-    },
-    armBones: {
-      humerus: { a: shoulderOrigin, b: elbowOrigin, radius: 1.45 },
-      ulna: { a: ulnaProx, b: ulnaDist, radius: 0.68 },
-      radius: { a: radiusProx, b: radiusDist, radius: 0.72 },
-    },
+    wristKinematics: limbIK.wristKinematics,
+    ikAngles: limbIK.ikAngles,
+    torsoShiftCm: limbIK.torsoShiftCm,
+    frames: limbIK.frames,
+    armBones: limbIK.armBones,
     palmCenter: handParts.palmCenter,
     thenarCenter: handParts.thenarCenter,
     hypothenarCenter: handParts.hypothenarCenter,
