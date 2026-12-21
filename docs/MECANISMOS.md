@@ -22,11 +22,11 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-T06 | Marcador (notch) | F1 | `objetos/transductor/notch.mjs` | `tests/f1-t06-notch.test.mjs` (4/4) | Anstey 2026 (PMC12865264) · Goyal 2021 (PMC8675608) | ✅ |
 | F1-T07 | Inercia y suavizado | F1 | `objetos/transductor/suavizado.mjs` | `tests/f1-t07-suavizado.test.mjs` (5/5) | no aplica (filtro exponencial SE(3)) | ✅ |
 | F1-M00 | Esqueleto mano-brazo | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` | — | parcial: perfiles promedio/hombre (Quddusi 2026, PMID 42666922; ver FUENTES.md) | 🟡 |
-| F1-M01 | Muñeca flexo-extensión / desviación | F1 | ídem + `cinematica-mano.mjs` | — | parcial: ROM + Keir 2007 (PMID 17315846; ver FUENTES.md) | 🟡 |
-| F1-M02 | Prono-supinación radio/cúbito | F1 | ídem | test #3 | parcial (supinación PENDIENTE fuente débil; ver FUENTES.md) | 🟡 |
-| F1-M03 | Pulgar CMC/MCF/IF | F1 | ídem | test #3 (oposición) | PENDIENTE DE VERIFICAR (fuente débil; ver FUENTES.md) | 🟡 |
-| F1-M04 | Dedos MCF/IFP/IFD | F1 | ídem | — | parcial: B K 2024 (PMID 39345665; ver FUENTES.md) | 🟡 |
-| F1-M05 | Acoples articulares (IFD=0,76·IFP) | F1 | ídem | test #3 | Hahn 1995 (PMID 8543884; ver FUENTES.md) | 🟡 |
+| F1-M01 | Muñeca flexo-extensión / desviación | F1 | ídem + `cinematica-mano.mjs` | `tests/f1-m-articulaciones.test.mjs` | parcial: ROM + Keir 2007 (PMID 17315846; ver FUENTES.md) | ✅ |
+| F1-M02 | Prono-supinación radio/cúbito | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` + test #3 | parcial (supinación PENDIENTE fuente débil; ver FUENTES.md) | ✅ |
+| F1-M03 | Pulgar CMC/MCF/IF | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` + test #3 (oposición) | PENDIENTE DE VERIFICAR (fuente débil; ver FUENTES.md) | ✅ |
+| F1-M04 | Dedos MCF/IFP/IFD | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` | parcial: B K 2024 (PMID 39345665; ver FUENTES.md) | ✅ |
+| F1-M05 | Acoples articulares (IFD=0,76·IFP) | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` + test #3 | Hahn 1995 (PMID 8543884; ver FUENTES.md) | ✅ |
 | F1-M06 | Codo y hombro | F1 | — | — | — | 🔲 |
 | F1-M07 | Agarres palmar/lápiz/pinza | F1 | ídem | — | PENDIENTE | 🟡 |
 | F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | test #3 (no penetra plano) | no aplica | 🟡 |

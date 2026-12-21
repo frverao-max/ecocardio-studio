@@ -9,42 +9,42 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220y";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220y";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220y";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220y";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220y";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220y";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220y";
-import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220y";
-import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261220y";
-import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261220y";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220z";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220z";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220z";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220z";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220z";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220z";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220z";
+import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220z";
+import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261220z";
+import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261220z";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220y";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220z";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220y";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220z";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220y";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220y";
+} from "../objetos/transductor/notch.mjs?v=20261220z";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220z";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220y";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220z";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220y";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220y";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220y";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220z";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220z";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220z";
 
 const $ = (id) => document.getElementById(id);
 

@@ -35,7 +35,7 @@ import {
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261220y";
+} from "./anatomia-y-rom.mjs?v=20261220z";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {
@@ -354,6 +354,14 @@ function buildHandFromWristFrame(
  */
 export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
   const joints = createNeutralHandJoints(rawJoints);
+  joints.shoulderFlexExt = clamp(joints.shoulderFlexExt, JOINT_ROM_SPECS.shoulderFlexExt.min, JOINT_ROM_SPECS.shoulderFlexExt.max);
+  joints.shoulderAbdAdd = clamp(joints.shoulderAbdAdd, JOINT_ROM_SPECS.shoulderAbdAdd.min, JOINT_ROM_SPECS.shoulderAbdAdd.max);
+  joints.shoulderRot = clamp(joints.shoulderRot, JOINT_ROM_SPECS.shoulderRot.min, JOINT_ROM_SPECS.shoulderRot.max);
+  joints.elbowFlex = clamp(joints.elbowFlex, JOINT_ROM_SPECS.elbowFlex.min, JOINT_ROM_SPECS.elbowFlex.max);
+  joints.forearmPronoSup = clamp(joints.forearmPronoSup, JOINT_ROM_SPECS.forearmPronoSup.min, JOINT_ROM_SPECS.forearmPronoSup.max);
+  joints.wristFlexExt = clamp(joints.wristFlexExt, JOINT_ROM_SPECS.wristFlexExt.min, JOINT_ROM_SPECS.wristFlexExt.max);
+  joints.wristRadUln = clamp(joints.wristRadUln, JOINT_ROM_SPECS.wristRadUln.min, JOINT_ROM_SPECS.wristRadUln.max);
+  joints.palmarArch = clamp(joints.palmarArch, JOINT_ROM_SPECS.palmarArch.min, JOINT_ROM_SPECS.palmarArch.max);
   const S = getSegmentLengths(opts.operatorProfile);
   const s = joints.handedness === "left" ? -1 : 1; // +1 derecha, -1 izquierda
   const anchorAtWrist = opts.anchorAtWrist !== false;
@@ -379,12 +387,18 @@ export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
 
   // Radio: cabeza radial lateral (+s*X) pivota en su eje; estiloides radial describe un arco de 170°
   // alrededor de la cabeza del cúbito: en supinación (+85°) paralelo al cúbito; en pronación (-85°) cruza por delante!
-  const radiusProx = frameToWorld(elbowFrame, [s * gap * 0.95, 0.4, 0.1]);
+  const radProxLocalX = s * gap * 0.95;
+  const radProxLocalY = 0.4;
+  const radProxLocalZ = 0.1;
+  const radiusProx = frameToWorld(elbowFrame, [radProxLocalX, radProxLocalY, radProxLocalZ]);
   // Ángulo del radio distal respecto al eje radial en posición neutra (0° = pulgar arriba = +Z anterior, +X lateral)
   const orbitAngle = pronoRad; // 0 = neutro, -85° = pronado (cruza hacia medial/anterior), +85° = supinado (paralelo)
   const radDistLocalX = -s * gap * 0.72 + s * (gap * 1.85) * Math.cos(orbitAngle + Math.PI * 0.28);
   const radDistLocalZ = (gap * 1.85) * Math.sin(orbitAngle + Math.PI * 0.28);
-  const radiusDist = frameToWorld(elbowFrame, [radDistLocalX, S.radius, radDistLocalZ]);
+  const radDx = radDistLocalX - radProxLocalX;
+  const radDz = radDistLocalZ - radProxLocalZ;
+  const radDistLocalY = radProxLocalY + Math.sqrt(Math.max(1, S.radius * S.radius - radDx * radDx - radDz * radDz));
+  const radiusDist = frameToWorld(elbowFrame, [radDistLocalX, radDistLocalY, radDistLocalZ]);
 
   // Marco distal del antebrazo rotado por la prono-supinación (centrado entre radio y cúbito)
   let forearmDistalFrame = translateFrameLocal(elbowFrame, [0, S.ulna, 0]);
