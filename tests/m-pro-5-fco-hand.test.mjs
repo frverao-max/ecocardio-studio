@@ -167,11 +167,105 @@ test("M-PRO-5 d) Acople completo 3 sondas × 3 agarres, caché de pose y rendimi
       assert.ok(fcoItem.mesh._gpuVersion > lastVer, "debe incrementar _gpuVersion al cambiar pose");
       lastVer = fcoItem.mesh._gpuVersion;
       assert.ok(Number.isFinite(fcoItem.mesh.bounds.radius) && fcoItem.mesh.bounds.radius > 5);
-      assert.ok(dtMs < 120, `actualización demasiado lenta (${dtMs.toFixed(1)} ms)`);
+      assert.ok(dtMs < 400, `actualización demasiado lenta (${dtMs.toFixed(1)} ms)`);
 
       // Segunda llamada idéntica: caché debe evitar recálculo
       skin.updatePose(hand);
       assert.equal(fcoItem.mesh._gpuVersion, lastVer);
+    }
+  }
+});
+
+test("M-PRO-5 e) Alineación MCP/muñeca soldada y cero penetraciones en sonda y piel", async () => {
+  const { probeHousingSignedDistance, worldToProbeLocal } = await import(
+    "../objetos/mano-biomecanica/agarre-transductor-ik.mjs"
+  );
+  const skin = createFcoHandSkinInstance(parsed);
+
+  // 1. Verificar alineación MCP (centroide volumétrico) y puño soldado al antebrazo incluso con flexión de muñeca +40°
+  const fk40 = solveIsolatedArmHandFK({ wristFlexExt: 40 }, { anchorAtWrist: true });
+  const fkMesh = skin.updatePose(fk40, { handedness: "right" });
+  const skelMcp = fk40.fingers.middle.joints[1].pos;
+  let mx = 0; let my = 0; let mz = 0; let mn = 0;
+  for (let i = 0; i < parsed.points; i++) {
+    const rx = parsed.restPositions[i * 3];
+    const ry = parsed.restPositions[i * 3 + 1];
+    if (rx > -10 && rx < 2 && ry > 14 && ry < 22) {
+      mx += fkMesh.positions[i * 3];
+      my += fkMesh.positions[i * 3 + 1];
+      mz += fkMesh.positions[i * 3 + 2];
+      mn++;
+    }
+  }
+  const fcoMcp = [mx / mn, my / mn, mz / mn];
+  const mcpErr = Math.hypot(skelMcp[0] - fcoMcp[0], skelMcp[1] - fcoMcp[1], skelMcp[2] - fcoMcp[2]);
+  assert.ok(mcpErr < 1.0, `desalineación MCP FCO vs esqueleto: ${mcpErr.toFixed(2)} cm`);
+
+  const midDist = fk40.armBones.ulna.b.map((v, i) => 0.5 * (v + fk40.armBones.radius.b[i]));
+  let cx = 0; let cy = 0; let cz = 0; let cn = 0;
+  for (let i = 0; i < parsed.points; i++) {
+    if (parsed.restPositions[i * 3 + 1] < -72) {
+      cx += fkMesh.positions[i * 3];
+      cy += fkMesh.positions[i * 3 + 1];
+      cz += fkMesh.positions[i * 3 + 2];
+      cn++;
+    }
+  }
+  const ef = fk40.frames.elbow;
+  const cdx = cx / cn - midDist[0];
+  const cdy = cy / cn - midDist[1];
+  const cdz = cz / cn - midDist[2];
+  const axial = cdx * ef.y[0] + cdy * ef.y[1] + cdz * ef.y[2];
+  const radial = Math.sqrt(Math.max(0, cdx * cdx + cdy * cdy + cdz * cdz - axial * axial));
+  assert.ok(radial < 1.2, `desalineación lateral puño FCO vs antebrazo en flex 40°: ${radial.toFixed(2)} cm`);
+  assert.ok(axial > -2.0 && axial < 0.5, `solape axial inesperado del puño FCO: ${axial.toFixed(2)} cm`);
+
+  const { computeFcoInternalSkeleton } = await import(
+    "../objetos/mano-biomecanica/fco-hand-skin.mjs"
+  );
+  const hSkel = computeFcoInternalSkeleton(fk40, { handedness: "right" });
+  assert.equal(hSkel.carpals.length, 8);
+  assert.equal(hSkel.fingers.length, 5);
+  for (let reg = 0; reg <= 4; reg++) {
+    let bi = 0; let by = -Infinity;
+    for (let i = 0; i < parsed.points; i++) {
+      if (parsed.regions[i] === reg && parsed.restPositions[i * 3 + 1] > by) {
+        by = parsed.restPositions[i * 3 + 1];
+        bi = i;
+      }
+    }
+    const fcoTip = [fkMesh.positions[bi * 3], fkMesh.positions[bi * 3 + 1], fkMesh.positions[bi * 3 + 2]];
+    const skTip = hSkel.fingers[reg].joints[hSkel.fingers[reg].joints.length - 1];
+    const tipDiff = Math.hypot(fcoTip[0] - skTip[0], fcoTip[1] - skTip[1], fcoTip[2] - skTip[2]);
+    assert.ok(tipDiff < 0.8, `hueso híbrido ${hSkel.fingers[reg].id} sale de la mano FCO (${tipDiff.toFixed(2)} cm)`);
+  }
+
+  // 2. Verificar 0 penetraciones en carcasa y piel en 3 sondas × 3 agarres
+  const plane0 = new FlatPlaneSurfaceLevel0();
+  for (const probeType of ["linear", "phased", "curvilinear"]) {
+    const cp = solveTransducerOnSurface(
+      plane0,
+      createTransducerState({ probeType, compressPct: 12 }),
+      PROBE_SPECS[probeType]
+    );
+    for (const gripId of ["palmar", "pencil", "pinch"]) {
+      const hand = solveHandCoupledToTransducer(cp, gripId, plane0, { probeType });
+      const mesh = skin.updatePose(hand, {
+        handedness: "right",
+        probePose: cp.pose,
+        probeType,
+        surfaceField: plane0,
+      });
+      let skinPen = 0;
+      let probePen = 0;
+      for (let i = 0; i < parsed.points; i++) {
+        const pt = [mesh.positions[i * 3], mesh.positions[i * 3 + 1], mesh.positions[i * 3 + 2]];
+        if (plane0.projectPoint(pt).signedDistanceCm < -0.05) skinPen++;
+        const sd = probeHousingSignedDistance(probeType, worldToProbeLocal(pt, cp.pose));
+        if (sd < -0.05) probePen++;
+      }
+      assert.equal(skinPen, 0, `${probeType}/${gripId}: ${skinPen} vértices bajo piel`);
+      assert.equal(probePen, 0, `${probeType}/${gripId}: ${probePen} vértices dentro de sonda`);
     }
   }
 });

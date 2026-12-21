@@ -25,6 +25,7 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221fco3";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -312,6 +313,23 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
   const includeSkeleton = visualMode === "skeleton" || visualMode === "hybrid";
   const includeOrganic = visualMode === "organic" || visualMode === "hybrid";
+  const useFcoMesh = Boolean(opts.fcoHandSkin) && opts.useFcoMesh !== false;
+  const fcoMesh = useFcoMesh && includeOrganic
+    ? opts.fcoHandSkin.updatePose(handResult, {
+        handedness: opts.handedness || handResult.handedness || "right",
+        probePose: opts.probePose || null,
+        probeType: opts.probeType || handResult.probeType || null,
+        surfaceField: opts.surfaceField || null,
+      })
+    : null;
+  const fcoSkel = useFcoMesh && visualMode === "hybrid"
+    ? computeFcoInternalSkeleton(handResult, {
+        handedness: opts.handedness || handResult.handedness || "right",
+        probePose: opts.probePose || null,
+        probeType: opts.probeType || handResult.probeType || null,
+        surfaceField: opts.surfaceField || null,
+      })
+    : null;
 
   // 1. ESQUELETO ARTICULAR (Húmero, Cúbito, Radio diferenciado, Carpo, Metacarpianos, Falanges)
   if (includeSkeleton) {
@@ -344,18 +362,30 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     }
 
     // 8 huesos carpianos diferenciados en 2 filas (proximal y distal)
-    const sideSign = handResult.handedness === "left" ? -1 : 1;
-    for (const cb of CARPAL_BONES_LOCAL) {
-      const cx = wf.origin[0] + wf.x[0] * (cb.pos[0] * sideSign) + wf.y[0] * cb.pos[1] + wf.z[0] * cb.pos[2];
-      const cy = wf.origin[1] + wf.x[1] * (cb.pos[0] * sideSign) + wf.y[1] * cb.pos[1] + wf.z[1] * cb.pos[2];
-      const cz = wf.origin[2] + wf.x[2] * (cb.pos[0] * sideSign) + wf.y[2] * cb.pos[1] + wf.z[2] * cb.pos[2];
-      appendEllipsoid(bonePos, boneIdx, [cx, cy, cz], wf.x, wf.y, wf.z, cb.radii[0], cb.radii[1], cb.radii[2], 3, 5);
-    }
+    if (fcoSkel) {
+      for (const cp of fcoSkel.carpals) {
+        appendEllipsoid(bonePos, boneIdx, cp, wf.x, wf.y, wf.z, 0.42, 0.42, 0.34, 4, 6);
+      }
+      for (const f of fcoSkel.fingers) {
+        for (let k = 0; k < f.joints.length - 1; k++) {
+          const r = f.radii[Math.min(k, f.radii.length - 1)];
+          appendBoneSegment(bonePos, boneIdx, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 6);
+        }
+      }
+    } else {
+      const sideSign = handResult.handedness === "left" ? -1 : 1;
+      for (const cb of CARPAL_BONES_LOCAL) {
+        const cx = wf.origin[0] + wf.x[0] * (cb.pos[0] * sideSign) + wf.y[0] * cb.pos[1] + wf.z[0] * cb.pos[2];
+        const cy = wf.origin[1] + wf.x[1] * (cb.pos[0] * sideSign) + wf.y[1] * cb.pos[1] + wf.z[1] * cb.pos[2];
+        const cz = wf.origin[2] + wf.x[2] * (cb.pos[0] * sideSign) + wf.y[2] * cb.pos[1] + wf.z[2] * cb.pos[2];
+        appendEllipsoid(bonePos, boneIdx, [cx, cy, cz], wf.x, wf.y, wf.z, cb.radii[0], cb.radii[1], cb.radii[2], 3, 5);
+      }
 
-    // Metacarpianos y 14 falanges
-    for (const f of Object.values(handResult.fingers)) {
-      for (const b of f.bones) {
-        appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6);
+      // Metacarpianos y 14 falanges
+      for (const f of Object.values(handResult.fingers)) {
+        for (const b of f.bones) {
+          appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6);
+        }
       }
     }
 
@@ -461,11 +491,20 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     // Nódulos de articulaciones digitales (CMC, MCP, PIP, DIP)
     const jPos = [];
     const jIdx = [];
-    for (const f of Object.values(handResult.fingers)) {
-      for (const j of f.joints) {
-        if (j.name === "TIP") continue;
-        const rad = j.name === "CMC" ? 0.42 : j.name === "MCP" ? 0.44 : 0.34;
-        appendSphere(jPos, jIdx, j.pos, rad, 4, 5);
+    if (fcoSkel) {
+      for (const f of fcoSkel.fingers) {
+        for (let k = 0; k < f.joints.length - 1; k++) {
+          const rad = k === 0 ? 0.34 : k === 1 ? 0.36 : 0.28;
+          appendSphere(jPos, jIdx, f.joints[k], rad, 4, 6);
+        }
+      }
+    } else {
+      for (const f of Object.values(handResult.fingers)) {
+        for (const j of f.joints) {
+          if (j.name === "TIP") continue;
+          const rad = j.name === "CMC" ? 0.42 : j.name === "MCP" ? 0.44 : 0.34;
+          appendSphere(jPos, jIdx, j.pos, rad, 4, 5);
+        }
       }
     }
     items.push({
@@ -487,12 +526,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   // (29,489 vértices, CC BY 4.0) articulada en vivo con los ángulos biomecánicos M-PRO-1..4.
   if (includeOrganic) {
     const isTranslucent = visualMode === "hybrid";
-    const useFcoMesh = Boolean(opts.fcoHandSkin) && opts.useFcoMesh !== false;
 
-    if (useFcoMesh) {
-      const fcoMesh = opts.fcoHandSkin.updatePose(handResult, {
-        handedness: opts.handedness || handResult.handedness || "right",
-      });
+    if (useFcoMesh && fcoMesh) {
       items.push({
         id: "hand_fco_skin",
         pickId: "hand_fco_skin",
@@ -506,18 +541,24 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         priority: isTranslucent ? 1.5 : 4.1,
       });
 
-      // Antebrazo blando para conectar suavemente con la muñeca de la malla FCO
+      // Antebrazo y brazo completos conectados concéntricamente al centro real del puño FCO
       if (showArm) {
         const armPos = [];
         const armIdx = [];
+        const ef = handResult.frames.elbow || wf;
+        const hum = handResult.armBones.humerus;
         const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
-        const midDist = scale3(add3(handResult.armBones.ulna.b, handResult.armBones.radius.b), 0.5);
-        appendSoftLimbSegment(armPos, armIdx, midProx, midDist, 3.25, 3.45, 2.25, 10, wf.z, 0.86);
-        appendSphere(armPos, armIdx, midProx, 3.05, 5, 8);
+        const cuffTarget = add3(fcoMesh.cuffCenter || wf.origin, scale3(ef.y, 0.55));
+        const rWrist = fcoMesh.cuffRadiusCm || 1.92;
+        const rFlat = fcoMesh.cuffFlatRatio || 0.91;
+        appendSoftLimbSegment(armPos, armIdx, midProx, cuffTarget, 3.10, 3.25, rWrist, 18, ef.z, rFlat);
+        appendSphere(armPos, armIdx, midProx, 3.12, 10, 16);
+        appendSoftLimbSegment(armPos, armIdx, hum.a, hum.b, 3.80, 3.55, 3.12, 18);
+        appendSphere(armPos, armIdx, hum.a, 3.80, 10, 16);
         items.push({
           id: "hand_organic_forearm",
           pickId: "hand_organic_forearm",
-          label: "Antebrazo",
+          label: "Brazo y antebrazo",
           mesh: finalizeMesh(armPos, armIdx),
           color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
           opacity: isTranslucent ? palette.hybridOpacity : 0.96,
@@ -646,13 +687,16 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     }
   }
 
-  // 3. Anillos de anclaje cutáneo (Meñique / Anular apoyados en la superficie)
-  for (let i = 0; i < handResult.skinAnchors.length; i++) {
-    const a = handResult.skinAnchors[i];
+  // 3. Anillos de anclaje cutáneo (solo dedos realmente próximos/apoyados sobre la piel)
+  const anchorsToDraw = useFcoMesh && fcoMesh && Array.isArray(fcoMesh.fcoSkinAnchors)
+    ? fcoMesh.fcoSkinAnchors
+    : handResult.skinAnchors;
+  for (let i = 0; i < anchorsToDraw.length; i++) {
+    const a = anchorsToDraw[i];
     items.push({
       id: `hand_skin_anchor_${i}`,
       pickId: null,
-      mesh: buildRingPad(a.point, a.normal, 0.68),
+      mesh: buildRingPad(a.point, a.normal, 0.62),
       color3D: palette.anchor,
       emissive: theme === "paper" ? 0.28 : 0.52,
       opacity: 0.86,

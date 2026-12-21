@@ -42,12 +42,12 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221fco";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221fco2";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221fco3";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221fco";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221fco3";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 
 const $ = (id) => document.getElementById(id);
@@ -714,6 +714,9 @@ function renderFrame(dtMs = 0) {
         theme: labState.theme,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
+        probePose: displayPacket.pose,
+        probeType: labState.tx.probeType,
+        surfaceField: activeSurface,
       })
     );
   }

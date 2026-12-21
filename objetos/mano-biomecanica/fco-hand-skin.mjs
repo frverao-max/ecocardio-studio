@@ -8,6 +8,13 @@
  *   Regiones, pivotes y pesos del pulgar adaptados de FCO LAB (`pulgar.mjs` y `viewer.js`).
  */
 
+import {
+  probeHousingSignedDistance,
+  projectPointToProbeSurface,
+  worldToProbeLocal,
+  probeLocalToWorld,
+} from "./agarre-transductor-ik.mjs?v=20261221mpro";
+
 const DEG2RAD = Math.PI / 180;
 
 const smoothstep = (x, a, b) => {
@@ -45,10 +52,10 @@ export const FCO_FINGER_JOINTS = {
   4: [[31, 12, -10], [31, 34, -11], [31, 50, -8], [31, 64, -3]],    // Meñique
 };
 
-// Alineación de la base de la muñeca de FCO LAB al origen de wristFrame (mm)
+// Alineación de la base de la muñeca y plano medio palmar de FCO LAB al esqueleto (mm)
 const X_CENTER_MM = -3.0;
-const Y_WRIST_MM = -48.0;
-const Z_CENTER_MM = -6.0;
+const Y_WRIST_MM = -61.5;
+const Z_CENTER_MM = -14.5;
 
 /** Segmentación regional exacta de FCO LAB (`viewer.js`). */
 export function fcoRegion(x, y, z) {
@@ -190,7 +197,7 @@ function rotAroundPivot(px, py, pz, cx, cy, cz, ax, ay, az, sinA, cosA) {
   _rz = cz + vz * cosA + (ax * vy - ay * vx) * sinA + az * kdot;
 }
 
-function buildPoseSignature(angles, wf, handedness, profileScale) {
+function buildPoseSignature(angles, wf, ef, handedness, profileScale, probePose, probeType, surfaceField) {
   const r1 = (v) => Math.round(v * 10);
   const r3 = (v) => Math.round(v * 1000);
   const parts = [
@@ -201,6 +208,23 @@ function buildPoseSignature(angles, wf, handedness, profileScale) {
     r3(wf.y[0]), r3(wf.y[1]), r3(wf.y[2]),
     r3(wf.z[0]), r3(wf.z[1]), r3(wf.z[2]),
   ];
+  if (ef) {
+    parts.push(
+      r3(ef.x[0]), r3(ef.x[1]), r3(ef.x[2]),
+      r3(ef.y[0]), r3(ef.y[1]), r3(ef.y[2]),
+      r3(ef.z[0]), r3(ef.z[1]), r3(ef.z[2])
+    );
+  }
+  if (probePose && probeType) {
+    parts.push(
+      probeType,
+      r3(probePose.origin[0]), r3(probePose.origin[1]), r3(probePose.origin[2]),
+      r3(probePose.beamDir[0]), r3(probePose.beamDir[1]), r3(probePose.beamDir[2])
+    );
+  }
+  if (surfaceField) {
+    parts.push(surfaceField.id || "sf");
+  }
   for (let i = 0; i < angles.length; i++) parts.push(r1(angles[i]));
   return parts.join("|");
 }
@@ -238,8 +262,12 @@ export function createFcoHandSkinInstance(parsed) {
   function updatePose(handResult, opts = {}) {
     const wf = handResult.frames?.wrist;
     if (!wf) throw new Error("handResult.frames.wrist requerido");
+    const ef = handResult.frames?.elbow || wf;
     const handedness = (opts.handedness || handResult.handedness || "right") === "left" ? "left" : "right";
     const isRight = handedness === "right";
+    const probePose = opts.probePose || null;
+    const probeType = opts.probeType || handResult.probeType || null;
+    const surfaceField = opts.surfaceField || null;
 
     // Escala proporcional según longitud del metacarpiano medio del perfil de operador
     let profileScale = opts.profileScale;
@@ -283,8 +311,12 @@ export function createFcoHandSkinInstance(parsed) {
         ...fingerAngles[1], ...fingerAngles[2], ...fingerAngles[3], ...fingerAngles[4],
       ],
       wf,
+      ef,
       handedness,
-      profileScale
+      profileScale,
+      probePose,
+      probeType,
+      surfaceField
     );
     if (sig === lastSig) {
       return mesh;
@@ -326,8 +358,18 @@ export function createFcoHandSkinInstance(parsed) {
     const wyx = wf.y[0]; const wyy = wf.y[1]; const wyz = wf.y[2];
     const wzx = wf.z[0]; const wzy = wf.z[1]; const wzz = wf.z[2];
 
+    const exx = ef.x[0]; const exy = ef.x[1]; const exz = ef.x[2];
+    const eyx = ef.y[0]; const eyy = ef.y[1]; const eyz = ef.y[2];
+    const ezx = ef.z[0]; const ezy = ef.z[1]; const ezz = ef.z[2];
+    const useProbePush = Boolean(probePose && probeType);
+    const useSkinPush = Boolean(surfaceField);
+    const ptTmp = [0, 0, 0];
+
     let minX = Infinity; let minY = Infinity; let minZ = Infinity;
     let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
+    let cuffX = 0; let cuffY = 0; let cuffZ = 0; let cuffN = 0;
+    let ringBestD = Infinity; let ringBestProj = null;
+    let pinkyBestD = Infinity; let pinkyBestProj = null;
 
     for (let i = 0; i < points; i++) {
       const i3 = i * 3;
@@ -419,17 +461,70 @@ export function createFcoHandSkinInstance(parsed) {
         }
       }
 
-      // Conversión mm → cm y alineación con wristFrame
+      // Conversión mm → cm y alineación con wristFrame + soldadura suave del puño al antebrazo (ef)
       const lx = xSign * (px - X_CENTER_MM) * s;
       const ly = (py - Y_WRIST_MM) * s;
       const lz = (pz - Z_CENTER_MM) * s;
 
-      const wx = ox + wxx * lx + wyx * ly + wzx * lz;
-      const wy = oy + wxy * lx + wyy * ly + wzy * lz;
-      const wz = oz + wxz * lx + wyz * ly + wzz * lz;
+      let wx = ox + wxx * lx + wyx * ly + wzx * lz;
+      let wy = oy + wxy * lx + wyy * ly + wzy * lz;
+      let wz = oz + wxz * lx + wyz * ly + wzz * lz;
+
+      if (ry < -44.0) {
+        const wWrist = smoothstep(ry, -74.0, -44.0);
+        const fx = ox + exx * lx + eyx * ly + ezx * lz;
+        const fy = oy + exy * lx + eyy * ly + ezy * lz;
+        const fz = oz + exz * lx + eyz * ly + ezz * lz;
+        wx = fx + (wx - fx) * wWrist;
+        wy = fy + (wy - fy) * wWrist;
+        wz = fz + (wz - fz) * wWrist;
+      }
+
+      // Despeje de superficie: cero penetración contra la carcasa de la sonda y la piel
+      if (useProbePush) {
+        ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
+        const loc = worldToProbeLocal(ptTmp, probePose);
+        const sd = probeHousingSignedDistance(probeType, loc);
+        if (sd < 0.04) {
+          const projP = projectPointToProbeSurface(probeType, loc);
+          const pushedLoc = [
+            projP.localPoint[0] + projP.localNormal[0] * 0.04,
+            projP.localPoint[1] + projP.localNormal[1] * 0.04,
+            projP.localPoint[2] + projP.localNormal[2] * 0.04,
+          ];
+          const wp = probeLocalToWorld(pushedLoc, probePose);
+          wx = wp[0]; wy = wp[1]; wz = wp[2];
+        }
+      }
+      if (useSkinPush) {
+        ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
+        const projS = surfaceField.projectPoint(ptTmp);
+        if (projS.signedDistanceCm < 0.04) {
+          const push = 0.04 - projS.signedDistanceCm;
+          wx += projS.normal[0] * push;
+          wy += projS.normal[1] * push;
+          wz += projS.normal[2] * push;
+        }
+      }
+
       positions[i3] = wx;
       positions[i3 + 1] = wy;
       positions[i3 + 2] = wz;
+
+      if (ry < -70.0) {
+        cuffX += wx; cuffY += wy; cuffZ += wz; cuffN++;
+      }
+      if (useSkinPush && (reg === 3 || reg === 4)) {
+        ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
+        const projA = surfaceField.projectPoint(ptTmp);
+        if (reg === 3 && projA.signedDistanceCm < ringBestD) {
+          ringBestD = projA.signedDistanceCm;
+          ringBestProj = projA;
+        } else if (reg === 4 && projA.signedDistanceCm < pinkyBestD) {
+          pinkyBestD = projA.signedDistanceCm;
+          pinkyBestProj = projA;
+        }
+      }
 
       if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
       if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
@@ -479,6 +574,17 @@ export function createFcoHandSkinInstance(parsed) {
     mesh.bounds.max[0] = maxX; mesh.bounds.max[1] = maxY; mesh.bounds.max[2] = maxZ;
     mesh.bounds.center[0] = cx; mesh.bounds.center[1] = cy; mesh.bounds.center[2] = cz;
     mesh.bounds.radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz);
+    mesh.cuffCenter = cuffN > 0 ? [cuffX / cuffN, cuffY / cuffN, cuffZ / cuffN] : [ox, oy, oz];
+    mesh.cuffRadiusCm = 1.92 * profileScale;
+    mesh.cuffFlatRatio = 0.91;
+    const fcoSkinAnchors = [];
+    if (ringBestProj && ringBestD <= 0.85) {
+      fcoSkinAnchors.push({ finger: "ring", point: ringBestProj.point, normal: ringBestProj.normal, distCm: +ringBestD.toFixed(3) });
+    }
+    if (pinkyBestProj && pinkyBestD <= 0.85) {
+      fcoSkinAnchors.push({ finger: "pinky", point: pinkyBestProj.point, normal: pinkyBestProj.normal, distCm: +pinkyBestD.toFixed(3) });
+    }
+    mesh.fcoSkinAnchors = fcoSkinAnchors;
     mesh._normalsDirty = true;
     mesh._gpuVersion = (mesh._gpuVersion || 0) + 1;
 
@@ -486,4 +592,209 @@ export function createFcoHandSkinInstance(parsed) {
   }
 
   return { mesh, updatePose };
+}
+
+const FCO_META_BASES = [
+  [-18, -39, -2], // Pulgar (referencia)
+  [-9, -39, -7],  // Índice
+  [0, -40, -8],   // Medio
+  [10, -40, -7],  // Anular
+  [18, -41, -5],  // Meñique
+];
+
+/**
+ * Calcula el esqueleto interno alineado 1:1 con los pivotes y deformación de la malla FCO LAB,
+ * para que en modo Híbrido ningún hueso sobresalga fuera de la mano translúcida.
+ */
+export function computeFcoInternalSkeleton(handResult, opts = {}) {
+  const wf = handResult.frames?.wrist;
+  if (!wf) throw new Error("handResult.frames.wrist requerido");
+  const ef = handResult.frames?.elbow || wf;
+  const handedness = (opts.handedness || handResult.handedness || "right") === "left" ? "left" : "right";
+  const isRight = handedness === "right";
+  const probePose = opts.probePose || null;
+  const probeType = opts.probeType || handResult.probeType || null;
+  const surfaceField = opts.surfaceField || null;
+
+  let profileScale = opts.profileScale;
+  if (profileScale === undefined || !Number.isFinite(profileScale)) {
+    const mBones = handResult.fingers?.middle?.bones;
+    if (mBones && mBones[0]) {
+      const a = mBones[0].a;
+      const b = mBones[0].b;
+      const mcLen = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      profileScale = clamp(mcLen / 6.5, 0.82, 1.22);
+    } else {
+      profileScale = 1.0;
+    }
+  }
+
+  const fT = handResult.fingers?.thumb?.angles || {};
+  const fI = handResult.fingers?.index?.angles || {};
+  const fM = handResult.fingers?.middle?.angles || {};
+  const fR = handResult.fingers?.ring?.angles || {};
+  const fP = handResult.fingers?.pinky?.angles || {};
+
+  const tCmcFlex = clamp(fT.cmcFlex ?? 0, -15, 50);
+  const tCmcAbd = clamp(fT.cmcAbd ?? 20, 0, 60);
+  const tMcpFlex = clamp(fT.mcpFlex ?? 0, -10, 55);
+  const tIpFlex = clamp(fT.ipFlex ?? 0, -10, 75);
+  const tSpreadZ = clamp((tCmcAbd - 20) * 0.45, -12, 22);
+  const tPalmAbdX = clamp((tCmcAbd - 20) * 0.55, -14, 24);
+  const tsRad = tSpreadZ * DEG2RAD;
+  const cosTs = Math.cos(tsRad);
+  const sinTs = Math.sin(tsRad);
+  const thAx = FCO_THUMB_AXES.map((ax) => [
+    ax[0] * cosTs - ax[1] * sinTs,
+    ax[0] * sinTs + ax[1] * cosTs,
+    ax[2],
+  ]);
+  const thFlexRad = [tCmcFlex * DEG2RAD, tMcpFlex * DEG2RAD, tIpFlex * DEG2RAD];
+  const thPalmAbdRad = tPalmAbdX * DEG2RAD;
+
+  const fingerAngles = [
+    [0, 0, 0, 0],
+    [clamp(fI.mcpFlex ?? 0, -22, 85), clamp(fI.mcpAbd ?? 0, -18, 18), clamp(fI.pipFlex ?? 0, 0, 100), clamp(fI.dipFlex ?? 0, 0, 78)],
+    [clamp(fM.mcpFlex ?? 0, -22, 85), clamp(fM.mcpAbd ?? 0, -18, 18), clamp(fM.pipFlex ?? 0, 0, 100), clamp(fM.dipFlex ?? 0, 0, 78)],
+    [clamp(fR.mcpFlex ?? 0, -22, 85), clamp(fR.mcpAbd ?? 0, -18, 18), clamp(fR.pipFlex ?? 0, 0, 100), clamp(fR.dipFlex ?? 0, 0, 78)],
+    [clamp(fP.mcpFlex ?? 0, -22, 85), clamp(fP.mcpAbd ?? 0, -18, 18), clamp(fP.pipFlex ?? 0, 0, 100), clamp(fP.dipFlex ?? 0, 0, 78)],
+  ];
+
+  const s = 0.1 * profileScale;
+  const xSign = isRight ? -1 : 1;
+  const toWorld = (px, py, pz, ryOrig = py) => {
+    const lx = xSign * (px - X_CENTER_MM) * s;
+    const ly = (py - Y_WRIST_MM) * s;
+    const lz = (pz - Z_CENTER_MM) * s;
+    let wx = wf.origin[0] + wf.x[0] * lx + wf.y[0] * ly + wf.z[0] * lz;
+    let wy = wf.origin[1] + wf.x[1] * lx + wf.y[1] * ly + wf.z[1] * lz;
+    let wz = wf.origin[2] + wf.x[2] * lx + wf.y[2] * ly + wf.z[2] * lz;
+    if (ryOrig < -44.0) {
+      const wWrist = smoothstep(ryOrig, -74.0, -44.0);
+      const fx = wf.origin[0] + ef.x[0] * lx + ef.y[0] * ly + ef.z[0] * lz;
+      const fy = wf.origin[1] + ef.x[1] * lx + ef.y[1] * ly + ef.z[1] * lz;
+      const fz = wf.origin[2] + ef.x[2] * lx + ef.y[2] * ly + ef.z[2] * lz;
+      wx = fx + (wx - fx) * wWrist;
+      wy = fy + (wy - fy) * wWrist;
+      wz = fz + (wz - fz) * wWrist;
+    }
+    if (probePose && probeType) {
+      const loc = worldToProbeLocal([wx, wy, wz], probePose);
+      if (probeHousingSignedDistance(probeType, loc) < 0.08) {
+        const projP = projectPointToProbeSurface(probeType, loc);
+        const wp = probeLocalToWorld([
+          projP.localPoint[0] + projP.localNormal[0] * 0.08,
+          projP.localPoint[1] + projP.localNormal[1] * 0.08,
+          projP.localPoint[2] + projP.localNormal[2] * 0.08,
+        ], probePose);
+        wx = wp[0]; wy = wp[1]; wz = wp[2];
+      }
+    }
+    if (surfaceField) {
+      const projS = surfaceField.projectPoint([wx, wy, wz]);
+      if (projS.signedDistanceCm < 0.14) {
+        const push = 0.14 - projS.signedDistanceCm;
+        wx += projS.normal[0] * push;
+        wy += projS.normal[1] * push;
+        wz += projS.normal[2] * push;
+      }
+    }
+    return [wx, wy, wz];
+  };
+
+  // 8 huesos carpianos en 2 filas dentro del carpo de FCO LAB
+  const carpals = [];
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 4; col++) {
+      const cx = -11 + col * 9;
+      const cy = -53 + row * 9;
+      const cz = -6;
+      carpals.push(toWorld(cx, cy, cz, cy));
+    }
+  }
+
+  // Dedos 0..4 (pulgar + índice..meñique) con los pivotes exactos de FCO LAB
+  const fingers = [];
+  // Pulgar
+  {
+    const pts = [];
+    for (let k = 0; k < FCO_THUMB_CENTERS.length; k++) {
+      const rest = FCO_THUMB_CENTERS[k];
+      let px = rest[0]; let py = rest[1]; let pz = rest[2];
+      const mask = smoothstep(-px, 16, 28) * smoothstep(pz, 4, 17);
+      const w0 = smoothstep(py, -13, 5) * mask;
+      const w1 = smoothstep(py, -2, 13.4) * mask;
+      const w2 = smoothstep(py, 12, 24.8) * mask;
+      const a2 = thFlexRad[2] * w2;
+      if (Math.abs(a2) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[2][0], FCO_THUMB_CENTERS[2][1], FCO_THUMB_CENTERS[2][2], thAx[2][0], thAx[2][1], thAx[2][2], Math.sin(a2), Math.cos(a2));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const a1 = thFlexRad[1] * w1;
+      if (Math.abs(a1) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[1][0], FCO_THUMB_CENTERS[1][1], FCO_THUMB_CENTERS[1][2], thAx[1][0], thAx[1][1], thAx[1][2], Math.sin(a1), Math.cos(a1));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const a0 = thFlexRad[0] * w0;
+      if (Math.abs(a0) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[0][0], FCO_THUMB_CENTERS[0][1], FCO_THUMB_CENTERS[0][2], thAx[0][0], thAx[0][1], thAx[0][2], Math.sin(a0), Math.cos(a0));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const abdX = thPalmAbdRad * w0;
+      if (Math.abs(abdX) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[0][0], FCO_THUMB_CENTERS[0][1], FCO_THUMB_CENTERS[0][2], 1, 0, 0, Math.sin(abdX), Math.cos(abdX));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const spZ = tsRad * w0;
+      if (Math.abs(spZ) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[0][0], FCO_THUMB_CENTERS[0][1], FCO_THUMB_CENTERS[0][2], 0, 0, 1, Math.sin(spZ), Math.cos(spZ));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      pts.push(toWorld(px, py, pz, rest[1]));
+    }
+    fingers.push({ id: "thumb", joints: pts, radii: [0.46, 0.40, 0.34] });
+  }
+  // Dedos 1..4
+  const names = ["", "index", "middle", "ring", "pinky"];
+  for (let reg = 1; reg <= 4; reg++) {
+    const jList = FCO_FINGER_JOINTS[reg];
+    const [mcpDeg, abdDeg, pipDeg, dipDeg] = fingerAngles[reg];
+    const j0 = jList[0]; const j1 = jList[1]; const j2 = jList[2];
+    const pts = [toWorld(FCO_META_BASES[reg][0], FCO_META_BASES[reg][1], FCO_META_BASES[reg][2], FCO_META_BASES[reg][1])];
+    for (let k = 0; k < jList.length; k++) {
+      const rest = jList[k];
+      let px = rest[0]; let py = rest[1]; let pz = rest[2];
+      const w1 = smoothstep(rest[1], j1[1] - 4, j1[1] + 4);
+      const w2 = smoothstep(rest[1], j2[1] - 4, j2[1] + 4);
+      const dAng = dipDeg * DEG2RAD * w2;
+      if (Math.abs(dAng) > 1e-5) {
+        const sa = Math.sin(dAng); const ca = Math.cos(dAng);
+        const vy = py - j2[1]; const vz = pz - j2[2];
+        py = j2[1] + vy * ca - vz * sa; pz = j2[2] + vy * sa + vz * ca;
+      }
+      const pAng = pipDeg * DEG2RAD * w1;
+      if (Math.abs(pAng) > 1e-5) {
+        const sa = Math.sin(pAng); const ca = Math.cos(pAng);
+        const vy = py - j1[1]; const vz = pz - j1[2];
+        py = j1[1] + vy * ca - vz * sa; pz = j1[2] + vy * sa + vz * ca;
+      }
+      const mAng = mcpDeg * DEG2RAD;
+      if (Math.abs(mAng) > 1e-5) {
+        const sa = Math.sin(mAng); const ca = Math.cos(mAng);
+        const vy = py - j0[1]; const vz = pz - j0[2];
+        py = j0[1] + vy * ca - vz * sa; pz = j0[2] + vy * sa + vz * ca;
+      }
+      const abd = abdDeg * DEG2RAD * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+      if (Math.abs(abd) > 1e-5) {
+        const sa = Math.sin(abd); const ca = Math.cos(abd);
+        const vx = px - j0[0]; const vy = py - j0[1];
+        px = j0[0] + vx * ca - vy * sa; py = j0[1] + vx * sa + vy * ca;
+      }
+      pts.push(toWorld(px, py, pz, rest[1]));
+    }
+    const rScale = reg === 4 ? 0.8 : 1.0;
+    fingers.push({ id: names[reg], joints: pts, radii: [0.38 * rScale, 0.34 * rScale, 0.28 * rScale, 0.24 * rScale] });
+  }
+
+  return { carpals, fingers, profileScale };
 }

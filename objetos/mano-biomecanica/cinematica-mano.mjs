@@ -36,7 +36,7 @@ import {
   createNeutralHandJoints,
   getSegmentLengths,
 } from "./anatomia-y-rom.mjs?v=20261221mpro";
-import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro";
+import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221fco2";
 import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
@@ -564,7 +564,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   const probeType = opts.probeType || contactPacket.probeType || contactPacket.probeSpec?.id || "linear";
   const gripTargets = computeGripTargets(probeType, grip.id, handedness);
   const compDrop = comp01 * 0.35;
-  const gripZLocal = grip.id === "palmar" ? -3.4 : grip.id === "pencil" ? -2.9 : -3.8;
+  const gripZLocal = grip.id === "palmar" ? -4.2 : grip.id === "pencil" ? -4.4 : -4.6;
   const gripRadOff = grip.id === "palmar" ? -6.2 : grip.id === "pencil" ? -6.4 : -6.8;
   const gripNormOff = grip.id === "palmar" ? 2.4 : grip.id === "pencil" ? 2.6 : 2.3;
   const wristOrigin = add3(
@@ -575,9 +575,9 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     scale3(pose.beamDir, gripZLocal + compDrop)
   );
 
-  // Orientación anatómica exacta del carpo (con leve inclinación distal hacia la piel en agarre lápiz)
-  const tiltY = grip.id === "pencil" ? 0.22 : 0.0;
-  const xRadial = norm3(add3(scale3(pose.beamDir, -1), scale3(pose.markDir, -s * tiltY)));
+  // Orientación anatómica exacta del carpo (con leve inclinación distal hacia la piel para que el antebrazo suba sobre la piel)
+  const tiltY = grip.id === "pencil" ? 0.16 : 0.08;
+  const xRadial = norm3(add3(scale3(pose.beamDir, -1), scale3(pose.markDir, s * tiltY)));
   const zPalmar = norm3(scale3(pose.planeNormal, -1));
   const yDistal = norm3(cross3(zPalmar, scale3(xRadial, s)));
   let wristFrame = makeFrame(wristOrigin, scale3(xRadial, s), yDistal, zPalmar);
@@ -665,9 +665,18 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
         S
       );
     }
+    // Actualizar distancias cutáneas post-elevación para que gripContacts refleje la pose real final
+    for (const c of gripContacts) {
+      const f = handParts.fingers[c.fingerId];
+      const tipPos = f?.joints?.[f.joints.length - 1]?.pos;
+      if (tipPos) {
+        const proj = surfaceField.projectPoint(tipPos);
+        c.skinSignedDistCm = +proj.signedDistanceCm.toFixed(3);
+      }
+    }
   }
 
-  // 3. Cinemática Inversa real hombro–codo–antebrazo–muñeca (M-PRO-2: longitudes exactas de húmero, cúbito y radio)
+  // 3. Cinemática Inversa real hombro–codo–antebrazo–muñeca (M-PRO-2/M-PRO-6: longitudes exactas y coherencia sobre piel)
   const limbIK = solveUpperLimbIK({
     wristFrame,
     handedness,
@@ -676,6 +685,9 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     wristRadUln,
     shoulderHint: opts.shoulderHint || null,
     segmentLengths: S,
+    elbowFlexDeg: elbowFlex,
+    surfaceUp: scale3(pose.beamDir, -1),
+    surfaceField,
   });
 
   // Evaluar ergonomía WRMSD incluyendo estrés de pinza del agarre + presión aplicada

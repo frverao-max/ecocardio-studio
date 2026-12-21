@@ -58,11 +58,15 @@ export function solveUpperLimbIK({
   wristRadUln = 0,
   shoulderHint = null,
   segmentLengths = SEGMENT_LENGTHS_CM,
+  elbowFlexDeg = 92,
+  surfaceUp = [0, 0, 1],
+  surfaceField = null,
 }) {
   const S = segmentLengths;
   const s = handedness === "left" ? -1 : 1;
   const L1 = S.humerus;
   const L2 = S.ulna;
+  const upWorld = norm3(surfaceUp);
 
   // 1. Reparto cinemático radiocarpiano (60%) + mediocarpiano (40%) [PENDIENTE DE VERIFICAR]
   const wristKinematics = {
@@ -86,69 +90,83 @@ export function solveUpperLimbIK({
   forearmFrame = rotateFrameLocal(forearmFrame, "z", -s * wristKinematics.radiocarpal.radUlnDeg);
   forearmFrame = rotateFrameLocal(forearmFrame, "x", -wristKinematics.radiocarpal.flexExtDeg);
 
-  // 2. Anclaje anatómico del hombro en el tronco del operador
-  const rawShoulder = shoulderHint
-    ? [...shoulderHint]
-    : add3(
-        frameToWorld(forearmFrame, [-s * 11.0, -L2 * 0.85, -L1 * 0.78]),
-        [0, 0, 0]
-      );
-
+  // 2. Colocar el codo continuando coherentemente el eje del antebrazo (-forearmFrame.y)
+  //    con longitud exacta L2 del cúbito y manteniendo despeje sobre la superficie cutánea.
   const wristOrigin = [...wristFrame.origin];
-  const vecSW = sub3(wristOrigin, rawShoulder);
-  const distSW = Math.hypot(vecSW[0], vecSW[1], vecSW[2]);
-  const maxReach = L1 + L2 - 0.5;
-  const minReach = Math.abs(L1 - L2) + 2.5;
+  let elbowDir = norm3(scale3(forearmFrame.y, -1));
+  let elbowOrigin = add3(wristOrigin, scale3(elbowDir, L2));
 
-  let shoulderOrigin = rawShoulder;
-  let torsoShiftCm = 0;
-  let clampedDist = distSW;
-  if (distSW > maxReach && distSW > 1e-4) {
-    const dir = scale3(vecSW, 1 / distSW);
-    shoulderOrigin = sub3(wristOrigin, scale3(dir, maxReach));
-    torsoShiftCm = distSW - maxReach;
-    clampedDist = maxReach;
-  } else if (distSW < minReach && distSW > 1e-4) {
-    const dir = scale3(vecSW, 1 / distSW);
-    shoulderOrigin = sub3(wristOrigin, scale3(dir, minReach));
-    torsoShiftCm = minReach - distSW;
-    clampedDist = minReach;
+  if (surfaceField) {
+    for (let k = 0; k < 6; k++) {
+      const proj = surfaceField.projectPoint(elbowOrigin);
+      if (proj.signedDistanceCm >= 2.5) break;
+      const liftDir = norm3(proj.normal);
+      const blend = clamp((2.6 - proj.signedDistanceCm) / L2 + 0.08, 0.06, 0.45);
+      elbowDir = norm3(add3(elbowDir, scale3(liftDir, blend)));
+      elbowOrigin = add3(wristOrigin, scale3(elbowDir, L2));
+    }
   }
-
-  // 3. IK analítica de 2 eslabones por ley de cosenos
-  const uAxis = clampedDist > 1e-4 ? scale3(sub3(wristOrigin, shoulderOrigin), 1 / clampedDist) : [0, -1, 0];
-  const cosA = clamp((L1 * L1 + clampedDist * clampedDist - L2 * L2) / (2 * L1 * clampedDist), -1, 1);
-  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
-
-  // Pole vector lateral-inferior ergonómico para orientar el codo hacia afuera y abajo
-  const poleHint = norm3(
-    add3(scale3(forearmFrame.x, -s * 0.65), scale3(forearmFrame.z, -0.75))
-  );
-  let perp = sub3(poleHint, scale3(uAxis, dot3(poleHint, uAxis)));
-  if (Math.hypot(perp[0], perp[1], perp[2]) < 1e-4) {
-    const fallback = Math.abs(uAxis[2]) < 0.85 ? [0, 0, -1] : [1, 0, 0];
-    perp = sub3(fallback, scale3(uAxis, dot3(fallback, uAxis)));
-  }
-  perp = norm3(perp);
-
-  const elbowOrigin = add3(
-    shoulderOrigin,
-    add3(scale3(uAxis, L1 * cosA), scale3(perp, L1 * sinA))
-  );
-
-  // Ángulo real de flexión de codo por ley de cosenos
-  const cosElbow = clamp((L1 * L1 + L2 * L2 - clampedDist * clampedDist) / (2 * L1 * L2), -1, 1);
-  const elbowFlexDeg = clamp(180 - Math.acos(cosElbow) / DEG2RAD, 0, 145);
 
   // Marco real del antebrazo con eje +Y apuntando estrictamente de codo → muñeca (longitud L2 exacta!)
   const forearmY = norm3(sub3(wristOrigin, elbowOrigin));
   let forearmX = sub3(forearmFrame.x, scale3(forearmY, dot3(forearmFrame.x, forearmY)));
   if (Math.hypot(forearmX[0], forearmX[1], forearmX[2]) < 1e-4) {
-    forearmX = cross3([0, 0, 1], forearmY);
+    forearmX = cross3(upWorld, forearmY);
   }
   forearmX = norm3(forearmX);
   const forearmZ = norm3(cross3(forearmX, forearmY));
   const elbowFrame = makeFrame(elbowOrigin, forearmX, forearmY, forearmZ);
+
+  // 3. Colocar el hombro a distancia exacta L1 del codo según flexión fisiológica del codo
+  //    (sin invertir la muñeca ni clavar el húmero bajo la piel).
+  let shoulderOrigin;
+  let torsoShiftCm = 0;
+  let finalElbowFlexDeg = clamp(elbowFlexDeg, 25, 140);
+
+  if (shoulderHint) {
+    const vecSE = sub3(elbowOrigin, shoulderHint);
+    const dSE = Math.hypot(vecSE[0], vecSE[1], vecSE[2]);
+    if (dSE > 1e-4) {
+      shoulderOrigin = sub3(elbowOrigin, scale3(vecSE, L1 / dSE));
+      torsoShiftCm = Math.abs(dSE - L1);
+    } else {
+      shoulderOrigin = add3(elbowOrigin, scale3(upWorld, L1));
+    }
+  } else {
+    let bendRef = norm3(
+      add3(
+        scale3(forearmX, s * 0.85),
+        add3(scale3(upWorld, 0.45), scale3(forearmZ, -0.25))
+      )
+    );
+    let bendPerp = sub3(bendRef, scale3(forearmY, dot3(bendRef, forearmY)));
+    if (Math.hypot(bendPerp[0], bendPerp[1], bendPerp[2]) < 1e-4) {
+      bendPerp = sub3(upWorld, scale3(forearmY, dot3(upWorld, forearmY)));
+    }
+    bendPerp = norm3(bendPerp);
+
+    const elRad = finalElbowFlexDeg * DEG2RAD;
+    let humDirToShoulder = norm3(
+      add3(scale3(forearmY, -Math.cos(elRad)), scale3(bendPerp, Math.sin(elRad)))
+    );
+    shoulderOrigin = add3(elbowOrigin, scale3(humDirToShoulder, L1));
+
+    if (surfaceField) {
+      for (let k = 0; k < 6; k++) {
+        const proj = surfaceField.projectPoint(shoulderOrigin);
+        if (proj.signedDistanceCm >= 4.0) break;
+        const liftDir = norm3(proj.normal);
+        const blend = clamp((4.2 - proj.signedDistanceCm) / L1 + 0.1, 0.08, 0.5);
+        humDirToShoulder = norm3(add3(humDirToShoulder, scale3(liftDir, blend)));
+        shoulderOrigin = add3(elbowOrigin, scale3(humDirToShoulder, L1));
+      }
+    }
+  }
+
+  // Ángulo real de flexión de codo resultante entre (codo→hombro) y (codo→muñeca)
+  const dirToSh = norm3(sub3(shoulderOrigin, elbowOrigin));
+  const cosBend = clamp(dot3(dirToSh, forearmY), -1, 1);
+  finalElbowFlexDeg = clamp(180 - Math.acos(cosBend) / DEG2RAD, 0, 145);
 
   // 4. Cúbito (longitud exacta L2) y Radio (longitud exacta S.radius) en prono-supinación
   const gap = S.forearmInterosseousHalfGap;
@@ -170,7 +188,8 @@ export function solveUpperLimbIK({
 
   // Marco de hombro alineado con el húmero
   const humY = norm3(sub3(elbowOrigin, shoulderOrigin));
-  const humX = norm3(cross3(humY, forearmZ));
+  const humXRaw = cross3(humY, forearmZ);
+  const humX = Math.hypot(humXRaw[0], humXRaw[1], humXRaw[2]) > 1e-4 ? norm3(humXRaw) : norm3(forearmX);
   const humZ = norm3(cross3(humX, humY));
   const shoulderFrame = makeFrame(shoulderOrigin, humX, humY, humZ);
 
@@ -186,7 +205,7 @@ export function solveUpperLimbIK({
       radius: { a: radiusProx, b: radiusDist, radius: 0.74 },
     },
     ikAngles: {
-      elbowFlexDeg: +elbowFlexDeg.toFixed(1),
+      elbowFlexDeg: +finalElbowFlexDeg.toFixed(1),
     },
     wristKinematics,
     torsoShiftCm: +torsoShiftCm.toFixed(2),
