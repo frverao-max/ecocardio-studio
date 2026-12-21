@@ -57,6 +57,13 @@ import {
   computeLogZoomDistance,
   applyKeyboardMechanicStep,
 } from "./paletas-y-atajos.mjs?v=20261221mpro10";
+import {
+  computeTwoFingerGesture,
+  createDoubleTapDetector,
+  applyTactileProbeDrag,
+  applyTactileMicroStep,
+  formatTactileModeValue,
+} from "./tablet-gestures.mjs?v=20261221tab03";
 
 const $ = (id) => document.getElementById(id);
 
@@ -134,6 +141,8 @@ const labState = {
   showCutPlane: true,
   showPhysicsDebug: true,
   sidebarHidden: false,
+  touchDockVisible: true,
+  touchMode: "orbit", // "slide" | "rotate" | "tilt" | "rock" | "compress" | "pan" | "orbit"
   smoothingEnabled: true,
   screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
@@ -846,6 +855,7 @@ function setMode(nextMode) {
     target: [...preset.target],
   };
   syncPanels();
+  syncTouchDockUi();
   renderFrame();
 }
 
@@ -1240,10 +1250,148 @@ document.querySelectorAll("[data-finger]").forEach((btn) => {
   });
 });
 
-// Cámara 3D orbital + pan + zoom logarítmico (1.5–120 cm) + pinch multitáctil + doble clic enfocar
+// =============================================================================
+// INTERACCIÓN TÁCTIL / S-PEN Y CÁMARA 3D (TAB-03)
+// =============================================================================
+function syncTransducerSliders() {
+  const setVal = (id, v) => {
+    const el = $(id);
+    if (el) el.value = String(v);
+  };
+  const setTxt = (id, t) => {
+    const el = $(id);
+    if (el) el.textContent = t;
+  };
+  setVal("sl-slide-u", labState.slideSliderA);
+  setVal("sl-slide-v", labState.slideSliderB);
+  setVal("sl-rotate", Math.round(labState.tx.rotateDeg));
+  setVal("sl-tilt", Math.round(labState.tx.tiltDeg));
+  setVal("sl-rock", Math.round(labState.tx.rockDeg));
+  setVal("sl-compress", Math.round(labState.tx.compressPct));
+  setTxt("val-slide-u", `${labState.slideSliderA.toFixed(1)} cm`);
+  setTxt("val-slide-v", `${labState.slideSliderB.toFixed(1)} cm`);
+  setTxt("val-rotate", `${Math.round(labState.tx.rotateDeg)}°`);
+  setTxt("val-tilt", `${Math.round(labState.tx.tiltDeg)}°`);
+  setTxt("val-rock", `${Math.round(labState.tx.rockDeg)}°`);
+  setTxt("val-compress", `${Math.round(labState.tx.compressPct)}%`);
+}
+
+function syncTouchDockUi() {
+  const dock = $("lab-touch-dock");
+  const isHandOnly = labState.mode === "hand";
+  if (isHandOnly && !["pan", "orbit"].includes(labState.touchMode)) {
+    labState.touchMode = "orbit";
+  }
+  if (dock) {
+    dock.hidden = !labState.touchDockVisible;
+    dock.classList.toggle("is-probe-disabled", isHandOnly);
+  }
+  $("btn-toggle-touch-dock")?.classList.toggle("is-active", labState.touchDockVisible);
+  $("btn-cam-pan")?.classList.toggle("is-active", labState.touchMode === "pan");
+  $("btn-cam-orbit")?.classList.toggle("is-active", labState.touchMode === "orbit");
+  document.querySelectorAll("#lab-touch-dock [data-touch-mode]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.dataset.touchMode === labState.touchMode);
+  });
+  const valEl = $("lab-pad-val");
+  if (valEl) valEl.textContent = formatTactileModeValue(labState, labState.touchMode);
+}
+
+function setTouchMode(nextMode) {
+  if (labState.mode === "hand" && !["pan", "orbit"].includes(nextMode)) {
+    labState.touchMode = "orbit";
+  } else {
+    labState.touchMode = nextMode;
+  }
+  syncTouchDockUi();
+  setStatusHint(`Modo táctil activo: ${formatTactileModeValue(labState, labState.touchMode)}`);
+}
+
+$("btn-toggle-touch-dock")?.addEventListener("click", () => {
+  labState.touchDockVisible = !labState.touchDockVisible;
+  syncTouchDockUi();
+});
+$("btn-cam-pan")?.addEventListener("click", () => setTouchMode("pan"));
+$("btn-cam-orbit")?.addEventListener("click", () => setTouchMode("orbit"));
+
+// Teclas táctiles Q/W/E/R/T/H/Y: toque fija modo · arrastrar desde la tecla hace scrubbing directo
+let scrubbingTouchBtn = null;
+document.querySelectorAll("#lab-touch-dock [data-touch-mode]").forEach((btn) => {
+  const mode = btn.dataset.touchMode;
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setTouchMode(mode);
+    try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    scrubbingTouchBtn = {
+      pointerId: e.pointerId,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: false,
+      pointerType: e.pointerType || "touch",
+    };
+  });
+  btn.addEventListener("pointermove", (e) => {
+    if (!scrubbingTouchBtn || scrubbingTouchBtn.pointerId !== e.pointerId) return;
+    const dx = e.clientX - scrubbingTouchBtn.lastX;
+    const dy = e.clientY - scrubbingTouchBtn.lastY;
+    scrubbingTouchBtn.lastX = e.clientX;
+    scrubbingTouchBtn.lastY = e.clientY;
+    if (!scrubbingTouchBtn.moved && Math.hypot(e.clientX - scrubbingTouchBtn.startX, e.clientY - scrubbingTouchBtn.startY) > 8) {
+      scrubbingTouchBtn.moved = true;
+    }
+    if (!scrubbingTouchBtn.moved) return;
+    if (mode === "pan") {
+      viewport.panCamera(labState.camera, dx, dy);
+      renderFrame();
+    } else if (mode === "orbit") {
+      labState.camera.yaw -= dx * 0.008;
+      labState.camera.pitch = Math.max(-1.42, Math.min(1.42, labState.camera.pitch + dy * 0.008));
+      renderFrame();
+    } else if (labState.mode !== "hand") {
+      if (applyTactileProbeDrag(labState, mode, dx, dy, { pointerType: scrubbingTouchBtn.pointerType })) {
+        syncTransducerSliders();
+        syncTouchDockUi();
+        renderFrame();
+      }
+    }
+  });
+  const endScrub = (e) => {
+    if (scrubbingTouchBtn && scrubbingTouchBtn.pointerId === e.pointerId) {
+      scrubbingTouchBtn = null;
+    }
+  };
+  btn.addEventListener("pointerup", endScrub);
+  btn.addEventListener("pointercancel", endScrub);
+});
+
+const bindMicroAction = (id, action) => {
+  $(id)?.addEventListener("click", () => {
+    if (labState.mode === "hand") return;
+    if (applyTactileMicroStep(labState, labState.touchMode, action)) {
+      syncTransducerSliders();
+      syncTouchDockUi();
+      renderFrame();
+      setStatusHint(`Ajuste táctil: ${formatTactileModeValue(labState, labState.touchMode)}`);
+    }
+  });
+};
+bindMicroAction("lab-pad-minus", "minus");
+bindMicroAction("lab-pad-plus", "plus");
+bindMicroAction("lab-pad-rot90", "rot90");
+bindMicroAction("lab-pad-zero", "zero");
+
+// Cámara 3D orbital + pan 2 dedos + zoom logarítmico (1.5–120 cm) + doble toque enfocar
 const activePointers = new Map();
-let lastPinchDist = null;
+const doubleTapDetector = createDoubleTapDetector({ maxDelayMs: 320, maxDistPx: 28 });
+let prevTwoFinger = null;
+let hadTwoFingerGesture = false;
 let dragging = false;
+let dragMovedPx = 0;
+let dragStartX = 0;
+let dragStartY = 0;
 let panMode = false;
 let lastX = 0;
 let lastY = 0;
@@ -1262,6 +1410,20 @@ function focusDefaultView() {
   setStatusHint("Vista reencuadrada (F)");
 }
 
+function focusPickedPieceAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const hit = viewport.pickAtCss(clientX - rect.left, clientY - rect.top);
+  if (hit && hit.mesh?.bounds?.center) {
+    const c = hit.mesh.bounds.center;
+    labState.camera.target = [c[0], c[1], c[2]];
+    labState.camera.distance = Math.max(2.5, Math.min(18, (hit.mesh.bounds.radius || 3) * 2.6));
+    const el = $("lbl-zoom-dist");
+    if (el) el.textContent = `${labState.camera.distance.toFixed(1)} cm`;
+    renderFrame();
+    setStatusHint(`Enfocado: ${hit.label || hit.pickId || "pieza"}`);
+  }
+}
+
 $("btn-zoom-in")?.addEventListener("click", () => zoomByDelta(-240));
 $("btn-zoom-out")?.addEventListener("click", () => zoomByDelta(240));
 $("btn-focus")?.addEventListener("click", focusDefaultView);
@@ -1272,12 +1434,16 @@ canvas.addEventListener("pointerdown", (e) => {
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activePointers.size === 2) {
     const pts = Array.from(activePointers.values());
-    lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    prevTwoFinger = [{ ...pts[0] }, { ...pts[1] }];
+    hadTwoFingerGesture = true;
     dragging = false;
     return;
   }
   dragging = true;
-  panMode = e.button === 2 || e.shiftKey;
+  dragMovedPx = 0;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  panMode = e.button === 2 || e.shiftKey || labState.touchMode === "pan";
   lastX = e.clientX;
   lastY = e.clientY;
 });
@@ -1285,27 +1451,44 @@ canvas.addEventListener("pointermove", (e) => {
   if (activePointers.has(e.pointerId)) {
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   }
-  // Pellizco multitáctil (pinch-to-zoom) en tablet
-  if (activePointers.size === 2) {
+  // Pellizco + paneo simultáneo con 2 dedos en tablet (TAB-03)
+  if (activePointers.size >= 2) {
     const pts = Array.from(activePointers.values());
-    const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-    if (lastPinchDist && d > 1) {
-      const ratio = lastPinchDist / d;
-      labState.camera.distance = Math.max(1.5, Math.min(120, labState.camera.distance * ratio));
+    if (prevTwoFinger) {
+      const g = computeTwoFingerGesture(
+        prevTwoFinger[0],
+        prevTwoFinger[1],
+        pts[0],
+        pts[1],
+        labState.camera.distance,
+        { minDistCm: 1.5, maxDistCm: 120 }
+      );
+      labState.camera.distance = g.nextDistCm;
+      if (Math.abs(g.panDx) > 0.15 || Math.abs(g.panDy) > 0.15) {
+        viewport.panCamera(labState.camera, g.panDx, g.panDy);
+      }
       const el = $("lbl-zoom-dist");
       if (el) el.textContent = `${labState.camera.distance.toFixed(1)} cm`;
       renderFrame();
     }
-    lastPinchDist = d;
+    prevTwoFinger = [{ ...pts[0] }, { ...pts[1] }];
+    hadTwoFingerGesture = true;
     return;
   }
-  if (!dragging) return;
+  if (!dragging || hadTwoFingerGesture) return;
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
   lastX = e.clientX;
   lastY = e.clientY;
+  dragMovedPx = Math.max(dragMovedPx, Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY));
+
   if (panMode) {
     viewport.panCamera(labState.camera, dx, dy);
+  } else if (labState.mode !== "hand" && labState.touchMode !== "orbit") {
+    if (applyTactileProbeDrag(labState, labState.touchMode, dx, dy, { pointerType: e.pointerType })) {
+      syncTransducerSliders();
+      syncTouchDockUi();
+    }
   } else {
     labState.camera.yaw -= dx * 0.008;
     labState.camera.pitch = Math.max(-1.42, Math.min(1.42, labState.camera.pitch + dy * 0.008));
@@ -1313,9 +1496,21 @@ canvas.addEventListener("pointermove", (e) => {
   renderFrame();
 });
 const stopDrag = (e) => {
+  const wasQuickTap =
+    e &&
+    e.type === "pointerup" &&
+    !hadTwoFingerGesture &&
+    activePointers.size === 1 &&
+    dragMovedPx < 10;
   if (e && activePointers.has(e.pointerId)) activePointers.delete(e.pointerId);
-  if (activePointers.size < 2) lastPinchDist = null;
-  if (activePointers.size === 0) dragging = false;
+  if (activePointers.size < 2) prevTwoFinger = null;
+  if (activePointers.size === 0) {
+    dragging = false;
+    hadTwoFingerGesture = false;
+    if (wasQuickTap && doubleTapDetector.registerTap(e.clientX, e.clientY, performance.now())) {
+      focusPickedPieceAt(e.clientX, e.clientY);
+    }
+  }
 };
 canvas.addEventListener("pointerup", stopDrag);
 canvas.addEventListener("pointercancel", stopDrag);
@@ -1327,17 +1522,6 @@ canvas.addEventListener(
   },
   { passive: false }
 );
-canvas.addEventListener("dblclick", (e) => {
-  const rect = canvas.getBoundingClientRect();
-  const hit = viewport.pickAtCss(e.clientX - rect.left, e.clientY - rect.top);
-  if (hit && hit.mesh?.bounds?.center) {
-    const c = hit.mesh.bounds.center;
-    labState.camera.target = [c[0], c[1], c[2]];
-    labState.camera.distance = Math.max(2.5, Math.min(18, (hit.mesh.bounds.radius || 3) * 2.6));
-    renderFrame();
-    setStatusHint(`Enfocado: ${hit.label || hit.pickId || "pieza"}`);
-  }
-});
 
 // Atajos de teclado lógicos (S/R/T/K/C/G/P/N/Q/E/W/U/A/1–5/+/−/F/H/0)
 let heldMechanicKey = null;
@@ -1386,6 +1570,7 @@ window.addEventListener("keydown", (e) => {
     const msg = applyKeyboardMechanicStep(labState, heldMechanicKey, 0, 0, { reset: true });
     if (msg) {
       syncPanels();
+      syncTouchDockUi();
       renderFrame();
       setStatusHint(msg);
     }
@@ -1399,6 +1584,7 @@ window.addEventListener("keydown", (e) => {
     const msg = applyKeyboardMechanicStep(labState, heldMechanicKey, sx, sy, { fine: e.shiftKey });
     if (msg) {
       syncPanels();
+      syncTouchDockUi();
       renderFrame();
       setStatusHint(msg);
     }
@@ -1409,6 +1595,7 @@ window.addEventListener("keydown", (e) => {
     const msg = applyKeyboardMechanicStep(labState, k, 0, 0, { fine: e.shiftKey });
     if (msg) {
       syncPanels();
+      syncTouchDockUi();
       renderFrame();
       setStatusHint(msg);
     }
@@ -1425,4 +1612,5 @@ window.addEventListener("resize", () => renderFrame());
 buildPaletteAndShortcutMenus();
 applyPaletteToUi();
 syncPanels();
+syncTouchDockUi();
 renderFrame();

@@ -20,9 +20,9 @@ Convertir todos los números matemáticos en una **imagen 3D nítida, sobria, r�
 ## 4. Código, archivos y pruebas
 - `src/webgl3d.js` (parámetros opcionales `clearColor`, `maxDpr` y *near/far* adaptativo)
 - `laboratorio-basico/paletas-y-atajos.mjs` (9 paletas sobrias, 14 estructuras personalizables, zoom logarítmico y atajos)
-- `laboratorio-basico/index.html`, `lab-basico.css`, `lab-basico.js`
+- `laboratorio-basico/index.html`, `lab-basico.css`, `lab-basico.js`, `laboratorio-basico/tablet-gestures.mjs` (`TAB-03`: pellizco+paneo 2 dedos, doble toque táctil y dock flotante `Q/W/E/R/T/H/Y`)
 - `lib/tablet-layout-rules.mjs` (`TAB-01`: motor puro AABB de zonas anti-colisión y estándares táctiles W3C WCAG 2.2 / Apple HIG `44 px`), `styles.css`, `lapiz-spen-simulado/spen-layer.css`, `lapiz-spen-simulado/spen-overlay-layer.js`
-- **Pruebas:** `tests/m-pro-10-estudio-ui-zoom-paletas.test.mjs` (`4/4`) y `tests/tab-01-layout-tablet.test.mjs` (`4/4`).
+- **Pruebas:** `tests/m-pro-10-estudio-ui-zoom-paletas.test.mjs` (`4/4`), `tests/tab-01-layout-tablet.test.mjs` (`4/4`) y `tests/tab-03-lab-gestos.test.mjs` (`4/4`).
 
 ## 5. Cómo funciona el traductor (números → píxeles)
 1. **CPU (JS):** arma `drawList` con `Float32Array` de vértices, normales, índices, color RGB y opacidad.
@@ -33,7 +33,8 @@ Convertir todos los números matemáticos en una **imagen 3D nítida, sobria, r�
 ## 6. Errores históricos corregidos y aprendizajes
 - **Antes (`M-PRO-10` captura 1):** en pantallas angostas la topbar se solapaba y los acordeones cerrados se aplastaban por falta de `flex-shrink: 0`. **Fix:** `flex-wrap` + ocultado responsivo del título + `flex-shrink: 0` en `details.acc-group`.
 - **Antes (`TAB-01` auditoría tablet `1138×640` y `800×1120`):** el bloque `FULL-BLEED` al final de `styles.css` pisaba los `@media` de tablet, la topbar vertical tenía 3 filas (`L1–L3` antes del título y `repeat(3, 1fr)` con 4 botones), el rail izquierdo tapaba la tecla `Q` y el modo pulgar izquierdo, la consola `✎ S-Pen` caía sobre el rail y el teclado táctil, y `100vh` recortaba laboratorios en Chrome Android. **Fix:** reordenación de cascada CSS, topbar vertical de 2 filas (`repeat(4, 1fr)`), rail arriba-izquierda en vertical, consola S-Pen arriba-derecha con altura dinámica sobre `.blender-nav-cluster`, objetivos `@media (pointer: coarse)` de `40–44 px`, enlaces en pestaña nueva (`target="_blank"`) y `100dvh` global.
+- **Antes (`TAB-03` en `laboratorio-basico/`):** en tablet no existía paneo táctil (solo clic derecho / `Shift`), `dblclick` fallaba bajo `touch-action: none` y manipular la sonda exigía usar sliders laterales en vez del lienzo. **Fix:** `tablet-gestures.mjs` con pellizco + paneo simultáneo de 2 dedos (con guardia anti-salto), detector de doble toque (`≤320 ms`, `≤28 px`), dock flotante plegable `Q W E R T H Y` con *scrubbing* directo + micro-pasos (`−/+`/`+90°`/`↺0`) y botones `✋ Pan` / `↻ Orbit` en `.zoom-bar` (`0` solapamientos en `1138×640` y `800×1120`).
 - **Aprendizaje:** separar colores en 2 niveles (Nivel 1: 9 paletas editoriales · Nivel 2: 14 selectores `<input type="color">` guardados en `localStorage`) da control total sin depender de gustos fijos; validar la geometría de regiones flotantes en un módulo puro sin DOM (`tablet-layout-rules.mjs`) evita regresiones de cascada CSS.
 
 ## 7. Cómo reutilizar
-`paletas-y-atajos.mjs` y `lib/tablet-layout-rules.mjs` pueden conectarse a cualquier otro laboratorio (`visor-3d/`, `fisica/`, `sincronizacion/`) para unificar estética, zoom logarítmico, atajos y ergonomía anti-colisión en tablet.
+`paletas-y-atajos.mjs`, `lib/tablet-layout-rules.mjs` y `laboratorio-basico/tablet-gestures.mjs` pueden conectarse a cualquier otro laboratorio (`visor-3d/`, `fisica/`, `sincronizacion/`) para unificar estética, zoom logarítmico, gestos 2-dedos y ergonomía anti-colisión en tablet.

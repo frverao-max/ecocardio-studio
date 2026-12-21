@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EcoCorazón Studio · Laboratorio Anatómico 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./lab-basico.css?v=20261221tab01" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261221tab03" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -22,6 +22,7 @@
     </nav>
 
     <div class="lab-actions">
+      <button id="btn-toggle-touch-dock" type="button" class="btn is-active" title="Mostrar u ocultar barra táctil Q/W/E/R/T/H/Y">⌨ Táctil</button>
       <button id="btn-cut-plane" type="button" class="btn is-active" title="Mostrar u ocultar el plano de corte (atajo P)">Plano</button>
       <button id="btn-debug-physics" type="button" class="btn is-active" title="Mostrar u ocultar vectores y puntos de contacto 3D">Vectores</button>
       <button id="btn-reset" type="button" class="btn" title="Reiniciar controles y vista">↺ Reset</button>
@@ -348,8 +349,30 @@
         </div>
       </div>
 
-      <!-- MINI BARRA DE ZOOM LOGARÍTMICO (1,5–120 cm) -->
+      <!-- DOCK TÁCTIL FLOTANTE Q/W/E/R/T/H/Y (TAB-03 · DEDO Y S-PEN) -->
+      <div id="lab-touch-dock" class="lab-touch-dock" role="toolbar" aria-label="Teclado táctil en pantalla">
+        <div class="lab-touch-keys">
+          <button type="button" class="lab-touch-btn" data-touch-mode="slide" data-touch-kind="probe"><kbd>Q</kbd><span>Slide</span></button>
+          <button type="button" class="lab-touch-btn" data-touch-mode="rotate" data-touch-kind="probe"><kbd>W</kbd><span>Rotate</span></button>
+          <button type="button" class="lab-touch-btn" data-touch-mode="tilt" data-touch-kind="probe"><kbd>E</kbd><span>Tilt</span></button>
+          <button type="button" class="lab-touch-btn" data-touch-mode="rock" data-touch-kind="probe"><kbd>R</kbd><span>Rock</span></button>
+          <button type="button" class="lab-touch-btn" data-touch-mode="compress" data-touch-kind="probe"><kbd>T</kbd><span>Compr.</span></button>
+          <button type="button" class="lab-touch-btn" data-touch-mode="pan" data-touch-kind="camera"><kbd>H</kbd><span>✋ Pan</span></button>
+          <button type="button" class="lab-touch-btn is-active" data-touch-mode="orbit" data-touch-kind="camera"><kbd>Y</kbd><span>Orbit</span></button>
+        </div>
+        <div class="lab-touch-micro" aria-label="Ajuste fino táctil">
+          <button id="lab-pad-minus" type="button" class="lab-micro-btn" title="Disminuir maniobra activa">−</button>
+          <span id="lab-pad-val" class="lab-pad-val">Y · ↻ Orbit</span>
+          <button id="lab-pad-plus" type="button" class="lab-micro-btn" title="Aumentar maniobra activa">+</button>
+          <button id="lab-pad-rot90" type="button" class="lab-micro-btn" data-touch-kind="probe" title="Rotar sonda +90°">+90°</button>
+          <button id="lab-pad-zero" type="button" class="lab-micro-btn" data-touch-kind="probe" title="Reiniciar maniobra activa a 0">↺0</button>
+        </div>
+      </div>
+
+      <!-- MINI BARRA DE CÁMARA Y ZOOM LOGARÍTMICO (1,5–120 cm) -->
       <div class="zoom-bar" role="group" aria-label="Controles de cámara y zoom">
+        <button id="btn-cam-pan" type="button" class="btn" title="Modo Pan táctil (H o 2 dedos)">✋</button>
+        <button id="btn-cam-orbit" type="button" class="btn is-active" title="Modo Orbitar 3D (Y)">↻</button>
         <button id="btn-zoom-out" type="button" class="btn" title="Alejar (-)">−</button>
         <span class="zoom-readout mono" id="lbl-zoom-dist">22.0 cm</span>
         <button id="btn-zoom-in" type="button" class="btn" title="Acercar (+)">+</button>
@@ -358,11 +381,11 @@
 
       <!-- BARRA DE ESTADO DISCRETA (atajo activo / pieza enfocada) -->
       <div id="stage-hint" class="stage-hint">
-        Arrastrar: Orbitar · Der./Shift: Pan · Rueda/Pellizco: Zoom macro 1,5–120 cm · Doble clic: Enfocar pieza
+        Arrastrar: modo activo (Q/W/E/R/T/H/Y) · 2 dedos: Zoom + Pan · Doble toque: Enfocar pieza
       </div>
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro10"></script>
+  <script type="module" src="./lab-basico.js?v=20261221tab03"></script>
 </body>
 </html>
