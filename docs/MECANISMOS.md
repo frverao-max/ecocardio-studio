@@ -16,7 +16,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-T00 | Cuerpo rígido, base ortonormal | F1 | `objetos/transductor/cinematica-se3.mjs` | test #2 | no aplica | ✅ |
 | F1-T01 | 6 movimientos con límites | F1 | ídem | `tests/f1-t01-movimientos.test.mjs` (8/8) | PENDIENTE (límites) | ✅ |
 | F1-T02 | Contacto 9 puntos + gel/aire + compresión | F1 | ídem | test #2 | PENDIENTE | 🟡 |
-| F1-T03 | Transductor sobre S1–S4 | F1 | — | — | — | 🔲 |
+| F1-T03 | Transductor sobre S0–S07 | F1 | `objetos/transductor/cinematica-se3.mjs` | `tests/f1-t03-superficies.test.mjs` (8/8) | no aplica (integración SE(3) S0–S07) | ✅ |
 | F1-T04 | Sondas lineal/phased/convexa | F1 | `transductor/transductor-specs.mjs` | `tests/f1-t04-sondas.test.mjs` (5/5) | parcial (ver SPEC-TRANSDUCTOR-SE3.md) | ✅ |
 | F1-T05 | Plano de corte del haz | F1/F5 | `objetos/transductor/plano-corte.mjs` + `transductor/transductor-beam.mjs` | `tests/f1-t05-plano-corte.test.mjs` (5/5) | PENDIENTE (modelo FOV simulador) | ✅ |
 | F1-T06 | Marcador (notch) | F1 | `objetos/transductor/notch.mjs` | `tests/f1-t06-notch.test.mjs` (4/4) | Anstey 2026 (PMC12865264) · Goyal 2021 (PMC8675608) | ✅ |

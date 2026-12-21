@@ -552,4 +552,5 @@ Una línea por paso terminado.
 | 2026-12-20 | F1-S05 | Piel deformable soporte compacto R=3 cm + dimple en vivo + captura | 6/6 (56/56) · 10/10 · 0 err | commit F1-S05 | pendiente |
 | 2026-12-20 | F1-S06 | Costillas y EIC (Kim 2014 PMID 24951216) + lab + captura | 6/6 (62/62) · 10/10 · 0 err | commit F1-S06 | pendiente |
 | 2026-12-20 | F1-S07 | Adaptador tórax real con respiración + slider lab + captura | 5/5 (67/67) · 10/10 · 0 err | commit F1-S07 | pendiente |
+| 2026-12-20 | F1-T03 | Transductor SE(3) sobre S0–S07 (8 mov. + slide 5 cm) + captura | 8/8 (75/75) · 10/10 · 0 err | commit F1-T03 | pendiente |
 | | | | | | |
