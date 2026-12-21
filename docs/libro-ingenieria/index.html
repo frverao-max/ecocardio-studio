@@ -230,7 +230,7 @@
       calibrateCarpalCmcAlignment,
       calibrateGripStability,
       calibrateTransducerContactWindow,
-    } from "./herramientas/auto-calibrador.mjs?v=20261221mpro11b";
+    } from "./herramientas/auto-calibrador.mjs?v=20261221mpro12";
 
     const STRUCTURES = [
       { id: "01-antebrazo-radio-cubito", num: "01", title: "Antebrazo: Radio, Cúbito y Membrana Interósea" },
@@ -299,7 +299,7 @@
       if (loadedCache.has(item.id)) return;
       const body = detailsEl.querySelector(".md-body");
       try {
-        const res = await fetch(`./estructuras/${item.id}/como-se-crea.md?v=20261221mpro11b`);
+        const res = await fetch(`./estructuras/${item.id}/como-se-crea.md?v=20261221mpro12`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const md = await res.text();
         loadedCache.set(item.id, md);

@@ -532,3 +532,62 @@ export function applyKeyboardMechanicStep(state, activeKey, stepX = 0, stepY = 0
   }
   return null;
 }
+
+// =============================================================================
+// CÁMARA ORBITAL LIBRE 360° POR CUATERNIONES (M-PRO-12 · SIN GIMBAL LOCK)
+// =============================================================================
+
+export function quatNormalize(q) {
+  const len = Math.hypot(q[0], q[1], q[2], q[3]);
+  if (len < 1e-8) return [0, 0, 0, 1];
+  return [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
+}
+
+export function quatMul(a, b) {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+export function quatFromAxisAngle(axis, angleRad) {
+  const len = Math.hypot(axis[0], axis[1], axis[2]);
+  if (len < 1e-8) return [0, 0, 0, 1];
+  const half = angleRad * 0.5;
+  const s = Math.sin(half) / len;
+  return quatNormalize([axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(half)]);
+}
+
+export function rotateVecByQuat(v, q) {
+  const [vx, vy, vz] = v;
+  const [qx, qy, qz, qw] = q;
+  // t = 2 * cross(q.xyz, v)
+  const tx = 2 * (qy * vz - qz * vy);
+  const ty = 2 * (qz * vx - qx * vz);
+  const tz = 2 * (qx * vy - qy * vx);
+  // v' = v + qw * t + cross(q.xyz, t)
+  return [
+    vx + qw * tx + (qy * tz - qz * ty),
+    vy + qw * ty + (qz * tx - qx * tz),
+    vz + qw * tz + (qx * ty - qy * tx),
+  ];
+}
+
+export function quatFromYawPitch(yaw, pitch) {
+  const qYaw = quatFromAxisAngle([0, 1, 0], yaw);
+  const qPitch = quatFromAxisAngle([1, 0, 0], -pitch);
+  return quatNormalize(quatMul(qYaw, qPitch));
+}
+
+export function orbitQuaternion(q, dx, dy, speed = 0.008) {
+  const cur = quatNormalize(q);
+  const localUp = rotateVecByQuat([0, 1, 0], cur);
+  const localRight = rotateVecByQuat([1, 0, 0], cur);
+  const qYaw = quatFromAxisAngle(localUp, -dx * speed);
+  const qPitch = quatFromAxisAngle(localRight, -dy * speed);
+  return quatNormalize(quatMul(qPitch, quatMul(qYaw, cur)));
+}

@@ -9,7 +9,7 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261221f";
+import { Viewport3D } from "../src/webgl3d.js?v=20261221mpro12";
 import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221f";
 import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221f";
 import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221f";
@@ -42,8 +42,8 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro10";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro10";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro12";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro12";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
@@ -56,7 +56,9 @@ import {
   resolveLabPalette,
   computeLogZoomDistance,
   applyKeyboardMechanicStep,
-} from "./paletas-y-atajos.mjs?v=20261221mpro10";
+  quatFromYawPitch,
+  orbitQuaternion,
+} from "./paletas-y-atajos.mjs?v=20261221mpro12";
 import {
   computeTwoFingerGesture,
   createDoubleTapDetector,
@@ -156,6 +158,7 @@ const labState = {
     skinTranslucent: true,
   },
   useFcoMesh: true,
+  showForearmInIntegrated: false,
   operatorProfile: "promedio", // "promedio" | "hombre" | "mujer"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
   activeFinger: "thumb", // "thumb" | "index" | "middle" | "ring" | "pinky"
@@ -170,6 +173,7 @@ const labState = {
   camera: {
     yaw: 0.58,
     pitch: 0.44,
+    quat: quatFromYawPitch(0.58, 0.44),
     distance: 22.5,
     target: [0, 0, 1.8],
   },
@@ -178,7 +182,7 @@ const labState = {
 const CAMERA_PRESETS = {
   transducer: { yaw: 0.58, pitch: 0.44, distance: 22.0, target: [0, 0, 1.5] },
   hand: { yaw: 0.42, pitch: 0.22, distance: 25.0, target: [0.0, -0.5, 4.5] },
-  integrated: { yaw: 0.72, pitch: 0.42, distance: 26.5, target: [-1.5, -0.8, 2.2] },
+  integrated: { yaw: 0.62, pitch: 0.36, distance: 21.0, target: [-2.0, -0.5, 2.5] },
 };
 
 const canvas = $("lab-canvas");
@@ -766,7 +770,7 @@ function renderFrame(dtMs = 0) {
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
         layers: labState.handLayers,
-        showArm: true,
+        showArm: Boolean(labState.showForearmInIntegrated),
         showUpperArm: false,
         theme: labState.theme,
         colorOverrides: pal.rgbByStructure,
@@ -790,7 +794,7 @@ function renderFrame(dtMs = 0) {
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
         layers: labState.handLayers,
-        showArm: true,
+        showArm: Boolean(labState.showForearmInIntegrated),
         showUpperArm: false,
         theme: labState.theme,
         colorOverrides: pal.rgbByStructure,
@@ -851,6 +855,7 @@ function setMode(nextMode) {
   labState.camera = {
     yaw: preset.yaw,
     pitch: preset.pitch,
+    quat: quatFromYawPitch(preset.yaw, preset.pitch),
     distance: preset.distance,
     target: [...preset.target],
   };
@@ -1005,6 +1010,8 @@ $("btn-reset").addEventListener("click", () => {
   surfaceInclinedMesh = surfaceInclined.buildMesh();
   labState.surfaceRespPct = 0;
   labState.touchMode = "orbit";
+  labState.showForearmInIntegrated = false;
+  if ($("chk-show-forearm-int")) $("chk-show-forearm-int").checked = false;
   labState.handJoints = createNeutralHandJoints();
   labState.handLayers = {
     bones: true,
@@ -1229,6 +1236,10 @@ const syncFcoMeshChecks = (checked) => {
 };
 $("chk-fco-hand-mesh")?.addEventListener("change", (e) => syncFcoMeshChecks(e.target.checked));
 $("chk-fco-hand-mesh-int")?.addEventListener("change", (e) => syncFcoMeshChecks(e.target.checked));
+$("chk-show-forearm-int")?.addEventListener("change", (e) => {
+  labState.showForearmInIntegrated = Boolean(e.target.checked);
+  renderFrame();
+});
 
 const bindHandSlider = (id, valId, key) => {
   const el = $(id);
@@ -1424,7 +1435,13 @@ function zoomByDelta(deltaY) {
 
 function focusDefaultView() {
   const p = CAMERA_PRESETS[labState.mode];
-  labState.camera = { yaw: p.yaw, pitch: p.pitch, distance: p.distance, target: [...p.target] };
+  labState.camera = {
+    yaw: p.yaw,
+    pitch: p.pitch,
+    quat: quatFromYawPitch(p.yaw, p.pitch),
+    distance: p.distance,
+    target: [...p.target],
+  };
   renderFrame();
   setStatusHint("Vista reencuadrada (F)");
 }
@@ -1509,8 +1526,7 @@ canvas.addEventListener("pointermove", (e) => {
       syncTouchDockUi();
     }
   } else {
-    labState.camera.yaw -= dx * 0.008;
-    labState.camera.pitch = Math.max(-1.42, Math.min(1.42, labState.camera.pitch + dy * 0.008));
+    labState.camera.quat = orbitQuaternion(labState.camera.quat || quatFromYawPitch(labState.camera.yaw, labState.camera.pitch), dx, dy, 0.008);
   }
   renderFrame();
 });

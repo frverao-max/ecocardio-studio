@@ -38,7 +38,12 @@ import {
   getSegmentLengths,
 } from "./anatomia-y-rom.mjs?v=20261221mpro10";
 import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro10";
-import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro10";
+import {
+  computeGripTargets,
+  solveFingerIKToTarget,
+  probeHousingSignedDistance,
+  worldToProbeLocal,
+} from "./agarre-transductor-ik.mjs?v=20261221mpro12";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -587,39 +592,40 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     middle: { ...baseGripJoints.middle, pipFlex: midPipClamped },
   });
 
-  // 2. Anclar el marco del carpo/muñeca con la regla anatómica REAL de la mano derecha/izquierda (M-PRO-3):
-  //    En la mano sosteniendo el cabezal (+beamDir hacia piel):
-  //      +X radial (pulgar) -> hacia arriba (-beamDir, lado cable)
-  //      +Y distal (dedos)  -> cruzando la cara de la sonda (+markDir)
-  //      +Z palmar (palma)  -> mirando hacia el eje del transductor (-planeNormal)
-  //    (verificable: cross(x, y) = cross([0,0,-1], [1,0,0]) = [0,-1,0] = z -> marco derecho exacto)
+  // 2. Anclar el marco del carpo/muñeca con la pose calibrada 6-DoF en lazo cerrado (M-PRO-12):
+  //    Entra desde -markDir, -planeNormal para que la palma (+Z_w) mire directamente hacia la carcasa
+  //    (palmFacingDot >= 0.64) con 0 penetraciones en palma, metacarpianos y falanges.
   const probeType = opts.probeType || contactPacket.probeType || contactPacket.probeSpec?.id || "linear";
   const gripTargets = computeGripTargets(probeType, grip.id, handedness);
+  const wp = gripTargets.wristPose;
   const compDrop = comp01 * 0.35;
-  const gripZLocal = grip.id === "palmar" ? -4.2 : grip.id === "pencil" ? -4.4 : -4.6;
-  const gripRadOff = grip.id === "palmar" ? -6.2 : grip.id === "pencil" ? -6.4 : -6.8;
-  const gripNormOff = grip.id === "palmar" ? 2.4 : grip.id === "pencil" ? 2.6 : 2.3;
   const wristOrigin = add3(
     add3(
-      add3(pose.origin, scale3(pose.markDir, s * (gripRadOff + gripTargets.wristAnchorDeltaX))),
-      scale3(pose.planeNormal, gripNormOff)
+      add3(pose.origin, scale3(pose.markDir, s * wp.wx)),
+      scale3(pose.planeNormal, s * wp.wy)
     ),
-    scale3(pose.beamDir, gripZLocal + compDrop)
+    scale3(pose.beamDir, wp.wz + compDrop)
   );
 
-  // Orientación anatómica exacta del carpo (con leve inclinación distal hacia la piel para que el antebrazo suba sobre la piel)
-  const tiltY = grip.id === "pencil" ? 0.16 : 0.08;
-  const xRadial = norm3(add3(scale3(pose.beamDir, -1), scale3(pose.markDir, s * tiltY)));
-  const zPalmar = norm3(scale3(pose.planeNormal, -1));
-  const yDistal = norm3(cross3(zPalmar, scale3(xRadial, s)));
-  let wristFrame = makeFrame(wristOrigin, scale3(xRadial, s), yDistal, zPalmar);
+  // Marco base antes de rotaciones locales calibradas:
+  //   Para mano derecha (s = +1): +X = -beamDir, +Y = +markDir -> +Z (palmar) = +planeNormal (mirando sonda)
+  //   Para mano izquierda (s = -1): +X = -beamDir, +Y = -markDir -> +Z (palmar) = -planeNormal (mirando sonda)
+  let wristFrame = makeFrame(
+    wristOrigin,
+    scale3(pose.beamDir, -1),
+    scale3(pose.markDir, s),
+    scale3(pose.planeNormal, s)
+  );
+  wristFrame = rotateFrameLocal(wristFrame, "x", wp.rx * s);
+  wristFrame = rotateFrameLocal(wristFrame, "y", wp.ry * s);
+  wristFrame = rotateFrameLocal(wristFrame, "z", wp.rz * s);
 
   const S = getSegmentLengths(opts.operatorProfile);
 
   // 2b. IK de los 5 dedos sobre la carcasa real de la sonda + anclaje cutáneo (meñique/anular en lápiz)
   const enableGripIK = opts.enableGripIK !== false;
-  let gripContacts = [];
-  if (enableGripIK) {
+  const runFingerIKPass = () => {
+    const contacts = [];
     const palmarArchDeg = clamp(joints.palmarArch ?? 6, 0, 25);
     for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
       const seg = S.fingers[fk];
@@ -649,9 +655,11 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
         surfaceField,
       });
       joints[fk] = { ...joints[fk], ...ikRes.angles };
-      gripContacts.push(ikRes);
+      contacts.push(ikRes);
     }
-  }
+    return contacts;
+  };
+  let gripContacts = enableGripIK ? runFingerIKPass() : [];
 
   // Elevación rígida iterativa anti-penetración (cero estiramiento de falanges sobre cualquier superficie)
   let handParts = buildHandFromWristFrame(
@@ -664,6 +672,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   );
   if (surfaceField) {
     const minClearCm = 0.36;
+    let totalLift = 0;
     for (let pass = 0; pass < 4; pass++) {
       const checkPts = [
         wristFrame.origin,
@@ -684,6 +693,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
       }
       if (minDist >= minClearCm) break;
       const lift = minClearCm - minDist + 0.04;
+      totalLift += lift;
       wristFrame = {
         ...wristFrame,
         origin: add3(wristFrame.origin, scale3(liftNormal, lift)),
@@ -697,13 +707,29 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
         S
       );
     }
-    // Actualizar distancias cutáneas post-elevación para que gripContacts refleje la pose real final
+    // Si se elevó la muñeca para no tocar la piel, re-resolver el IK de dedos para 0 penetración en sonda
+    if (enableGripIK && totalLift > 0.02) {
+      gripContacts = runFingerIKPass();
+      handParts = buildHandFromWristFrame(
+        wristFrame,
+        joints,
+        s,
+        surfaceField,
+        grip.usesPinkyAnchor,
+        S
+      );
+    }
+    // Actualizar distancias cutáneas y de carcasa post-elevación para que gripContacts refleje la pose real final
     for (const c of gripContacts) {
       const f = handParts.fingers[c.fingerId];
       const tipPos = f?.joints?.[f.joints.length - 1]?.pos;
       if (tipPos) {
         const proj = surfaceField.projectPoint(tipPos);
         c.skinSignedDistCm = +proj.signedDistanceCm.toFixed(3);
+        c.housingSignedDistCm = +probeHousingSignedDistance(
+          probeType,
+          worldToProbeLocal(tipPos, pose)
+        ).toFixed(3);
       }
     }
   }

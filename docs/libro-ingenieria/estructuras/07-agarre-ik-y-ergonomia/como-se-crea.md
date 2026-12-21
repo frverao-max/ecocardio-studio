@@ -23,7 +23,7 @@ Conectar la mano con el transductor **sin atravesar la carcasa ni la piel**, cal
 - `objetos/mano-biomecanica/agarre-transductor-ik.mjs`
 - `objetos/mano-biomecanica/fisica-agarre.mjs`
 - `objetos/mano-biomecanica/cinematica-mano.mjs` (`evaluateHandErgonomics`, `solveHandCoupledToTransducer`)
-- **Pruebas:** `f1-m07-m08`, `f1-m09-ergonomia`, `f1-integracion` (`1.296` combos), `m-pro-3-agarre-ik`, `m-pro-4-fisica-agarre`.
+- **Pruebas:** `f1-m07-m08`, `f1-m09-ergonomia`, `f1-integracion` (`1.296` combos), `m-pro-3-agarre-ik`, `m-pro-4-fisica-agarre`, `m-pro-12-agarre-camara360`.
 
 ## 5. Traductor visual
 Dibuja anillos de contacto cutáneo (`hand_skin_anchor_*`) donde el meñique/anular descansan sobre la piel, discos verdes donde cada yema toca la carcasa (`hand_grip_contact_*`), y colorea las esferas articulares según el semáforo WRMSD.
@@ -31,6 +31,7 @@ Dibuja anillos de contacto cutáneo (`hand_skin_anchor_*`) donde el meñique/anu
 ## 6. Errores históricos corregidos y aprendizajes
 - **Antes (`M-PRO-4`):** `fisica-agarre.mjs` leía `maneuvers.gelEnabled` en vez de `mechanics.useGel`, ignorando el gel. **Fix:** leer la bandera canónica `mechanics.useGel`.
 - **Antes (`M-PRO-6`):** en `solveHandCoupledToTransducer`, codo y hombro caían bajo la piel (`-9.72 / -14.94 cm`) y la muñeca se doblaba `118.9°`. **Fix:** signo correcto de `tiltY` y verificación estricta en `m-pro-2 c` (`14.4°`).
+- **Antes (`M-PRO-12`, Fotos 2 y 3):** la muñeca se anclaba en `-6.4 cm` apuntando recto a la sonda (palma atravesada), el IK solo evaluaba colisión en la yema (falanges atravesaban la carcasa), los dedos en rol `tucked` no evitaban la sonda, `metaFan` difería entre IK (`-4/0/3.5/7.5°`) y FK (`-7.5/0/8.5/15.5°`), y el antebrazo estaba siempre activo. **Fix (`M-PRO-12`):** `CALIBRATED_WRIST_POSES` 6-DoF calibradas en lazo cerrado (palma `+Z_w` mirando a la sonda, `palmDot >= 0.58`), colisión SDF en **toda la cadena** (articulaciones + puntos medios de cada falange + `tucked`), paridad exacta de `metaFan`, re-IK tras elevación cutánea, y modo práctica **Mano + Transductor sin antebrazo** por defecto (`#chk-show-forearm-int`). Verificado `0` penetraciones óseas/cutáneas en las 9 combinaciones (3 sondas × 3 agarres).
 
 ## 7. Cómo reutilizar y calibrar
 Ejecuta `calibrateGripStability()` en `herramientas/auto-calibrador.mjs` para explorar el compromiso óptimo entre contacto, torque y riesgo de deslizamiento.

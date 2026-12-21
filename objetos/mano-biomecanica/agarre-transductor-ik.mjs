@@ -152,22 +152,52 @@ function surfaceTargetAtAngle(probeType, zLocal, angRad) {
 }
 
 /**
- * Calcula los 5 objetivos de agarre adaptados a la carcasa exacta de cada sonda (`linear`, `curvilinear`, `phased`).
+ * Poses calibradas en lazo cerrado (M-PRO-12) para mano derecha en marco local del transductor
+ * (`origin` = huella en piel, `+X` = `markDir`, `+Y` = `planeNormal`, `+Z` = `beamDir`).
+ *
+ * La muñeca entra desde `-markDir`, `-planeNormal` de modo que la palma anatómica (`+Z_w`)
+ * mira directamente al cuerpo de la sonda (`palmFacingDot >= 0.64`) con 0 penetraciones
+ * en palma, metacarpianos y todas las falanges.
+ */
+export const CALIBRATED_WRIST_POSES = Object.freeze({
+  linear: Object.freeze({
+    pencil: Object.freeze({ wx: -10.60, wy: -1.20, wz: -4.35, rx: -30.0, ry: -15.0, rz: 0.0 }),
+    palmar: Object.freeze({ wx: -9.85, wy: -1.20, wz: -6.50, rx: -35.0, ry: -27.5, rz: -2.5 }),
+    pinch: Object.freeze({ wx: -9.85, wy: -1.20, wz: -6.50, rx: -30.0, ry: -15.0, rz: -5.0 }),
+  }),
+  phased: Object.freeze({
+    pencil: Object.freeze({ wx: -10.76, wy: -1.20, wz: -5.92, rx: -30.0, ry: -25.0, rz: 5.0 }),
+    palmar: Object.freeze({ wx: -9.26, wy: -1.20, wz: -6.15, rx: -30.0, ry: -32.5, rz: 0.0 }),
+    pinch: Object.freeze({ wx: -9.76, wy: -1.20, wz: -6.50, rx: -25.5, ry: -27.5, rz: -5.0 }),
+  }),
+  curvilinear: Object.freeze({
+    pencil: Object.freeze({ wx: -10.38, wy: -2.20, wz: -4.77, rx: -30.0, ry: -2.0, rz: 2.5 }),
+    palmar: Object.freeze({ wx: -11.48, wy: -1.38, wz: -6.85, rx: -35.0, ry: -30.5, rz: 0.0 }),
+    pinch: Object.freeze({ wx: -10.13, wy: -1.39, wz: -6.50, rx: -30.0, ry: -5.0, rz: -5.0 }),
+  }),
+});
+
+/**
+ * Calcula los 5 objetivos de agarre opuestos (pulgar en cara cercana `-planeNormal`,
+ * dedos 2–3/5 en cara opuesta `+planeNormal`) adaptados a la carcasa exacta de cada sonda.
  */
 export function computeGripTargets(probeType = "linear", gripId = "pencil", handedness = "right") {
   const s = handedness === "left" ? -1 : 1;
   const specMid = sampleProbeHousingProfile(probeType, gripId === "pencil" ? -2.0 : -3.4);
   const widthAdjust = (specMid.rx - 1.5) * 0.52;
+  const probePoses = CALIBRATED_WRIST_POSES[probeType] || CALIBRATED_WRIST_POSES.linear;
+  const wristPose = probePoses[gripId] || probePoses.pencil;
 
   if (gripId === "palmar") {
     return {
       wristAnchorDeltaX: s * (-widthAdjust * 0.4),
+      wristPose,
       fingers: {
-        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -5.2, Math.PI * 0.5 - s * 0.25) },
-        index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.4, -Math.PI * 0.5 + s * 0.15) },
-        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.2, -Math.PI * 0.5 + s * 0.25) },
-        ring: { role: "probe", ...surfaceTargetAtAngle(probeType, -2.2, -Math.PI * 0.5 + s * 0.35) },
-        pinky: { role: "probe", ...surfaceTargetAtAngle(probeType, -1.2, -Math.PI * 0.5 + s * 0.45) },
+        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.6, -s * Math.PI * 0.62) },
+        index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.5, s * Math.PI * 0.42) },
+        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.3, s * Math.PI * 0.44) },
+        ring: { role: "probe", ...surfaceTargetAtAngle(probeType, -2.2, s * Math.PI * 0.46) },
+        pinky: { role: "probe", ...surfaceTargetAtAngle(probeType, -1.4, s * Math.PI * 0.48) },
       },
     };
   }
@@ -175,23 +205,25 @@ export function computeGripTargets(probeType = "linear", gripId = "pencil", hand
   if (gripId === "pinch") {
     return {
       wristAnchorDeltaX: s * (-widthAdjust * 0.5),
+      wristPose,
       fingers: {
-        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -5.6, Math.PI * 0.5 - s * 0.2) },
-        index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.8, -Math.PI * 0.5 + s * 0.2) },
-        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.8, -Math.PI * 0.5 + s * 0.3) },
+        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -5.2, -s * Math.PI * 0.60) },
+        index: { role: "probe", ...surfaceTargetAtAngle(probeType, -5.2, s * Math.PI * 0.42) },
+        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.1, s * Math.PI * 0.44) },
         ring: { role: "tucked", localPoint: null, localNormal: null },
         pinky: { role: "tucked", localPoint: null, localNormal: null },
       },
     };
   }
 
-  // pencil (lápiz bajo + anclaje cutáneo de anular y meñique)
+  // pencil (lápiz bajo / C-grip + anclaje cutáneo de anular y meñique fuera de la huella)
   return {
     wristAnchorDeltaX: s * (-widthAdjust * 0.45),
+    wristPose,
     fingers: {
-      thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.8, Math.PI * 0.5 - s * 0.2) },
-      index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.2, -Math.PI * 0.5 + s * 0.15) },
-      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.0, -Math.PI * 0.5 + s * 0.25) },
+      thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.4, -s * Math.PI * 0.62) },
+      index: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.5, s * Math.PI * 0.42) },
+      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -2.3, s * Math.PI * 0.44) },
       ring: { role: "skin_anchor", localPoint: null, localNormal: null },
       pinky: { role: "skin_anchor", localPoint: null, localNormal: null },
     },
@@ -229,7 +261,8 @@ function translateFrameLocal(frame, localDelta) {
   return { origin: frameToWorld(frame, localDelta), x: [...frame.x], y: [...frame.y], z: [...frame.z] };
 }
 
-function evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp) {
+function evalFingerChain(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp) {
+  const pts = [cmcFrame.origin];
   if (fingerId === "thumb") {
     const cmcFlex = clamp(angles.cmcFlex, JOINT_ROM_SPECS.thumbCmcFlex.min, JOINT_ROM_SPECS.thumbCmcFlex.max);
     const cmcAbd = clamp(angles.cmcAbd, JOINT_ROM_SPECS.thumbCmcAbd.min, JOINT_ROM_SPECS.thumbCmcAbd.max);
@@ -243,7 +276,9 @@ function evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp)
     f = rotateFrameLocal(f, "y", sideSign * cmcPron);
     const mcp = rotateFrameLocal(translateFrameLocal(f, [0, seg.metacarpal, 0]), "x", mcpFlex);
     const ip = rotateFrameLocal(translateFrameLocal(mcp, [0, seg.proximal, 0]), "x", ipFlex);
-    return { tip: frameToWorld(ip, [0, seg.distal, 0]), angles: { cmcFlex, cmcAbd, cmcPron, mcpFlex, ipFlex } };
+    const tip = frameToWorld(ip, [0, seg.distal, 0]);
+    pts.push(mcp.origin, ip.origin, tip);
+    return { tip, pts, angles: { cmcFlex, cmcAbd, cmcPron, mcpFlex, ipFlex } };
   }
   const mcpFlex = clamp(angles.mcpFlex, JOINT_ROM_SPECS.fingerMcpFlex.min, JOINT_ROM_SPECS.fingerMcpFlex.max);
   const mcpAbd = clamp(angles.mcpAbd, JOINT_ROM_SPECS.fingerMcpAbd.min, JOINT_ROM_SPECS.fingerMcpAbd.max);
@@ -251,19 +286,38 @@ function evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp)
   const dipFlex = sorl
     ? clamp(+(pipFlex * DIP_PIP_COUPLING_RATIO).toFixed(1), 0, 80)
     : clamp(angles.dipFlex ?? 10, JOINT_ROM_SPECS.fingerDipFlex.min, JOINT_ROM_SPECS.fingerDipFlex.max);
-  const metaFan = fingerId === "index" ? -4 : fingerId === "middle" ? 0 : fingerId === "ring" ? 3.5 : 7.5;
+  const metaFan = fingerId === "index" ? -7.5 : fingerId === "middle" ? 0 : fingerId === "ring" ? 8.5 : 15.5;
   const meta = rotateFrameLocal(cmcFrame, "z", sideSign * metaFan);
   let mcp = translateFrameLocal(meta, [0, seg.metacarpal, 0]);
   mcp = rotateFrameLocal(mcp, "z", -sideSign * mcpAbd);
   mcp = rotateFrameLocal(mcp, "x", mcpFlex);
   const pip = rotateFrameLocal(translateFrameLocal(mcp, [0, seg.proximal, 0]), "x", pipFlex);
   const dip = rotateFrameLocal(translateFrameLocal(pip, [0, seg.middle, 0]), "x", dipFlex);
-  return { tip: frameToWorld(dip, [0, seg.distal, 0]), angles: { mcpFlex, mcpAbd, pipFlex, dipFlex } };
+  const tip = frameToWorld(dip, [0, seg.distal, 0]);
+  pts.push(mcp.origin, pip.origin, dip.origin, tip);
+  return { tip, pts, angles: { mcpFlex, mcpAbd, pipFlex, dipFlex } };
+}
+
+function minChainHousingSd(pts, probeType, probePose) {
+  if (!probePose) return Infinity;
+  let minSd = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const sd = probeHousingSignedDistance(probeType, worldToProbeLocal(p, probePose));
+    if (sd < minSd) minSd = sd;
+    if (i < pts.length - 1) {
+      const nxt = pts[i + 1];
+      const mid = [(p[0] + nxt[0]) * 0.5, (p[1] + nxt[1]) * 0.5, (p[2] + nxt[2]) * 0.5];
+      const mSd = probeHousingSignedDistance(probeType, worldToProbeLocal(mid, probePose));
+      if (mSd < minSd) minSd = mSd;
+    }
+  }
+  return minSd;
 }
 
 /**
  * Resuelve IK por descenso por coordenadas de un dedo respetando ROM, acoplamiento SORL (0.76)
- * y evitando penetración en carcasa de la sonda y en la piel.
+ * y evitando penetración en carcasa de la sonda y en la piel a lo largo de TODA la cadena.
  */
 export function solveFingerIKToTarget({
   fingerId,
@@ -282,9 +336,9 @@ export function solveFingerIKToTarget({
 }) {
   const tipRadius = seg.radii[3];
   const angles = { ...initialAngles };
-  const active = evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp);
+  const active = evalFingerChain(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp);
 
-  if (role === "tucked" || (!probePose && !surfaceField)) {
+  if (!probePose && !surfaceField) {
     return {
       fingerId,
       role,
@@ -292,8 +346,9 @@ export function solveFingerIKToTarget({
       tipWorld: active.tip,
       surfacePoint: null,
       normalWorld: null,
-      housingSignedDistCm: probePose ? probeHousingSignedDistance(probeType, worldToProbeLocal(active.tip, probePose)) : Infinity,
-      skinSignedDistCm: surfaceField ? surfaceField.projectPoint(active.tip).signedDistanceCm : Infinity,
+      housingSignedDistCm: Infinity,
+      minChainHousingSdCm: Infinity,
+      skinSignedDistCm: Infinity,
       touching: false,
       skinAnchor: null,
     };
@@ -301,28 +356,56 @@ export function solveFingerIKToTarget({
 
   let surfWorld = targetLocal && probePose ? probeLocalToWorld(targetLocal, probePose) : null;
   let normWorld = targetNormalLocal && probePose ? probeLocalDirToWorld(targetNormalLocal, probePose) : null;
-  const targetWorld = surfWorld && normWorld ? add3(surfWorld, scale3(normWorld, tipRadius * 0.85)) : null;
+  const targetWorld = surfWorld && normWorld ? add3(surfWorld, scale3(normWorld, tipRadius * 0.90)) : null;
 
   const costFn = (candAngles) => {
-    const res = evalFingerTip(fingerId, cmcFrame, seg, sideSign, candAngles, sorl, autoOpp);
-    const tip = res.tip;
+    const res = evalFingerChain(fingerId, cmcFrame, seg, sideSign, candAngles, sorl, autoOpp);
+    const { tip, pts } = res;
     let cost = 0;
+
+    // Penalización de colisión en TODA la cadena (articulaciones + puntos medios de cada falange)
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i];
+      const rad = seg.radii[Math.min(i, seg.radii.length - 1)] * 0.88;
+      if (probePose) {
+        const hSd = probeHousingSignedDistance(probeType, worldToProbeLocal(pt, probePose));
+        const minAllow = i === pts.length - 1 ? 0.16 : Math.max(0.28, rad);
+        if (hSd < minAllow) cost += Math.pow(minAllow - hSd, 2) * 500;
+      }
+      if (surfaceField) {
+        const sSd = surfaceField.projectPoint(pt).signedDistanceCm;
+        if (sSd < 0.36) cost += Math.pow(0.36 - sSd, 2) * 400;
+      }
+      if (i < pts.length - 1) {
+        const nxt = pts[i + 1];
+        const mid = [(pt[0] + nxt[0]) * 0.5, (pt[1] + nxt[1]) * 0.5, (pt[2] + nxt[2]) * 0.5];
+        if (probePose) {
+          const mSd = probeHousingSignedDistance(probeType, worldToProbeLocal(mid, probePose));
+          const minMid = Math.max(0.26, rad);
+          if (mSd < minMid) cost += Math.pow(minMid - mSd, 2) * 500;
+        }
+        if (surfaceField) {
+          const msSd = surfaceField.projectPoint(mid).signedDistanceCm;
+          if (msSd < 0.36) cost += Math.pow(0.36 - msSd, 2) * 400;
+        }
+      }
+    }
 
     if (role === "probe" && targetWorld && probePose) {
       const dTarget = Math.hypot(tip[0] - targetWorld[0], tip[1] - targetWorld[1], tip[2] - targetWorld[2]);
-      cost += dTarget * dTarget;
-      const hSd = probeHousingSignedDistance(probeType, worldToProbeLocal(tip, probePose));
-      if (hSd < 0.08) cost += Math.pow(0.08 - hSd, 2) * 180;
+      const w = fingerId === "thumb" ? 24 : 14;
+      cost += dTarget * dTarget * w;
     } else if (role === "skin_anchor" && surfaceField) {
       const proj = surfaceField.projectPoint(tip);
-      const want = tipRadius + 0.08;
-      cost += Math.pow(proj.signedDistanceCm - want, 2) * 8;
-      if (proj.signedDistanceCm < tipRadius + 0.04) cost += Math.pow(tipRadius + 0.04 - proj.signedDistanceCm, 2) * 40;
-    }
-
-    if (surfaceField) {
-      const sSd = surfaceField.projectPoint(tip).signedDistanceCm;
-      if (sSd < tipRadius + 0.04) cost += Math.pow(tipRadius + 0.04 - sSd, 2) * 36;
+      const want = tipRadius + 0.12;
+      cost += Math.pow(proj.signedDistanceCm - want, 2) * 24;
+      if (probePose) {
+        const hSd = probeHousingSignedDistance(probeType, worldToProbeLocal(tip, probePose));
+        if (hSd < 0.95) cost += Math.pow(0.95 - hSd, 2) * 140;
+      }
+    } else if (role === "tucked" && surfaceField) {
+      const proj = surfaceField.projectPoint(tip);
+      if (proj.signedDistanceCm < 1.0) cost += Math.pow(1.0 - proj.signedDistanceCm, 2) * 20;
     }
     return cost;
   };
@@ -342,9 +425,9 @@ export function solveFingerIKToTarget({
     dipFlex: JOINT_ROM_SPECS.fingerDipFlex,
   };
 
-  if (role === "probe" || (role === "skin_anchor" && surfaceField)) {
+  if (role === "probe" || (role === "skin_anchor" && surfaceField) || (role === "tucked" && (probePose || surfaceField))) {
     let bestCost = costFn(angles);
-    for (const stepDeg of [10, 5, 2.5, 1.0]) {
+    for (const stepDeg of [14, 6, 2.5, 1.0]) {
       for (let it = 0; it < 2; it++) {
         for (const k of keys) {
           const sp = boundsMap[k];
@@ -365,8 +448,9 @@ export function solveFingerIKToTarget({
     }
   }
 
-  const finalRes = evalFingerTip(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp);
+  const finalRes = evalFingerChain(fingerId, cmcFrame, seg, sideSign, angles, sorl, autoOpp);
   let hSd = probePose ? probeHousingSignedDistance(probeType, worldToProbeLocal(finalRes.tip, probePose)) : Infinity;
+  const minChainSd = minChainHousingSd(finalRes.pts, probeType, probePose);
   let skinAnchor = null;
   let sSd = Infinity;
 
@@ -388,7 +472,7 @@ export function solveFingerIKToTarget({
 
   const touching =
     role === "probe"
-      ? hSd >= -0.15 && hSd <= tipRadius + 1.8
+      ? hSd >= -0.15 && hSd <= tipRadius + 1.45
       : role === "skin_anchor"
         ? Boolean(skinAnchor)
         : false;
@@ -401,6 +485,7 @@ export function solveFingerIKToTarget({
     surfacePoint: surfWorld,
     normalWorld: normWorld,
     housingSignedDistCm: +hSd.toFixed(3),
+    minChainHousingSdCm: +minChainSd.toFixed(3),
     skinSignedDistCm: Number.isFinite(sSd) ? +sSd.toFixed(3) : Infinity,
     touching,
     skinAnchor,

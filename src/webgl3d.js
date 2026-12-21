@@ -733,17 +733,39 @@ export class Viewport3D {
   }
 
   computeCamera(camera) {
-    const { yaw, pitch, distance, target } = camera;
-    const cp = Math.cos(pitch);
-    const sp = Math.sin(pitch);
-    const cy = Math.cos(yaw);
-    const sy = Math.sin(yaw);
-    const eye = [
-      target[0] + distance * cp * sy,
-      target[1] + distance * sp,
-      target[2] + distance * cp * cy,
-    ];
-    const up = [0, 1, 0];
+    const { yaw, pitch, distance, target, quat } = camera;
+    let eye;
+    let up = [0, 1, 0];
+    if (Array.isArray(quat) && quat.length === 4) {
+      const qLen = Math.hypot(quat[0], quat[1], quat[2], quat[3]) || 1;
+      const qx = quat[0] / qLen;
+      const qy = quat[1] / qLen;
+      const qz = quat[2] / qLen;
+      const qw = quat[3] / qLen;
+      const rot = (vx, vy, vz) => {
+        const tx = 2 * (qy * vz - qz * vy);
+        const ty = 2 * (qz * vx - qx * vz);
+        const tz = 2 * (qx * vy - qy * vx);
+        return [
+          vx + qw * tx + (qy * tz - qz * ty),
+          vy + qw * ty + (qz * tx - qx * tz),
+          vz + qw * tz + (qx * ty - qy * tx),
+        ];
+      };
+      const offset = rot(0, 0, distance);
+      eye = [target[0] + offset[0], target[1] + offset[1], target[2] + offset[2]];
+      up = rot(0, 1, 0);
+    } else {
+      const cp = Math.cos(pitch);
+      const sp = Math.sin(pitch);
+      const cy = Math.cos(yaw);
+      const sy = Math.sin(yaw);
+      eye = [
+        target[0] + distance * cp * sy,
+        target[1] + distance * sp,
+        target[2] + distance * cp * cy,
+      ];
+    }
     const aspect = Math.max(0.25, this.canvas.width / Math.max(1, this.canvas.height));
     const baseFov = (42 * Math.PI) / 180;
     const fov = aspect < 1.15
