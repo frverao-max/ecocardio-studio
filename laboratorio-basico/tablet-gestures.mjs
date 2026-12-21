@@ -1,16 +1,24 @@
 /**
- * Motor puro de gestos táctiles, doble toque y dock Q/W/E/R/T/H/Y para Laboratorio F1
- * (`laboratorio-basico/tablet-gestures.mjs` · TAB-03).
+ * Motor puro de gestos táctiles, doble toque y movimientos SE(3) alineados a cámara
+ * para Tablet y S-Pen (`laboratorio-basico/tablet-gestures.mjs` · TAB-03 + TAB-05).
  *
  * CERO dependencias de DOM o WebGL. Probado en Node (`tests/tab-03-lab-gestos.test.mjs`).
  * Unifica la interacción táctil / S-Pen de `laboratorio-basico/` con la app principal:
  *   - Pellizco simultáneo (zoom log-seguro 1.5–120 cm) + paneo por punto medio con 2 dedos
- *   - Detector de doble toque táctil (reliable double-tap bajo `touch-action: none`)
- *   - Arrastrado directo en lienzo y pasos finos para Q(Slide), W(Rotate), E(Tilt),
- *     R(Rock), T(Compress), H(Pan) y Y(Orbit).
+ *   - Detector de doble toque táctil fiable bajo `touch-action: none`
+ *   - Curva suave de velocidad S-Pen/dedo (precisión fina sin rigidez ni saltos)
+ *   - Proyección 3D alineada a pantalla (`cam.right * dx - cam.up * dy`) para:
+ *       Q (Slide 1:1 en superficie con inversión exacta `local`/`anatomical`),
+ *       W (Rotate 360° continuo + dial circular alrededor de la sonda),
+ *       E (Tilt continuo a lo largo de `+planeNormal`),
+ *       R (Rock continuo a lo largo de `-markDir`),
+ *       T (Compress continuo a lo largo de `+beamDir`),
+ *       H (Pan) y Y (Orbit).
  */
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const dot3 = (ax, ay, az, b) => ax * b[0] + ay * b[1] + az * b[2];
+const DEG2RAD = Math.PI / 180;
 
 export const LAB_TOUCH_MODES = Object.freeze([
   Object.freeze({ id: "slide", key: "Q", label: "Slide", kind: "probe" }),
@@ -27,15 +35,69 @@ export const LAB_TOUCH_MODE_MAP = Object.freeze(
 );
 
 /**
- * Calcula zoom simultáneo por pellizco + desplazamiento de paneo por punto medio entre 2 dedos.
+ * Envuelve un ángulo en grados de forma continua dentro de (-180, 180].
+ */
+export function wrapDeg180(deg) {
+  let v = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (v === -180 && deg > 0) v = 180;
+  return v;
+}
+
+/**
+ * Suaviza la ganancia de movimiento para S-Pen y dedo (precisión fina en trazos cortos,
+ * fluidez natural en barridos amplios; ratón 1:1 exacto).
+ */
+export function shapeTabletDelta(dx, dy, pointerType = "mouse") {
+  if (pointerType === "mouse") return [dx, dy];
+  const speed = Math.hypot(dx, dy);
+  if (speed < 1e-4) return [0, 0];
+  let gain;
+  if (pointerType === "pen") {
+    gain =
+      speed < 3.0
+        ? 0.85
+        : speed < 14
+          ? 0.85 + ((speed - 3.0) / 11.0) * 0.25
+          : Math.min(1.28, 1.10 + (speed - 14) * 0.012);
+  } else {
+    gain =
+      speed < 3.5
+        ? 0.76
+        : speed < 14
+          ? 0.76 + ((speed - 3.5) / 10.5) * 0.34
+          : Math.min(1.36, 1.10 + (speed - 14) * 0.016);
+  }
+  return [dx * gain, dy * gain];
+}
+
+/**
+ * Inversa exacta de `mapSlideDeltaToSurface`:
+ * convierte un incremento deseado en coordenadas superficiales `(dU, dV)` (cm)
+ * en incrementos `(dSliderA, dSliderB)` respetando `slideFrame` ("local" | "anatomical")
+ * y la rotación axial actual `rotateDeg`.
  *
- * @param {{x:number,y:number}} prevA
- * @param {{x:number,y:number}} prevB
- * @param {{x:number,y:number}} currA
- * @param {{x:number,y:number}} currB
- * @param {number} currentDistCm
- * @param {{minDistCm?:number, maxDistCm?:number, maxRatioStep?:number}} [opts]
- * @returns {{nextDistCm:number, panDx:number, panDy:number, scaleRatio:number}}
+ * En marco "local":
+ *   dU = A*cos(r) - B*sin(r)
+ *   dV = -A*sin(r) - B*cos(r)
+ * Esta matriz ortogonal de reflexión es su propia inversa exacta (`M^-1 = M`):
+ *   dA = dU*cos(r) - dV*sin(r)
+ *   dB = -dU*sin(r) - dV*cos(r)
+ */
+export function surfaceDeltaToSlideSliders(dU, dV, rotateDeg = 0, slideFrame = "local") {
+  if (slideFrame === "anatomical") {
+    return { dA: dU, dB: dV };
+  }
+  const rad = rotateDeg * DEG2RAD;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return {
+    dA: dU * c - dV * s,
+    dB: -dU * s - dV * c,
+  };
+}
+
+/**
+ * Calcula zoom simultáneo por pellizco + desplazamiento de paneo por punto medio entre 2 dedos.
  */
 export function computeTwoFingerGesture(prevA, prevB, currA, currB, currentDistCm, opts = {}) {
   const minDistCm = opts.minDistCm ?? 1.5;
@@ -65,8 +127,6 @@ export function computeTwoFingerGesture(prevA, prevB, currA, currB, currentDistC
 /**
  * Detector puro de doble toque (independiente del evento nativo `dblclick`, que falla en tablets
  * cuando el lienzo usa `touch-action: none`).
- *
- * @param {{maxDelayMs?:number, maxDistPx?:number}} [opts]
  */
 export function createDoubleTapDetector(opts = {}) {
   const maxDelayMs = opts.maxDelayMs ?? 320;
@@ -94,60 +154,172 @@ export function createDoubleTapDetector(opts = {}) {
 
 /**
  * Aplica arrastrado continuo en pantalla (dedo / S-Pen / ratón) sobre la maniobra activa
- * del transductor en `labState`, respetando todos los límites SE(3).
+ * del transductor en `labState`, alineado 1:1 con la cámara 3D y los ejes reales SE(3).
  *
  * @param {object} state
  * @param {string} mode "slide"|"rotate"|"tilt"|"rock"|"compress"
- * @param {number} dxDeltaPx
- * @param {number} dyDeltaPx
- * @param {{pointerType?:string}} [opts]
- * @returns {boolean} true si modificó una maniobra del transductor
+ * @param {number} dxRawPx
+ * @param {number} dyRawPx
+ * @param {object} [opts]
+ * @returns {boolean}
  */
-export function applyTactileProbeDrag(state, mode, dxDeltaPx, dyDeltaPx, opts = {}) {
-  const k = opts.pointerType === "pen" ? 0.85 : 1.0;
-  const dx = dxDeltaPx * k;
-  const dy = dyDeltaPx * k;
+export function applyTactileProbeDrag(state, mode, dxRawPx, dyRawPx, opts = {}) {
+  const pointerType = opts.pointerType || "mouse";
+  const [dx, dy] = shapeTabletDelta(dxRawPx, dyRawPx, pointerType);
+  const cam = opts.camBasis || null;
+  const pose = opts.pose || null;
+  const fromKeycap = Boolean(opts.fromKeycap);
+  const useScreenAlign = !fromKeycap && Boolean(cam && cam.right && cam.up);
+
+  // Vector de arrastre en coordenadas mundo (CSS +Y es hacia abajo -> -cam.up)
+  let wx = 0;
+  let wy = 0;
+  let wz = 0;
+  if (useScreenAlign) {
+    wx = cam.right[0] * dx - cam.up[0] * dy;
+    wy = cam.right[1] * dx - cam.up[1] * dy;
+    wz = cam.right[2] * dx - cam.up[2] * dy;
+  }
 
   if (mode === "slide") {
-    state.slideSliderA = +clamp((state.slideSliderA ?? 0) + dx * 0.025, -6.5, 6.5).toFixed(2);
-    state.slideSliderB = +clamp((state.slideSliderB ?? 0) - dy * 0.025, -5.5, 5.5).toFixed(2);
+    const slideFrame = opts.slideFrame ?? state.tx?.slideFrame ?? "local";
+    const rotDeg = opts.rotateDeg ?? state.tx?.rotateDeg ?? 0;
+
+    let dU = 0;
+    let dV = 0;
+    if (useScreenAlign) {
+      const fov = cam.fov || (42 * Math.PI) / 180;
+      const dist = Math.max(1.5, opts.cameraDistance ?? 22);
+      const canvasH = Math.max(200, opts.canvasHeightPx ?? 540);
+      const worldPerPx = (2 * dist * Math.tan(fov * 0.5)) / canvasH;
+
+      const tU = opts.surfaceSample?.tangentU || [1, 0, 0];
+      const tV = opts.surfaceSample?.tangentV || [0, 1, 0];
+
+      const projU = dot3(wx, wy, wz, tU);
+      const projV = dot3(wx, wy, wz, tV);
+      const visU = Math.hypot(
+        dot3(cam.right[0], cam.right[1], cam.right[2], tU),
+        dot3(cam.up[0], cam.up[1], cam.up[2], tU)
+      );
+      const visV = Math.hypot(
+        dot3(cam.right[0], cam.right[1], cam.right[2], tV),
+        dot3(cam.up[0], cam.up[1], cam.up[2], tV)
+      );
+
+      // Compensación suave por ángulo de visión (evita que la sonda se acelere al infinito en vista rasante)
+      const scaleU = visU > 0.22 ? 1 / Math.max(0.45, visU) : 1.0;
+      const scaleV = visV > 0.22 ? 1 / Math.max(0.45, visV) : 1.0;
+      dU = projU * worldPerPx * scaleU;
+      dV = projV * worldPerPx * scaleV;
+    } else {
+      // Fallback desde tecla virtual (scrubbing directo): +dx = derecha (+U), -dy = arriba (+V)
+      const cmPerPx = 0.032;
+      dU = dx * cmPerPx;
+      dV = -dy * cmPerPx;
+    }
+
+    const { dA, dB } = surfaceDeltaToSlideSliders(dU, dV, rotDeg, slideFrame);
+    state.slideSliderA = clamp((state.slideSliderA ?? 0) + dA, -6.5, 6.5);
+    state.slideSliderB = clamp((state.slideSliderB ?? 0) + dB, -5.5, 5.5);
     return true;
   }
+
   if (mode === "rotate") {
-    state.tx.rotateDeg = +clamp((state.tx.rotateDeg ?? 0) + dx * 0.55, -180, 180).toFixed(1);
+    let dRot = dx * 0.50;
+    // Seguimiento circular natural alrededor de la sonda al arrastrar en pantalla
+    if (
+      useScreenAlign &&
+      pose?.beamDir &&
+      opts.pivotCss &&
+      opts.prevCss &&
+      opts.curCss &&
+      cam.forward
+    ) {
+      const px = opts.pivotCss.x;
+      const py = opts.pivotCss.y;
+      const r1 = Math.hypot(opts.prevCss.x - px, opts.prevCss.y - py);
+      const r2 = Math.hypot(opts.curCss.x - px, opts.curCss.y - py);
+      const faceDot = dot3(cam.forward[0], cam.forward[1], cam.forward[2], pose.beamDir);
+      if (r1 > 18 && r2 > 18 && Math.abs(faceDot) > 0.25) {
+        let dAng =
+          Math.atan2(opts.curCss.y - py, opts.curCss.x - px) -
+          Math.atan2(opts.prevCss.y - py, opts.prevCss.x - px);
+        if (dAng > Math.PI) dAng -= Math.PI * 2;
+        if (dAng < -Math.PI) dAng += Math.PI * 2;
+        // Mirando a lo largo de +beamDir (faceDot > 0): giro horario CSS (+dAng) = +rotateDeg
+        const sign = faceDot >= 0 ? 1 : -1;
+        dRot = ((dAng * 180) / Math.PI) * sign;
+      }
+    }
+    state.tx.rotateDeg = wrapDeg180((state.tx.rotateDeg ?? 0) + dRot);
     return true;
   }
+
   if (mode === "tilt") {
-    const delta = Math.abs(dy) >= Math.abs(dx) ? -dy : dx;
-    state.tx.tiltDeg = +clamp((state.tx.tiltDeg ?? 0) + delta * 0.25, -45, 45).toFixed(1);
+    // En SE(3): +tiltDeg inclina el mango (-beamDir) hacia +planeNormal
+    let dTilt;
+    if (useScreenAlign && pose?.planeNormal) {
+      const n = pose.planeNormal;
+      const vis = Math.hypot(
+        dot3(cam.right[0], cam.right[1], cam.right[2], n),
+        dot3(cam.up[0], cam.up[1], cam.up[2], n)
+      );
+      const proj = vis > 0.24 ? dot3(wx, wy, wz, n) / Math.max(0.45, vis) : dy;
+      dTilt = proj * 0.28;
+    } else {
+      dTilt = dy * 0.26;
+    }
+    state.tx.tiltDeg = clamp((state.tx.tiltDeg ?? 0) + dTilt, -45, 45);
     return true;
   }
+
   if (mode === "rock") {
-    state.tx.rockDeg = +clamp((state.tx.rockDeg ?? 0) + dx * 0.22, -35, 35).toFixed(1);
+    // En SE(3): +rockDeg inclina el mango (-beamDir) hacia -markDir
+    let dRock;
+    if (useScreenAlign && pose?.markDir) {
+      const m = pose.markDir;
+      const vis = Math.hypot(
+        dot3(cam.right[0], cam.right[1], cam.right[2], m),
+        dot3(cam.up[0], cam.up[1], cam.up[2], m)
+      );
+      const proj = vis > 0.24 ? -dot3(wx, wy, wz, m) / Math.max(0.45, vis) : -dx;
+      dRock = proj * 0.28;
+    } else {
+      dRock = -dx * 0.26;
+    }
+    state.tx.rockDeg = clamp((state.tx.rockDeg ?? 0) + dRock, -35, 35);
     return true;
   }
+
   if (mode === "compress") {
-    // Arrastrar hacia arriba o hacia la derecha aumenta compresión (cómodo cerca del borde inferior)
-    const delta = Math.abs(dy) >= Math.abs(dx) ? -dy : dx;
-    state.tx.compressPct = +clamp((state.tx.compressPct ?? 0) + delta * 0.35, 0, 100).toFixed(1);
+    // Empujar el mango a lo largo de +beamDir (hacia la piel) aumenta compresión
+    let dComp;
+    if (useScreenAlign && pose?.beamDir) {
+      const b = pose.beamDir;
+      const vis = Math.hypot(
+        dot3(cam.right[0], cam.right[1], cam.right[2], b),
+        dot3(cam.up[0], cam.up[1], cam.up[2], b)
+      );
+      const proj = vis > 0.34 ? dot3(wx, wy, wz, b) / Math.max(0.5, vis) : dy;
+      dComp = proj * 0.45;
+    } else {
+      // Desde tecla inferior: arrastrar hacia arriba (-dy) da más recorrido para llegar a 100%
+      dComp = (fromKeycap ? -dy : dy) * 0.45;
+    }
+    state.tx.compressPct = clamp((state.tx.compressPct ?? 0) + dComp, 0, 100);
     return true;
   }
+
   return false;
 }
 
 /**
  * Aplica un paso discreto (−, +, +90°, cero) sobre la maniobra activa del dock táctil.
- *
- * @param {object} state
- * @param {string} mode
- * @param {"minus"|"plus"|"rot90"|"zero"} action
- * @returns {boolean}
  */
 export function applyTactileMicroStep(state, mode, action) {
   if (action === "rot90") {
-    let next = Math.round((state.tx.rotateDeg ?? 0) + 90);
-    if (next > 180) next -= 360;
-    state.tx.rotateDeg = clamp(next, -180, 180);
+    state.tx.rotateDeg = wrapDeg180(Math.round((state.tx.rotateDeg ?? 0) + 90));
     return true;
   }
 
@@ -164,7 +336,7 @@ export function applyTactileMicroStep(state, mode, action) {
     return true;
   }
   if (mode === "rotate") {
-    state.tx.rotateDeg = isZero ? 0 : clamp(Math.round((state.tx.rotateDeg ?? 0) + sign * 5), -180, 180);
+    state.tx.rotateDeg = isZero ? 0 : wrapDeg180(Math.round((state.tx.rotateDeg ?? 0) + sign * 5));
     return true;
   }
   if (mode === "tilt") {

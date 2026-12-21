@@ -2,6 +2,7 @@ import { Viewport3D } from "../src/webgl3d.js?v=20261221f4";
 import { decodeAtlasGzip } from "../lib/decode-atlas.mjs?v=20261221f4";
 import { BlenderCameraController } from "./camara-blender.mjs?v=20261221f4";
 import { StructureVisibilityManager } from "./aislar-estructuras.mjs?v=20261221f4";
+import { mountBlenderGizmoWidget } from "./blender-gizmo-widget.js?v=20261221tab05";
 
 const COLORS = {
   lv: [0.85, 0.25, 0.25],
@@ -80,6 +81,7 @@ function renderFrame() {
     showInk: true,
     visualStyle: "hyrule",
   });
+  gizmoWidget.update(viewport.lastCamBasis);
   statusEl.textContent = `${drawList.length}/${meshes.size} visibles · dist ${cam.distanceCm.toFixed(1)} cm`;
 }
 
@@ -90,6 +92,15 @@ function scheduleRender() {
     renderFrame();
   });
 }
+
+const gizmoWidget = mountBlenderGizmoWidget({
+  container: document.getElementById("gl-stage") || canvas.parentElement,
+  canvas,
+  cam,
+  onRender: scheduleRender,
+  bindCanvasGestures: true,
+  position: "bottom-right",
+});
 
 function buildList() {
   listEl.innerHTML = "";
@@ -153,39 +164,6 @@ document.getElementById("iso-liver").onclick = () => { vis.isolate("liver"); bui
 document.getElementById("iso-ivc").onclick = () => { vis.isolate("ivc"); buildList(); scheduleRender(); };
 document.getElementById("btn-restore").onclick = () => { vis.restoreAll(); buildList(); scheduleRender(); };
 
-let dragMode = null;
-let lastX = 0, lastY = 0, lastPinch = 0;
-canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-canvas.addEventListener("pointerdown", (e) => {
-  canvas.setPointerCapture(e.pointerId);
-  dragMode = e.button === 2 || e.shiftKey ? "pan" : "orbit";
-  lastX = e.clientX;
-  lastY = e.clientY;
-});
-canvas.addEventListener("pointermove", (e) => {
-  if (!dragMode) return;
-  cam.applyPointerDrag(dragMode, e.clientX - lastX, e.clientY - lastY);
-  lastX = e.clientX;
-  lastY = e.clientY;
-  scheduleRender();
-});
-canvas.addEventListener("pointerup", () => { dragMode = null; });
-canvas.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  cam.applyWheel(e.deltaY);
-  scheduleRender();
-}, { passive: false });
-canvas.addEventListener("touchmove", (e) => {
-  if (e.touches.length === 2) {
-    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-    if (lastPinch > 0) {
-      cam.applyPinchZoom(d / lastPinch);
-      scheduleRender();
-    }
-    lastPinch = d;
-  }
-}, { passive: true });
-canvas.addEventListener("touchend", () => { lastPinch = 0; });
 window.addEventListener("keydown", (e) => {
   cam.applyKey(e.key);
   scheduleRender();

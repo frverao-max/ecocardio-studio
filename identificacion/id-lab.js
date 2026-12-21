@@ -3,6 +3,7 @@ import { decodeAtlasGzip } from "../lib/decode-atlas.mjs?v=20261221f8";
 import { PROBE_SPECS } from "../transductor/transductor-specs.mjs?v=20261221f8";
 import { sliceAnatomyToBModeFrame } from "../monitor-ecografia-real/corte-3d-a-2d.mjs?v=20261221f8";
 import { BlenderCameraController } from "../visor-3d/camara-blender.mjs?v=20261221f8";
+import { mountBlenderGizmoWidget } from "../visor-3d/blender-gizmo-widget.js?v=20261221tab05";
 import { resolveStructureIdentity, IdentificationQuizSession } from "./modo-identificacion.mjs?v=20261221f8";
 
 const glCanvas = document.getElementById("gl-canvas");
@@ -86,6 +87,7 @@ function renderAll() {
     showInk: true,
     visualStyle: "hyrule",
   });
+  gizmoWidget.update(viewport.lastCamBasis);
 
   if (!quizMode) {
     const info = resolveStructureIdentity(selectedId);
@@ -100,6 +102,15 @@ function renderAll() {
     }
   }
 }
+
+const gizmoWidget = mountBlenderGizmoWidget({
+  container: glCanvas.parentElement,
+  canvas: glCanvas,
+  cam,
+  onRender: renderAll,
+  bindCanvasGestures: true,
+  position: "bottom-right",
+});
 
 function startQuiz() {
   quizMode = true;
@@ -156,11 +167,13 @@ document.getElementById("btn-reset-lab")?.addEventListener("click", () => {
   exploreList.hidden = false;
   document.getElementById("quiz-feedback").textContent = "";
   scoreEl.textContent = "Puntaje: 0/0";
+  cam.resetToInitialView();
   renderAll();
 });
 document.getElementById("sel-window").onchange = () => {
   if (quizMode) startQuiz(); else renderAll();
 };
+window.addEventListener("resize", renderAll);
 
 Promise.all([
   fetchGzip("../assets/atlas-nih-v1.3/hra-cardiac-atlas.bin.gz"),

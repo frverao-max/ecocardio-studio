@@ -429,6 +429,18 @@ select.lab-select {
 
 #lab-canvas:active { cursor: grabbing; }
 
+.lab-axis-gizmo {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 98px;
+  height: 108px;
+  z-index: 14;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
 /* BARRA DESPLEGABLE "LECTURA CLÍNICA / MEDIDAS" (EX DEBUG FÍSICO) */
 details.clinical-drawer {
   position: absolute;

@@ -59,13 +59,14 @@ import {
   quatFromYawPitch,
   orbitQuaternion,
 } from "./paletas-y-atajos.mjs?v=20261221mpro12";
+import { AxisGizmo } from "../src/axis-gizmo.js?v=20261221tab05";
 import {
   computeTwoFingerGesture,
   createDoubleTapDetector,
   applyTactileProbeDrag,
   applyTactileMicroStep,
   formatTactileModeValue,
-} from "./tablet-gestures.mjs?v=20261221tab03";
+} from "./tablet-gestures.mjs?v=20261221tab05";
 
 const $ = (id) => document.getElementById(id);
 
@@ -187,6 +188,38 @@ const CAMERA_PRESETS = {
 
 const canvas = $("lab-canvas");
 const viewport = new Viewport3D(canvas);
+let lastDisplayPacket = null;
+let lastLabAxisId = null;
+const labAxisGizmoCanvas = $("lab-axis-gizmo");
+const labAxisGizmo = labAxisGizmoCanvas
+  ? new AxisGizmo(
+      labAxisGizmoCanvas,
+      (hit, allAxes) => {
+        const target =
+          lastLabAxisId === hit.id
+            ? allAxes.find((a) => a.id === hit.opp) || hit
+            : hit;
+        lastLabAxisId = target.id;
+        labState.camera.yaw = target.yaw;
+        labState.camera.pitch = target.pitch;
+        labState.camera.quat = quatFromYawPitch(target.yaw, target.pitch);
+        renderFrame();
+        setStatusHint(`Vista Blender · Eje ${target.label}`);
+      },
+      {
+        onOrbitDrag: (dx, dy) => {
+          lastLabAxisId = null;
+          labState.camera.quat = orbitQuaternion(
+            labState.camera.quat || quatFromYawPitch(labState.camera.yaw, labState.camera.pitch),
+            dx,
+            dy,
+            0.008
+          );
+          renderFrame();
+        },
+      }
+    )
+  : null;
 
 // =============================================================================
 // RECONSTRUCCIÓN DE SLIDERS DE DEDOS INDIVIDUALES (MODO MANO 200%)
@@ -610,7 +643,7 @@ function getActiveSurfaceAndMesh() {
   return { surface: surfaceLevel0, mesh: surfaceMesh };
 }
 
-function renderFrame(dtMs = 0) {
+function renderFrame(dtMs = 0, opts = null) {
   const drawList = [];
   let contactPacket = null;
   let displayPacket = null;
@@ -632,10 +665,16 @@ function renderFrame(dtMs = 0) {
     if (isDeformable) surfaceDeformable.releaseIndentation();
     contactPacket = solveTransducerOnSurface(activeSurface, txInput, probeSpec);
     poseSmoother.setEnabled(labState.smoothingEnabled);
-    const smoothedPose = poseSmoother.update(contactPacket.pose, dtMs);
-    displayPacket = labState.smoothingEnabled
-      ? { ...contactPacket, pose: smoothedPose }
-      : contactPacket;
+    if (opts?.directInteract) {
+      cancelSmoothTick();
+      poseSmoother.reset(contactPacket.pose);
+      displayPacket = contactPacket;
+    } else {
+      const smoothedPose = poseSmoother.update(contactPacket.pose, dtMs);
+      displayPacket = labState.smoothingEnabled
+        ? { ...contactPacket, pose: smoothedPose }
+        : contactPacket;
+    }
     beamPose = displayPacket.pose;
 
     if (isDeformable) {
@@ -808,6 +847,7 @@ function renderFrame(dtMs = 0) {
     );
   }
 
+  lastDisplayPacket = displayPacket;
   viewport.render({
     camera: labState.camera,
     drawList,
@@ -826,6 +866,7 @@ function renderFrame(dtMs = 0) {
     clearColor: pal.clearColor,
     maxDpr: 2.0,
   });
+  labAxisGizmo?.render(viewport.lastCamBasis);
 
   updateHud(displayPacket, handResult);
   if (displayPacket && labState.mode !== "hand") {
@@ -833,6 +874,7 @@ function renderFrame(dtMs = 0) {
   }
 
   if (
+    !opts?.directInteract &&
     contactPacket &&
     labState.mode !== "hand" &&
     labState.smoothingEnabled &&
@@ -1115,7 +1157,7 @@ const bindTxSlider = (id, valId, fmt, onChange) => {
     const n = Number(el.value);
     vEl.textContent = fmt(n);
     onChange(n);
-    renderFrame();
+    renderFrame(0, { directInteract: true });
   });
 };
 bindTxSlider("sl-slide-u", "val-slide-u", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderA = v));
@@ -1377,14 +1419,26 @@ document.querySelectorAll("#lab-touch-dock [data-touch-mode]").forEach((btn) => 
       viewport.panCamera(labState.camera, dx, dy);
       renderFrame();
     } else if (mode === "orbit") {
-      labState.camera.yaw -= dx * 0.008;
-      labState.camera.pitch = Math.max(-1.42, Math.min(1.42, labState.camera.pitch + dy * 0.008));
+      lastLabAxisId = null;
+      labState.camera.quat = orbitQuaternion(
+        labState.camera.quat || quatFromYawPitch(labState.camera.yaw, labState.camera.pitch),
+        dx,
+        dy,
+        0.008
+      );
       renderFrame();
     } else if (labState.mode !== "hand") {
-      if (applyTactileProbeDrag(labState, mode, dx, dy, { pointerType: scrubbingTouchBtn.pointerType })) {
+      if (
+        applyTactileProbeDrag(labState, mode, dx, dy, {
+          pointerType: scrubbingTouchBtn.pointerType,
+          fromKeycap: true,
+          slideFrame: labState.tx.slideFrame,
+          rotateDeg: labState.tx.rotateDeg,
+        })
+      ) {
         syncTransducerSliders();
         syncTouchDockUi();
-        renderFrame();
+        renderFrame(0, { directInteract: true });
       }
     }
   });
@@ -1512,6 +1566,8 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   if (!dragging || hadTwoFingerGesture) return;
+  const prevX = lastX;
+  const prevY = lastY;
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
   lastX = e.clientX;
@@ -1520,15 +1576,45 @@ canvas.addEventListener("pointermove", (e) => {
 
   if (panMode) {
     viewport.panCamera(labState.camera, dx, dy);
+    renderFrame();
   } else if (labState.mode !== "hand" && labState.touchMode !== "orbit") {
-    if (applyTactileProbeDrag(labState, labState.touchMode, dx, dy, { pointerType: e.pointerType })) {
+    const rect = canvas.getBoundingClientRect();
+    const pivotCss = lastDisplayPacket?.pose?.origin
+      ? viewport.projectToCss(lastDisplayPacket.pose.origin)
+      : null;
+    const prevCss = { x: prevX - rect.left, y: prevY - rect.top };
+    const curCss = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    if (
+      applyTactileProbeDrag(labState, labState.touchMode, dx, dy, {
+        pointerType: e.pointerType,
+        camBasis: viewport.lastCamBasis,
+        cameraDistance: labState.camera.distance,
+        canvasHeightPx: canvas.clientHeight || 540,
+        surfaceSample: lastDisplayPacket?.surfaceSample || null,
+        pose: lastDisplayPacket?.pose || null,
+        slideFrame: labState.tx.slideFrame,
+        rotateDeg: labState.tx.rotateDeg,
+        pivotCss,
+        prevCss,
+        curCss,
+      })
+    ) {
       syncTransducerSliders();
       syncTouchDockUi();
+      renderFrame(0, { directInteract: true });
+      return;
     }
+    renderFrame();
   } else {
-    labState.camera.quat = orbitQuaternion(labState.camera.quat || quatFromYawPitch(labState.camera.yaw, labState.camera.pitch), dx, dy, 0.008);
+    lastLabAxisId = null;
+    labState.camera.quat = orbitQuaternion(
+      labState.camera.quat || quatFromYawPitch(labState.camera.yaw, labState.camera.pitch),
+      dx,
+      dy,
+      0.008
+    );
+    renderFrame();
   }
-  renderFrame();
 });
 const stopDrag = (e) => {
   const wasQuickTap =

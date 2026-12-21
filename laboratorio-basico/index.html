@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EcoCorazón Studio · Laboratorio Anatómico 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./lab-basico.css?v=20261221mpro12" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261221tab05" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -288,6 +288,9 @@
     <section class="lab-stage">
       <canvas id="lab-canvas"></canvas>
 
+      <!-- GIZMO 3D ESTILO BLENDER (MUNDO · ±X / ±Y / ±Z · TAB-05) -->
+      <canvas id="lab-axis-gizmo" class="lab-axis-gizmo" width="104" height="114" title="Toca un eje (+X/-X/+Y/-Y/+Z/-Z) o arrastra para orbitar como Blender"></canvas>
+
       <!-- BARRA DESPLEGABLE: LECTURA CLÍNICA / MEDIDAS (antes "Debug Físico en Vivo") -->
       <details id="clinical-drawer" class="clinical-drawer">
         <summary>
@@ -387,6 +390,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro12"></script>
+  <script type="module" src="./lab-basico.js?v=20261221tab05"></script>
 </body>
 </html>

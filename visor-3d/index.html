@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Visor 3D Estilo Blender · Eco Corazón (F4)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <style>
     :root { color-scheme: dark; --bg: #0b1018; --panel: #121a26; --line: #233246; --txt: #e7eef8; --mut: #9ab0c9; --acc: #38bdf8; }
     * { box-sizing: border-box; }
@@ -27,7 +28,7 @@
 </head>
 <body>
   <header>
-    <a href="../index.html">← Volver a Eco Corazón</a>
+    <a href="../index.html" target="_blank" rel="noopener noreferrer">← Eco Corazón ↗</a>
     <span class="title">Visor 3D (F4)</span>
     <button data-view="frontal">Frontal (1)</button>
     <button data-view="lateral">Lateral (3)</button>
@@ -37,7 +38,9 @@
     <span id="status">Cargando mallas reales…</span>
   </header>
   <div class="main">
-    <canvas id="gl-canvas"></canvas>
+    <div id="gl-stage" style="position:relative;min-height:0;overflow:hidden;">
+      <canvas id="gl-canvas"></canvas>
+    </div>
     <aside>
       <div class="grp">
         <h3>Aislamiento rápido</h3>
@@ -53,10 +56,10 @@
         <div id="struct-list"></div>
       </div>
       <div class="hint">
-        Arrastrar: órbita 360° · Shift+arrastrar / clic derecho: paneo · Rueda / pellizco: zoom con límites · Teclas 1/3/7/R y flechas.
+        Arrastrar: órbita 360° o Pan · 2 dedos: Zoom + Pan · Gizmo MUNDO ±X/±Y/±Z estilo Blender · Teclas 1/3/7/R y flechas.
       </div>
     </aside>
   </div>
-  <script type="module" src="./visor-lab.js?v=20261221f4c"></script>
+  <script type="module" src="./visor-lab.js?v=20261221tab05"></script>
 </body>
 </html>

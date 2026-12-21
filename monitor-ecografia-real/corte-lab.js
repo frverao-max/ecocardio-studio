@@ -3,6 +3,7 @@ import { decodeAtlasGzip } from "../lib/decode-atlas.mjs?v=20261221f5";
 import { PROBE_SPECS } from "../transductor/transductor-specs.mjs?v=20261221f5";
 import { sliceAnatomyToBModeFrame } from "./corte-3d-a-2d.mjs?v=20261221f5";
 import { BlenderCameraController } from "../visor-3d/camara-blender.mjs?v=20261221f5";
+import { mountBlenderGizmoWidget } from "../visor-3d/blender-gizmo-widget.js?v=20261221tab05";
 
 const COLORS = {
   lv: [0.85, 0.25, 0.25], rv: [0.25, 0.48, 0.85], la: [0.88, 0.42, 0.42], ra: [0.35, 0.56, 0.88],
@@ -193,11 +194,21 @@ function update() {
     showInk: true,
     visualStyle: "hyrule",
   });
+  gizmoWidget.update(viewport.lastCamBasis);
 
   lbl3d.textContent = `${win.shortName} · ${frame.windowStructures.length} estructuras cortadas`;
   lblNotch.textContent = `Notch: ${frame.notchSide === "right" ? "derecha (cardio)" : "izquierda (radio)"}`;
   statusEl.textContent = `${frame.totalSegments} segmentos 2D en FOV`;
 }
+
+const gizmoWidget = mountBlenderGizmoWidget({
+  container: glCanvas.parentElement,
+  canvas: glCanvas,
+  cam,
+  onRender: update,
+  bindCanvasGestures: true,
+  position: "bottom-right",
+});
 
 async function init() {
   const [nih, thorax, winRes] = await Promise.all([
@@ -220,7 +231,7 @@ document.getElementById("btn-reset-lab")?.addEventListener("click", () => {
   document.getElementById("sl-tilt").value = "0";
   document.getElementById("sl-rock").value = "0";
   document.getElementById("sl-depth").value = "17";
-  cam.reset?.();
+  cam.resetToInitialView();
   update();
 });
 window.addEventListener("resize", update);
