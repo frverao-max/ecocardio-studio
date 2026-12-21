@@ -9,41 +9,42 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220w";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220w";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220w";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220w";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220w";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220w";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220w";
-import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220w";
-import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261220w";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220x";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220x";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220x";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220x";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220x";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220x";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220x";
+import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220x";
+import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261220x";
+import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261220x";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220w";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220x";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220w";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220x";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220w";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220w";
+} from "../objetos/transductor/notch.mjs?v=20261220x";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220x";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220w";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220x";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220w";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220w";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220w";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220x";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220x";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220x";
 
 const $ = (id) => document.getElementById(id);
 
@@ -75,6 +76,9 @@ const surfaceRibs = new RibsPlaneSurfaceLevel6();
 const surfaceRibsMesh = surfaceRibs.buildMesh();
 const surfaceRibBars = surfaceRibs.buildSubsurfaceRibMeshes();
 
+const surfaceThorax = new RealThoraxSurfaceLevel7();
+let surfaceThoraxMesh = surfaceThorax.buildMesh();
+
 const probeMeshes = {
   linear: buildProbeModel("linear"),
   phased: buildProbeModel("phased"),
@@ -83,8 +87,9 @@ const probeMeshes = {
 
 const labState = {
   mode: "transducer", // "transducer" | "hand" | "integrated"
-  surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro" | "cupula" | "deformable" | "costillas"
+  surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro" | "cupula" | "deformable" | "costillas" | "torax"
   surfaceAngleDeg: 15,
+  surfaceRespPct: 0,
   theme: "atlas", // "atlas" | "paper"
   showCutPlane: true,
   showPhysicsDebug: true,
@@ -214,12 +219,16 @@ function syncPanels() {
   const isDome = labState.surfaceId === "cupula";
   const isDeformable = labState.surfaceId === "deformable";
   const isRibs = labState.surfaceId === "costillas";
+  const isThorax = labState.surfaceId === "torax";
   document.querySelectorAll("[data-surface]").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.surface === labState.surfaceId);
   });
   $("row-surface-angle").hidden = !isInclined;
+  $("row-surface-resp").hidden = !isThorax;
   $("sl-surface-angle").value = String(labState.surfaceAngleDeg);
   $("val-surface-angle").textContent = `${labState.surfaceAngleDeg}°`;
+  $("sl-surface-resp").value = String(labState.surfaceRespPct);
+  $("val-surface-resp").textContent = `${labState.surfaceRespPct}%`;
   $("lbl-surface-type").textContent = isInclined
     ? `Inclinado ${labState.surfaceAngleDeg}°`
     : isWavy
@@ -232,7 +241,9 @@ function syncPanels() {
             ? "Piel Deformable"
             : isRibs
               ? "Costillas y EIC"
-              : "Plano 0°";
+              : isThorax
+                ? `Tórax Real (${labState.surfaceRespPct}%)`
+                : "Plano 0°";
   $("lbl-surface-badge").textContent = isInclined
     ? `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`
     : isWavy
@@ -245,7 +256,9 @@ function syncPanels() {
             ? "Nivel 5 · Deformable"
             : isRibs
               ? "Nivel 6 · Costillas"
-              : "Superficie Nivel 0 · Aislado";
+              : isThorax
+                ? `Nivel 7 · Tórax (${labState.surfaceRespPct}%)`
+                : "Superficie Nivel 0 · Aislado";
 
   $("debug-hud").hidden = !labState.showPhysicsDebug;
   $("btn-debug-physics").classList.toggle("is-active", labState.showPhysicsDebug);
@@ -473,6 +486,9 @@ function getActiveSurfaceAndMesh() {
   if (labState.surfaceId === "costillas") {
     return { surface: surfaceRibs, mesh: surfaceRibsMesh };
   }
+  if (labState.surfaceId === "torax") {
+    return { surface: surfaceThorax, mesh: surfaceThoraxMesh };
+  }
   return { surface: surfaceLevel0, mesh: surfaceMesh };
 }
 
@@ -520,18 +536,19 @@ function renderFrame(dtMs = 0) {
     }
   }
 
-  // 1. Superficie activa (Plano 0..Nivel 6)
+  // 1. Superficie activa (Plano 0..Nivel 7)
   if (labState.mode !== "hand") {
     const isWavy = labState.surfaceId === "ondulada";
     const isCylinder = labState.surfaceId === "cilindro";
     const isDome = labState.surfaceId === "cupula";
     const isRibs = labState.surfaceId === "costillas";
+    const isThorax = labState.surfaceId === "torax";
     drawList.push({
       id: activeSurface.id,
       pickId: activeSurface.id,
       label: activeSurface.label,
       mesh: isDeformable ? surfaceDeformableMesh : activeMesh,
-      color3D: isWavy || isCylinder || isRibs
+      color3D: isWavy || isCylinder || isRibs || isThorax
         ? labState.theme === "paper"
           ? [0.85, 0.74, 0.65]
           : [0.46, 0.36, 0.33]
@@ -546,7 +563,7 @@ function renderFrame(dtMs = 0) {
             : labState.theme === "paper"
               ? [0.85, 0.78, 0.70]
               : [0.22, 0.30, 0.38],
-      opacity: isRibs ? 0.68 : isWavy || isCylinder || isDome || isDeformable ? 0.76 : 0.78,
+      opacity: isRibs ? 0.68 : isWavy || isCylinder || isDome || isDeformable || isThorax ? 0.76 : 0.78,
       isOuterSkin: false,
       visible: true,
       shininess: 18,
@@ -772,6 +789,17 @@ $("sl-surface-angle").addEventListener("input", (e) => {
   $("val-surface-angle").textContent = `${labState.surfaceAngleDeg}°`;
   $("lbl-surface-type").textContent = `Inclinado ${labState.surfaceAngleDeg}°`;
   $("lbl-surface-badge").textContent = `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`;
+  renderFrame(0);
+});
+
+$("sl-surface-resp").addEventListener("input", (e) => {
+  const pct = Number(e.target.value);
+  labState.surfaceRespPct = pct;
+  surfaceThorax.setInspiration(pct / 100);
+  surfaceThoraxMesh = surfaceThorax.buildMesh();
+  $("val-surface-resp").textContent = `${pct}%`;
+  $("lbl-surface-type").textContent = `Tórax Real (${pct}%)`;
+  $("lbl-surface-badge").textContent = `Nivel 7 · Tórax (${pct}%)`;
   renderFrame(0);
 });
 
