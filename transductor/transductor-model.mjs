@@ -10,8 +10,8 @@
  *   - `cable`      : protector flexible de cable (*strain relief*) + curva suave (marcos Bishop)
  */
 
-import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261221d";
-import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261221d";
+import { computeBounds, computeVertexNormals } from "../lib/decode-atlas.mjs?v=20261221e";
+import { PROBE_SPECS } from "./transductor-specs.mjs?v=20261221e";
 
 export { PROBE_SPECS };
 

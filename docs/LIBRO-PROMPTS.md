@@ -562,5 +562,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F1-I | Integración F1: 8 sup × 3 sondas × 3 agarres × 6 mov (1.296 combos) + `F1-I.png` | 8/8 (101/101) · 10/10 · 0 err | `3e74358` | pendiente |
 | 2026-12-21 | F1-CIERRE | Cierre Fase 1 (PUERTA VERDE), `docs/PENDIENTES.md`, `CHANGELOG.md`, 4 capturas, Fase 2 activa | 101/101 · 10/10 · Atlas PASS · 0 err (4 págs) | `3f62a19` | pendiente |
 | 2026-12-21 | F2-01 | Línea base Fase 2: mallas, FPS (PC/tablet Chrome CDP) y 6 capturas ANTES | 101/101 · 10/10 · 0 err (6 vistas) | `b9ae6c6` | pendiente |
-| 2026-12-21 | F2-02 | Mejora visual de las 3 sondas (carcasa, lente, notch táctil, cable) + 3 capturas DESPUÉS | 4/4 (105/105) · 10/10 · 0 err | commit F2-02 | pendiente |
+| 2026-12-21 | F2-02 | Mejora visual de las 3 sondas (carcasa, lente, notch táctil, cable) + 3 capturas DESPUÉS | 4/4 (105/105) · 10/10 · 0 err | `053cfa7` | pendiente |
+| 2026-12-21 | F2-03/F2-04 | Mano anatómica + materiales/contraste Atlas y Papel + 4 capturas DESPUÉS | 4/4 (109/109) · 10/10 · 0 err | commit F2-03/F2-04 | pendiente |
 | | | | | | |

@@ -2,24 +2,27 @@
  * Constructor 3D Anatómico y Esquelético de la Mano Biomecánica
  * (`objetos/mano-biomecanica/mano-mesh-builder.mjs`).
  *
+ * Fase 2 (F2-03/F2-04): mejora visual anatómica y soporte de temas (`atlas` / `paper`)
+ * manteniendo intactos los 22 huesos, pivotes y cinemática verificados en Fase 1.
+ *
  * Genera drawItems compatibles con `Viewport3D` (WebGL2) en 3 modos educativos:
- *   - "skeleton" : Huesos anatómicos separados (Húmero, Cúbito azulado, Radio marfil-cian
- *                  para observar el cruce en pronosupinación, 5 Metacarpianos, 14 Falanges)
- *                  + esferas articulares coloreadas según semáforo ergonómico WRMSD.
- *   - "organic"  : Mano anatómica esculpida (palma, eminencias tenar/hipotenar, 5 dedos
- *                  articulados de 3 falanges, muñeca y antebrazo) + anillo de anclaje cutáneo.
+ *   - "skeleton" : Huesos anatómicos separados (Húmero, Cúbito azulado, Radio cian,
+ *                  bloque carpiano, 5 Metacarpianos, 14 Falanges) + esferas articulares
+ *                  (Hombro, Codo, Muñeca) coloreadas según semáforo ergonómico WRMSD.
+ *   - "organic"  : Mano anatómica esculpida (puente carpiano/muñeca, palma, eminencias
+ *                  tenar/hipotenar, 5 dedos con nudillos suaves y yemas, antebrazo
+ *                  braquiorradial) + anillo de anclaje cutáneo.
  *   - "hybrid"   : Piel orgánica translúcida envolviendo el esqueleto articular vivo.
  */
 
-import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220m";
+import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261221e";
 import {
   add3,
   sub3,
   scale3,
-  dot3,
   cross3,
   norm3,
-} from "../../superficies-base/surface-contract.mjs?v=20261220m";
+} from "../../superficies-base/surface-contract.mjs?v=20261221e";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -86,7 +89,7 @@ function appendEllipsoid(pos, idx, center, axX, axY, axZ, rx, ry, rz, lat = 8, l
   }
 }
 
-/** Cilindro anatómico con epífisis sutiles entre punto A y punto B. */
+/** Cilindro anatómico con epífisis sutiles entre punto A y punto B (huesos). */
 function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10) {
   const dir = sub3(b, a);
   const len = Math.hypot(dir[0], dir[1], dir[2]);
@@ -128,7 +131,6 @@ function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10) {
       idx.push(p0, p1, p3, p0, p3, p2);
     }
   }
-  // Tapas epifisarias cerradas (evita cilindros huecos en radio/cúbito/falanges)
   const capA = pos.length / 3;
   pos.push(...a);
   const capB = pos.length / 3;
@@ -141,10 +143,118 @@ function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10) {
   }
 }
 
-function zoneToColor(zone) {
-  if (zone === "risk") return [0.94, 0.28, 0.24];
-  if (zone === "caution") return [0.95, 0.72, 0.20];
-  return [0.18, 0.86, 0.72];
+/** Segmento blando anatómico sin estrechamiento óseo, con contorno orgánico y aplanado opcional. */
+function appendSoftLimbSegment(pos, idx, a, b, rA, rMid, rB, segs = 10, flatAxis = null, flatRatio = 1.0) {
+  const dir = sub3(b, a);
+  const len = Math.hypot(dir[0], dir[1], dir[2]);
+  if (len < 1e-4) return;
+  const t = scale3(dir, 1 / len);
+
+  let u;
+  let v;
+  if (flatAxis) {
+    // Proyectar flatAxis al plano perpendicular a t para aplanamiento dorsovolar estable
+    const proj = sub3(flatAxis, scale3(t, flatAxis[0] * t[0] + flatAxis[1] * t[1] + flatAxis[2] * t[2]));
+    const pLen = Math.hypot(proj[0], proj[1], proj[2]);
+    if (pLen > 1e-3) {
+      v = scale3(proj, 1 / pLen);
+      u = norm3(cross3(v, t));
+    }
+  }
+  if (!u || !v) {
+    const up = Math.abs(t[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+    u = norm3(cross3(t, up));
+    v = norm3(cross3(u, t));
+  }
+
+  const rings = [
+    { frac: 0.0, r: rA },
+    { frac: 0.25, r: rA * 0.42 + rMid * 0.58 },
+    { frac: 0.55, r: rMid * 0.65 + rB * 0.35 },
+    { frac: 0.85, r: rMid * 0.16 + rB * 0.84 },
+    { frac: 1.0, r: rB },
+  ];
+
+  const base = pos.length / 3;
+  for (const ring of rings) {
+    const c = add3(a, scale3(dir, ring.frac));
+    const rv = ring.r * flatRatio;
+    for (let s = 0; s < segs; s++) {
+      const ang = (s / segs) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      pos.push(
+        c[0] + u[0] * ca * ring.r + v[0] * sa * rv,
+        c[1] + u[1] * ca * ring.r + v[1] * sa * rv,
+        c[2] + u[2] * ca * ring.r + v[2] * sa * rv
+      );
+    }
+  }
+  for (let i = 0; i < rings.length - 1; i++) {
+    for (let s = 0; s < segs; s++) {
+      const sn = (s + 1) % segs;
+      const p0 = base + i * segs + s;
+      const p1 = base + i * segs + sn;
+      const p2 = base + (i + 1) * segs + s;
+      const p3 = base + (i + 1) * segs + sn;
+      idx.push(p0, p1, p3, p0, p3, p2);
+    }
+  }
+  const capA = pos.length / 3;
+  pos.push(...a);
+  const capB = pos.length / 3;
+  pos.push(...b);
+  const lastBase = base + (rings.length - 1) * segs;
+  for (let s = 0; s < segs; s++) {
+    const sn = (s + 1) % segs;
+    idx.push(capA, base + sn, base + s);
+    idx.push(capB, lastBase + s, lastBase + sn);
+  }
+}
+
+function getThemePalette(theme = "atlas") {
+  if (theme === "paper") {
+    return {
+      bone: [0.84, 0.78, 0.66],
+      ulna: [0.24, 0.44, 0.70],
+      radius: [0.06, 0.60, 0.56],
+      fingerJoints: [0.86, 0.48, 0.08],
+      skinHybrid: [0.82, 0.66, 0.54],
+      skinOrganic: [0.86, 0.69, 0.56],
+      hybridOpacity: 0.42,
+      organicOpacity: 0.95,
+      anchor: [0.06, 0.68, 0.56],
+      zoneSafe: [0.08, 0.64, 0.50],
+      zoneCaution: [0.86, 0.56, 0.06],
+      zoneRisk: [0.84, 0.18, 0.16],
+    };
+  }
+  return {
+    bone: [0.92, 0.88, 0.78],
+    ulna: [0.48, 0.66, 0.88],
+    radius: [0.24, 0.88, 0.82],
+    fingerJoints: [0.95, 0.68, 0.25],
+    skinHybrid: [0.88, 0.78, 0.70],
+    skinOrganic: [0.90, 0.75, 0.64],
+    hybridOpacity: 0.38,
+    organicOpacity: 0.95,
+    anchor: [0.16, 0.92, 0.78],
+    zoneSafe: [0.18, 0.86, 0.72],
+    zoneCaution: [0.95, 0.72, 0.20],
+    zoneRisk: [0.94, 0.28, 0.24],
+  };
+}
+
+function zoneToColor(zone, palette) {
+  if (zone === "risk") return palette.zoneRisk;
+  if (zone === "caution") return palette.zoneCaution;
+  return palette.zoneSafe;
+}
+
+function worstZone(zones) {
+  if (zones.includes("risk")) return "risk";
+  if (zones.includes("caution")) return "caution";
+  return "safe";
 }
 
 function buildRingPad(center, normal, rOut = 0.65) {
@@ -183,13 +293,16 @@ function buildRingPad(center, normal, rOut = 0.65) {
 /**
  * Construye los elementos WebGL2 para visualizar la Mano Biomecánica.
  * @param {object} handResult - Salida de `solveIsolatedArmHandFK` o `solveHandCoupledToTransducer`
- * @param {{ visualMode?: "skeleton"|"organic"|"hybrid", showArm?: boolean }} opts
+ * @param {{ visualMode?: "skeleton"|"organic"|"hybrid", showArm?: boolean, theme?: "atlas"|"paper" }} opts
  */
 export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const visualMode = opts.visualMode || "hybrid";
   const showArm = opts.showArm !== false;
+  const theme = opts.theme === "paper" ? "paper" : "atlas";
+  const palette = getThemePalette(theme);
   const items = [];
   const erg = handResult.ergonomics.perJoint;
+  const wf = handResult.frames.wrist;
 
   const includeSkeleton = visualMode === "skeleton" || visualMode === "hybrid";
   const includeOrganic = visualMode === "organic" || visualMode === "hybrid";
@@ -207,13 +320,16 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       const hum = handResult.armBones.humerus;
       appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 12);
 
-      // Cúbito (fijo) y Radio (móvil en prono-supinación) en colores distintos para estudio inmediato!
       const uln = handResult.armBones.ulna;
       appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 10);
 
       const rad = handResult.armBones.radius;
       appendBoneSegment(radiusPos, radiusIdx, rad.a, rad.b, rad.radius * 0.72, rad.radius * 0.92, 10);
     }
+
+    // Bloque carpiano anatómico sobre el que se asientan los 5 metacarpianos
+    const carpalCenter = add3(wf.origin, scale3(wf.y, 1.1));
+    appendEllipsoid(bonePos, boneIdx, carpalCenter, wf.x, wf.y, wf.z, 2.05, 1.15, 0.82, 6, 10);
 
     // Metacarpianos y 14 falanges
     for (const f of Object.values(handResult.fingers)) {
@@ -226,12 +342,12 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       items.push({
         id: "hand_bones_main",
         pickId: "hand_bones_main",
-        label: "Esqueleto Mano (Metacarpianos y 14 Falanges)",
+        label: "Esqueleto Mano (Carpo, Metacarpianos y 14 Falanges)",
         mesh: finalizeMesh(bonePos, boneIdx),
-        color3D: [0.92, 0.88, 0.78],
+        color3D: palette.bone,
         opacity: 1.0,
         visible: true,
-        shininess: 32,
+        shininess: 34,
         priority: 4.5,
       });
     }
@@ -241,10 +357,10 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         pickId: "hand_bone_ulna",
         label: "Cúbito (Eje fijo en Prono-Supinación)",
         mesh: finalizeMesh(ulnaPos, ulnaIdx),
-        color3D: [0.48, 0.66, 0.88],
+        color3D: palette.ulna,
         opacity: 1.0,
         visible: true,
-        shininess: 36,
+        shininess: 38,
         priority: 4.5,
       });
     }
@@ -254,41 +370,36 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         pickId: "hand_bone_radius",
         label: "Radio (Cruza sobre el Cúbito al Pronar)",
         mesh: finalizeMesh(radiusPos, radiusIdx),
-        color3D: [0.24, 0.88, 0.82],
+        color3D: palette.radius,
         opacity: 1.0,
         visible: true,
-        shininess: 42,
+        shininess: 44,
         priority: 4.6,
       });
     }
 
     // Esferas articulares coloreadas según semáforo WRMSD
-    const wristZone =
-      erg.wristFlexExt.zone === "risk" || erg.wristRadUln.zone === "risk"
-        ? "risk"
-        : erg.wristFlexExt.zone === "caution" || erg.wristRadUln.zone === "caution"
-          ? "caution"
-          : "safe";
-    const elbowZone =
-      erg.elbowFlex.zone === "risk" || erg.forearmPronoSup.zone === "risk"
-        ? "risk"
-        : erg.elbowFlex.zone === "caution" || erg.forearmPronoSup.zone === "caution"
-          ? "caution"
-          : "safe";
+    const wristZone = worstZone([erg.wristFlexExt.zone, erg.wristRadUln.zone]);
+    const elbowZone = worstZone([erg.elbowFlex.zone, erg.forearmPronoSup.zone]);
+    const shoulderZone = worstZone([
+      erg.shoulderFlexExt.zone,
+      erg.shoulderAbdAdd.zone,
+      erg.shoulderRot.zone,
+    ]);
 
     const wPos = [];
     const wIdx = [];
-    appendSphere(wPos, wIdx, handResult.frames.wrist.origin, 0.92, 8, 12);
+    appendSphere(wPos, wIdx, wf.origin, 0.92, 8, 12);
     items.push({
       id: "joint_wrist",
       pickId: "joint_wrist",
       label: `Muñeca (${erg.wristFlexExt.value}° Flex/Ext · ${erg.wristRadUln.value}° Rad/Cub)`,
       mesh: finalizeMesh(wPos, wIdx),
-      color3D: zoneToColor(wristZone),
-      emissive: 0.35,
+      color3D: zoneToColor(wristZone, palette),
+      emissive: theme === "paper" ? 0.22 : 0.35,
       opacity: 0.96,
       visible: true,
-      shininess: 48,
+      shininess: 50,
       priority: 5.0,
     });
 
@@ -301,8 +412,24 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         pickId: "joint_elbow",
         label: `Codo / Radiocubital (${erg.elbowFlex.value}° Flex · ${erg.forearmPronoSup.value}° Prono/Sup)`,
         mesh: finalizeMesh(ePos, eIdx),
-        color3D: zoneToColor(elbowZone),
-        emissive: 0.32,
+        color3D: zoneToColor(elbowZone, palette),
+        emissive: theme === "paper" ? 0.20 : 0.32,
+        opacity: 0.96,
+        visible: true,
+        shininess: 50,
+        priority: 5.0,
+      });
+
+      const sPos = [];
+      const sIdx = [];
+      appendSphere(sPos, sIdx, handResult.frames.shoulder.origin, 1.25, 7, 10);
+      items.push({
+        id: "joint_shoulder",
+        pickId: "joint_shoulder",
+        label: `Hombro (${erg.shoulderFlexExt.value}° Flex · ${erg.shoulderAbdAdd.value}° Abd · ${erg.shoulderRot.value}° Rot)`,
+        mesh: finalizeMesh(sPos, sIdx),
+        color3D: zoneToColor(shoulderZone, palette),
+        emissive: theme === "paper" ? 0.20 : 0.30,
         opacity: 0.96,
         visible: true,
         shininess: 48,
@@ -325,44 +452,49 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       pickId: "joints_fingers",
       label: "Articulaciones Digitales (CMC / MCP / PIP / DIP)",
       mesh: finalizeMesh(jPos, jIdx),
-      color3D: [0.95, 0.68, 0.25],
-      emissive: 0.28,
+      color3D: palette.fingerJoints,
+      emissive: theme === "paper" ? 0.16 : 0.28,
       opacity: 0.96,
       visible: true,
-      shininess: 45,
+      shininess: 46,
       priority: 4.9,
     });
   }
 
-  // 2. MALLA ORGÁNICA DE TEJIDOS BLANDOS (Palma + Tenar + Hipotenar + 5 Dedos + Antebrazo)
+  // 2. MALLA ORGÁNICA DE TEJIDOS BLANDOS (Muñeca + Palma + Tenar + Hipotenar + Dedos + Antebrazo)
   if (includeOrganic) {
     const skinPos = [];
     const skinIdx = [];
-    const wf = handResult.frames.wrist;
     const isTranslucent = visualMode === "hybrid";
 
-    // Palma, eminencia tenar e hipotenar
-    appendEllipsoid(skinPos, skinIdx, handResult.palmCenter, wf.x, wf.y, wf.z, 3.35, 3.65, 1.18, 8, 14);
-    appendEllipsoid(skinPos, skinIdx, handResult.thenarCenter, wf.x, wf.y, wf.z, 1.55, 2.05, 1.12, 7, 10);
-    appendEllipsoid(skinPos, skinIdx, handResult.hypothenarCenter, wf.x, wf.y, wf.z, 1.38, 2.25, 1.05, 7, 10);
+    // Puente de muñeca, palma ligeramente más plana dorsovolar, tenar e hipotenar
+    appendEllipsoid(skinPos, skinIdx, wf.origin, wf.x, wf.y, wf.z, 2.18, 1.35, 1.48, 6, 10);
+    appendEllipsoid(skinPos, skinIdx, handResult.palmCenter, wf.x, wf.y, wf.z, 3.40, 3.60, 1.08, 8, 14);
+    appendEllipsoid(skinPos, skinIdx, handResult.thenarCenter, wf.x, wf.y, wf.z, 1.58, 2.05, 1.12, 7, 10);
+    appendEllipsoid(skinPos, skinIdx, handResult.hypothenarCenter, wf.x, wf.y, wf.z, 1.38, 2.25, 1.02, 7, 10);
 
-    // Dedos orgánicos siguiendo exactamente las falanges reales
+    // Dedos orgánicos con contorno suave y nudillos articulares redondeados (sin huecos al flexionar)
     for (const f of Object.values(handResult.fingers)) {
       for (let i = 0; i < f.bones.length; i++) {
         const b = f.bones[i];
-        if (i === 0 && f.id !== "thumb") continue; // Metacarpianos 2–5 ya están dentro de la palma
-        appendBoneSegment(skinPos, skinIdx, b.a, b.b, b.radius * 1.16, b.radius * 1.02, 10);
+        if (i === 0 && f.id !== "thumb") continue;
+        appendSoftLimbSegment(skinPos, skinIdx, b.a, b.b, b.radius * 1.14, b.radius * 1.07, b.radius * 0.99, 10);
       }
-      // Yema redondeada en la punta
+      for (const j of f.joints) {
+        if (j.name === "CMC" || j.name === "TIP") continue;
+        const kr = j.name === "MCP" ? f.radii[1] * 1.06 : j.name === "IP" ? f.radii[2] * 1.04 : f.radii[2] * 1.03;
+        appendSphere(skinPos, skinIdx, j.pos, kr, 4, 6);
+      }
       const tip = f.joints[f.joints.length - 1];
       appendSphere(skinPos, skinIdx, tip.pos, f.radii[3] * 1.02, 6, 8);
     }
 
-    // Antebrazo blando envolviendo radio y cúbito
+    // Antebrazo blando con relieve braquiorradial + tapa redondeada de codo
     if (showArm) {
       const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
       const midDist = scale3(add3(handResult.armBones.ulna.b, handResult.armBones.radius.b), 0.5);
-      appendBoneSegment(skinPos, skinIdx, midProx, midDist, 3.25, 2.25, 14);
+      appendSoftLimbSegment(skinPos, skinIdx, midProx, midDist, 3.25, 3.45, 2.15, 12, wf.z, 0.86);
+      appendSphere(skinPos, skinIdx, midProx, 3.05, 6, 10);
     }
 
     items.push({
@@ -370,11 +502,11 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       pickId: "hand_organic_skin",
       label: `Mano Anatómica (${handResult.handedness === "right" ? "Derecha" : "Izquierda"})`,
       mesh: finalizeMesh(skinPos, skinIdx),
-      color3D: isTranslucent ? [0.88, 0.78, 0.70] : [0.89, 0.74, 0.63],
-      opacity: isTranslucent ? 0.36 : 0.94,
+      color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
+      opacity: isTranslucent ? palette.hybridOpacity : palette.organicOpacity,
       noOutline: isTranslucent,
       visible: true,
-      shininess: 18,
+      shininess: isTranslucent ? 16 : 24,
       priority: isTranslucent ? 1.5 : 4.1,
     });
   }
@@ -386,9 +518,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       id: `hand_skin_anchor_${i}`,
       pickId: null,
       mesh: buildRingPad(a.point, a.normal, 0.68),
-      color3D: [0.16, 0.92, 0.78],
-      emissive: 0.52,
-      opacity: 0.84,
+      color3D: palette.anchor,
+      emissive: theme === "paper" ? 0.28 : 0.52,
+      opacity: 0.86,
       noOutline: true,
       visible: true,
       priority: 4.8,

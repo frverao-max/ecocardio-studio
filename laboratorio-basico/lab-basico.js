@@ -9,42 +9,42 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261221d";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221d";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221d";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221d";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261221d";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261221d";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261221d";
-import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261221d";
-import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261221d";
-import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261221d";
+import { Viewport3D } from "../src/webgl3d.js?v=20261221e";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221e";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221e";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221e";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261221e";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261221e";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261221e";
+import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261221e";
+import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261221e";
+import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261221e";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261221d";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261221e";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261221d";
+} from "../objetos/transductor/plano-corte.mjs?v=20261221e";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261221d";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261221d";
+} from "../objetos/transductor/notch.mjs?v=20261221e";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261221e";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221d";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221e";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221d";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221d";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221d";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221e";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221e";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221e";
 
 const $ = (id) => document.getElementById(id);
 
@@ -637,11 +637,12 @@ function renderFrame(dtMs = 0) {
         ...extra,
       });
     };
-    addProbePart("probe_body", pModel.body, [0.88, 0.91, 0.94]);
-    addProbePart("probe_lens", pModel.lens, [0.26, 0.30, 0.36]);
-    addProbePart("probe_notch", pModel.notch, [0.96, 0.68, 0.14], { emissive: 0.45 });
-    addProbePart("probe_centerline", pModel.centerLine, [0.32, 0.96, 1.0], { emissive: 0.65 });
-    addProbePart("probe_cable", pModel.cable, [0.18, 0.22, 0.28]);
+    const isPaper = labState.theme === "paper";
+    addProbePart("probe_body", pModel.body, isPaper ? [0.84, 0.87, 0.91] : [0.90, 0.93, 0.96], { shininess: 48 });
+    addProbePart("probe_lens", pModel.lens, isPaper ? [0.24, 0.28, 0.34] : [0.20, 0.24, 0.30], { shininess: 62 });
+    addProbePart("probe_notch", pModel.notch, isPaper ? [0.90, 0.48, 0.04] : [0.98, 0.66, 0.10], { emissive: isPaper ? 0.25 : 0.48, shininess: 54 });
+    addProbePart("probe_centerline", pModel.centerLine, isPaper ? [0.04, 0.62, 0.74] : [0.24, 0.96, 1.0], { emissive: isPaper ? 0.32 : 0.65 });
+    addProbePart("probe_cable", pModel.cable, [0.16, 0.20, 0.26], { shininess: 20 });
 
     if (labState.showCutPlane) {
       drawList.push(
@@ -667,6 +668,7 @@ function renderFrame(dtMs = 0) {
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
         showArm: true,
+        theme: labState.theme,
       })
     );
   } else if (labState.mode === "integrated" && displayPacket) {
@@ -680,6 +682,7 @@ function renderFrame(dtMs = 0) {
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
         showArm: true,
+        theme: labState.theme,
       })
     );
   }
