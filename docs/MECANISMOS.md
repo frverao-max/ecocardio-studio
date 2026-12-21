@@ -31,6 +31,7 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-M07 | Agarres palmar/lápiz/pinza | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` + `cinematica-mano.mjs` | `tests/f1-m07-m08.test.mjs` | parcial: McGorry 2014 (PMID 24391059); ángulos/offsets PENDIENTE | ✅ |
 | F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | `tests/f1-m07-m08.test.mjs` + test #3 (no penetra plano) | no aplica | ✅ |
 | F1-M09 | Semáforo ergonómico | F1 | `objetos/mano-biomecanica/cinematica-mano.mjs` | `tests/f1-m09-ergonomia.test.mjs` (5/5) + test #3 | RULA muñeca+giro (McAtamney 1993, PMID 15676903) + Keir 2007 (PMID 17315846) + Coffin 2012 (PMID 22523026) | ✅ |
+| F1-I | Integración Fase 1 (8 sup × 3 sondas × 3 agarres × 6 mov) | F1 | `objetos/transductor/` + `superficies-base/` + `objetos/mano-biomecanica/` | `tests/f1-integracion.test.mjs` (8/8 · 1.296 combos) | no aplica (integración completa F1) | ✅ |
 | F3-A01 | Corazón real NIH HRA v1.3 | F3 | `assets/atlas-nih-v1.3/`, `lib/decode-atlas.mjs` | hash manifest | CC BY 4.0 | 🔗 |
 | F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría Python ✅ + contrato ✅ | ver README | 🟡 (falta validación clínica) |
 | F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | — | PENDIENTE | 🟡 |
