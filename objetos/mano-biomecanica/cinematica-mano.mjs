@@ -35,7 +35,7 @@ import {
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261220z";
+} from "./anatomia-y-rom.mjs?v=20261221b";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {
@@ -301,21 +301,14 @@ function buildHandFromWristFrame(
       dipFrame = rotateFrameLocal(dipFrame, "x", dipFlex);
       const pDip = [...dipFrame.origin];
 
-      let pTip = frameToWorld(dipFrame, [0, seg.distal, 0]);
+      const pTip = frameToWorld(dipFrame, [0, seg.distal, 0]);
       let skinAnchor = null;
 
-      // Guardia anti-penetración cutánea si existe superficie activa (especialmente Meñique/Anular)
-      if (surfaceField) {
+      // Detección no deformante de apoyo cutáneo (Meñique/Anular en agarre lápiz bajo)
+      if (surfaceField && anchorPinky && (fk === "pinky" || fk === "ring")) {
         const proj = surfaceField.projectPoint(pTip);
         const minClear = seg.radii[3] + 0.04;
-        if (proj.signedDistanceCm < minClear) {
-          pTip = add3(proj.point, scale3(proj.normal, minClear));
-          if (anchorPinky && (fk === "pinky" || fk === "ring")) {
-            skinAnchor = { point: proj.point, normal: proj.normal, finger: fk };
-          }
-        } else if (anchorPinky && fk === "pinky" && proj.signedDistanceCm < 2.2) {
-          // Atraer suavemente la yema del meñique a apoyar sobre la piel en agarre lápiz bajo
-          pTip = add3(proj.point, scale3(proj.normal, minClear));
+        if (proj.signedDistanceCm <= minClear + 1.8) {
           skinAnchor = { point: proj.point, normal: proj.normal, finger: fk };
         }
       }
@@ -476,25 +469,53 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   const mv = contactPacket.maneuvers;
   const comp01 = clamp((mv.compressPct || 0) / 100, 0, 1);
 
-  // 1. Mapeo biomecánico Maniobra -> Articulaciones reales
+  // 1. Mapeo biomecánico Maniobra -> Articulaciones reales con seguimiento de topes ROM
+  const clampedJoints = [];
+  const clampTracked = (key, requested) => {
+    const spec = JOINT_ROM_SPECS[key];
+    const clamped = clamp(requested, spec.min, spec.max);
+    if (Math.abs(clamped - requested) > 1e-6) {
+      clampedJoints.push({
+        joint: key,
+        label: spec.label,
+        requested: +requested.toFixed(1),
+        clamped,
+        bound: requested < spec.min ? "min" : "max",
+      });
+    }
+    return clamped;
+  };
+
   //    - Rotate -> Prono-supinación radiocubital (primaria) + rotación interna de hombro
   //    - Tilt   -> Flexión/extensión de muñeca (75%) + flexión de codo
   //    - Rock   -> Desviación radial/cubital de muñeca (70% -> dispara alerta WRMSD si Rock es extremo!)
   //    - Slide  -> Abducción y flexión de hombro + ajuste de codo (sin doblar la muñeca!)
   //    - Compress -> Empuje axial + leve incremento de flexión digital de sujeción
-  const forearmPronoSup = clamp(grip.pronoBias - s * mv.rotateDeg * 0.55, -85, 85);
-  const wristFlexExt = clamp(grip.wristBiasFlexExt + mv.tiltDeg * 0.68, -70, 80);
-  const wristRadUln = clamp(grip.wristBiasRadUln + s * mv.rockDeg * 0.72, -20, 40);
-  const shoulderAbdAdd = clamp(14 + Math.max(0, -s * mv.slideU) * 3.8 + comp01 * 8, 0, 120);
-  const shoulderFlexExt = clamp(18 + mv.slideV * 3.2, -30, 120);
-  const shoulderRot = clamp(-s * mv.rotateDeg * 0.25, -70, 70);
-  const elbowFlex = clamp(92 - mv.slideV * 2.4 - comp01 * 12, 35, 135);
+  const forearmPronoSup = clampTracked("forearmPronoSup", grip.pronoBias - s * mv.rotateDeg * 0.55);
+  const wristFlexExt = clampTracked("wristFlexExt", grip.wristBiasFlexExt + mv.tiltDeg * 0.68);
+  const wristRadUln = clampTracked("wristRadUln", grip.wristBiasRadUln + s * mv.rockDeg * 0.72);
+  const shoulderAbdAdd = clampTracked("shoulderAbdAdd", 14 + Math.max(0, -s * mv.slideU) * 3.8 + comp01 * 8);
+  const shoulderFlexExt = clampTracked("shoulderFlexExt", 18 + mv.slideV * 3.2);
+  const shoulderRot = clampTracked("shoulderRot", -s * mv.rotateDeg * 0.25);
+  const elbowFlex = clampTracked("elbowFlex", 92 - mv.slideV * 2.4 - comp01 * 12);
 
   const presetKey =
     gripId === "palmar" ? "grip_palmar" : gripId === "pinch" ? "grip_pinch_risk" : "grip_pencil";
   const baseGripJoints = HAND_PRESETS[presetKey].joints;
 
   const squeeze = comp01 * 10;
+  const thumbMcpReq = baseGripJoints.thumb.mcpFlex + squeeze;
+  const thumbMcpClamped = clampTracked("thumbMcpFlex", thumbMcpReq);
+  const idxPipReq = baseGripJoints.index.pipFlex + squeeze;
+  const idxPipClamped = clampTracked("fingerPipFlex", idxPipReq);
+  const midPipReq = baseGripJoints.middle.pipFlex + squeeze;
+  const midPipClamped = clampTracked("fingerPipFlex", midPipReq);
+
+  const limitReached = clampedJoints.length > 0;
+  const limitWarnings = clampedJoints.map(
+    (c) => `Tope articular alcanzado: ${c.label} (${c.requested}° → ${c.clamped}°)`
+  );
+
   const joints = createNeutralHandJoints({
     ...baseGripJoints,
     handedness,
@@ -505,9 +526,9 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     forearmPronoSup,
     wristFlexExt,
     wristRadUln,
-    thumb: { ...baseGripJoints.thumb, mcpFlex: clamp(baseGripJoints.thumb.mcpFlex + squeeze, 0, 55) },
-    index: { ...baseGripJoints.index, pipFlex: clamp(baseGripJoints.index.pipFlex + squeeze, 0, 105) },
-    middle: { ...baseGripJoints.middle, pipFlex: clamp(baseGripJoints.middle.pipFlex + squeeze, 0, 105) },
+    thumb: { ...baseGripJoints.thumb, mcpFlex: thumbMcpClamped },
+    index: { ...baseGripJoints.index, pipFlex: idxPipClamped },
+    middle: { ...baseGripJoints.middle, pipFlex: midPipClamped },
   });
 
   // 2. Anclar el marco del carpo/muñeca ergonómicamente respecto al marco real del transductor
@@ -522,19 +543,68 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     scale3(pose.beamDir, oz + compDrop)
   );
 
-  // Construir marco de muñeca orientado hacia el cabezal (+Y distal apunta hacia el cuello del transductor)
-  const gripTarget = add3(pose.origin, scale3(pose.beamDir, -1.9));
-  const yDistal = norm3(sub3(gripTarget, wristOrigin)); // distal hacia la sonda
+  // Construir marco de muñeca orientado hacia el cabezal (+Y distal apunta hacia el mango del transductor)
+  const gripTarget = add3(pose.origin, scale3(pose.beamDir, -3.5));
+  const rawYDistal = sub3(gripTarget, wristOrigin);
+  const yDistalLen = Math.hypot(rawYDistal[0], rawYDistal[1], rawYDistal[2]);
+  const yDistal = yDistalLen > 1e-4 ? scale3(rawYDistal, 1 / yDistalLen) : [...pose.markDir];
   const rawPalmZ = sub3(pose.beamDir, scale3(yDistal, dot3(pose.beamDir, yDistal)));
   const zPalmar = norm3(add3(rawPalmZ, scale3(pose.planeNormal, 0.35)));
   const xRadial = norm3(cross3(yDistal, zPalmar));
   let wristFrame = makeFrame(wristOrigin, scale3(xRadial, s), yDistal, zPalmar);
 
+  const S = getSegmentLengths(opts.operatorProfile);
+
+  // Elevación rígida iterativa anti-penetración (cero estiramiento de falanges sobre cualquier superficie)
+  let handParts = buildHandFromWristFrame(
+    wristFrame,
+    joints,
+    s,
+    surfaceField,
+    grip.usesPinkyAnchor,
+    S
+  );
+  if (surfaceField) {
+    const minClearCm = 0.36;
+    for (let pass = 0; pass < 4; pass++) {
+      const checkPts = [
+        wristFrame.origin,
+        handParts.palmCenter,
+        handParts.thenarCenter,
+        handParts.hypothenarCenter,
+        ...Object.values(handParts.fingers).flatMap((f) => f.joints.map((jt) => jt.pos)),
+      ];
+      let minDist = Infinity;
+      let liftNormal = scale3(pose.beamDir, -1);
+      for (const pt of checkPts) {
+        const proj = surfaceField.projectPoint(pt);
+        if (proj.signedDistanceCm < minDist) {
+          minDist = proj.signedDistanceCm;
+          const nLen = Math.hypot(proj.normal[0], proj.normal[1], proj.normal[2]);
+          if (nLen > 1e-4) liftNormal = scale3(proj.normal, 1 / nLen);
+        }
+      }
+      if (minDist >= minClearCm) break;
+      const lift = minClearCm - minDist + 0.04;
+      wristFrame = {
+        ...wristFrame,
+        origin: add3(wristFrame.origin, scale3(liftNormal, lift)),
+      };
+      handParts = buildHandFromWristFrame(
+        wristFrame,
+        joints,
+        s,
+        surfaceField,
+        grip.usesPinkyAnchor,
+        S
+      );
+    }
+  }
+
   // Reflejar flexión y desviación de muñeca sobre la orientación proximal del antebrazo
   let forearmFrame = rotateFrameLocal(wristFrame, "z", -s * wristRadUln * 0.65);
   forearmFrame = rotateFrameLocal(forearmFrame, "x", -wristFlexExt * 0.65);
 
-  const S = getSegmentLengths(opts.operatorProfile);
   const gap = S.forearmInterosseousHalfGap;
   const pronoRad = forearmPronoSup * DEG2RAD;
 
@@ -560,15 +630,6 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     [0, -18.0, 0]
   );
 
-  const handParts = buildHandFromWristFrame(
-    wristFrame,
-    joints,
-    s,
-    surfaceField,
-    grip.usesPinkyAnchor,
-    S
-  );
-
   // Evaluar ergonomía WRMSD incluyendo estrés de pinza del agarre + presión aplicada
   const extraPinch = grip.pinchStressBase * (0.65 + 0.6 * comp01);
   const ergonomics = evaluateHandErgonomics(joints, extraPinch);
@@ -579,6 +640,9 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     gripLabel: grip.label,
     handedness,
     joints,
+    limitReached,
+    clampedJoints,
+    limitWarnings,
     ergonomics,
     frames: {
       shoulder: makeFrame(shoulderOrigin, elbowFrame.x, elbowFrame.y, elbowFrame.z),

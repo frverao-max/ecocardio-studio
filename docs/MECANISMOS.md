@@ -28,8 +28,8 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-M04 | Dedos MCF/IFP/IFD | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` | parcial: B K 2024 (PMID 39345665; ver FUENTES.md) | ✅ |
 | F1-M05 | Acoples articulares (IFD=0,76·IFP) | F1 | ídem | `tests/f1-m-articulaciones.test.mjs` + test #3 | Hahn 1995 (PMID 8543884; ver FUENTES.md) | ✅ |
 | F1-M06 | Codo y hombro | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` + `cinematica-mano.mjs` | `tests/f1-m06-codo-hombro.test.mjs` (4/4) | Gill 2020 (PMID 33046038), Meng 2019 (PMID 31976331), Morrey 1981 (PMID 7240327), Soucie 2011 (PMID 21070485) | ✅ |
-| F1-M07 | Agarres palmar/lápiz/pinza | F1 | ídem | — | PENDIENTE | 🟡 |
-| F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | test #3 (no penetra plano) | no aplica | 🟡 |
+| F1-M07 | Agarres palmar/lápiz/pinza | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` + `cinematica-mano.mjs` | `tests/f1-m07-m08.test.mjs` | parcial: McGorry 2014 (PMID 24391059); ángulos/offsets PENDIENTE | ✅ |
+| F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | `tests/f1-m07-m08.test.mjs` + test #3 (no penetra plano) | no aplica | ✅ |
 | F1-M09 | Semáforo ergonómico | F1 | ídem | test #3 | RULA muñeca+giro (McAtamney 1993, PMID 15676903) + Keir 2007 (PMID 17315846) | 🟡 |
 | F3-A01 | Corazón real NIH HRA v1.3 | F3 | `assets/atlas-nih-v1.3/`, `lib/decode-atlas.mjs` | hash manifest | CC BY 4.0 | 🔗 |
 | F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría Python ✅ + contrato ✅ | ver README | 🟡 (falta validación clínica) |

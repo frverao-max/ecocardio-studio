@@ -9,42 +9,42 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261221a";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221a";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221a";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221a";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261221a";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261221a";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261221a";
-import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261221a";
-import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261221a";
-import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261221a";
+import { Viewport3D } from "../src/webgl3d.js?v=20261221b";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221b";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221b";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221b";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261221b";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261221b";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261221b";
+import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261221b";
+import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261221b";
+import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261221b";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261221a";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261221b";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261221a";
+} from "../objetos/transductor/plano-corte.mjs?v=20261221b";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261221a";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261221a";
+} from "../objetos/transductor/notch.mjs?v=20261221b";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261221b";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221a";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221b";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221a";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221a";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221a";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221b";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221b";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221b";
 
 const $ = (id) => document.getElementById(id);
 
@@ -329,8 +329,12 @@ function updateHud(contactPacket, handResult) {
     badge.textContent = `${labelMap[erg.level]} · ${erg.scorePct}%`;
 
     const alertsEl = $("ergo-alerts");
-    alertsEl.innerHTML = erg.alerts.length
-      ? erg.alerts.map((a) => `<li>${a}</li>`).join("")
+    const combinedAlerts = [
+      ...(handResult.limitReached && handResult.limitWarnings ? handResult.limitWarnings : []),
+      ...erg.alerts,
+    ];
+    alertsEl.innerHTML = combinedAlerts.length
+      ? combinedAlerts.map((a) => `<li>${a}</li>`).join("")
       : "<li>Postura articular dentro de zona ergonómica segura (SDMS/Kapandji).</li>";
   }
 }
