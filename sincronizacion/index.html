@@ -7,7 +7,7 @@
   <style>
     :root { color-scheme:dark; --bg:#070c14; --panel:#101926; --line:#22344a; --txt:#e8f0fa; --mut:#94aac4; --acc:#38bdf8; }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); display:grid; grid-template-rows:auto 1fr; min-height:100vh; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); display:grid; grid-template-rows:auto 1fr; min-height:100vh; min-height:100dvh; }
     header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
     header a, button, select { background:#1a2638; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; text-decoration:none; }
     button.active { background:#0c4a6e; border-color:var(--acc); }
@@ -22,7 +22,7 @@
 </head>
 <body>
   <header>
-    <a href="../index.html">← Volver a Eco Corazón</a>
+    <a href="../index.html" target="_blank" rel="noopener noreferrer">← Eco Corazón ↗</a>
     <strong style="font-size:13px;">Sincronización Total (F9)</strong>
     <select id="sel-scen">
       <option value="normal">Normal</option>
@@ -34,10 +34,11 @@
       <option value="spontaneous">Espontánea</option>
       <option value="mechanical_ppv">Vent. mecánica (PPV)</option>
     </select>
-    <button id="btn-freeze">Congelar</button>
-    <button id="btn-ed">Telediástole (0.00)</button>
-    <button id="btn-ms">Mesosístole (0.18)</button>
-    <button id="btn-ivrt">RIV (0.38)</button>
+    <button id="btn-freeze" type="button">Congelar</button>
+    <button id="btn-ed" type="button">Telediástole (0.00)</button>
+    <button id="btn-ms" type="button">Mesosístole (0.18)</button>
+    <button id="btn-ivrt" type="button">RIV (0.38)</button>
+    <button id="btn-reset-lab" type="button" title="Reiniciar reloj maestro, escenario y trazados a t=0">↺ Reset</button>
     <span id="clk-read">t=0.00 s · φ=0.00</span>
   </header>
   <main>
@@ -62,6 +63,6 @@
       <div class="stat" id="st-dp">—</div>
     </div>
   </main>
-  <script type="module" src="./sync-lab.js?v=20261221f9"></script>
+  <script type="module" src="./sync-lab.js?v=20261221tab04"></script>
 </body>
 </html>

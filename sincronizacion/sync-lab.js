@@ -103,6 +103,19 @@ btnFreeze.onclick = () => {
 document.getElementById("btn-ed").onclick = () => { clock.freeze(); btnFreeze.textContent = "Reanudar"; btnFreeze.classList.add("active"); draw(clock.seekToCardiacPhase(0.0)); };
 document.getElementById("btn-ms").onclick = () => { clock.freeze(); btnFreeze.textContent = "Reanudar"; btnFreeze.classList.add("active"); draw(clock.seekToCardiacPhase(0.18)); };
 document.getElementById("btn-ivrt").onclick = () => { clock.freeze(); btnFreeze.textContent = "Reanudar"; btnFreeze.classList.add("active"); draw(clock.seekToCardiacPhase(0.38)); };
+document.getElementById("btn-reset-lab")?.addEventListener("click", () => {
+  document.getElementById("sel-scen").value = "normal";
+  document.getElementById("sel-resp").value = "spontaneous";
+  clock.setScenario("normal");
+  clock.setRespMode("spontaneous");
+  clock.unfreeze();
+  btnFreeze.textContent = "Congelar";
+  btnFreeze.classList.remove("active");
+  mmHist.length = 0;
+  dpHist.length = 0;
+  last = performance.now();
+  draw(clock.setTime(0));
+});
 
 function tick(now) {
   const dt = Math.min(0.05, (now - last) / 1000);

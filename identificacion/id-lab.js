@@ -144,6 +144,20 @@ document.getElementById("btn-mode-explore").onclick = () => {
 };
 document.getElementById("btn-mode-quiz").onclick = startQuiz;
 document.getElementById("btn-next-q").onclick = showNextQuestion;
+document.getElementById("btn-reset-lab")?.addEventListener("click", () => {
+  document.getElementById("sel-window").value = "plax";
+  quiz?.reset();
+  quiz = null;
+  quizMode = false;
+  selectedId = null;
+  document.getElementById("btn-mode-explore").classList.add("active");
+  document.getElementById("btn-mode-quiz").classList.remove("active");
+  quizCard.hidden = true;
+  exploreList.hidden = false;
+  document.getElementById("quiz-feedback").textContent = "";
+  scoreEl.textContent = "Puntaje: 0/0";
+  renderAll();
+});
 document.getElementById("sel-window").onchange = () => {
   if (quizMode) startQuiz(); else renderAll();
 };

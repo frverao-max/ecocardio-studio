@@ -214,6 +214,15 @@ async function init() {
   document.getElementById(id).addEventListener("input", update);
   document.getElementById(id).addEventListener("change", update);
 });
+document.getElementById("btn-reset-lab")?.addEventListener("click", () => {
+  document.getElementById("sel-window").value = "plax";
+  document.getElementById("sel-conv").value = "cardio";
+  document.getElementById("sl-tilt").value = "0";
+  document.getElementById("sl-rock").value = "0";
+  document.getElementById("sl-depth").value = "17";
+  cam.reset?.();
+  update();
+});
 window.addEventListener("resize", update);
 
 init().catch((err) => {

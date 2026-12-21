@@ -82,4 +82,13 @@ function tick(now) {
 }
 
 btnPause.onclick = () => { paused = !paused; btnPause.textContent = paused ? "Reanudar" : "Pausar"; };
+document.getElementById("btn-reset-lab")?.addEventListener("click", () => {
+  selResp.value = "spontaneous";
+  slBpm.value = "70";
+  valBpm.textContent = "70 lpm";
+  tSec = 0;
+  paused = false;
+  btnPause.textContent = "Pausar";
+  last = performance.now();
+});
 requestAnimationFrame(tick);

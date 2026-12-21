@@ -24,15 +24,16 @@
 </head>
 <body>
   <header>
-    <a href="../index.html">← Volver a Eco Corazón</a>
+    <a href="../index.html" target="_blank" rel="noopener noreferrer">← Eco Corazón ↗</a>
     <strong style="font-size:13px;">Identificación 3D ↔ 2D (F8)</strong>
     <select id="sel-window">
       <option value="plax">PLAX</option>
       <option value="a4c">A4C</option>
       <option value="subx_ivc">Subcostal VCI</option>
     </select>
-    <button id="btn-mode-explore" class="active">Explorar</button>
-    <button id="btn-mode-quiz">Modo Pregunta</button>
+    <button id="btn-mode-explore" type="button" class="active">Explorar</button>
+    <button id="btn-mode-quiz" type="button">Modo Pregunta</button>
+    <button id="btn-reset-lab" type="button" title="Reiniciar ventana, selección y puntaje del Quiz">↺ Reset</button>
     <span id="score">Puntaje: 0/0</span>
   </header>
   <div class="layout">
@@ -44,11 +45,11 @@
         <div id="quiz-prompt"><strong>¿Qué estructura está resaltada?</strong></div>
         <div class="opt-list" id="quiz-options"></div>
         <div id="quiz-feedback" style="margin-top:6px;"></div>
-        <button id="btn-next-q" style="margin-top:6px;">Siguiente pregunta</button>
+        <button id="btn-next-q" type="button" style="margin-top:6px;">Siguiente pregunta</button>
       </div>
       <div class="card" id="explore-list"></div>
     </aside>
   </div>
-  <script type="module" src="./id-lab.js?v=20261221f8"></script>
+  <script type="module" src="./id-lab.js?v=20261221tab04"></script>
 </body>
 </html>

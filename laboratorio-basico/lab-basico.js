@@ -1001,21 +1001,40 @@ $("btn-reset").addEventListener("click", () => {
   labState.tx = createTransducerState({ probeType: labState.tx.probeType, compressPct: 12 });
   labState.slideSliderA = 0;
   labState.slideSliderB = 0;
+  labState.surfaceAngleDeg = surfaceInclined.setAngleDeg(15);
+  surfaceInclinedMesh = surfaceInclined.buildMesh();
+  labState.surfaceRespPct = 0;
+  labState.touchMode = "orbit";
   labState.handJoints = createNeutralHandJoints();
-  $("sl-slide-u").value = "0";
-  $("sl-slide-v").value = "0";
-  $("sl-rotate").value = "0";
-  $("sl-tilt").value = "0";
-  $("sl-rock").value = "0";
-  $("sl-compress").value = "12";
-  $("val-slide-u").textContent = "0.0 cm";
-  $("val-slide-v").textContent = "0.0 cm";
-  $("val-rotate").textContent = "0°";
-  $("val-tilt").textContent = "0°";
-  $("val-rock").textContent = "0°";
-  $("val-compress").textContent = "12%";
-  $("sel-hand-preset").value = "neutral";
+  labState.handLayers = {
+    bones: true,
+    joints: true,
+    ligaments: true,
+    tendons: true,
+    softTissues: true,
+    skin: true,
+    skinTranslucent: true,
+  };
+  syncTransducerSliders();
+  const setSlider = (id, val, txtId, txt) => {
+    const el = $(id);
+    if (el) el.value = String(val);
+    const t = $(txtId);
+    if (t) t.textContent = txt;
+  };
+  setSlider("sl-surface-angle", 15, "val-surface-angle", "15°");
+  setSlider("sl-surface-resp", 0, "val-surface-resp", "0%");
+  setSlider("sl-prono", 0, "val-prono", "0°");
+  setSlider("sl-wrist-fe", 0, "val-wrist-fe", "0°");
+  setSlider("sl-wrist-ru", 0, "val-wrist-ru", "0°");
+  setSlider("sl-elbow", 90, "val-elbow", "90°");
+  setSlider("sl-sh-flex", 15, "val-sh-flex", "15°");
+  setSlider("sl-sh-abd", 18, "val-sh-abd", "18°");
+  setSlider("sl-sh-rot", 0, "val-sh-rot", "0°");
+  setSlider("sl-arch", 10, "val-arch", "10°");
+  if ($("sel-hand-preset")) $("sel-hand-preset").value = "neutral";
   setMode(labState.mode);
+  setStatusHint("Escena, capas y controles reiniciados");
 });
 
 // Selector de superficie base (Plano 0 / Inclinado / Ondulada / Cilindro) · F1-S01..S03
