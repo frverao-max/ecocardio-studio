@@ -24,8 +24,8 @@ import {
   norm3,
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
-import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221fco3";
+import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro7";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro7";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -305,14 +305,25 @@ function buildRingPad(center, normal, rOut = 0.65) {
 export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const visualMode = opts.visualMode || "hybrid";
   const showArm = opts.showArm !== false;
+  const showUpperArm = opts.showUpperArm !== false;
   const theme = opts.theme === "paper" ? "paper" : "atlas";
   const palette = getThemePalette(theme);
   const items = [];
   const erg = handResult.ergonomics.perJoint;
   const wf = handResult.frames.wrist;
+  const fd = handResult.frames.forearmDistal || wf;
+  const rc = handResult.radiocarpalLandmarks || null;
+  const hasLayers = Boolean(opts.layers);
+  const showBones = hasLayers ? opts.layers.bones !== false : visualMode === "skeleton" || visualMode === "hybrid";
+  const showJoints = hasLayers ? opts.layers.joints !== false : visualMode === "skeleton" || visualMode === "hybrid";
+  const showSoftTissues = hasLayers ? opts.layers.softTissues !== false : visualMode === "organic" || visualMode === "hybrid";
+  const showSkin = hasLayers ? opts.layers.skin !== false : visualMode === "organic" || visualMode === "hybrid";
+  const skinTranslucent = hasLayers
+    ? (opts.layers.skinTranslucent ?? (showBones || showJoints))
+    : visualMode === "hybrid";
 
-  const includeSkeleton = visualMode === "skeleton" || visualMode === "hybrid";
-  const includeOrganic = visualMode === "organic" || visualMode === "hybrid";
+  const includeSkeleton = showBones || showJoints;
+  const includeOrganic = showSkin;
   const useFcoMesh = Boolean(opts.fcoHandSkin) && opts.useFcoMesh !== false;
   const fcoMesh = useFcoMesh && includeOrganic
     ? opts.fcoHandSkin.updatePose(handResult, {
@@ -322,7 +333,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         surfaceField: opts.surfaceField || null,
       })
     : null;
-  const fcoSkel = useFcoMesh && visualMode === "hybrid"
+  const fcoSkel = useFcoMesh && showSkin && skinTranslucent
     ? computeFcoInternalSkeleton(handResult, {
         handedness: opts.handedness || handResult.handedness || "right",
         probePose: opts.probePose || null,
@@ -331,8 +342,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       })
     : null;
 
-  // 1. ESQUELETO ARTICULAR (Húmero, Cúbito, Radio diferenciado, Carpo, Metacarpianos, Falanges)
-  if (includeSkeleton) {
+  // 1. CAPA 1: HUESOS (Cúbito, Radio con epífisis distal real → escafoides/semilunar, 8 carpianos, metacarpianos y falanges)
+  if (showBones) {
     const bonePos = [];
     const boneIdx = [];
     const radiusPos = [];
@@ -341,24 +352,40 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     const ulnaIdx = [];
 
     if (showArm) {
-      const hum = handResult.armBones.humerus;
-      appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 8);
+      if (showUpperArm) {
+        const hum = handResult.armBones.humerus;
+        appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 8);
+      }
 
       const uln = handResult.armBones.ulna;
       appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 7);
-      // Olécranon (relieve posterior proximal del cúbito) y estiloides cubital distal
+      // Olécranon (relieve posterior proximal del cúbito) y cabeza/estiloides cubital distal
       const ulnDir = norm3(sub3(uln.b, uln.a));
-      const olecranonPos = add3(sub3(uln.a, scale3(ulnDir, 0.55)), scale3(wf.z, -0.42));
-      appendSphere(ulnaPos, ulnaIdx, olecranonPos, 0.58, 4, 6);
-      const ulnStyloid = add3(uln.b, scale3(ulnDir, 0.38));
-      appendSphere(ulnaPos, ulnaIdx, ulnStyloid, 0.34, 3, 5);
+      const olecranonPos = add3(sub3(uln.a, scale3(ulnDir, 0.52)), scale3(fd.z, -0.38));
+      appendSphere(ulnaPos, ulnaIdx, olecranonPos, 0.56, 4, 6);
+      appendSphere(ulnaPos, ulnaIdx, uln.b, 0.52, 4, 6);
+      const ulnStyloid = add3(add3(uln.b, scale3(fd.y, 0.28)), scale3(fd.x, handResult.handedness === "left" ? 0.30 : -0.30));
+      appendSphere(ulnaPos, ulnaIdx, ulnStyloid, 0.24, 3, 5);
 
+      // Radio real: cabeza radial discoide + diáfisis + epífisis distal ensanchada (fosa semilunar, fosa escafoidea y estiloides radial)
       const rad = handResult.armBones.radius;
-      appendBoneSegment(radiusPos, radiusIdx, rad.a, rad.b, rad.radius * 0.72, rad.radius * 0.92, 7);
-      // Estiloides radial distal
       const radDir = norm3(sub3(rad.b, rad.a));
-      const radStyloid = add3(rad.b, scale3(radDir, 0.42));
-      appendSphere(radiusPos, radiusIdx, radStyloid, 0.42, 3, 5);
+      const radNeck = sub3(rad.b, scale3(radDir, 2.3));
+      appendEllipsoid(radiusPos, radiusIdx, rad.a, fd.x, radDir, fd.z, 0.82, 0.42, 0.82, 4, 7);
+      appendBoneSegment(radiusPos, radiusIdx, rad.a, radNeck, 0.54, 0.62, 7);
+      if (rc) {
+        // Epífisis distal flaring hacia fosas semilunar y escafoidea (inclinación radial 22.8°, tilt volar 13.5°)
+        appendBoneSegment(radiusPos, radiusIdx, radNeck, rc.lunateFossa, 0.60, 0.64, 7);
+        appendBoneSegment(radiusPos, radiusIdx, radNeck, rc.scaphoidFossa, 0.56, 0.68, 7);
+        appendEllipsoid(radiusPos, radiusIdx, rc.lunateFossa, fd.x, fd.y, fd.z, 0.62, 0.34, 0.60, 4, 6);
+        appendEllipsoid(radiusPos, radiusIdx, rc.scaphoidFossa, fd.x, fd.y, fd.z, 0.66, 0.38, 0.56, 4, 6);
+        appendBoneSegment(radiusPos, radiusIdx, rc.scaphoidFossa, rc.radialStyloid, 0.44, 0.24, 6);
+        appendSphere(radiusPos, radiusIdx, rc.radialStyloid, 0.24, 3, 5);
+      } else {
+        appendBoneSegment(radiusPos, radiusIdx, radNeck, rad.b, 0.62, 0.88, 7);
+        const radStyloid = add3(rad.b, scale3(radDir, 0.42));
+        appendSphere(radiusPos, radiusIdx, radStyloid, 0.34, 3, 5);
+      }
     }
 
     // 8 huesos carpianos diferenciados en 2 filas (proximal y distal)
@@ -419,7 +446,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       items.push({
         id: "hand_bone_radius",
         pickId: "hand_bone_radius",
-        label: "Radio (Cruza sobre el Cúbito al Pronar)",
+        label: "Radio (epífisis distal → escafoides y semilunar · inclinación 22.8°)",
         mesh: finalizeMesh(radiusPos, radiusIdx),
         color3D: palette.radius,
         opacity: 1.0,
@@ -428,7 +455,10 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         priority: 4.6,
       });
     }
+  }
 
+  // 2. CAPA 2: ARTICULACIONES Y EJE PRONO-SUPINACIÓN
+  if (showJoints) {
     // Esferas articulares coloreadas según semáforo WRMSD
     const wristZone = worstZone([erg.wristFlexExt.zone, erg.wristRadUln.zone]);
     const elbowZone = worstZone([erg.elbowFlex.zone, erg.forearmPronoSup.zone]);
@@ -440,7 +470,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
     const wPos = [];
     const wIdx = [];
-    appendSphere(wPos, wIdx, wf.origin, 0.92, 6, 9);
+    appendSphere(wPos, wIdx, wf.origin, hasLayers ? 0.62 : 0.92, 6, 9);
     items.push({
       id: "joint_wrist",
       pickId: "joint_wrist",
@@ -454,7 +484,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       priority: 5.0,
     });
 
-    if (showArm) {
+    if (showArm && showUpperArm) {
       const ePos = [];
       const eIdx = [];
       appendSphere(ePos, eIdx, handResult.frames.elbow.origin, 1.15, 6, 9);
@@ -485,6 +515,25 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         visible: true,
         shininess: 48,
         priority: 5.0,
+      });
+    }
+
+    // Eje de prono-supinación (cabeza radial → cabeza cubital) cuando se usan capas explícitas
+    if (hasLayers && showArm && rc?.pronoAxisProx && rc?.pronoAxisDist) {
+      const axPos = [];
+      const axIdx = [];
+      appendBoneSegment(axPos, axIdx, rc.pronoAxisProx, rc.pronoAxisDist, 0.11, 0.11, 6);
+      items.push({
+        id: "hand_prono_axis",
+        pickId: "hand_prono_axis",
+        label: "Eje de Prono-Supinación (cabeza radial → cabeza cubital)",
+        mesh: finalizeMesh(axPos, axIdx),
+        color3D: [0.96, 0.78, 0.24],
+        emissive: 0.35,
+        opacity: 0.88,
+        noOutline: true,
+        visible: true,
+        priority: 4.9,
       });
     }
 
@@ -524,8 +573,54 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   // 2. MALLA ORGÁNICA DE TEJIDOS BLANDOS
   // Si se suministra `opts.fcoHandSkin` (M-PRO-5), se usa la malla esculpida 3D de FCO LAB
   // (29,489 vértices, CC BY 4.0) articulada en vivo con los ángulos biomecánicos M-PRO-1..4.
+  // 3. CAPA 3: TEJIDOS BLANDOS Y COMPLEJO FIBROCARTÍLAGO TRIANGULAR (TFCC)
+  if (hasLayers && showSoftTissues) {
+    if (rc?.tfccCenter) {
+      const tfPos = [];
+      const tfIdx = [];
+      const th = RADIOCARPAL_MORPHOMETRY.tfccThicknessCm;
+      appendEllipsoid(tfPos, tfIdx, rc.tfccCenter, fd.x, fd.y, fd.z, 0.72, th * 0.65, 0.56, 4, 7);
+      items.push({
+        id: "hand_tfcc",
+        pickId: "hand_tfcc",
+        label: "TFCC (Fibrocartílago triangular cubitocarpiano)",
+        mesh: finalizeMesh(tfPos, tfIdx),
+        color3D: theme === "paper" ? [0.16, 0.64, 0.66] : [0.36, 0.88, 0.90],
+        opacity: skinTranslucent || !showSkin ? 0.82 : 0.45,
+        noOutline: true,
+        visible: true,
+        shininess: 40,
+        priority: 4.4,
+      });
+    }
+    const stPos = [];
+    const stIdx = [];
+    for (const fk of ["index", "middle", "ring", "pinky"]) {
+      const f = handResult.fingers[fk];
+      if (!f) continue;
+      const cDorsal = add3(f.joints[0].pos, scale3(wf.z, -0.58));
+      const mDorsal = add3(f.joints[1].pos, scale3(wf.z, -0.48));
+      appendSoftLimbSegment(stPos, stIdx, cDorsal, mDorsal, 0.16, 0.15, 0.13, 5);
+    }
+    if (stIdx.length > 0) {
+      items.push({
+        id: "hand_soft_tissues",
+        pickId: "hand_soft_tissues",
+        label: "Tendones extensores dorsales",
+        mesh: finalizeMesh(stPos, stIdx),
+        color3D: theme === "paper" ? [0.76, 0.68, 0.58] : [0.88, 0.82, 0.74],
+        opacity: showSkin && !skinTranslucent ? 0.0 : 0.78,
+        noOutline: true,
+        visible: !(showSkin && !skinTranslucent),
+        shininess: 28,
+        priority: 4.3,
+      });
+    }
+  }
+
+  // 4. CAPA 4: PIEL 3D (Malla esculpida FCO LAB o piel procedural)
   if (includeOrganic) {
-    const isTranslucent = visualMode === "hybrid";
+    const isTranslucent = skinTranslucent;
 
     if (useFcoMesh && fcoMesh) {
       items.push({
@@ -541,24 +636,25 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         priority: isTranslucent ? 1.5 : 4.1,
       });
 
-      // Antebrazo y brazo completos conectados concéntricamente al centro real del puño FCO
+      // Antebrazo conectado concéntricamente al centro real del puño FCO (sin brazo/hombro si showUpperArm === false)
       if (showArm) {
         const armPos = [];
         const armIdx = [];
-        const ef = handResult.frames.elbow || wf;
         const hum = handResult.armBones.humerus;
         const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
-        const cuffTarget = add3(fcoMesh.cuffCenter || wf.origin, scale3(ef.y, 0.55));
+        const cuffTarget = add3(fcoMesh.cuffCenter || wf.origin, scale3(fd.y, 0.55));
         const rWrist = fcoMesh.cuffRadiusCm || 1.92;
         const rFlat = fcoMesh.cuffFlatRatio || 0.91;
-        appendSoftLimbSegment(armPos, armIdx, midProx, cuffTarget, 3.10, 3.25, rWrist, 18, ef.z, rFlat);
-        appendSphere(armPos, armIdx, midProx, 3.12, 10, 16);
-        appendSoftLimbSegment(armPos, armIdx, hum.a, hum.b, 3.80, 3.55, 3.12, 18);
-        appendSphere(armPos, armIdx, hum.a, 3.80, 10, 16);
+        appendSoftLimbSegment(armPos, armIdx, midProx, cuffTarget, 3.05, 3.18, rWrist, 18, fd.z, rFlat);
+        appendSphere(armPos, armIdx, midProx, 3.05, 10, 16);
+        if (showUpperArm) {
+          appendSoftLimbSegment(armPos, armIdx, hum.a, hum.b, 3.80, 3.55, 3.05, 18);
+          appendSphere(armPos, armIdx, hum.a, 3.80, 10, 16);
+        }
         items.push({
           id: "hand_organic_forearm",
           pickId: "hand_organic_forearm",
-          label: "Brazo y antebrazo",
+          label: showUpperArm ? "Brazo y antebrazo" : "Antebrazo",
           mesh: finalizeMesh(armPos, armIdx),
           color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
           opacity: isTranslucent ? palette.hybridOpacity : 0.96,

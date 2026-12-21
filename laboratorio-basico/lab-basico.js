@@ -38,16 +38,16 @@ import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro7";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221fco2";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221fco3";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro7";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro7";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221fco3";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro7";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 
 const $ = (id) => document.getElementById(id);
@@ -100,6 +100,13 @@ const labState = {
   smoothingEnabled: true,
   screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
+  handLayers: {
+    bones: true,
+    joints: true,
+    softTissues: true,
+    skin: true,
+    skinTranslucent: true,
+  },
   useFcoMesh: true,
   operatorProfile: "promedio", // "promedio" | "hombre" | "mujer"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
@@ -122,7 +129,7 @@ const labState = {
 
 const CAMERA_PRESETS = {
   transducer: { yaw: 0.58, pitch: 0.44, distance: 22.0, target: [0, 0, 1.5] },
-  hand: { yaw: 0.42, pitch: 0.22, distance: 34.0, target: [-1.5, -1.5, 4.0] },
+  hand: { yaw: 0.42, pitch: 0.22, distance: 25.0, target: [0.0, -0.5, 4.5] },
   integrated: { yaw: 0.72, pitch: 0.42, distance: 26.5, target: [-1.5, -0.8, 2.2] },
 };
 
@@ -277,28 +284,27 @@ function syncPanels() {
   $("hud-tx-block").hidden = m === "hand";
   $("hud-hand-block").hidden = m === "transducer";
   $("hud-mode-tag").textContent =
-    m === "transducer" ? "TX SE(3)" : m === "hand" ? "MANO FK 200%" : "TX + MANO";
+    m === "transducer" ? "TX SE(3)" : m === "hand" ? "MANO + ANTEBRAZO" : "TX + MANO";
 
-  // Sincronizar sliders de mano proximal
+  // Sincronizar sliders de antebrazo/muñeca (sin brazo/hombro)
   const j = labState.handJoints;
-  $("sl-prono").value = String(j.forearmPronoSup);
-  $("val-prono").textContent = `${Math.round(j.forearmPronoSup)}°`;
-  $("sl-wrist-fe").value = String(j.wristFlexExt);
-  $("val-wrist-fe").textContent = `${Math.round(j.wristFlexExt)}°`;
-  $("sl-wrist-ru").value = String(j.wristRadUln);
-  $("val-wrist-ru").textContent = `${Math.round(j.wristRadUln)}°`;
-  $("sl-elbow").value = String(j.elbowFlex);
-  $("val-elbow").textContent = `${Math.round(j.elbowFlex)}°`;
-  $("sl-sh-flex").value = String(j.shoulderFlexExt);
-  $("val-sh-flex").textContent = `${Math.round(j.shoulderFlexExt)}°`;
-  $("sl-sh-abd").value = String(j.shoulderAbdAdd);
-  $("val-sh-abd").textContent = `${Math.round(j.shoulderAbdAdd)}°`;
-  $("sl-sh-rot").value = String(j.shoulderRot);
-  $("val-sh-rot").textContent = `${Math.round(j.shoulderRot)}°`;
-  $("sl-arch").value = String(j.palmarArch);
-  $("val-arch").textContent = `${Math.round(j.palmarArch)}°`;
+  const setSlider = (id, vId, val) => {
+    const el = $(id);
+    const vEl = $(vId);
+    if (el) el.value = String(val);
+    if (vEl) vEl.textContent = `${Math.round(val)}°`;
+  };
+  setSlider("sl-prono", "val-prono", j.forearmPronoSup);
+  setSlider("sl-wrist-fe", "val-wrist-fe", j.wristFlexExt);
+  setSlider("sl-wrist-ru", "val-wrist-ru", j.wristRadUln);
+  setSlider("sl-elbow", "val-elbow", j.elbowFlex);
+  setSlider("sl-sh-flex", "val-sh-flex", j.shoulderFlexExt);
+  setSlider("sl-sh-abd", "val-sh-abd", j.shoulderAbdAdd);
+  setSlider("sl-sh-rot", "val-sh-rot", j.shoulderRot);
+  setSlider("sl-arch", "val-arch", j.palmarArch);
   $("chk-sorl").checked = Boolean(j.sorlCoupling);
   $("chk-cmc-auto").checked = Boolean(j.cmcAutoOpposition);
+  syncLayerCheckboxes();
 
   renderFingerSliders();
 }
@@ -327,7 +333,13 @@ function updateHud(contactPacket, handResult) {
     $("hud-prono").textContent = `${erg.perJoint.forearmPronoSup.value}°`;
     $("hud-wfe").textContent = `${erg.perJoint.wristFlexExt.value}°`;
     $("hud-wru").textContent = `${erg.perJoint.wristRadUln.value}°`;
-    $("hud-shabd").textContent = `${erg.perJoint.shoulderAbdAdd.value}°`;
+    const rcEl = $("hud-rc-dist");
+    if (rcEl && handResult.radiocarpalLandmarks) {
+      const sf = handResult.radiocarpalLandmarks.scaphoidFossa;
+      const sc = handResult.radiocarpalLandmarks.scaphoidCenter;
+      const dMm = Math.hypot(sf[0] - sc[0], sf[1] - sc[1], sf[2] - sc[2]) * 10;
+      rcEl.textContent = `${dMm.toFixed(1)} mm`;
+    }
 
     const gpEl = $("hud-grip-physics");
     if (gpEl) {
@@ -681,7 +693,7 @@ function renderFrame(dtMs = 0) {
     drawList.push(...buildNotchSurfaceArrowDrawItems(displayPacket));
   }
 
-  // 3. Mano Biomecánica 200% (Aislada FK o Acoplada al Transductor con IK real + físicas M-PRO)
+  // 3. Mano pieza a pieza + Antebrazo (sin brazo/húmero; 4 capas anatómicas aislables)
   if (labState.mode === "hand") {
     handResult = solveIsolatedArmHandFK(labState.handJoints, {
       anchorAtWrist: true,
@@ -690,7 +702,9 @@ function renderFrame(dtMs = 0) {
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
+        layers: labState.handLayers,
         showArm: true,
+        showUpperArm: false,
         theme: labState.theme,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
@@ -710,7 +724,9 @@ function renderFrame(dtMs = 0) {
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
+        layers: labState.handLayers,
         showArm: true,
+        showUpperArm: false,
         theme: labState.theme,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
@@ -920,9 +936,43 @@ document.querySelectorAll("[data-grip]").forEach((btn) => {
     renderFrame();
   });
 });
+const syncLayerCheckboxes = () => {
+  const L = labState.handLayers;
+  for (const [id, key] of [
+    ["chk-layer-bones", "bones"], ["chk-layer-bones-int", "bones"],
+    ["chk-layer-joints", "joints"], ["chk-layer-joints-int", "joints"],
+    ["chk-layer-soft", "softTissues"], ["chk-layer-soft-int", "softTissues"],
+    ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
+  ]) {
+    const el = $(id);
+    if (el) el.checked = Boolean(L[key]);
+  }
+};
+for (const [id, key] of [
+  ["chk-layer-bones", "bones"], ["chk-layer-bones-int", "bones"],
+  ["chk-layer-joints", "joints"], ["chk-layer-joints-int", "joints"],
+  ["chk-layer-soft", "softTissues"], ["chk-layer-soft-int", "softTissues"],
+  ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
+]) {
+  $(id)?.addEventListener("change", (e) => {
+    labState.handLayers[key] = e.target.checked;
+    labState.handLayers.skinTranslucent = labState.handLayers.skin && (labState.handLayers.bones || labState.handLayers.joints);
+    syncLayerCheckboxes();
+    renderFrame();
+  });
+}
+
 document.querySelectorAll("[data-hand-vis]").forEach((btn) => {
   btn.addEventListener("click", () => {
     labState.handVisualMode = btn.dataset.handVis;
+    if (labState.handVisualMode === "skeleton") {
+      labState.handLayers = { bones: true, joints: true, softTissues: false, skin: false, skinTranslucent: false };
+    } else if (labState.handVisualMode === "organic") {
+      labState.handLayers = { bones: false, joints: false, softTissues: true, skin: true, skinTranslucent: false };
+    } else {
+      labState.handLayers = { bones: true, joints: true, softTissues: true, skin: true, skinTranslucent: true };
+    }
+    syncLayerCheckboxes();
     document.querySelectorAll("[data-hand-vis]").forEach((b) => b.classList.toggle("is-active", b.dataset.handVis === labState.handVisualMode));
     renderFrame();
   });
@@ -971,6 +1021,7 @@ $("chk-fco-hand-mesh-int")?.addEventListener("change", (e) => syncFcoMeshChecks(
 const bindHandSlider = (id, valId, key) => {
   const el = $(id);
   const vEl = $(valId);
+  if (!el || !vEl) return;
   el.addEventListener("input", () => {
     const n = Number(el.value);
     labState.handJoints[key] = n;

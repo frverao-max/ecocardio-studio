@@ -574,5 +574,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F9-01/02/CIERRE | Reloj único + escenarios clínicos 3D/2D/M/Doppler, cierre Fase 9 (F1–F9 completo) | 153/153 · 10/10 · Atlas PASS · 0 err | `817de11` | pendiente |
 | 2026-12-21 | M-PRO-1..4 | Mejora profunda de mano: 8 carpianos, uñas, perfil mujer, IK brazo y dedo↔sonda, físicas agarre | 165/165 · 10/10 · 0 err | `45d2985` | pendiente |
 | 2026-12-21 | M-PRO-5 | Malla 3D mano de FCO LAB 1.15 (`hand.bin`, CC BY 4.0) articulada con mecánicas M-PRO + captura | 4/4 (169/169) · 10/10 · 0 err | `95d6c53` | pendiente |
-| 2026-12-21 | M-PRO-6 | Coherencia brazo-muñeca-mano FCO (`118.9°→14.4°`), esqueleto híbrido alineado y 0 penetraciones | 171/171 · 10/10 · 0 err | commit M-PRO-6 | pendiente |
+| 2026-12-21 | M-PRO-6 | Coherencia brazo-muñeca-mano FCO (`118.9°→14.4°`), esqueleto híbrido alineado y 0 penetraciones | 171/171 · 10/10 · 0 err | `db0bd1e` | pendiente |
+| 2026-12-21 | M-PRO-7 | Mano pieza a pieza (sin 200%) + antebrazo radio-cúbito → escafoides, TFCC, 4 capas, sin brazo | 4/4 (175/175) · 10/10 · 0 err | commit M-PRO-7 | pendiente |
 | | | | | | |

@@ -29,14 +29,15 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261220m";
 import {
   DIP_PIP_COUPLING_RATIO,
+  RADIOCARPAL_MORPHOMETRY,
   SEGMENT_LENGTHS_CM,
   JOINT_ROM_SPECS,
   GRIP_PROFILES,
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261221mpro";
-import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221fco2";
+} from "./anatomia-y-rom.mjs?v=20261221mpro7";
+import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro7";
 import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
@@ -363,8 +364,25 @@ function buildHandFromWristFrame(
   return { palmCenter, thenarCenter, hypothenarCenter, fingers };
 }
 
+/** Calcula puntos de referencia radiocarpianos en mundo para alinear epífisis radial, TFCC, escafoides, semilunar y piramidal. */
+function buildRadiocarpalLandmarks(forearmDistalFrame, wristFrame, ulnaDist, radiusProx, s) {
+  const ulnaVar = RADIOCARPAL_MORPHOMETRY.ulnarVarianceCm;
+  return {
+    lunateFossa: frameToWorld(forearmDistalFrame, [s * 0.18, 0.0, 0.0]),
+    scaphoidFossa: frameToWorld(forearmDistalFrame, [s * 1.18, 0.12, 0.06]),
+    radialStyloid: frameToWorld(forearmDistalFrame, [s * 1.78, 0.62, 0.12]),
+    ulnarHead: [...ulnaDist],
+    tfccCenter: frameToWorld(forearmDistalFrame, [-s * 1.05, 0.18 + ulnaVar, -0.03]),
+    scaphoidCenter: frameToWorld(wristFrame, [s * 1.22, 0.42, 0.10]),
+    lunateCenter: frameToWorld(wristFrame, [s * 0.16, 0.34, -0.02]),
+    triquetrumCenter: frameToWorld(wristFrame, [-s * 0.96, 0.38, -0.06]),
+    pronoAxisProx: [...radiusProx],
+    pronoAxisDist: [...ulnaDist],
+  };
+}
+
 /**
- * MODO 1 · CINEMÁTICA DIRECTA AISLADA PIEZA POR PIEZA (Brazo -> Codo -> Radio/Cúbito -> Muñeca -> 5 Dedos).
+ * MODO 1 · CINEMÁTICA DIRECTA AISLADA PIEZA POR PIEZA (Antebrazo Radio/Cúbito -> Muñeca -> 5 Dedos).
  *
  * El carpo/muñeca se posiciona cerca del origen de estudio para inspeccionar claramente cada hueso,
  * mientras la cadena completa desde el hombro hasta la punta de los dedos respeta 100% los ángulos reales.
@@ -394,40 +412,48 @@ export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
   let elbowFrame = translateFrameLocal(shoulderFrame, [0, S.humerus, 0]);
   elbowFrame = rotateFrameLocal(elbowFrame, "x", joints.elbowFlex);
 
-  // 3. Antebrazo: CÚBITO fijo + RADIO rotando helicoidalmente en Prono-Supinación!
-  const pronoRad = clamp(joints.forearmPronoSup, -85, 85) * DEG2RAD;
-  const gap = S.forearmInterosseousHalfGap;
+  // 3. Antebrazo: CÚBITO fijo + RADIO unido rígidamente al escafoides/semilunar en Prono-Supinación (King 1986, Galik 2007)
+  const uDistX = RADIOCARPAL_MORPHOMETRY.ulnaDistLocalX;     // -1.15 cm
+  const rDistX = RADIOCARPAL_MORPHOMETRY.radiusDistLocalX;   // +0.78 cm
+  const uProxX = RADIOCARPAL_MORPHOMETRY.ulnaProxLocalX;     // -1.15 cm
+  const rProxX = RADIOCARPAL_MORPHOMETRY.radiusProxLocalX;   // +1.20 cm
+  const ulnaVar = RADIOCARPAL_MORPHOMETRY.ulnarVarianceCm;   // -0.02 cm
 
-  // Cúbito: lado medial (-s*X) del codo hasta la cabeza cubital distal (permanece estacionario al pronar!)
-  const ulnaProx = frameToWorld(elbowFrame, [-s * gap * 0.85, 0, -0.25]);
-  const ulnaDist = frameToWorld(elbowFrame, [-s * gap * 0.72, S.ulna, 0.0]);
+  // Cúbito: lado cubital (-s*X) del codo hasta la cabeza cubital distal (estacionario al pronar/supinar)
+  const ulnaProx = frameToWorld(elbowFrame, [s * uProxX, 0.0, 0.0]);
+  const ulnaDist = frameToWorld(elbowFrame, [s * uDistX, S.ulna, 0.0]);
 
-  // Radio: cabeza radial lateral (+s*X) pivota en su eje; estiloides radial describe un arco de 170°
-  // alrededor de la cabeza del cúbito: en supinación (+85°) paralelo al cúbito; en pronación (-85°) cruza por delante!
-  const radProxLocalX = s * gap * 0.95;
-  const radProxLocalY = 0.4;
-  const radProxLocalZ = 0.1;
-  const radiusProx = frameToWorld(elbowFrame, [radProxLocalX, radProxLocalY, radProxLocalZ]);
-  // Ángulo del radio distal respecto al eje radial en posición neutra (0° = pulgar arriba = +Z anterior, +X lateral)
-  const orbitAngle = pronoRad; // 0 = neutro, -85° = pronado (cruza hacia medial/anterior), +85° = supinado (paralelo)
-  const radDistLocalX = -s * gap * 0.72 + s * (gap * 1.85) * Math.cos(orbitAngle + Math.PI * 0.28);
-  const radDistLocalZ = (gap * 1.85) * Math.sin(orbitAngle + Math.PI * 0.28);
-  const radDx = radDistLocalX - radProxLocalX;
-  const radDz = radDistLocalZ - radProxLocalZ;
-  const radDistLocalY = radProxLocalY + Math.sqrt(Math.max(1, S.radius * S.radius - radDx * radDx - radDz * radDz));
-  const radiusDist = frameToWorld(elbowFrame, [radDistLocalX, radDistLocalY, radDistLocalZ]);
-
-  // Marco distal del antebrazo rotado por la prono-supinación (centrado entre radio y cúbito)
-  let forearmDistalFrame = translateFrameLocal(elbowFrame, [0, S.ulna, 0]);
-  // En posición neutra (0°): palma mira hacia medial (-s*X), pulgar hacia +Z.
-  // Para nuestra convención interna de mano (+X radial/pulgar, +Y distal, +Z palmar):
-  forearmDistalFrame = makeFrame(
-    forearmDistalFrame.origin,
-    forearmDistalFrame.z, // +X mano = +Z antebrazo (pulgar arriba en neutro)
-    forearmDistalFrame.y, // +Y mano = eje distal
-    scale3(forearmDistalFrame.x, -s) // +Z palma = hacia medial (-s*X) en neutro
+  // Marco DRUJ centrado en la cabeza cubital distal; gira +s*forearmPronoSup alrededor de +Y:
+  //   0° = neutro (pulgar arriba +Z_elbow), +85° = supinación (palma arriba +Z_elbow, radio paralelo), -85° = pronación (radio cruza por delante)
+  let drujFrame = makeFrame(
+    ulnaDist,
+    elbowFrame.z,
+    elbowFrame.y,
+    scale3(elbowFrame.x, -s)
   );
-  forearmDistalFrame = rotateFrameLocal(forearmDistalFrame, "y", -s * joints.forearmPronoSup);
+  drujFrame = rotateFrameLocal(drujFrame, "y", s * joints.forearmPronoSup);
+
+  // Centro distal del antebrazo/muñeca y centro articular distal del radio SIEMPRE bajo escafoides y semilunar
+  const forearmDistalOrigin = frameToWorld(drujFrame, [-s * uDistX, 0.0, 0.0]);
+  const forearmDistalFrame = {
+    origin: forearmDistalOrigin,
+    x: [...drujFrame.x],
+    y: [...drujFrame.y],
+    z: [...drujFrame.z],
+  };
+  const radiusDist = frameToWorld(forearmDistalFrame, [s * rDistX, ulnaVar, 0.02]);
+
+  // Cabeza radial lateral en el codo: resolver coordenada axial para mantener longitud EXACTA S.radius
+  const relRadDist = sub3(radiusDist, elbowFrame.origin);
+  const rDistElX = dot3(relRadDist, elbowFrame.x);
+  const rDistElY = dot3(relRadDist, elbowFrame.y);
+  const rDistElZ = dot3(relRadDist, elbowFrame.z);
+  const rProxElX = s * rProxX;
+  const rProxElZ = 0.10;
+  const dxR = rDistElX - rProxElX;
+  const dzR = rDistElZ - rProxElZ;
+  const rProxElY = rDistElY - Math.sqrt(Math.max(1, S.radius * S.radius - dxR * dxR - dzR * dzR));
+  const radiusProx = frameToWorld(elbowFrame, [rProxElX, rProxElY, rProxElZ]);
 
   // 4. Muñeca (2 DoF: Flexión/Extensión alrededor de +X radial, Desviación Radial/Cubital alrededor de +Z palmar)
   let wristFrame = rotateFrameLocal(forearmDistalFrame, "x", joints.wristFlexExt);
@@ -447,11 +473,15 @@ export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
   });
 
   const sWristFrame = shiftFrame(wristFrame);
+  const sForearmDistalFrame = shiftFrame(forearmDistalFrame);
   const sElbowFrame = shiftFrame(elbowFrame);
   const sShoulderFrame = shiftFrame(shoulderFrame);
+  const sUlnaDist = shiftPt(ulnaDist);
+  const sRadiusProx = shiftPt(radiusProx);
 
   const handParts = buildHandFromWristFrame(sWristFrame, joints, s, opts.surfaceField || null, false, S);
   const ergonomics = evaluateHandErgonomics(joints, 0);
+  const radiocarpalLandmarks = buildRadiocarpalLandmarks(sForearmDistalFrame, sWristFrame, sUlnaDist, sRadiusProx, s);
 
   return {
     mode: "isolated_fk",
@@ -461,12 +491,14 @@ export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
     frames: {
       shoulder: sShoulderFrame,
       elbow: sElbowFrame,
+      forearmDistal: sForearmDistalFrame,
       wrist: sWristFrame,
     },
+    radiocarpalLandmarks,
     armBones: {
       humerus: { a: shiftPt(shoulderFrame.origin), b: shiftPt(elbowFrame.origin), radius: 1.55 },
-      ulna: { a: shiftPt(ulnaProx), b: shiftPt(ulnaDist), radius: 0.72 },
-      radius: { a: shiftPt(radiusProx), b: shiftPt(radiusDist), radius: 0.76 },
+      ulna: { a: shiftPt(ulnaProx), b: sUlnaDist, radius: 0.72 },
+      radius: { a: sRadiusProx, b: shiftPt(radiusDist), radius: 0.76 },
     },
     palmCenter: handParts.palmCenter,
     thenarCenter: handParts.thenarCenter,
@@ -702,6 +734,14 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     handFrames: limbIK.frames,
   });
 
+  const radiocarpalLandmarks = buildRadiocarpalLandmarks(
+    limbIK.frames.forearmDistal,
+    limbIK.frames.wrist,
+    limbIK.armBones.ulna.b,
+    limbIK.armBones.radius.a,
+    s
+  );
+
   return {
     mode: "coupled_transducer",
     probeType,
@@ -719,6 +759,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     ikAngles: limbIK.ikAngles,
     torsoShiftCm: limbIK.torsoShiftCm,
     frames: limbIK.frames,
+    radiocarpalLandmarks,
     armBones: limbIK.armBones,
     palmCenter: handParts.palmCenter,
     thenarCenter: handParts.thenarCenter,

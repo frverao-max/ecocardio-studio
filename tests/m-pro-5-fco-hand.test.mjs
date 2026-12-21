@@ -201,24 +201,14 @@ test("M-PRO-5 e) Alineación MCP/muñeca soldada y cero penetraciones en sonda y
   const mcpErr = Math.hypot(skelMcp[0] - fcoMcp[0], skelMcp[1] - fcoMcp[1], skelMcp[2] - fcoMcp[2]);
   assert.ok(mcpErr < 1.0, `desalineación MCP FCO vs esqueleto: ${mcpErr.toFixed(2)} cm`);
 
-  const midDist = fk40.armBones.ulna.b.map((v, i) => 0.5 * (v + fk40.armBones.radius.b[i]));
-  let cx = 0; let cy = 0; let cz = 0; let cn = 0;
-  for (let i = 0; i < parsed.points; i++) {
-    if (parsed.restPositions[i * 3 + 1] < -72) {
-      cx += fkMesh.positions[i * 3];
-      cy += fkMesh.positions[i * 3 + 1];
-      cz += fkMesh.positions[i * 3 + 2];
-      cn++;
-    }
-  }
-  const ef = fk40.frames.elbow;
-  const cdx = cx / cn - midDist[0];
-  const cdy = cy / cn - midDist[1];
-  const cdz = cz / cn - midDist[2];
-  const axial = cdx * ef.y[0] + cdy * ef.y[1] + cdz * ef.y[2];
-  const radial = Math.sqrt(Math.max(0, cdx * cdx + cdy * cdy + cdz * cdz - axial * axial));
-  assert.ok(radial < 1.2, `desalineación lateral puño FCO vs antebrazo en flex 40°: ${radial.toFixed(2)} cm`);
-  assert.ok(axial > -2.0 && axial < 0.5, `solape axial inesperado del puño FCO: ${axial.toFixed(2)} cm`);
+  // El puño FCO debe permanecer soldado al antebrazo (sin salto ni desconexión) entre 0° y +40° de flexión
+  const fk0 = solveIsolatedArmHandFK({ wristFlexExt: 0 }, { anchorAtWrist: true });
+  const fk0Mesh = skin.updatePose(fk0, { handedness: "right" });
+  const cuff0 = [...fk0Mesh.cuffCenter];
+  const fkMesh2 = skin.updatePose(fk40, { handedness: "right" });
+  const cuff40 = [...fkMesh2.cuffCenter];
+  const cuffShift = Math.hypot(cuff40[0] - cuff0[0], cuff40[1] - cuff0[1], cuff40[2] - cuff0[2]);
+  assert.ok(cuffShift < 0.15, `puño FCO se desplaza al flexionar muñeca 40°: ${cuffShift.toFixed(2)} cm`);
 
   const { computeFcoInternalSkeleton } = await import(
     "../objetos/mano-biomecanica/fco-hand-skin.mjs"

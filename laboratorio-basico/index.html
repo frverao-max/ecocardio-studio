@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Laboratorio Básico Aislado · Transductor 150% + Mano 200% + Plano Nivel 0</title>
+  <title>Laboratorio Básico Aislado · Transductor + Mano pieza a pieza + Plano</title>
   <link rel="stylesheet" href="./lab-basico.css?v=20261221f" />
 </head>
 <body>
@@ -15,7 +15,7 @@
 
     <nav class="lab-tabs" role="tablist" aria-label="Modos de prueba aislados">
       <button id="tab-transducer" type="button" class="lab-tab is-active" role="tab">1. Transductor (150%)</button>
-      <button id="tab-hand" type="button" class="lab-tab" role="tab">2. Mano Pieza a Pieza (200%)</button>
+      <button id="tab-hand" type="button" class="lab-tab" role="tab">2. Mano pieza a pieza</button>
       <button id="tab-integrated" type="button" class="lab-tab" role="tab">3. Integración: Mano + Tx + Plano</button>
     </nav>
 
@@ -138,16 +138,32 @@
           <button type="button" class="btn" data-hand-vis="organic">Orgánico</button>
         </div>
         <div class="toggle-row">
-          <label for="chk-fco-hand-mesh-int">Malla 3D FCO LAB (CC BY 4.0)</label>
+          <label for="chk-layer-bones-int">Capa 1 · Huesos (Radio, Cúbito, 8 Carpianos)</label>
+          <input id="chk-layer-bones-int" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-joints-int">Capa 2 · Articulaciones y eje prono-sup.</label>
+          <input id="chk-layer-joints-int" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-soft-int">Capa 3 · Tejidos blandos y TFCC</label>
+          <input id="chk-layer-soft-int" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-skin-int">Capa 4 · Piel 3D (Malla FCO LAB)</label>
+          <input id="chk-layer-skin-int" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-fco-hand-mesh-int">Usar malla esculpida FCO LAB (CC BY 4.0)</label>
           <input id="chk-fco-hand-mesh-int" type="checkbox" checked />
         </div>
       </section>
 
-      <!-- PANEL MANO PIEZA POR PIEZA (Solo Modo 2) -->
+      <!-- PANEL MANO PIEZA A PIEZA + ANTEBRAZO (Solo Modo 2, sin brazo) -->
       <section id="panel-hand-isolated" class="card" hidden>
         <div class="card-title">
-          <span>Mano 200% · Cadena Proximal (Kapandji)</span>
-          <span class="mono">27+ DoF</span>
+          <span>Mano + Antebrazo · Pieza a pieza</span>
+          <span class="mono">Radio · Cúbito</span>
         </div>
 
         <label for="sel-hand-preset" style="font-size:12px;color:var(--text-secondary);">Preset Biomecánico de Estudio:</label>
@@ -175,7 +191,23 @@
           <button type="button" class="btn" data-hand-vis="organic">Orgánico</button>
         </div>
         <div class="toggle-row">
-          <label for="chk-fco-hand-mesh">Malla 3D FCO LAB (CC BY 4.0)</label>
+          <label for="chk-layer-bones">Capa 1 · Huesos (Radio, Cúbito, 8 Carpianos, Falanges)</label>
+          <input id="chk-layer-bones" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-joints">Capa 2 · Articulaciones y eje prono-sup.</label>
+          <input id="chk-layer-joints" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-soft">Capa 3 · Tejidos blandos y TFCC</label>
+          <input id="chk-layer-soft" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-skin">Capa 4 · Piel 3D (Malla FCO LAB)</label>
+          <input id="chk-layer-skin" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-fco-hand-mesh">Usar malla esculpida FCO LAB (CC BY 4.0)</label>
           <input id="chk-fco-hand-mesh" type="checkbox" checked />
         </div>
 
@@ -193,26 +225,6 @@
           <label for="sl-wrist-ru">Muñeca: Radial (-) / Cubital (+)</label>
           <span class="val mono" id="val-wrist-ru">0°</span>
           <input id="sl-wrist-ru" type="range" min="-20" max="40" step="1" value="0" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-elbow">Codo: Flexión Humerocubital</label>
-          <span class="val mono" id="val-elbow">90°</span>
-          <input id="sl-elbow" type="range" min="0" max="145" step="1" value="90" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-sh-flex">Hombro: Ext (-) / Flexión (+)</label>
-          <span class="val mono" id="val-sh-flex">15°</span>
-          <input id="sl-sh-flex" type="range" min="-45" max="165" step="1" value="15" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-sh-abd">Hombro: Abducción (WRMSD &gt; 30°)</label>
-          <span class="val mono" id="val-sh-abd">12°</span>
-          <input id="sl-sh-abd" type="range" min="-10" max="150" step="1" value="12" />
-        </div>
-        <div class="slider-row">
-          <label for="sl-sh-rot">Hombro: Rotación Int (-) / Ext (+)</label>
-          <span class="val mono" id="val-sh-rot">0°</span>
-          <input id="sl-sh-rot" type="range" min="-80" max="60" step="1" value="0" />
         </div>
         <div class="slider-row">
           <label for="sl-arch">Arco Palmar (CMC 4º-5º)</label>
@@ -290,7 +302,7 @@
             <div class="hud-kv"><span>Prono-Sup</span><strong class="mono" id="hud-prono">0°</strong></div>
             <div class="hud-kv"><span>Muñeca F/E</span><strong class="mono" id="hud-wfe">0°</strong></div>
             <div class="hud-kv"><span>Muñeca R/U</span><strong class="mono" id="hud-wru">0°</strong></div>
-            <div class="hud-kv"><span>Hombro Abd</span><strong class="mono" id="hud-shabd">12°</strong></div>
+            <div class="hud-kv"><span>Radio↔Escaf.</span><strong class="mono" id="hud-rc-dist">—</strong></div>
           </div>
           <div id="hud-grip-physics" class="hud-grid" style="margin-top:6px;" hidden>
             <div class="hud-kv"><span>Dedos / Fuerza</span><strong class="mono" id="hud-gp-force">—</strong></div>
@@ -328,6 +340,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221fco3"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro7"></script>
 </body>
 </html>

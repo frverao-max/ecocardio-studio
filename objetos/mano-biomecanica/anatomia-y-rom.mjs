@@ -106,20 +106,43 @@ export const OPERATOR_BONE_PROFILES = Object.freeze({
 });
 
 /**
+ * Morfometría radiocarpiana verificada en PubMed (M-PRO-7):
+ * - Chaitantipongse et al. 2026, J Hand Surg Asian Pac Vol, PMID 41508619, DOI 10.1142/S2424835526500037 (n=200):
+ *   inclinación radial 22.8° ± 2.4°, tilt volar 13.5°, altura radial 10.7 ± 1.3 mm, varianza cubital -0.2 ± 1.2 mm.
+ * - Bilgin et al. 2023, North Clin Istanb, PMID 37719260, DOI 10.14744/nci.2022.56514 (n=981):
+ *   tilt volar 15.4° ± 4.3°, altura radial 13.6 ± 2.1 mm, varianza cubital 0.8 ± 1.9 mm.
+ * - Cinemática DRUJ / prono-supinación: King et al. 1986, PMID 3794232; Galik et al. 2007, PMID 17923306.
+ * - `tfccThicknessCm` y `drujCenterToCenterCm` son aproximaciones geométricas del simulador (PENDIENTE DE VERIFICAR).
+ */
+export const RADIOCARPAL_MORPHOMETRY = Object.freeze({
+  radialInclinationDeg: 22.8, // PMID 41508619
+  volarTiltDeg: 13.5,         // PMID 41508619
+  radialHeightCm: 1.07,       // PMID 41508619 (10.7 mm)
+  ulnarVarianceCm: -0.02,     // PMID 41508619 (-0.2 mm)
+  tfccThicknessCm: 0.28,      // PENDIENTE DE VERIFICAR
+  drujCenterToCenterCm: 1.93, // ulnaDist=-1.15 cm, radiusDist=+0.78 cm (+X radial) [PENDIENTE DE VERIFICAR]
+  ulnaDistLocalX: -1.15,
+  radiusDistLocalX: 0.78,
+  ulnaProxLocalX: -1.15,
+  radiusProxLocalX: 1.20,
+});
+
+/**
  * 8 huesos carpianos en 2 filas en marco local del carpo (+X radial, +Y distal, +Z palmar).
+ * Fila proximal asentada sobre fosas escafoidea/semilunar del radio distal y TFCC sobre el cúbito.
  * Coordenadas geométricas locales y semiejes: PENDIENTE DE VERIFICAR contra atlas morfométrico.
  */
 export const CARPAL_BONES_LOCAL = Object.freeze([
   // Fila proximal (de radial a cubital)
-  Object.freeze({ id: "scaphoid", label: "Escafoides", row: "proximal", pos: [1.45, 0.45, 0.12], radii: [0.58, 0.46, 0.44] }),
-  Object.freeze({ id: "lunate", label: "Semilunar", row: "proximal", pos: [0.22, 0.36, -0.02], radii: [0.52, 0.42, 0.44] }),
-  Object.freeze({ id: "triquetrum", label: "Piramidal", row: "proximal", pos: [-0.98, 0.40, -0.08], radii: [0.48, 0.38, 0.40] }),
-  Object.freeze({ id: "pisiform", label: "Pisiforme", row: "proximal", pos: [-1.42, 0.42, 0.56], radii: [0.34, 0.32, 0.30] }),
+  Object.freeze({ id: "scaphoid", label: "Escafoides", row: "proximal", pos: [1.22, 0.42, 0.10], radii: [0.56, 0.44, 0.42] }),
+  Object.freeze({ id: "lunate", label: "Semilunar", row: "proximal", pos: [0.16, 0.34, -0.02], radii: [0.50, 0.40, 0.42] }),
+  Object.freeze({ id: "triquetrum", label: "Piramidal", row: "proximal", pos: [-0.96, 0.38, -0.06], radii: [0.46, 0.36, 0.38] }),
+  Object.freeze({ id: "pisiform", label: "Pisiforme", row: "proximal", pos: [-1.28, 0.42, 0.50], radii: [0.32, 0.30, 0.28] }),
   // Fila distal (de radial a cubital)
-  Object.freeze({ id: "trapezium", label: "Trapecio", row: "distal", pos: [1.92, 1.18, 0.32], radii: [0.50, 0.42, 0.42] }),
-  Object.freeze({ id: "trapezoid", label: "Trapezoide", row: "distal", pos: [1.05, 1.24, -0.02], radii: [0.42, 0.38, 0.38] }),
-  Object.freeze({ id: "capitate", label: "Grande", row: "distal", pos: [0.05, 1.28, -0.04], radii: [0.56, 0.56, 0.46] }),
-  Object.freeze({ id: "hamate", label: "Ganchoso", row: "distal", pos: [-1.05, 1.18, 0.10], radii: [0.52, 0.48, 0.46] }),
+  Object.freeze({ id: "trapezium", label: "Trapecio", row: "distal", pos: [1.68, 1.12, 0.28], radii: [0.48, 0.40, 0.40] }),
+  Object.freeze({ id: "trapezoid", label: "Trapezoide", row: "distal", pos: [0.92, 1.18, -0.02], radii: [0.40, 0.36, 0.36] }),
+  Object.freeze({ id: "capitate", label: "Grande", row: "distal", pos: [0.06, 1.24, -0.04], radii: [0.50, 0.56, 0.44] }),
+  Object.freeze({ id: "hamate", label: "Ganchoso", row: "distal", pos: [-0.92, 1.16, 0.10], radii: [0.48, 0.48, 0.44] }),
 ]);
 
 /** Devuelve `SEGMENT_LENGTHS_CM` ajustado al perfil de operador (`"promedio"` por defecto). */

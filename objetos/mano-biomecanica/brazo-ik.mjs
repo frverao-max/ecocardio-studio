@@ -17,7 +17,7 @@ import {
   norm3,
   rotateAroundAxis,
 } from "../../superficies-base/surface-contract.mjs?v=20261221mpro";
-import { SEGMENT_LENGTHS_CM } from "./anatomia-y-rom.mjs?v=20261221mpro";
+import { SEGMENT_LENGTHS_CM, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro7";
 
 function makeFrame(origin, x, y, z) {
   const xn = norm3(x);
@@ -168,23 +168,36 @@ export function solveUpperLimbIK({
   const cosBend = clamp(dot3(dirToSh, forearmY), -1, 1);
   finalElbowFlexDeg = clamp(180 - Math.acos(cosBend) / DEG2RAD, 0, 145);
 
-  // 4. Cúbito (longitud exacta L2) y Radio (longitud exacta S.radius) en prono-supinación
-  const gap = S.forearmInterosseousHalfGap;
-  const pronoRad = clamp(forearmPronoSup, -85, 85) * DEG2RAD;
-  const ulnaLocalX = -s * gap * 0.72;
-  const ulnaProx = frameToWorld(elbowFrame, [ulnaLocalX, 0, 0]);
-  const ulnaDist = frameToWorld(elbowFrame, [ulnaLocalX, L2, 0]);
+  // 4. Cúbito (longitud exacta L2) y Radio (longitud exacta S.radius) alineados al escafoides/semilunar (M-PRO-7)
+  const uDistX = RADIOCARPAL_MORPHOMETRY.ulnaDistLocalX;
+  const rDistX = RADIOCARPAL_MORPHOMETRY.radiusDistLocalX;
+  const rProxX = RADIOCARPAL_MORPHOMETRY.radiusProxLocalX;
+  const ulnaVar = RADIOCARPAL_MORPHOMETRY.ulnarVarianceCm;
 
-  const radProxLocalX = s * gap * 0.95;
-  const radProxLocalY = 0.4;
-  const radProxLocalZ = 0.1;
-  const radiusProx = frameToWorld(elbowFrame, [radProxLocalX, radProxLocalY, radProxLocalZ]);
-  const radDistLocalX = ulnaLocalX + s * (gap * 1.85) * Math.cos(pronoRad + Math.PI * 0.28);
-  const radDistLocalZ = (gap * 1.85) * Math.sin(pronoRad + Math.PI * 0.28);
-  const radDx = radDistLocalX - radProxLocalX;
-  const radDz = radDistLocalZ - radProxLocalZ;
-  const radDistLocalY = radProxLocalY + Math.sqrt(Math.max(1, S.radius * S.radius - radDx * radDx - radDz * radDz));
-  const radiusDist = frameToWorld(elbowFrame, [radDistLocalX, radDistLocalY, radDistLocalZ]);
+  const forearmDistalAtWrist = {
+    origin: [...wristOrigin],
+    x: [...elbowFrame.x],
+    y: [...elbowFrame.y],
+    z: [...elbowFrame.z],
+  };
+
+  // Cabeza cubital fija en -1.15 cm y radio distal SIEMPRE bajo escafoides (+1.22) y semilunar (+0.16)
+  const ulnaDist = frameToWorld(forearmDistalAtWrist, [s * uDistX, ulnaVar, 0.0]);
+  const ulnaProx = sub3(ulnaDist, scale3(elbowFrame.y, L2));
+
+  const radiusDist = frameToWorld(forearmDistalAtWrist, [s * rDistX, ulnaVar, 0.02]);
+  // Retro-rotar la orientación del codo para ubicar la cabeza radial lateral según prono-supinación
+  const proxRefFrame = rotateFrameLocal(elbowFrame, "y", -s * clamp(forearmPronoSup, -85, 85));
+  const relRadDist = sub3(radiusDist, elbowOrigin);
+  const rDistElX = dot3(relRadDist, proxRefFrame.x);
+  const rDistElY = dot3(relRadDist, proxRefFrame.y);
+  const rDistElZ = dot3(relRadDist, proxRefFrame.z);
+  const rProxElX = s * rProxX;
+  const rProxElZ = 0.10;
+  const radDx = rDistElX - rProxElX;
+  const radDz = rDistElZ - rProxElZ;
+  const rProxElY = rDistElY - Math.sqrt(Math.max(1, S.radius * S.radius - radDx * radDx - radDz * radDz));
+  const radiusProx = frameToWorld(proxRefFrame, [rProxElX, rProxElY, rProxElZ]);
 
   // Marco de hombro alineado con el húmero
   const humY = norm3(sub3(elbowOrigin, shoulderOrigin));
@@ -197,6 +210,7 @@ export function solveUpperLimbIK({
     frames: {
       shoulder: shoulderFrame,
       elbow: elbowFrame,
+      forearmDistal: forearmDistalAtWrist,
       wrist: wristFrame,
     },
     armBones: {

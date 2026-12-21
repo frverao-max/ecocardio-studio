@@ -262,7 +262,7 @@ export function createFcoHandSkinInstance(parsed) {
   function updatePose(handResult, opts = {}) {
     const wf = handResult.frames?.wrist;
     if (!wf) throw new Error("handResult.frames.wrist requerido");
-    const ef = handResult.frames?.elbow || wf;
+    const ef = handResult.frames?.forearmDistal || handResult.frames?.elbow || wf;
     const handedness = (opts.handedness || handResult.handedness || "right") === "left" ? "left" : "right";
     const isRight = handedness === "right";
     const probePose = opts.probePose || null;
@@ -609,7 +609,7 @@ const FCO_META_BASES = [
 export function computeFcoInternalSkeleton(handResult, opts = {}) {
   const wf = handResult.frames?.wrist;
   if (!wf) throw new Error("handResult.frames.wrist requerido");
-  const ef = handResult.frames?.elbow || wf;
+  const ef = handResult.frames?.forearmDistal || handResult.frames?.elbow || wf;
   const handedness = (opts.handedness || handResult.handedness || "right") === "left" ? "left" : "right";
   const isRight = handedness === "right";
   const probePose = opts.probePose || null;

@@ -153,3 +153,16 @@ Auditoría rigurosa de **cada valor numérico** presente en:
 
 - **Malla 3D esculpida (`objetos/mano-biomecanica/assets/fco-hand.bin`):** *Hand Model Base Mesh* — **3Dimentional** (`https://sketchfab.com/insectscorch`), Sketchfab `329adc60f55144ef95d08b8867453db3`, licencia **CC BY 4.0** (`https://creativecommons.org/licenses/by/4.0/`).
 - **Adaptación:** segmentación regional y pivotes/pesos del pulgar y dedos procedentes de **FCO LAB 1.15** (`pulgar.mjs`, `viewer.js`), migrados sin Three.js en `objetos/mano-biomecanica/fco-hand-skin.mjs` y articulados en tiempo real por los ángulos e IK de `M-PRO-1..4`. Ver detalles y SHA-256 original en `objetos/mano-biomecanica/assets/CREDITS-FCO-HAND.md`.
+
+---
+
+## 8. Morfometría radiocarpiana y cinemática DRUJ (`M-PRO-7`)
+
+| Parámetro | Valor en código | Fuente verificada (PubMed) |
+|---|---|---|
+| `radialInclinationDeg` | `22.8°` | Chaitantipongse S et al., 2026, *J Hand Surg Asian Pac Vol*, **PMID `41508619`**, DOI `10.1142/S2424835526500037` (n=200; `22.8° ± 2.4°`). |
+| `volarTiltDeg` | `13.5°` | Chaitantipongse S et al., 2026, **PMID `41508619`** (`13.5°`). Referencia cruzada: Bilgin Y et al., 2023, *North Clin Istanb*, **PMID `37719260`**, DOI `10.14744/nci.2022.56514` (n=981; `15.4° ± 4.3°`). |
+| `radialHeightCm` | `1.07 cm` | Chaitantipongse S et al., 2026, **PMID `41508619`** (`10.7 ± 1.3 mm`). Bilgin 2023 (**PMID `37719260`**): `13.6 ± 2.1 mm`. |
+| `ulnarVarianceCm` | `-0.02 cm` | Chaitantipongse S et al., 2026, **PMID `41508619`** (`-0.2 ± 1.2 mm`). Bilgin 2023 (**PMID `37719260`**): `0.8 ± 1.9 mm`. |
+| Eje prono-supinación / DRUJ | Cabeza radial → cabeza cubital | King GJ et al., 1986, *J Hand Surg Am*, **PMID `3794232`**, DOI `10.1016/s0363-5023(86)80225-8`; Galik K et al., 2007, *J Hand Surg Am*, **PMID `17923306`**, DOI `10.1016/j.jhsa.2007.06.008`. |
+| `tfccThicknessCm`, `drujCenterToCenterCm`, coords carpianas | `0.28 cm`, `1.93 cm` | `PENDIENTE DE VERIFICAR` (aproximación geométrica del simulador). |
