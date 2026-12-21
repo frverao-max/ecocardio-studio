@@ -560,5 +560,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F1-M07/M08 | Agarres y seguimiento en 4 sup. sin penetración/deformación + aviso de tope | 4/4 (88/88) · 10/10 · 0 err | `2508707` | pendiente |
 | 2026-12-21 | F1-M09 | Semáforo WRMSD exacto en umbrales Keir 2007, Coffin 2012 y RULA 3–4 | 5/5 (93/93) · 10/10 · 0 err | `1e0edd0` | pendiente |
 | 2026-12-21 | F1-I | Integración F1: 8 sup × 3 sondas × 3 agarres × 6 mov (1.296 combos) + `F1-I.png` | 8/8 (101/101) · 10/10 · 0 err | `3e74358` | pendiente |
-| 2026-12-21 | F1-CIERRE | Cierre Fase 1 (PUERTA VERDE), `docs/PENDIENTES.md`, `CHANGELOG.md`, 4 capturas, Fase 2 activa | 101/101 · 10/10 · Atlas PASS · 0 err (4 págs) | commit F1-CIERRE | pendiente |
+| 2026-12-21 | F1-CIERRE | Cierre Fase 1 (PUERTA VERDE), `docs/PENDIENTES.md`, `CHANGELOG.md`, 4 capturas, Fase 2 activa | 101/101 · 10/10 · Atlas PASS · 0 err (4 págs) | `3f62a19` | pendiente |
+| 2026-12-21 | F2-01 | Línea base Fase 2: mallas, FPS (PC/tablet Chrome CDP) y 6 capturas ANTES | 101/101 · 10/10 · 0 err (6 vistas) | commit F2-01 | pendiente |
 | | | | | | |
