@@ -12,8 +12,8 @@ Regla: una fase se abre solo cuando la puerta de la anterior está en verde. Est
 | **F4** Visor 3D de aprendizaje | Órbita 360°, paneo, zoom con límites, vistas fijas, aislar estructuras | Aislar cualquier estructura y volver a la vista inicial con un botón | `visor-3d/` (`camara-blender.mjs`, `aislar-estructuras.mjs`, `118/118 + 10/10`) | ✅ **CERRADA** (`2026-12-21`) |
 | **F5** Monitor 2D en vivo | Corte del haz → modo B en tiempo real | Mover la sonda en 3D cambia el 2D coherentemente (PLAX, PSAX, A4C, subcostal, VCI) | `monitor-ecografia-real/corte-3d-a-2d.mjs` + `corte-lab.html` (`125/125 + 10/10`) | ✅ **CERRADA** (`2026-12-21`) |
 | **F6** Funciones del ecógrafo | Ganancia, TGC, profundidad, modo M, Doppler, mediciones | Cada función con su prueba | `docs/F6-FUNCIONES.md`, `consola-funciones.mjs` (`137/137 + 10/10`) | ✅ **CERRADA** (`2026-12-21`) |
-| **F7** Mecánicas fisiológicas | Ciclo cardíaco, respiración, flujos, deslizamiento pleural | Cada curva verificable contra fuente | `lib/cardiac-cycle.mjs`, `lib/hemodynamics.mjs`, `eco-pulmonar/` | 🟡 **ACTIVA** |
-| F8 Identificar estructuras | Etiquetas 3D/2D, modo pregunta | Toda estructura visible en 2D se identifica y corresponde a su malla 3D | `tooltip-catalog.js`, `coach-a5c/` | 🔲 |
+| **F7** Mecánicas fisiológicas | Ciclo cardíaco, respiración, flujos, deslizamiento pleural | Cada curva verificable contra fuente | `fisica/` (`respiracion-motor`, `flujos-vasculares`), `tests/f7-01..04` (`145/145 + 10/10`) | ✅ **CERRADA** (`2026-12-21`) |
+| **F8** Identificar estructuras | Etiquetas 3D/2D, modo pregunta | Toda estructura visible en 2D se identifica y corresponde a su malla 3D | `tooltip-catalog.js`, `coach-a5c/` | 🟡 **ACTIVA** |
 | F9 Sincronización total | Reloj único para 3D, 2D, modo M y Doppler | Un mismo instante se ve igual en todas las vistas | — | 🔲 |
 
 ## Próximos pasos de F3
@@ -28,3 +28,4 @@ Regla: una fase se abre solo cuando la puerta de la anterior está en verde. Est
 - 2026-12-21 · **F4 cerrada (PUERTA VERDE).** Visor 3D aislado estilo Blender (`visor-3d/`): órbita 360°, paneo, zoom con límites, vistas fijas, aislamiento/transparencia/restauración (`118/118 + 10/10`, `0` errores). Fase 5 activada.
 - 2026-12-21 · **F5 cerrada (PUERTA VERDE).** Red de seguridad SHA-256 + física acústica (`f5-01`), puente real 3D→2D (`corte-3d-a-2d.mjs` + `corte-lab.html`) verificado en PLAX/PSAX/A4C/Subx 4C/Subx VCI (`125/125 + 10/10`, `0` errores). Fase 6 activada.
 - 2026-12-21 · **F6 cerrada (PUERTA VERDE).** Inventario `docs/F6-FUNCIONES.md`, fachada pura `consola-funciones.mjs` y `12/12` pruebas de perillas/modos (`137/137 + 10/10`, `0` errores). Fase 7 activada.
+- 2026-12-21 · **F7 cerrada (PUERTA VERDE).** Pruebas de ciclo cardíaco y hemodinamia (`f7-01`), motor respiración espontánea/PPV (`f7-02`), flujos vasculares arterial/venoso (`f7-03`), eco pulmonar (`f7-04`) y laboratorio `fisica/` (`145/145 + 10/10`, `0` errores). Fase 8 activada.

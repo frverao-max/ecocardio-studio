@@ -568,5 +568,6 @@ Una línea por paso terminado.
 | 2026-12-21 | F3-01/A03/CIERRE | Coordenadas comunes SCC-EC, SHA-256 NIH/AngioTAC, relaciones cardinales, cierre Fase 3 | 113/113 · 10/10 · Atlas PASS · 0 err | `adfa79c` | pendiente |
 | 2026-12-21 | F4-V01/V02/CIERRE | Visor 3D estilo Blender + aislamiento/transparencia, cierre Fase 4 | 118/118 · 10/10 · 0 err | `f408535` | pendiente |
 | 2026-12-21 | F5-01/02/CIERRE | Regresión SHA-256 monitor 2D + puente 3D→2D real, cierre Fase 5 | 125/125 · 10/10 · 0 err | `6c13ad4` | pendiente |
-| 2026-12-21 | F6-01/02/CIERRE | Inventario + 12 pruebas de funciones del ecógrafo, cierre Fase 6 | 137/137 · 10/10 · 0 err | commit F6-CIERRE | pendiente |
+| 2026-12-21 | F6-01/02/CIERRE | Inventario + 12 pruebas de funciones del ecógrafo, cierre Fase 6 | 137/137 · 10/10 · 0 err | `3e79c54` | pendiente |
+| 2026-12-21 | F7-01..04/CIERRE | Fisiología base, respiración espontánea/PPV, flujos y pulmón, cierre Fase 7 | 145/145 · 10/10 · 0 err | commit F7-CIERRE | pendiente |
 | | | | | | |

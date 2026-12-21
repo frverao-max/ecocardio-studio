@@ -4,6 +4,16 @@ Registro de cierres de fase verificados (ver `docs/HOJA-DE-RUTA.md`, `docs/MECAN
 
 ---
 
+## F7 · 2026-12-21 — Mecánicas fisiológicas (**PUERTA VERDE**)
+
+- **`F7-01`:** `tests/f7-01-fisiologia-base.test.mjs` (`2/2`) — ciclo cardíaco a 60/90/120 lpm + orden valvular + hemodinamia calculada a mano (CSA, VS, GC, Bernoulli, PLR, Nyquist).
+- **`F7-02` (`F7-P05`):** `fisica/respiracion-motor.mjs` + `tests/f7-02-respiracion.test.mjs` (`3/3`) — periodicidad exacta, descenso diafragmático, seguimiento hepático, colapsabilidad de VCI en espontánea vs distensibilidad en PPV.
+- **`F7-03` (`F7-P06`):** `fisica/flujos-vasculares.mjs` + `tests/f7-03-flujos.test.mjs` (`2/2`) — pico arterial alineado a sístole y retorno venoso fásico invertido entre espontánea y PPV.
+- **`F7-04` (`F7-P04`):** `tests/f7-04-pulmon.test.mjs` (`1/1`) sobre `eco-pulmonar/lung-physics-engine.mjs`.
+- **Laboratorio aislado:** `fisica/index.html` (`?v=20261221f7`) con enlace `← Volver a Eco Corazón`.
+
+---
+
 ## F6 · 2026-12-21 — Funciones del ecógrafo (**PUERTA VERDE**)
 
 - **`F6-01`:** `docs/F6-FUNCIONES.md` inventaría las 14 funciones de consola (`gain`, `TGC 8 + iTouch`, `depth`, `focus`, `DR`, `freq`, `freeze/cine + ECG`, `Modo M`, `Doppler Color`, `PW`, `CW`, `ETT`, `presets TE7`, `MI/TI`).

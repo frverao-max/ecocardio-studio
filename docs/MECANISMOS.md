@@ -46,8 +46,10 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F6-K04 | ECG + cine-loop | F6 | `mecanicas/02-ecg-cineloop/` | `tests/f6-funciones-ecografo.test.mjs` (#7) | ver `docs/F6-FUNCIONES.md` | ✅ |
 | F6-K05 | Telemetría MI/TI | F6 | `mecanicas/01-telemetria-te7-mi-ti/` | `tests/f6-funciones-ecografo.test.mjs` (#12) | FDA `MI ≤ 1.9` / ALARA | ✅ |
 | F6-K06 | Mediciones ETT | F6 | `mediciones-ett/` | `tests/f6-funciones-ecografo.test.mjs` (#11) | specs/07 (revisar) | ✅ |
-| F7-P01 | Ciclo cardíaco Wiggers + ECG | F7 | `lib/cardiac-cycle.mjs` | — | specs/01 (revisar) | 🔗 sin prueba |
-| F7-P02 | Hemodinamia Doppler | F7 | `lib/hemodynamics.mjs` | — | specs/04 (revisar) | 🟡 |
-| F7-P03 | Cinemática cardiopulmonar | F7 | `src/cardiopulmonary-kinematics.js` | — | PENDIENTE | 🔗 sin prueba |
-| F7-P04 | Pulmón (líneas A/B, deslizamiento) | F7 | `eco-pulmonar/` | — | specs/05–06 (revisar) | 🟡 huérfano |
+| F7-P01 | Ciclo cardíaco Wiggers + ECG | F7 | `lib/cardiac-cycle.mjs` | `tests/f7-01-fisiologia-base.test.mjs` | specs/01 (revisar pendientes) | ✅ |
+| F7-P02 | Hemodinamia Doppler | F7 | `lib/hemodynamics.mjs` | `tests/f7-01-fisiologia-base.test.mjs` | specs/04 (revisar pendientes) | ✅ |
+| F7-P03 | Cinemática cardiopulmonar | F7 | `src/cardiopulmonary-kinematics.js` | ver `F1-S07` / `F7-P05` | PENDIENTE | 🟡 |
+| F7-P04 | Pulmón (líneas A/B, deslizamiento) | F7 | `eco-pulmonar/` | `tests/f7-04-pulmon.test.mjs` | specs/05–06 (revisar) | ✅ |
+| F7-P05 | Motor de respiración (espontánea / PPV) | F7 | `fisica/respiracion-motor.mjs` + `fisica/index.html` | `tests/f7-02-respiracion.test.mjs` (3/3) | PENDIENTE (amplitudes en `docs/PENDIENTES.md`) | ✅ |
+| F7-P06 | Flujos vasculares (arterial pulsátil / venoso fásico) | F7 | `fisica/flujos-vasculares.mjs` + `fisica/index.html` | `tests/f7-03-flujos.test.mjs` (2/2) | acoplado a `F7-P01` + `F7-P05` (PENDIENTE amplitudes) | ✅ |
 | F8-I01 | Coach A5C | F8 | `coach-a5c/` | — | — | 🟡 huérfano |

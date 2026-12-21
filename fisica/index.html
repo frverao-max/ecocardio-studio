@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mecánicas Fisiológicas · Eco Corazón (F7)</title>
+  <style>
+    :root { color-scheme:dark; --bg:#080e16; --panel:#101926; --line:#213247; --txt:#e8f0fa; --mut:#94aac4; --acc:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); display:grid; grid-template-rows:auto 1fr; min-height:100vh; }
+    header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); }
+    header a, select, button { background:#1a2638; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font-size:12px; cursor:pointer; text-decoration:none; }
+    main { padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; }
+    .card h3 { margin:0; font-size:13px; color:#cbd5e1; }
+    canvas { width:100%; height:220px; background:#050a11; border-radius:6px; display:block; }
+    .stats { font-size:12px; color:var(--mut); display:flex; flex-wrap:wrap; gap:10px; }
+    @media (max-width:860px){ main{ grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="../index.html">← Volver a Eco Corazón</a>
+    <strong style="font-size:13px;">Fisiología en vivo (F7)</strong>
+    <select id="sel-resp">
+      <option value="spontaneous">Respiración espontánea</option>
+      <option value="mechanical_ppv">Ventilación mecánica (PPV)</option>
+    </select>
+    <label style="font-size:12px;">FC <input id="sl-bpm" type="range" min="50" max="130" value="70" /> <span id="val-bpm">70 lpm</span></label>
+    <button id="btn-pause">Pausar</button>
+  </header>
+  <main>
+    <div class="card">
+      <h3>Ciclo cardíaco (Wiggers · P_VI, P_Ao, ECG)</h3>
+      <canvas id="cv-wiggers" width="520" height="220"></canvas>
+      <div class="stats" id="st-card">—</div>
+    </div>
+    <div class="card">
+      <h3>Respiración (Diafragma, Hígado, VCI)</h3>
+      <canvas id="cv-resp" width="520" height="220"></canvas>
+      <div class="stats" id="st-resp">—</div>
+    </div>
+    <div class="card" style="grid-column:1 / -1;">
+      <h3>Flujos vasculares (Aorta pulsátil vs VCI / Suprahepática fásica)</h3>
+      <canvas id="cv-flow" width="1060" height="220"></canvas>
+      <div class="stats" id="st-flow">—</div>
+    </div>
+  </main>
+  <script type="module" src="./fisica-lab.js?v=20261221f7"></script>
+</body>
+</html>
