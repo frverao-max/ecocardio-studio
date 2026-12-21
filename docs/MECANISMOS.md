@@ -21,16 +21,16 @@ IDs provisionales asignados en el inventario del 2026-12-20 (commit `36aa7fa`). 
 | F1-T05 | Plano de corte del haz | F1/F5 | `objetos/transductor/plano-corte.mjs` + `transductor/transductor-beam.mjs` | `tests/f1-t05-plano-corte.test.mjs` (5/5) | PENDIENTE (modelo FOV simulador) | ✅ |
 | F1-T06 | Marcador (notch) | F1 | `objetos/transductor/notch.mjs` | `tests/f1-t06-notch.test.mjs` (4/4) | Anstey 2026 (PMC12865264) · Goyal 2021 (PMC8675608) | ✅ |
 | F1-T07 | Inercia y suavizado | F1 | `objetos/transductor/suavizado.mjs` | `tests/f1-t07-suavizado.test.mjs` (5/5) | no aplica (filtro exponencial SE(3)) | ✅ |
-| F1-M00 | Esqueleto mano-brazo | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` | — | PENDIENTE (antropometría) | 🟡 |
-| F1-M01 | Muñeca flexo-extensión / desviación | F1 | ídem + `cinematica-mano.mjs` | — | PENDIENTE (ROM) | 🟡 |
-| F1-M02 | Prono-supinación radio/cúbito | F1 | ídem | test #3 | PENDIENTE | 🟡 |
-| F1-M03 | Pulgar CMC/MCF/IF | F1 | ídem | test #3 (oposición) | PENDIENTE | 🟡 |
-| F1-M04 | Dedos MCF/IFP/IFD | F1 | ídem | — | PENDIENTE | 🟡 |
-| F1-M05 | Acoples articulares (IFD≈0,67·IFP) | F1 | ídem | test #3 | PENDIENTE | 🟡 |
+| F1-M00 | Esqueleto mano-brazo | F1 | `objetos/mano-biomecanica/anatomia-y-rom.mjs` | — | parcial: perfiles promedio/hombre (Quddusi 2026, PMID 42666922; ver FUENTES.md) | 🟡 |
+| F1-M01 | Muñeca flexo-extensión / desviación | F1 | ídem + `cinematica-mano.mjs` | — | parcial: ROM + Keir 2007 (PMID 17315846; ver FUENTES.md) | 🟡 |
+| F1-M02 | Prono-supinación radio/cúbito | F1 | ídem | test #3 | parcial (supinación PENDIENTE fuente débil; ver FUENTES.md) | 🟡 |
+| F1-M03 | Pulgar CMC/MCF/IF | F1 | ídem | test #3 (oposición) | PENDIENTE DE VERIFICAR (fuente débil; ver FUENTES.md) | 🟡 |
+| F1-M04 | Dedos MCF/IFP/IFD | F1 | ídem | — | parcial: B K 2024 (PMID 39345665; ver FUENTES.md) | 🟡 |
+| F1-M05 | Acoples articulares (IFD=0,76·IFP) | F1 | ídem | test #3 | Hahn 1995 (PMID 8543884; ver FUENTES.md) | 🟡 |
 | F1-M06 | Codo y hombro | F1 | — | — | — | 🔲 |
 | F1-M07 | Agarres palmar/lápiz/pinza | F1 | ídem | — | PENDIENTE | 🟡 |
 | F1-M08 | Mano sigue al transductor | F1 | `cinematica-mano.mjs` | test #3 (no penetra plano) | no aplica | 🟡 |
-| F1-M09 | Semáforo ergonómico | F1 | ídem | test #3 | PENDIENTE (criterio de riesgo) | 🟡 |
+| F1-M09 | Semáforo ergonómico | F1 | ídem | test #3 | RULA muñeca+giro (McAtamney 1993, PMID 15676903) + Keir 2007 (PMID 17315846) | 🟡 |
 | F3-A01 | Corazón real NIH HRA v1.3 | F3 | `assets/atlas-nih-v1.3/`, `lib/decode-atlas.mjs` | hash manifest | CC BY 4.0 | 🔗 |
 | F3-A02 | Banco anatómico 252 estructuras | F3 | `anatomy-atlas-v2/` | auditoría Python ✅ + contrato ✅ | ver README | 🟡 (falta validación clínica) |
 | F5-B01 | Motor modo B | F5 | `monitor-ecografia-real/bmode-engine.mjs` | — | PENDIENTE | 🟡 |

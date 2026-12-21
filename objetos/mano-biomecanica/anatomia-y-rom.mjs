@@ -7,6 +7,9 @@
  * CERO dependencias de DOM o WebGL.
  */
 
+// Acople flexor interfalángico proximal–distal (Hahn et al. 1995, PMID 8543884)
+export const DIP_PIP_COUPLING_RATIO = 0.76;
+
 export const SEGMENT_LENGTHS_CM = Object.freeze({
   humerus: 29.5,
   ulna: 25.5,
@@ -67,6 +70,45 @@ export const SEGMENT_LENGTHS_CM = Object.freeze({
 });
 
 /**
+ * Perfiles antropométricos de operador configurables (F1-M-CORRECCIONES).
+ * - "promedio" (por defecto): conserva exactamente los valores base de `SEGMENT_LENGTHS_CM`.
+ * - "hombre": longitudes de húmero, cúbito y radio según Quddusi et al. 2026
+ *   (PMID 42666922, DOI 10.7759/cureus.113588; n=500 varones adultos del sur de India,
+ *   20–35 años, estatura media 173.5 cm, medición percutánea con cinta métrica lado derecho).
+ */
+export const OPERATOR_BONE_PROFILES = Object.freeze({
+  promedio: Object.freeze({
+    id: "promedio",
+    label: "Promedio adulto (por defecto)",
+    source: "Valores base del simulador (ver FUENTES.md)",
+    humerus: 29.5,
+    ulna: 25.5,
+    radius: 24.4,
+  }),
+  hombre: Object.freeze({
+    id: "hombre",
+    label: "Hombre adulto (Quddusi 2026, lado derecho)",
+    source:
+      "Quddusi et al. 2026, Cureus, PMID 42666922, DOI 10.7759/cureus.113588 (n=500 varones 20–35 años, estatura media 173.5 cm, medición percutánea con cinta métrica)",
+    humerus: 32.21,
+    ulna: 27.78,
+    radius: 26.57,
+  }),
+});
+
+/** Devuelve `SEGMENT_LENGTHS_CM` ajustado al perfil de operador (`"promedio"` por defecto). */
+export function getSegmentLengths(profileId = "promedio") {
+  const profile = OPERATOR_BONE_PROFILES[profileId] || OPERATOR_BONE_PROFILES.promedio;
+  if (profile.id === "promedio") return SEGMENT_LENGTHS_CM;
+  return {
+    ...SEGMENT_LENGTHS_CM,
+    humerus: profile.humerus,
+    ulna: profile.ulna,
+    radius: profile.radius,
+  };
+}
+
+/**
  * Límites fisiológicos (ROM Kapandji) + zonas ergonómicas seguras WRMSD para ecografistas.
  * - min / max: límites anatómicos reales de la articulación.
  * - safeMin / safeMax: zona verde segura ergonómicamente.
@@ -86,9 +128,9 @@ export const JOINT_ROM_SPECS = Object.freeze({
   shoulderAbdAdd: {
     label: "Hombro Abducción",
     min: -10,
-    max: 165,
+    max: 150, // Gill et al. 2020 (PMID 33046038): media activa adulta ~147.7°–151.5°
     safeMin: 0,
-    safeMax: 30,
+    safeMax: 30, // Coffin 2012 (PMID 22523026): ≤30° reduce carga muscular en ecografistas
     cautionMin: -5,
     cautionMax: 45,
     riskNote: "Abducción de hombro > 30° es el principal factor WRMSD en ecografistas",
@@ -96,7 +138,7 @@ export const JOINT_ROM_SPECS = Object.freeze({
   shoulderRot: {
     label: "Hombro Rotación Int/Ext",
     min: -80,
-    max: 80,
+    max: 60, // Gill et al. 2020 (PMID 33046038): rotación externa media activa ~55.0°–60.9°
     safeMin: -35,
     safeMax: 35,
     cautionMin: -55,
@@ -127,21 +169,25 @@ export const JOINT_ROM_SPECS = Object.freeze({
     label: "Muñeca Flex/Ext",
     min: -70, // extensión (dorsiflexión)
     max: 80,  // flexión (palmarflexión)
-    safeMin: -15,
-    safeMax: 15,
-    cautionMin: -28,
-    cautionMax: 28,
-    riskNote: "Flexión/extensión de muñeca > 15–28° aumenta presión dentro del túnel carpiano",
+    // Keir et al. 2007 (PMID 17315846): percentil 25 de protección frente a presión carpiana
+    // safe = umbral 25 mmHg (-26.6° ext / +37.7° flex); caution = umbral 30 mmHg (-32.7° ext / +48.6° flex)
+    safeMin: -26.6,
+    safeMax: 37.7,
+    cautionMin: -32.7,
+    cautionMax: 48.6,
+    riskNote: "Exceder 26.6° ext / 37.7° flex (25 mmHg) o 32.7° / 48.6° (30 mmHg) eleva presión del túnel carpiano",
   },
   wristRadUln: {
     label: "Muñeca Desv. Radial/Cubital",
     min: -20, // desviación radial (hacia pulgar)
     max: 40,  // desviación cubital (hacia meñique)
-    safeMin: -12,
-    safeMax: 20,
-    cautionMin: -18,
-    cautionMax: 25,
-    riskNote: "Desviación cubital > 25° provoca tendinitis de De Quervain y estrés cubital",
+    // Keir et al. 2007 (PMID 17315846): percentil 25 de protección frente a presión carpiana
+    // safe = umbral 25 mmHg (-17.8° rad / +12.1° cub); caution = umbral 30 mmHg (-21.8° rad / +14.5° cub)
+    safeMin: -17.8,
+    safeMax: 12.1,
+    cautionMin: -21.8,
+    cautionMax: 14.5,
+    riskNote: "Desviación cubital > 12.1° (25 mmHg) / > 14.5° (30 mmHg) eleva presión del túnel carpiano",
   },
   palmarArch: {
     label: "Arco Palmar (CMC 4º-5º)",
@@ -157,7 +203,7 @@ export const JOINT_ROM_SPECS = Object.freeze({
   thumbCmcAbd: { label: "Pulgar CMC Abducción", min: 0, max: 60 },
   thumbMcpFlex: { label: "Pulgar MCP Flexión", min: -5, max: 55 },
   thumbIpFlex: { label: "Pulgar IP Flexión", min: -10, max: 80 },
-  fingerMcpFlex: { label: "MCP Flexión", min: -15, max: 95 },
+  fingerMcpFlex: { label: "MCP Flexión", min: -22, max: 95 }, // min: B K MI et al. 2024 (PMID 39345665) ext. activa media 22.3°–25.7°
   fingerMcpAbd: { label: "MCP Abducción/Aducción", min: -18, max: 18 },
   fingerPipFlex: { label: "PIP Flexión", min: 0, max: 105 },
   fingerDipFlex: { label: "DIP Flexión", min: 0, max: 80 },
@@ -167,7 +213,7 @@ export const JOINT_ROM_SPECS = Object.freeze({
 export function createNeutralHandJoints(overrides = {}) {
   const base = {
     handedness: overrides.handedness || "right", // right | left
-    sorlCoupling: overrides.sorlCoupling ?? true, // Acoplamiento tendinoso natural DIP ≈ 0.67 * PIP
+    sorlCoupling: overrides.sorlCoupling ?? true, // Acoplamiento tendinoso natural DIP = 0.76 * PIP (Hahn 1995, PMID 8543884)
     cmcAutoOpposition: overrides.cmcAutoOpposition ?? true, // Rotación axial conjunta automática del pulgar
 
     // Cadena proximal (brazo -> codo -> antebrazo -> muñeca)

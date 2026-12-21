@@ -128,7 +128,7 @@ test("Prono-supinación mueve el Radio distal respecto al Cúbito fijo", () => {
   assert.ok(dRadius > 2.0, `Radio distal debe cruzar alrededor del cúbito (d=${dRadius.toFixed(2)} cm)`);
 });
 
-test("Acoplamiento tendinoso SORL (DIP ≈ 0.67 * PIP) y Oposición conjunta CMC Pulgar", () => {
+test("Acoplamiento tendinoso SORL (DIP = 0.76 * PIP) y Oposición conjunta CMC Pulgar", () => {
   const fk = solveIsolatedArmHandFK(
     createNeutralHandJoints({
       sorlCoupling: true,
@@ -137,7 +137,7 @@ test("Acoplamiento tendinoso SORL (DIP ≈ 0.67 * PIP) y Oposición conjunta CMC
       index: { mcpFlex: 45, mcpAbd: 0, pipFlex: 90, dipFlex: 0 },
     })
   );
-  assert.ok(Math.abs(fk.fingers.index.angles.dipFlex - 60.3) < 0.2, "DIP debe seguir ~0.67 * PIP");
+  assert.ok(Math.abs(fk.fingers.index.angles.dipFlex - 68.4) < 0.2, "DIP debe seguir 0.76 * PIP (Hahn 1995, PMID 8543884)");
   assert.ok(fk.fingers.thumb.angles.cmcPron > 35, "Pulgar CMC debe generar pronación automática de oposición");
 });
 

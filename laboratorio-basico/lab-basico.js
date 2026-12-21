@@ -9,42 +9,42 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261220x";
-import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220x";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220x";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220x";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220x";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220x";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220x";
-import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220x";
-import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261220x";
-import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261220x";
+import { Viewport3D } from "../src/webgl3d.js?v=20261220y";
+import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261220y";
+import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261220y";
+import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261220y";
+import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261220y";
+import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261220y";
+import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261220y";
+import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261220y";
+import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261220y";
+import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261220y";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261220x";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261220y";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
-} from "../objetos/transductor/plano-corte.mjs?v=20261220x";
+} from "../objetos/transductor/plano-corte.mjs?v=20261220y";
 import {
   SCREEN_CONVENTIONS,
   notchScreenSide,
   lateralToScreenX,
   buildNotchSurfaceArrowDrawItems,
-} from "../objetos/transductor/notch.mjs?v=20261220x";
-import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220x";
+} from "../objetos/transductor/notch.mjs?v=20261220y";
+import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261220y";
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220x";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261220y";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220x";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220x";
-import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220x";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261220y";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261220y";
+import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261220y";
 
 const $ = (id) => document.getElementById(id);
 
@@ -155,12 +155,12 @@ function renderFingerSliders() {
           { key: "ipFlex", label: "IP Flexión Distal", min: -10, max: 80 },
         ]
       : [
-          { key: "mcpFlex", label: "MCP Flexión", min: -15, max: 95 },
+          { key: "mcpFlex", label: "MCP Flexión", min: -22, max: 95 },
           { key: "mcpAbd", label: "MCP Abducción / Aducción", min: -18, max: 18 },
           { key: "pipFlex", label: "PIP Flexión (Bisagra)", min: 0, max: 105 },
           {
             key: "dipFlex",
-            label: "DIP Flexión (SORL 0.67×PIP)",
+            label: "DIP Flexión (SORL 0.76×PIP)",
             min: 0,
             max: 80,
             disabled: labState.handJoints.sorlCoupling,

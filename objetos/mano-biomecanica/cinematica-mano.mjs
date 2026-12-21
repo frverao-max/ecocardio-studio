@@ -28,12 +28,14 @@ import {
   rotateAroundAxis,
 } from "../../superficies-base/surface-contract.mjs?v=20261220m";
 import {
+  DIP_PIP_COUPLING_RATIO,
   SEGMENT_LENGTHS_CM,
   JOINT_ROM_SPECS,
   GRIP_PROFILES,
   HAND_PRESETS,
   createNeutralHandJoints,
-} from "./anatomia-y-rom.mjs?v=20261220m";
+  getSegmentLengths,
+} from "./anatomia-y-rom.mjs?v=20261220y";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {
@@ -84,8 +86,14 @@ function classifyErgonomicZone(value, spec) {
 }
 
 /**
- * Evalúa el riesgo ergonómico WRMSD completo del estado articular actual.
- * @returns {{ score01: number, level: "safe"|"caution"|"risk", perJoint: object, alerts: string[] }}
+ * Evalúa el riesgo ergonómico WRMSD combinando:
+ *   - Componente parcial de RULA (McAtamney & Corlett 1993, PMID 15676903):
+ *     SOLO Pasos 3 y 4 (postura de muñeca + giro/prono-supinación de antebrazo).
+ *     No incluye Grupo B (cuello/tronco/piernas), Tabla C, carga externa ni frecuencia repetitiva.
+ *   - Umbrales de presión del túnel carpiano de Keir et al. 2007 (PMID 17315846: 25 y 30 mmHg).
+ *   - Abducción de hombro ≤ 30° de Coffin 2012 (PMID 22523026).
+ *
+ * @returns {{ scorePct: number, score01: number, level: "safe"|"caution"|"risk", perJoint: object, alerts: string[], rula: object }}
  */
 export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
   const keys = [
@@ -99,22 +107,60 @@ export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
   ];
   const perJoint = {};
   const alerts = [];
-  let penalty = extraPinchStress;
 
   for (const k of keys) {
     const spec = JOINT_ROM_SPECS[k];
     const val = joints[k] ?? 0;
     const zone = classifyErgonomicZone(val, spec);
     perJoint[k] = { value: +val.toFixed(1), zone, label: spec.label };
-    if (zone === "caution") {
-      penalty += 14;
-    } else if (zone === "risk") {
-      penalty += 30;
+    if (zone === "risk") {
       alerts.push(`${spec.label} (${val.toFixed(0)}°): ${spec.riskNote}`);
     }
   }
 
-  const scorePct = clamp(Math.round(penalty), 0, 100);
+  // RULA Step 3 — Muñeca (McAtamney & Corlett 1993, PMID 15676903) + umbrales Keir 2007 (PMID 17315846)
+  const wFE = joints.wristFlexExt ?? 0;
+  const wRU = joints.wristRadUln ?? 0;
+  const wSpecFE = JOINT_ROM_SPECS.wristFlexExt;
+  const wSpecRU = JOINT_ROM_SPECS.wristRadUln;
+
+  let rulaWrist = 1;
+  if (Math.abs(wFE) <= 1) {
+    rulaWrist = 1; // neutra
+  } else if (Math.abs(wFE) <= 15 && wFE >= wSpecFE.safeMin && wFE <= wSpecFE.safeMax) {
+    rulaWrist = 2; // 0–15° flex/ext dentro de zona segura
+  } else {
+    rulaWrist = 3; // > 15° flex/ext
+  }
+  // +1 si la desviación radial/cubital supera el umbral seguro de 25 mmHg (Keir 2007)
+  if (wRU < wSpecRU.safeMin || wRU > wSpecRU.safeMax) {
+    rulaWrist = Math.min(4, rulaWrist + 1);
+  }
+
+  // RULA Step 4 — Giro de muñeca / prono-supinación de antebrazo
+  const prono = joints.forearmPronoSup ?? 0;
+  const pSpec = JOINT_ROM_SPECS.forearmPronoSup;
+  const rulaWristTwist = prono >= pSpec.safeMin && prono <= pSpec.safeMax ? 1 : 2;
+  const rulaWristForearmTotal = rulaWrist + rulaWristTwist; // 2..6
+
+  const rulaBasePenalty =
+    rulaWristForearmTotal <= 2
+      ? 0
+      : rulaWristForearmTotal === 3
+        ? 15
+        : rulaWristForearmTotal === 4
+          ? 28
+          : rulaWristForearmTotal === 5
+            ? 45
+            : 65;
+
+  let proximalPenalty = 0;
+  for (const k of ["shoulderFlexExt", "shoulderAbdAdd", "shoulderRot", "elbowFlex"]) {
+    if (perJoint[k].zone === "caution") proximalPenalty += 8;
+    else if (perJoint[k].zone === "risk") proximalPenalty += 22;
+  }
+
+  const scorePct = clamp(Math.round(rulaBasePenalty + proximalPenalty + extraPinchStress), 0, 100);
   const level = scorePct >= 55 ? "risk" : scorePct >= 25 ? "caution" : "safe";
   return {
     scorePct,
@@ -122,6 +168,12 @@ export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
     level,
     perJoint,
     alerts,
+    rula: {
+      wristScore: rulaWrist,
+      twistScore: rulaWristTwist,
+      wristForearmTotal: rulaWristForearmTotal,
+      reference: "McAtamney & Corlett 1993 (PMID 15676903) — solo Steps 3-4",
+    },
   };
 }
 
@@ -132,8 +184,15 @@ export function evaluateHandErgonomics(joints, extraPinchStress = 0) {
  *   +Y = distal (hacia las puntas de los dedos)
  *   +Z = palmar (hacia el interior de la palma)
  */
-function buildHandFromWristFrame(wristFrame, joints, sideSign = 1, surfaceField = null, anchorPinky = false) {
-  const S = SEGMENT_LENGTHS_CM;
+function buildHandFromWristFrame(
+  wristFrame,
+  joints,
+  sideSign = 1,
+  surfaceField = null,
+  anchorPinky = false,
+  segmentLengths = SEGMENT_LENGTHS_CM
+) {
+  const S = segmentLengths;
   const palmarArchDeg = clamp(joints.palmarArch ?? 6, 0, 25);
   const sorl = joints.sorlCoupling !== false;
   const autoOpp = joints.cmcAutoOpposition !== false;
@@ -210,11 +269,15 @@ function buildHandFromWristFrame(wristFrame, joints, sideSign = 1, surfaceField 
       };
     } else {
       // DEDOS 2–5: Metacarpiano + MCP (2 DoF) + PIP (1 DoF) + DIP (1 DoF, acoplamiento SORL opcional)
-      const mcpFlex = clamp(jf.mcpFlex ?? 14, -15, 95);
+      const mcpFlex = clamp(
+        jf.mcpFlex ?? 14,
+        JOINT_ROM_SPECS.fingerMcpFlex.min, // -22° (B K MI et al. 2024, PMID 39345665)
+        JOINT_ROM_SPECS.fingerMcpFlex.max
+      );
       const mcpAbd = clamp(jf.mcpAbd ?? 0, -18, 18);
       const pipFlex = clamp(jf.pipFlex ?? 16, 0, 105);
       const dipFlex = sorl
-        ? clamp(+(pipFlex * 0.67).toFixed(1), 0, 80)
+        ? clamp(+(pipFlex * DIP_PIP_COUPLING_RATIO).toFixed(1), 0, 80) // Hahn 1995 (PMID 8543884): 0.76
         : clamp(jf.dipFlex ?? 10, 0, 80);
 
       // Divergencia anatómica suave de los metacarpianos en la palma
@@ -291,7 +354,7 @@ function buildHandFromWristFrame(wristFrame, joints, sideSign = 1, surfaceField 
  */
 export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
   const joints = createNeutralHandJoints(rawJoints);
-  const S = SEGMENT_LENGTHS_CM;
+  const S = getSegmentLengths(opts.operatorProfile);
   const s = joints.handedness === "left" ? -1 : 1; // +1 derecha, -1 izquierda
   const anchorAtWrist = opts.anchorAtWrist !== false;
 
@@ -356,7 +419,7 @@ export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
   const sElbowFrame = shiftFrame(elbowFrame);
   const sShoulderFrame = shiftFrame(shoulderFrame);
 
-  const handParts = buildHandFromWristFrame(sWristFrame, joints, s, opts.surfaceField || null, false);
+  const handParts = buildHandFromWristFrame(sWristFrame, joints, s, opts.surfaceField || null, false, S);
   const ergonomics = evaluateHandErgonomics(joints, 0);
 
   return {
@@ -457,7 +520,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   let forearmFrame = rotateFrameLocal(wristFrame, "z", -s * wristRadUln * 0.65);
   forearmFrame = rotateFrameLocal(forearmFrame, "x", -wristFlexExt * 0.65);
 
-  const S = SEGMENT_LENGTHS_CM;
+  const S = getSegmentLengths(opts.operatorProfile);
   const gap = S.forearmInterosseousHalfGap;
   const pronoRad = forearmPronoSup * DEG2RAD;
 
@@ -488,7 +551,8 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     joints,
     s,
     surfaceField,
-    grip.usesPinkyAnchor
+    grip.usesPinkyAnchor,
+    S
   );
 
   // Evaluar ergonomía WRMSD incluyendo estrés de pinza del agarre + presión aplicada
