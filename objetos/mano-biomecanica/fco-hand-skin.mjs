@@ -13,7 +13,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro8";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -53,9 +53,24 @@ export const FCO_FINGER_JOINTS = {
 };
 
 // Alineación de la base de la muñeca y plano medio palmar de FCO LAB al esqueleto (mm)
+// En ry <= -72 mm (puño de muñeca), el centro geométrico real de fco-hand.bin está en (+6.4, +3.2) mm.
+// Interpolar suavemente hacia (-3.0, -14.5) mm en ry >= -18 mm deja el antebrazo concéntrico con radio/cúbito
+// sin alterar los pivotes ni el agarre de palma y dedos.
 const X_CENTER_MM = -3.0;
 const Y_WRIST_MM = -61.5;
 const Z_CENTER_MM = -14.5;
+const CUFF_CENTER_X_MM = 6.4;
+const CUFF_CENTER_Z_MM = 3.2;
+
+function fcoCenterX(ry) {
+  const t = smoothstep(ry, -72.0, -18.0);
+  return CUFF_CENTER_X_MM + (X_CENTER_MM - CUFF_CENTER_X_MM) * t;
+}
+
+function fcoCenterZ(ry) {
+  const t = smoothstep(ry, -72.0, -18.0);
+  return CUFF_CENTER_Z_MM + (Z_CENTER_MM - CUFF_CENTER_Z_MM) * t;
+}
 
 /** Segmentación regional exacta de FCO LAB (`viewer.js`). */
 export function fcoRegion(x, y, z) {
@@ -254,6 +269,13 @@ export function createFcoHandSkinInstance(parsed) {
 
   let lastSig = "";
 
+  // Índices precalculados del borde proximal del puño (ry < -70 mm) para 0 asignaciones por cuadro
+  const cuffIdxArr = [];
+  for (let i = 0; i < points; i++) {
+    if (restPositions[i * 3 + 1] < -70.0) cuffIdxArr.push(i);
+  }
+  const cuffIndices = new Uint32Array(cuffIdxArr);
+
   // Scratch para ejes del pulgar rotados por abducción (0 asignaciones por vértice)
   const thAxX = new Float64Array(3);
   const thAxY = new Float64Array(3);
@@ -367,7 +389,6 @@ export function createFcoHandSkinInstance(parsed) {
 
     let minX = Infinity; let minY = Infinity; let minZ = Infinity;
     let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
-    let cuffX = 0; let cuffY = 0; let cuffZ = 0; let cuffN = 0;
     let ringBestD = Infinity; let ringBestProj = null;
     let pinkyBestD = Infinity; let pinkyBestProj = null;
 
@@ -461,10 +482,12 @@ export function createFcoHandSkinInstance(parsed) {
         }
       }
 
-      // Conversión mm → cm y alineación con wristFrame + soldadura suave del puño al antebrazo (ef)
-      const lx = xSign * (px - X_CENTER_MM) * s;
+      // Conversión mm → cm y alineación suave (puño concéntrico con radio/cúbito -> plano palmar medio)
+      const cxMm = fcoCenterX(ry);
+      const czMm = fcoCenterZ(ry);
+      const lx = xSign * (px - cxMm) * s;
       const ly = (py - Y_WRIST_MM) * s;
-      const lz = (pz - Z_CENTER_MM) * s;
+      const lz = (pz - czMm) * s;
 
       let wx = ox + wxx * lx + wyx * ly + wzx * lz;
       let wy = oy + wxy * lx + wyy * ly + wzy * lz;
@@ -511,9 +534,6 @@ export function createFcoHandSkinInstance(parsed) {
       positions[i3 + 1] = wy;
       positions[i3 + 2] = wz;
 
-      if (ry < -70.0) {
-        cuffX += wx; cuffY += wy; cuffZ += wz; cuffN++;
-      }
       if (useSkinPush && (reg === 3 || reg === 4)) {
         ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
         const projA = surfaceField.projectPoint(ptTmp);
@@ -574,9 +594,35 @@ export function createFcoHandSkinInstance(parsed) {
     mesh.bounds.max[0] = maxX; mesh.bounds.max[1] = maxY; mesh.bounds.max[2] = maxZ;
     mesh.bounds.center[0] = cx; mesh.bounds.center[1] = cy; mesh.bounds.center[2] = cz;
     mesh.bounds.radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz);
-    mesh.cuffCenter = cuffN > 0 ? [cuffX / cuffN, cuffY / cuffN, cuffZ / cuffN] : [ox, oy, oz];
-    mesh.cuffRadiusCm = 1.92 * profileScale;
-    mesh.cuffFlatRatio = 0.91;
+    let cuffX = 0; let cuffY = 0; let cuffZ = 0;
+    const cuffN = cuffIndices.length;
+    for (let k = 0; k < cuffN; k++) {
+      const i3 = cuffIndices[k] * 3;
+      cuffX += positions[i3];
+      cuffY += positions[i3 + 1];
+      cuffZ += positions[i3 + 2];
+    }
+    const cCenter = cuffN > 0 ? [cuffX / cuffN, cuffY / cuffN, cuffZ / cuffN] : [ox, oy, oz];
+    let sumRx2 = 0;
+    let sumRz2 = 0;
+    for (let k = 0; k < cuffN; k++) {
+      const i3 = cuffIndices[k] * 3;
+      const dx = positions[i3] - cCenter[0];
+      const dy = positions[i3 + 1] - cCenter[1];
+      const dz = positions[i3 + 2] - cCenter[2];
+      const pxE = dx * exx + dy * exy + dz * exz;
+      const pzE = dx * ezx + dy * ezy + dz * ezz;
+      sumRx2 += pxE * pxE;
+      sumRz2 += pzE * pzE;
+    }
+    const measRx = cuffN > 0 ? Math.sqrt((2 * sumRx2) / cuffN) : 2.05 * profileScale;
+    const measRz = cuffN > 0 ? Math.sqrt((2 * sumRz2) / cuffN) : 1.72 * profileScale;
+    const cuffRadiusCm = Math.max(2.05 * profileScale, measRx);
+    const cuffFlatRatio = clamp(Math.max(1.62 * profileScale, measRz) / cuffRadiusCm, 0.72, 0.92);
+
+    mesh.cuffCenter = cCenter;
+    mesh.cuffRadiusCm = cuffRadiusCm;
+    mesh.cuffFlatRatio = cuffFlatRatio;
     const fcoSkinAnchors = [];
     if (ringBestProj && ringBestD <= 0.85) {
       fcoSkinAnchors.push({ finger: "ring", point: ringBestProj.point, normal: ringBestProj.normal, distCm: +ringBestD.toFixed(3) });
@@ -663,9 +709,11 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
   const s = 0.1 * profileScale;
   const xSign = isRight ? -1 : 1;
   const toWorld = (px, py, pz, ryOrig = py) => {
-    const lx = xSign * (px - X_CENTER_MM) * s;
+    const cxMm = fcoCenterX(ryOrig);
+    const czMm = fcoCenterZ(ryOrig);
+    const lx = xSign * (px - cxMm) * s;
     const ly = (py - Y_WRIST_MM) * s;
-    const lz = (pz - Z_CENTER_MM) * s;
+    const lz = (pz - czMm) * s;
     let wx = wf.origin[0] + wf.x[0] * lx + wf.y[0] * ly + wf.z[0] * lz;
     let wy = wf.origin[1] + wf.x[1] * lx + wf.y[1] * ly + wf.z[1] * lz;
     let wz = wf.origin[2] + wf.x[2] * lx + wf.y[2] * ly + wf.z[2] * lz;
@@ -702,15 +750,25 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
     return [wx, wy, wz];
   };
 
-  // 8 huesos carpianos en 2 filas dentro del carpo de FCO LAB
+  // 8 huesos carpianos en 2 filas arqueadas alineadas con FCO_META_BASES y FCO_THUMB_CENTERS[0]
+  // (espacio mm FCO izquierda: -X radial/pulgar, +X cubital/meñique, +Y distal, +Z palmar)
+  const FCO_CARPALS_MM = [
+    // Fila proximal
+    { pos: [-11.5, -54.5, -4.5], radii: [0.50, 0.40, 0.34] }, // Escafoides
+    { pos: [-1.5, -56.0, -5.8], radii: [0.45, 0.36, 0.34] },  // Semilunar
+    { pos: [9.5, -55.0, -5.8], radii: [0.42, 0.34, 0.32] },   // Piramidal
+    { pos: [12.5, -54.0, -0.8], radii: [0.26, 0.24, 0.22] },  // Pisiforme (palmar)
+    // Fila distal
+    { pos: [-16.2, -45.5, -2.5], radii: [0.42, 0.36, 0.34] }, // Trapecio
+    { pos: [-8.8, -45.0, -6.0], radii: [0.38, 0.34, 0.32] },  // Trapezoide
+    { pos: [0.2, -45.5, -6.5], radii: [0.46, 0.50, 0.36] },   // Grande
+    { pos: [11.8, -46.0, -5.5], radii: [0.56, 0.42, 0.36] },  // Ganchoso
+  ];
   const carpals = [];
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 4; col++) {
-      const cx = -11 + col * 9;
-      const cy = -53 + row * 9;
-      const cz = -6;
-      carpals.push(toWorld(cx, cy, cz, cy));
-    }
+  const carpalRadii = [];
+  for (const cb of FCO_CARPALS_MM) {
+    carpals.push(toWorld(cb.pos[0], cb.pos[1], cb.pos[2], cb.pos[1]));
+    carpalRadii.push(cb.radii.map((r) => r * profileScale));
   }
 
   // Dedos 0..4 (pulgar + índice..meñique) con los pivotes exactos de FCO LAB
@@ -796,5 +854,5 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
     fingers.push({ id: names[reg], joints: pts, radii: [0.38 * rScale, 0.34 * rScale, 0.28 * rScale, 0.24 * rScale] });
   }
 
-  return { carpals, fingers, profileScale };
+  return { carpals, carpalRadii, fingers, profileScale };
 }

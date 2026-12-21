@@ -36,9 +36,9 @@ import {
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261221mpro7";
-import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro7";
-import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro";
+} from "./anatomia-y-rom.mjs?v=20261221mpro8";
+import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro8";
+import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro8";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -306,7 +306,7 @@ function buildHandFromWristFrame(
         : clamp(jf.dipFlex ?? 10, 0, 80);
 
       // Divergencia anatómica suave de los metacarpianos en la palma
-      const metaFan = fk === "index" ? -4 : fk === "middle" ? 0 : fk === "ring" ? 3.5 : 7.5;
+      const metaFan = fk === "index" ? -7.5 : fk === "middle" ? 0 : fk === "ring" ? 8.5 : 15.5;
       const metaFrame = rotateFrameLocal(cmcFrame, "z", sideSign * metaFan);
       const pCmc = [...metaFrame.origin];
 
@@ -373,9 +373,9 @@ function buildRadiocarpalLandmarks(forearmDistalFrame, wristFrame, ulnaDist, rad
     radialStyloid: frameToWorld(forearmDistalFrame, [s * 1.78, 0.62, 0.12]),
     ulnarHead: [...ulnaDist],
     tfccCenter: frameToWorld(forearmDistalFrame, [-s * 1.05, 0.18 + ulnaVar, -0.03]),
-    scaphoidCenter: frameToWorld(wristFrame, [s * 1.22, 0.42, 0.10]),
-    lunateCenter: frameToWorld(wristFrame, [s * 0.16, 0.34, -0.02]),
-    triquetrumCenter: frameToWorld(wristFrame, [-s * 0.96, 0.38, -0.06]),
+    scaphoidCenter: frameToWorld(wristFrame, [s * 1.18, 0.44, 0.08]),
+    lunateCenter: frameToWorld(wristFrame, [s * 0.16, 0.36, -0.02]),
+    triquetrumCenter: frameToWorld(wristFrame, [-s * 0.92, 0.40, -0.05]),
     pronoAxisProx: [...radiusProx],
     pronoAxisDist: [...ulnaDist],
   };

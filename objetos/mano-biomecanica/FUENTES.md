@@ -166,3 +166,11 @@ Auditoría rigurosa de **cada valor numérico** presente en:
 | `ulnarVarianceCm` | `-0.02 cm` | Chaitantipongse S et al., 2026, **PMID `41508619`** (`-0.2 ± 1.2 mm`). Bilgin 2023 (**PMID `37719260`**): `0.8 ± 1.9 mm`. |
 | Eje prono-supinación / DRUJ | Cabeza radial → cabeza cubital | King GJ et al., 1986, *J Hand Surg Am*, **PMID `3794232`**, DOI `10.1016/s0363-5023(86)80225-8`; Galik K et al., 2007, *J Hand Surg Am*, **PMID `17923306`**, DOI `10.1016/j.jhsa.2007.06.008`. |
 | `tfccThicknessCm`, `drujCenterToCenterCm`, coords carpianas | `0.28 cm`, `1.93 cm` | `PENDIENTE DE VERIFICAR` (aproximación geométrica del simulador). |
+
+---
+
+## 9. Alineación estructural carpo-metacarpianos y epífisis radial sólida (`M-PRO-8`)
+
+- **Sistema de coordenadas articular CMC del pulgar:** Burke SW et al., 2013, *J Biomech*, **PMID `23357698`** (*A thumb carpometacarpal joint coordinate system based on articular surface geometry*) — verificado vía NCBI E-utilities (`esummary.fcgi`).
+- **Coordenadas locales ajustadas (`cmcOffset`, `CARPAL_BONES_LOCAL`, `FCO_CARPALS_MM`, `fcoCenterX/Z`):** aproximaciones geométricas del simulador para asentar las 5 bases metacarpianas directamente sobre sus carillas carpianas distales (`D1↔Trapecio`, `D2↔Trapezoide`, `D3↔Grande` en `X=0`, `D4/D5↔Ganchoso`) y centrar el puño FCO con el eje radio/cúbito (`PENDIENTE DE VERIFICAR` contra atlas morfométrico 3D).
+- **Epífisis distal radial sólida (`appendFlaredDistalRadius`):** utiliza `radialInclinationDeg = 22.8°` y `volarTiltDeg = 13.5°` de Chaitantipongse et al. 2026 (**PMID `41508619`**).

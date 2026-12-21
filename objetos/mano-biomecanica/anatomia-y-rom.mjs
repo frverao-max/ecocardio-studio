@@ -20,10 +20,12 @@ export const SEGMENT_LENGTHS_CM = Object.freeze({
   palmThickness: 2.2,
 
   // 5 dedos: metacarpiano + falange proximal + falange media (0 en pulgar) + falange distal
+  // Bases CMC asentadas directamente sobre la fila carpiana distal (eje central Grande -> 3er MC en X=0)
+  // Geometría articular CMC pulgar ref. Burke et al. 2013 (PMID 23357698); coordenadas locales: PENDIENTE DE VERIFICAR
   fingers: {
     thumb: {
       label: "Pulgar (D1)",
-      cmcOffset: [2.2, 0.9, 0.55], // Desde centro del carpo (+X radial, +Y distal, +Z palmar)
+      cmcOffset: [1.82, 1.38, 0.48], // Sobre Trapecio (+X radial, +Y distal, +Z palmar)
       metacarpal: 4.5,
       proximal: 3.1,
       middle: 0.0, // Pulgar tiene 2 falanges (proximal + distal)
@@ -32,7 +34,7 @@ export const SEGMENT_LENGTHS_CM = Object.freeze({
     },
     index: {
       label: "Índice (D2)",
-      cmcOffset: [2.15, 1.35, 0.05],
+      cmcOffset: [0.92, 1.56, 0.02], // Sobre Trapezoide
       metacarpal: 6.7,
       proximal: 4.0,
       middle: 2.4,
@@ -41,7 +43,7 @@ export const SEGMENT_LENGTHS_CM = Object.freeze({
     },
     middle: {
       label: "Medio (D3)",
-      cmcOffset: [0.75, 1.45, -0.05],
+      cmcOffset: [0.00, 1.66, -0.04], // Sobre Grande (eje longitudinal central)
       metacarpal: 6.5,
       proximal: 4.4,
       middle: 2.7,
@@ -50,7 +52,7 @@ export const SEGMENT_LENGTHS_CM = Object.freeze({
     },
     ring: {
       label: "Anular (D4)",
-      cmcOffset: [-0.75, 1.35, 0.0],
+      cmcOffset: [-0.78, 1.56, 0.04], // Carilla radial del Ganchoso
       metacarpal: 5.9,
       proximal: 4.1,
       middle: 2.5,
@@ -59,7 +61,7 @@ export const SEGMENT_LENGTHS_CM = Object.freeze({
     },
     pinky: {
       label: "Meñique (D5)",
-      cmcOffset: [-2.15, 1.15, 0.12],
+      cmcOffset: [-1.38, 1.44, 0.14], // Carilla cubital del Ganchoso
       metacarpal: 5.3,
       proximal: 3.3,
       middle: 1.9,
@@ -134,15 +136,15 @@ export const RADIOCARPAL_MORPHOMETRY = Object.freeze({
  */
 export const CARPAL_BONES_LOCAL = Object.freeze([
   // Fila proximal (de radial a cubital)
-  Object.freeze({ id: "scaphoid", label: "Escafoides", row: "proximal", pos: [1.22, 0.42, 0.10], radii: [0.56, 0.44, 0.42] }),
-  Object.freeze({ id: "lunate", label: "Semilunar", row: "proximal", pos: [0.16, 0.34, -0.02], radii: [0.50, 0.40, 0.42] }),
-  Object.freeze({ id: "triquetrum", label: "Piramidal", row: "proximal", pos: [-0.96, 0.38, -0.06], radii: [0.46, 0.36, 0.38] }),
-  Object.freeze({ id: "pisiform", label: "Pisiforme", row: "proximal", pos: [-1.28, 0.42, 0.50], radii: [0.32, 0.30, 0.28] }),
+  Object.freeze({ id: "scaphoid", label: "Escafoides", row: "proximal", pos: [1.18, 0.44, 0.08], radii: [0.56, 0.44, 0.42] }),
+  Object.freeze({ id: "lunate", label: "Semilunar", row: "proximal", pos: [0.16, 0.36, -0.02], radii: [0.48, 0.40, 0.42] }),
+  Object.freeze({ id: "triquetrum", label: "Piramidal", row: "proximal", pos: [-0.92, 0.40, -0.05], radii: [0.46, 0.38, 0.38] }),
+  Object.freeze({ id: "pisiform", label: "Pisiforme", row: "proximal", pos: [-1.24, 0.44, 0.48], radii: [0.30, 0.28, 0.26] }),
   // Fila distal (de radial a cubital)
-  Object.freeze({ id: "trapezium", label: "Trapecio", row: "distal", pos: [1.68, 1.12, 0.28], radii: [0.48, 0.40, 0.40] }),
-  Object.freeze({ id: "trapezoid", label: "Trapezoide", row: "distal", pos: [0.92, 1.18, -0.02], radii: [0.40, 0.36, 0.36] }),
-  Object.freeze({ id: "capitate", label: "Grande", row: "distal", pos: [0.06, 1.24, -0.04], radii: [0.50, 0.56, 0.44] }),
-  Object.freeze({ id: "hamate", label: "Ganchoso", row: "distal", pos: [-0.92, 1.16, 0.10], radii: [0.48, 0.48, 0.44] }),
+  Object.freeze({ id: "trapezium", label: "Trapecio", row: "distal", pos: [1.66, 1.14, 0.28], radii: [0.48, 0.42, 0.42] }),
+  Object.freeze({ id: "trapezoid", label: "Trapezoide", row: "distal", pos: [0.88, 1.22, -0.02], radii: [0.42, 0.38, 0.38] }),
+  Object.freeze({ id: "capitate", label: "Grande", row: "distal", pos: [0.00, 1.28, -0.04], radii: [0.50, 0.56, 0.44] }),
+  Object.freeze({ id: "hamate", label: "Ganchoso", row: "distal", pos: [-1.02, 1.18, 0.08], radii: [0.62, 0.48, 0.44] }),
 ]);
 
 /** Devuelve `SEGMENT_LENGTHS_CM` ajustado al perfil de operador (`"promedio"` por defecto). */

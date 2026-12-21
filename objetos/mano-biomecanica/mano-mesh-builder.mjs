@@ -24,8 +24,8 @@ import {
   norm3,
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
-import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro7";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro7";
+import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro8";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro8";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -215,6 +215,99 @@ function appendSoftLimbSegment(pos, idx, a, b, rA, rMid, rB, segs = 10, flatAxis
   }
 }
 
+/**
+ * Epífisis distal sólida y continua del radio (sin horquilla hueca):
+ * loft de 5 anillos × 12 segmentos desde el cuello radial circular hasta una plataforma
+ * articular ensanchada y ligeramente cóncava (escotadura sigmoidea cubital → fosa semilunar
+ * → fosa escafoidea → base de la apófisis estiloides radial).
+ */
+function appendFlaredDistalRadius(pos, idx, radNeck, fd, sideSign, rc) {
+  const segs = 12;
+  const xAx = scale3(fd.x, sideSign); // +X local = radial (hacia estiloides)
+  const yAx = fd.y;                   // +Y local = distal
+  const zAx = fd.z;                   // +Z local = palmar
+  const origin = fd.origin;
+
+  // Coordenadas locales del cuello radial respecto de forearmDistalFrame
+  const relN = sub3(radNeck, origin);
+  const nx = relN[0] * xAx[0] + relN[1] * xAx[1] + relN[2] * xAx[2];
+  const ny = relN[0] * yAx[0] + relN[1] * yAx[1] + relN[2] * yAx[2];
+  const nz = relN[0] * zAx[0] + relN[1] * zAx[1] + relN[2] * zAx[2];
+
+  // Plataforma distal: desde x=-0.34 (escotadura sigmoidea) hasta x=+1.70 (base estiloides)
+  const dCenterX = 0.68;
+  const dCenterY = -0.02;
+  const dCenterZ = 0.02;
+  const radIncTan = Math.tan((RADIOCARPAL_MORPHOMETRY.radialInclinationDeg * Math.PI) / 180);
+  const volarTan = Math.tan((RADIOCARPAL_MORPHOMETRY.volarTiltDeg * Math.PI) / 180);
+
+  const rings = [
+    { t: 0.00, rx: 0.58, rz: 0.56, flare: 0.00 },
+    { t: 0.30, rx: 0.64, rz: 0.58, flare: 0.14 },
+    { t: 0.62, rx: 0.78, rz: 0.63, flare: 0.45 },
+    { t: 0.86, rx: 0.96, rz: 0.68, flare: 0.82 },
+    { t: 1.00, rx: 1.02, rz: 0.68, flare: 1.00 },
+  ];
+
+  const toW = (lx, ly, lz) => [
+    origin[0] + xAx[0] * lx + yAx[0] * ly + zAx[0] * lz,
+    origin[1] + xAx[1] * lx + yAx[1] * ly + zAx[1] * lz,
+    origin[2] + xAx[2] * lx + yAx[2] * ly + zAx[2] * lz,
+  ];
+
+  const base = pos.length / 3;
+  for (const r of rings) {
+    const cx = nx + (dCenterX - nx) * r.flare;
+    const cy = ny + (dCenterY - ny) * r.t;
+    const cz = nz + (dCenterZ - nz) * r.flare;
+    for (let s = 0; s < segs; s++) {
+      const ang = (s / segs) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const lx = cx + ca * r.rx;
+      const lz = cz + sa * r.rz;
+      // Inclinación radial (lado radial más distal) y tilt volar en la metáfisis distal
+      const yTilt = ((lx - dCenterX) * radIncTan * 0.48 - (lz - dCenterZ) * volarTan * 0.45) * r.flare;
+      const ly = cy + yTilt;
+      const wp = toW(lx, ly, lz);
+      pos.push(wp[0], wp[1], wp[2]);
+    }
+  }
+
+  for (let i = 0; i < rings.length - 1; i++) {
+    for (let s = 0; s < segs; s++) {
+      const sn = (s + 1) % segs;
+      const p0 = base + i * segs + s;
+      const p1 = base + i * segs + sn;
+      const p2 = base + (i + 1) * segs + s;
+      const p3 = base + (i + 1) * segs + sn;
+      idx.push(p0, p1, p3, p0, p3, p2);
+    }
+  }
+
+  // Tapa proximal en cuello radial y tapa distal cóncava continua (fosas escafoidea + semilunar)
+  const capA = pos.length / 3;
+  const pProx = toW(nx, ny, nz);
+  pos.push(pProx[0], pProx[1], pProx[2]);
+  const capB = pos.length / 3;
+  const pDist = toW(dCenterX, dCenterY - 0.06, dCenterZ);
+  pos.push(pDist[0], pDist[1], pDist[2]);
+
+  const lastBase = base + (rings.length - 1) * segs;
+  for (let s = 0; s < segs; s++) {
+    const sn = (s + 1) % segs;
+    idx.push(capA, base + sn, base + s);
+    idx.push(capB, lastBase + s, lastBase + sn);
+  }
+
+  // Estiloides radial integrada en el borde radial de la plataforma
+  if (rc?.radialStyloid) {
+    const stylBase = toW(1.52, 0.16, 0.08);
+    appendBoneSegment(pos, idx, stylBase, rc.radialStyloid, 0.38, 0.22, 6);
+    appendSphere(pos, idx, rc.radialStyloid, 0.22, 3, 5);
+  }
+}
+
 function getThemePalette(theme = "atlas") {
   if (theme === "paper") {
     return {
@@ -374,13 +467,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       appendEllipsoid(radiusPos, radiusIdx, rad.a, fd.x, radDir, fd.z, 0.82, 0.42, 0.82, 4, 7);
       appendBoneSegment(radiusPos, radiusIdx, rad.a, radNeck, 0.54, 0.62, 7);
       if (rc) {
-        // Epífisis distal flaring hacia fosas semilunar y escafoidea (inclinación radial 22.8°, tilt volar 13.5°)
-        appendBoneSegment(radiusPos, radiusIdx, radNeck, rc.lunateFossa, 0.60, 0.64, 7);
-        appendBoneSegment(radiusPos, radiusIdx, radNeck, rc.scaphoidFossa, 0.56, 0.68, 7);
-        appendEllipsoid(radiusPos, radiusIdx, rc.lunateFossa, fd.x, fd.y, fd.z, 0.62, 0.34, 0.60, 4, 6);
-        appendEllipsoid(radiusPos, radiusIdx, rc.scaphoidFossa, fd.x, fd.y, fd.z, 0.66, 0.38, 0.56, 4, 6);
-        appendBoneSegment(radiusPos, radiusIdx, rc.scaphoidFossa, rc.radialStyloid, 0.44, 0.24, 6);
-        appendSphere(radiusPos, radiusIdx, rc.radialStyloid, 0.24, 3, 5);
+        // Epífisis distal sólida continua (sin horquilla Y) con inclinación radial 22.8° y tilt volar 13.5°
+        const sideSign = handResult.handedness === "left" ? -1 : 1;
+        appendFlaredDistalRadius(radiusPos, radiusIdx, radNeck, fd, sideSign, rc);
       } else {
         appendBoneSegment(radiusPos, radiusIdx, radNeck, rad.b, 0.62, 0.88, 7);
         const radStyloid = add3(rad.b, scale3(radDir, 0.42));
@@ -390,8 +479,10 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
     // 8 huesos carpianos diferenciados en 2 filas (proximal y distal)
     if (fcoSkel) {
-      for (const cp of fcoSkel.carpals) {
-        appendEllipsoid(bonePos, boneIdx, cp, wf.x, wf.y, wf.z, 0.42, 0.42, 0.34, 4, 6);
+      for (let ci = 0; ci < fcoSkel.carpals.length; ci++) {
+        const cp = fcoSkel.carpals[ci];
+        const cr = fcoSkel.carpalRadii?.[ci] || [0.42, 0.42, 0.34];
+        appendEllipsoid(bonePos, boneIdx, cp, wf.x, wf.y, wf.z, cr[0], cr[1], cr[2], 3, 5);
       }
       for (const f of fcoSkel.fingers) {
         for (let k = 0; k < f.joints.length - 1; k++) {
@@ -595,12 +686,22 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     }
     const stPos = [];
     const stIdx = [];
-    for (const fk of ["index", "middle", "ring", "pinky"]) {
-      const f = handResult.fingers[fk];
-      if (!f) continue;
-      const cDorsal = add3(f.joints[0].pos, scale3(wf.z, -0.58));
-      const mDorsal = add3(f.joints[1].pos, scale3(wf.z, -0.48));
-      appendSoftLimbSegment(stPos, stIdx, cDorsal, mDorsal, 0.16, 0.15, 0.13, 5);
+    if (fcoSkel) {
+      for (const fk of ["index", "middle", "ring", "pinky"]) {
+        const f = fcoSkel.fingers.find((x) => x.id === fk);
+        if (!f || f.joints.length < 2) continue;
+        const cDorsal = add3(f.joints[0], scale3(wf.z, -0.22));
+        const mDorsal = add3(f.joints[1], scale3(wf.z, -0.22));
+        appendSoftLimbSegment(stPos, stIdx, cDorsal, mDorsal, 0.14, 0.13, 0.11, 5);
+      }
+    } else {
+      for (const fk of ["index", "middle", "ring", "pinky"]) {
+        const f = handResult.fingers[fk];
+        if (!f) continue;
+        const cDorsal = add3(f.joints[0].pos, scale3(wf.z, -0.34));
+        const mDorsal = add3(f.joints[1].pos, scale3(wf.z, -0.30));
+        appendSoftLimbSegment(stPos, stIdx, cDorsal, mDorsal, 0.15, 0.14, 0.12, 5);
+      }
     }
     if (stIdx.length > 0) {
       items.push({
@@ -643,8 +744,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         const hum = handResult.armBones.humerus;
         const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
         const cuffTarget = add3(fcoMesh.cuffCenter || wf.origin, scale3(fd.y, 0.55));
-        const rWrist = fcoMesh.cuffRadiusCm || 1.92;
-        const rFlat = fcoMesh.cuffFlatRatio || 0.91;
+        const rWrist = Math.max(fcoMesh.cuffRadiusCm || 2.05, 2.05);
+        const rFlat = Math.max(fcoMesh.cuffFlatRatio || 0.80, 0.78);
         appendSoftLimbSegment(armPos, armIdx, midProx, cuffTarget, 3.05, 3.18, rWrist, 18, fd.z, rFlat);
         appendSphere(armPos, armIdx, midProx, 3.05, 10, 16);
         if (showUpperArm) {

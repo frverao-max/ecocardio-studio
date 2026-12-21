@@ -38,16 +38,16 @@ import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro7";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro8";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro7";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro7";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro8";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro8";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro7";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro8";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 
 const $ = (id) => document.getElementById(id);

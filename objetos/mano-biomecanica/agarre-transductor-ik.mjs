@@ -17,7 +17,7 @@ import {
   norm3,
   rotateAroundAxis,
 } from "../../superficies-base/surface-contract.mjs?v=20261221mpro";
-import { DIP_PIP_COUPLING_RATIO, JOINT_ROM_SPECS } from "./anatomia-y-rom.mjs?v=20261221mpro";
+import { DIP_PIP_COUPLING_RATIO, JOINT_ROM_SPECS } from "./anatomia-y-rom.mjs?v=20261221mpro8";
 
 export const PROBE_HOUSING_SECTIONS = Object.freeze({
   linear: Object.freeze([
