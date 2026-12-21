@@ -1,0 +1,36 @@
+# 04 · Piel 3D y Skinning Esculpido (`fco-hand.bin` · FCO LAB)
+
+## 1. Propósito clínico y educativo
+Envolver la cinemática real de `ecocardio-studio` con una **malla anatómica esculpida de alta resolución** (`29.489` vértices, `58.880` triángulos) reutilizada de tu propio proyecto **FCO LAB 1.15**, para visualizar el contorno real de palma, eminencias tenar/hipotenar, dedos y contacto cutáneo sobre la sonda y la piel del paciente.
+
+## 2. Fuentes reales y licencia
+- **Malla 3D base:** *Hand Model Base Mesh* por **3Dimentional** (Sketchfab, licencia **CC BY 4.0**), documentada en `objetos/mano-biomecanica/assets/CREDITS-FCO-HAND.md`.
+- **Pivotes y pesos del pulgar/dedos:** adaptados de **FCO LAB 1.15** (`pulgar.mjs`, `viewer.js`), portados a JavaScript puro sin Three.js.
+- **`PENDIENTE DE VERIFICAR`:** curvas exactas de interpolación `fcoCenterX/Z` y espesores de despeje anti-penetración (`0.04 cm` sonda/piel).
+
+## 3. Fórmulas matemáticas y números exactos
+- **Segmentación regional (`fcoRegion`):** clasifica cada vértice en `0` (pulgar), `1..4` (índice..meñique), `5` (palma) o `6` (muñeca).
+- **Rotación de Rodrigues (pivote `c`, eje unitario `k`, ángulo `θ`):**
+  $$\mathbf{v}' = \mathbf{c} + (\mathbf{p}-\mathbf{c})\cos\theta + (\mathbf{k}\times(\mathbf{p}-\mathbf{c}))\sin\theta + \mathbf{k}\bigl(\mathbf{k}\cdot(\mathbf{p}-\mathbf{c})\bigr)(1-\cos\theta)$$
+  Cada articulación se pondera con `smoothstep(x, a, b) = t²(3 - 2t)` para evitar quiebres bruscos en la piel.
+- **Quiralidad derecha/izquierda:** el archivo base es mano izquierda (`-X` pulgar). Para mano derecha se refleja `x → -x` y se invierte el orden de los triángulos `(a, c, b)` para conservar **volumen signado positivo** y normales externas.
+- **Centrado suave del puño al antebrazo (`fcoCenterX`, `fcoCenterZ`):**
+  $$t = \operatorname{smoothstep}(r_y,\; -72,\; -18)\text{ mm}$$
+  $$c_x(r_y) = 6.4 + (-3.0 - 6.4)t,\qquad c_z(r_y) = 3.2 + (-14.5 - 3.2)t$$
+  Con esto el puño pasa de un desfase palmar de **`+17.6 mm`** a **`0.03 mm`**, dejando radio y cúbito concéntricos dentro del antebrazo.
+- **Empuje anti-penetración SDF:** si un vértice cae a `signedDistance < 0.04 cm` dentro de la carcasa de la sonda o la piel del paciente, se proyecta a la superficie `+ 0.04 cm`.
+
+## 4. Código, archivos y pruebas
+- `objetos/mano-biomecanica/assets/fco-hand.bin` (708.172 bytes)
+- `objetos/mano-biomecanica/fco-hand-skin.mjs` (`parseFcoHandBinary`, `createFcoHandSkinInstance`, `computeFcoInternalSkeleton`, `computeSignedVolume`)
+- **Pruebas:** `tests/m-pro-5-fco-hand.test.mjs` (`5/5`), `tests/m-pro-8-estructura-mano.test.mjs` (`c`).
+
+## 5. Traductor visual
+Los buffers `positions` y `normals` se reutilizan en memoria (0 asignaciones por cuadro) y solo se incrementa `_gpuVersion` cuando cambia la firma de pose (`buildPoseSignature`). Así **WebGL2** evita re-subir los `58.880` triángulos si el usuario solo está orbitando la cámara o cambiando colores.
+
+## 6. Errores históricos corregidos y aprendizajes
+- **Antes (`M-PRO-5`):** invertir `X` sin invertir el orden de índices volvía las normales hacia adentro (mano "hueca"). **Fix:** comprobar siempre `computeSignedVolume > 0`.
+- **Antes (`M-PRO-7`):** el desfase fijo `Z_CENTER_MM = -14.5` desplazaba la muñeca `+17.6 mm` hacia palmar y dejaba salir el radio cian por el dorso. **Fix (`M-PRO-8`):** interpolación suave `fcoCenterX/Z`.
+
+## 7. Cómo reutilizar y calibrar
+El mismo formato binario (`1024 B` cabecera JSON + `Float32` XYZ + `Uint16` índices) permite cargar futuras mallas anatómicas esculpidas sin Three.js.

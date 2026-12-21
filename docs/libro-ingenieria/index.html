@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="marfil">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Libro Vivo de Ingeniería · EcoCorazón Studio &amp; FCO LAB</title>
+  <style>
+    :root {
+      --bg: #f6f2ea;
+      --paper: #fffdf8;
+      --sidebar: #ede7dc;
+      --ink: #202428;
+      --ink-soft: #4c535a;
+      --muted: #6e757c;
+      --border: #d8cfc0;
+      --accent: #8c3b2b;
+      --accent-soft: #f2e4df;
+      --link: #1f5673;
+      --code-bg: #f0ece3;
+      --shadow: 0 1px 4px rgba(32, 36, 40, 0.06);
+      --font-serif: Georgia, Cambria, "Times New Roman", serif;
+      --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+    }
+    html[data-theme="sepia"] {
+      --bg: #ece0c9; --paper: #f6eedc; --sidebar: #e1d2b6;
+      --ink: #2b2118; --ink-soft: #564534; --muted: #725d47;
+      --border: #cdbca0; --accent: #7a3b26; --accent-soft: #e6d0c0;
+      --link: #265166; --code-bg: #e7dac0;
+    }
+    html[data-theme="pizarra"] {
+      --bg: #1d2125; --paper: #252a30; --sidebar: #171a1e;
+      --ink: #ece8e0; --ink-soft: #c7c1b6; --muted: #989389;
+      --border: #3a4148; --accent: #d38b6a; --accent-soft: #3a2e29;
+      --link: #8bb8cf; --code-bg: #1b1f23;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.6; font-size: 15.5px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      padding: 9px 16px; background: var(--paper); border-bottom: 1px solid var(--border); box-shadow: var(--shadow);
+    }
+    .brand { margin-right: auto; display: flex; align-items: baseline; gap: 10px; }
+    .brand h1 { margin: 0; font-family: var(--font-serif); font-size: 17.5px; }
+    .brand span { font-size: 12px; color: var(--muted); }
+    .search-box {
+      width: 220px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 5px;
+      background: var(--bg); color: var(--ink); font-size: 12.5px; font-family: inherit;
+    }
+    .btn {
+      padding: 5px 10px; border: 1px solid var(--border); border-radius: 5px;
+      background: var(--paper); color: var(--ink); font-size: 12px; font-family: inherit; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn:hover, .btn.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .btn-primary:hover { opacity: 0.92; color: #fff; background: var(--accent); }
+    .layout { display: grid; grid-template-columns: 270px 1fr; min-height: calc(100vh - 50px); }
+    .layout.toc-hidden { grid-template-columns: 1fr; }
+    .layout.toc-hidden .toc { display: none; }
+    .toc {
+      position: sticky; top: 50px; height: calc(100vh - 50px); overflow-y: auto;
+      padding: 16px 14px 36px; background: var(--sidebar); border-right: 1px solid var(--border);
+    }
+    .toc-sec { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin: 14px 0 6px; }
+    .toc a { display: block; padding: 4px 8px; border-radius: 4px; color: var(--ink-soft); text-decoration: none; font-size: 12.8px; line-height: 1.35; }
+    .toc a:hover { background: var(--accent-soft); color: var(--ink); }
+    main { max-width: 940px; width: 100%; margin: 0 auto; padding: 26px 24px 80px; }
+    .card {
+      background: var(--paper); border: 1px solid var(--border); border-radius: 8px;
+      padding: 20px 24px; margin-bottom: 18px; box-shadow: var(--shadow);
+    }
+    .cover { border-top: 4px solid var(--accent); }
+    .cover h2 { margin: 4px 0 8px; font-family: var(--font-serif); font-size: 28px; line-height: 1.2; }
+    .kicker { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); font-weight: 700; }
+    .app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 12px; }
+    .app-link {
+      display: flex; flex-direction: column; gap: 2px; padding: 10px 12px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+      text-decoration: none; color: var(--ink);
+    }
+    .app-link:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .app-link strong { font-size: 13px; color: var(--accent); }
+    .app-link span { font-size: 11.5px; color: var(--ink-soft); }
+    h3.sec-title { font-family: var(--font-serif); font-size: 21px; color: var(--accent); margin: 30px 0 10px; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+    details.struct-item {
+      background: var(--paper); border: 1px solid var(--border); border-radius: 8px;
+      margin-bottom: 10px; box-shadow: var(--shadow);
+    }
+    details.struct-item[hidden] { display: none; }
+    details.struct-item > summary {
+      list-style: none; cursor: pointer; padding: 13px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      font-family: var(--font-serif); font-size: 16.5px; font-weight: 700;
+    }
+    details.struct-item > summary::-webkit-details-marker { display: none; }
+    details.struct-item[open] > summary { background: var(--accent-soft); border-bottom: 1px solid var(--border); }
+    .badge { font-family: var(--font-mono); font-size: 11px; color: var(--accent); background: var(--bg); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; }
+    .md-body { padding: 16px 22px; }
+    .md-body h1 { font-family: var(--font-serif); font-size: 20px; margin: 0 0 8px; }
+    .md-body h2 { font-family: var(--font-serif); font-size: 16.5px; margin: 18px 0 6px; color: var(--accent); }
+    .md-body h3 { font-size: 14.5px; margin: 14px 0 4px; }
+    .md-body p, .md-body li { color: var(--ink-soft); margin: 5px 0; }
+    .md-body ul, .md-body ol { padding-left: 20px; }
+    .md-body code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); padding: 1px 4px; border-radius: 4px; color: var(--ink); }
+    .md-body pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow-x: auto; font-size: 12.5px; }
+    .md-body pre code { background: transparent; padding: 0; }
+    .md-body table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+    .md-body th, .md-body td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    .md-body th { background: var(--sidebar); color: var(--ink); }
+    .cal-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 12px; }
+    .cal-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-soft); }
+    .cal-field select, .cal-field input {
+      padding: 6px 8px; border: 1px solid var(--border); border-radius: 5px;
+      background: var(--bg); color: var(--ink); font-family: inherit; font-size: 12.5px;
+    }
+    .cal-out { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+    .cal-out pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; overflow-x: auto; font-size: 12px; font-family: var(--font-mono); }
+    .cal-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+    .cal-table th, .cal-table td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    .cal-table th { background: var(--sidebar); }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+      main { padding: 18px 14px 60px; }
+    }
+    @media print {
+      .topbar, .toc { display: none !important; }
+      .layout { display: block; }
+      details.struct-item { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Libro Vivo de Ingeniería · EcoCorazón</h1>
+      <span>10 estructuras modulares + Auto-Calibrador</span>
+    </div>
+    <input id="search-input" class="search-box" type="search" placeholder="Buscar estructura o fórmula..." />
+    <button type="button" class="btn" id="btn-toc">Índice</button>
+    <button type="button" class="btn" id="btn-expand">Desplegar todo</button>
+    <button type="button" class="btn" id="btn-collapse">Contraer todo</button>
+    <button type="button" class="btn" id="btn-print">Imprimir / PDF</button>
+    <button type="button" class="btn" data-theme-set="marfil">Marfil</button>
+    <button type="button" class="btn" data-theme-set="sepia">Sepia</button>
+    <button type="button" class="btn" data-theme-set="pizarra">Pizarra</button>
+  </header>
+
+  <div class="layout" id="layout">
+    <nav class="toc" aria-label="Índice general">
+      <div class="toc-sec">Inicio</div>
+      <a href="#apps">Aplicaciones en Vivo</a>
+      <a href="#autocalibrador">Auto-Calibrador en Vivo</a>
+      <div class="toc-sec">10 Estructuras</div>
+      <div id="toc-structs"></div>
+      <div class="toc-sec">Referencias del Repo</div>
+      <a href="./LIBRO-MAESTRO.md" target="_blank">LIBRO-MAESTRO.md</a>
+      <a href="../MECANISMOS.md" target="_blank">MECANISMOS.md</a>
+      <a href="../PENDIENTES.md" target="_blank">PENDIENTES.md</a>
+      <a href="../../objetos/mano-biomecanica/FUENTES.md" target="_blank">FUENTES.md (PubMed)</a>
+    </nav>
+
+    <main>
+      <section class="card cover" id="apps">
+        <div class="kicker">Directorio de Aplicaciones en Vivo · Siempre Actualizado</div>
+        <h2>EcoCorazón Studio &amp; FCO LAB</h2>
+        <p style="margin:0;color:var(--ink-soft);">Cada subcarpeta lee en vivo su propio archivo <code>como-se-crea.md</code>: cualquier cambio futuro en el repositorio se refleja automáticamente aquí.</p>
+        <div class="app-grid">
+          <a class="app-link" href="../../index.html"><strong>App Principal · Eco Corazón</strong><span>Simulador ecocardiográfico completo</span></a>
+          <a class="app-link" href="../../laboratorio-basico/"><strong>Estudio 3D · Mano y Transductor</strong><span>Netter 20 piezas, 9 paletas, zoom 1,5–120 cm</span></a>
+          <a class="app-link" href="../../visor-3d/"><strong>Visor 3D Anatómico</strong><span>Cámara estilo Blender y aislamiento</span></a>
+          <a class="app-link" href="../../monitor-aislado.html"><strong>Monitor 2D Aislado</strong><span>B-Mode, TGC, Modo M y Doppler</span></a>
+          <a class="app-link" href="../../monitor-ecografia-real/corte-lab.html"><strong>Corte 3D → 2D en Vivo</strong><span>Planos reales PLAX/PSAX/A4C/VCI</span></a>
+          <a class="app-link" href="../../fisica/"><strong>Fisiología</strong><span>Ciclo cardíaco, respiración y flujos</span></a>
+          <a class="app-link" href="../../sincronizacion/"><strong>Sincronización Total</strong><span>Reloj maestro 3D / 2D / M / Doppler</span></a>
+        </div>
+      </section>
+
+      <h3 class="sec-title" id="autocalibrador">Herramienta Ejecutora · Auto-Calibrador en Lazo Cerrado</h3>
+      <section class="card">
+        <p style="margin-top:0;color:var(--ink-soft);">Ejecuta simulaciones reales directamente sobre los motores de <code>ecocardio-studio</code> para encontrar los parámetros óptimos sin tocar nunca las constantes verificadas en PubMed (<code>22.8°</code>, <code>13.5°</code>, <code>0.76</code>, Keir 2007, RULA).</p>
+        <div class="cal-controls">
+          <label class="cal-field">
+            Calibrador
+            <select id="cal-mode">
+              <option value="carpal_cmc">1. Alineación Carpo ↔ 5 Bases CMC</option>
+              <option value="grip_stability">2. Estabilidad de Agarre (Compresión × Agarre)</option>
+              <option value="tx_contact">3. Ventana de Contacto Transductor (Rock × Compresión)</option>
+            </select>
+          </label>
+          <label class="cal-field" id="wrap-surface" hidden>
+            Superficie
+            <select id="cal-surface">
+              <option value="plano0">Plano 0°</option>
+              <option value="inclinado">Inclinado 20°</option>
+              <option value="cilindro" selected>Cilindro R=5.4</option>
+              <option value="cupula">Cúpula R=11.2</option>
+              <option value="costillas">Costillas y EIC</option>
+            </select>
+          </label>
+          <label class="cal-field" id="wrap-probe" hidden>
+            Sonda
+            <select id="cal-probe">
+              <option value="linear" selected>Lineal (4.2 cm)</option>
+              <option value="phased">Phased (1.7 cm)</option>
+              <option value="curvilinear">Curvilínea (4.8 cm)</option>
+            </select>
+          </label>
+          <label class="cal-field" id="wrap-target">
+            Distancia objetivo CMC (cm)
+            <input id="cal-target-cm" type="number" step="0.02" min="0.20" max="0.60" value="0.36" style="width:110px;" />
+          </label>
+          <label class="cal-field" id="wrap-gel" hidden style="flex-direction:row;align-items:center;gap:6px;padding-bottom:6px;">
+            <input id="cal-gel" type="checkbox" checked /> Gel acústico
+          </label>
+          <button type="button" class="btn btn-primary" id="btn-run-cal">Ejecutar simulaciones</button>
+        </div>
+        <div id="cal-output" class="cal-out" hidden></div>
+      </section>
+
+      <h3 class="sec-title">10 Subcarpetas Modulares por Estructura</h3>
+      <div id="structs-wrap"></div>
+    </main>
+  </div>
+
+  <script type="module">
+    import {
+      calibrateCarpalCmcAlignment,
+      calibrateGripStability,
+      calibrateTransducerContactWindow,
+    } from "./herramientas/auto-calibrador.mjs?v=20261221mpro11";
+
+    const STRUCTURES = [
+      { id: "01-antebrazo-radio-cubito", num: "01", title: "Antebrazo: Radio, Cúbito y Membrana Interósea" },
+      { id: "02-muneca-y-carpo", num: "02", title: "Muñeca y Carpo (8 Huesos, Túnel Carpiano y Ligamentos)" },
+      { id: "03-mano-dedos-y-pulgar", num: "03", title: "Mano, Dedos (D2–D5) y Pulgar (D1)" },
+      { id: "04-piel-y-skinning-fco", num: "04", title: "Piel 3D y Skinning Esculpido (FCO LAB)" },
+      { id: "05-transductor-se3", num: "05", title: "Transductor SE(3), Contacto 9 Pts, FOV y Notch" },
+      { id: "06-superficies-s0-s7", num: "06", title: "Superficies Anatómicas (S00–S07)" },
+      { id: "07-agarre-ik-y-ergonomia", num: "07", title: "Agarre IK por SDF, Físicas y Ergonomía WRMSD" },
+      { id: "08-motor-3d-webgl2-y-ui", num: "08", title: "Motor 3D (WebGL2/GLSL), Zoom Log y UI Editorial" },
+      { id: "09-anatomia-torax-y-corazon", num: "09", title: "Anatomía Real de Tórax y Corazón (SCC-EC)" },
+      { id: "10-ecografia-2d-y-fisiologia", num: "10", title: "Ecografía 2D (B-Mode), Acústica y Fisiología" },
+    ];
+
+    const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const inlineMd = (s) =>
+      escapeHtml(s)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+
+    function renderMarkdown(md) {
+      const lines = md.replace(/\r\n/g, "\n").split("\n");
+      const out = [];
+      let inCode = false;
+      let inList = false;
+      let inBlockMath = false;
+      const closeList = () => { if (inList) { out.push("</ul>"); inList = false; } };
+
+      for (const line of lines) {
+        if (line.trim().startsWith("```")) {
+          closeList();
+          if (!inCode) { out.push("<pre><code>"); inCode = true; }
+          else { out.push("</code></pre>"); inCode = false; }
+          continue;
+        }
+        if (inCode) { out.push(escapeHtml(line) + "\n"); continue; }
+        if (line.trim().startsWith("$$")) {
+          closeList();
+          out.push(`<pre><code>${escapeHtml(line.trim().replace(/^\$\$|\$\$$/g, ""))}</code></pre>`);
+          continue;
+        }
+        if (!line.trim()) { closeList(); continue; }
+        if (line.startsWith("### ")) { closeList(); out.push(`<h3>${inlineMd(line.slice(4))}</h3>`); continue; }
+        if (line.startsWith("## ")) { closeList(); out.push(`<h2>${inlineMd(line.slice(3))}</h2>`); continue; }
+        if (line.startsWith("# ")) { closeList(); out.push(`<h1>${inlineMd(line.slice(2))}</h1>`); continue; }
+        if (/^[-*] /.test(line.trim())) {
+          if (!inList) { out.push("<ul>"); inList = true; }
+          out.push(`<li>${inlineMd(line.trim().slice(2))}</li>`);
+          continue;
+        }
+        closeList();
+        out.push(`<p>${inlineMd(line)}</p>`);
+      }
+      closeList();
+      if (inCode) out.push("</code></pre>");
+      return out.join("");
+    }
+
+    const tocWrap = document.getElementById("toc-structs");
+    const structsWrap = document.getElementById("structs-wrap");
+    const loadedCache = new Map();
+
+    async function loadStructure(detailsEl, item) {
+      if (loadedCache.has(item.id)) return;
+      const body = detailsEl.querySelector(".md-body");
+      try {
+        const res = await fetch(`./estructuras/${item.id}/como-se-crea.md?v=20261221mpro11`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const md = await res.text();
+        loadedCache.set(item.id, md);
+        body.innerHTML = renderMarkdown(md) +
+          `<p style="margin-top:14px;font-size:12px;"><a href="./estructuras/${item.id}/como-se-crea.md" target="_blank">Abrir fuente como-se-crea.md ↗</a></p>`;
+      } catch (err) {
+        body.innerHTML = `<p style="color:#a62b26;">No se pudo cargar ./estructuras/${item.id}/como-se-crea.md (${escapeHtml(err.message)})</p>`;
+      }
+    }
+
+    const allDetails = [];
+    for (const s of STRUCTURES) {
+      const a = document.createElement("a");
+      a.href = `#st-${s.id}`;
+      a.textContent = `${s.num} · ${s.title}`;
+      a.addEventListener("click", () => {
+        const d = document.getElementById(`st-${s.id}`);
+        if (d) { d.hidden = false; d.open = true; loadStructure(d, s); }
+      });
+      tocWrap.appendChild(a);
+
+      const d = document.createElement("details");
+      d.className = "struct-item";
+      d.id = `st-${s.id}`;
+      d.innerHTML = `
+        <summary>
+          <span>${s.num} · ${s.title}</span>
+          <span class="badge">estructuras/${s.id}</span>
+        </summary>
+        <div class="md-body"><p style="color:var(--muted);">Cargando ficha viva…</p></div>
+      `;
+      d.addEventListener("toggle", () => { if (d.open) loadStructure(d, s); });
+      structsWrap.appendChild(d);
+      allDetails.push({ d, s });
+    }
+
+    // Abrir la estructura 03 (Pulgar y Dedos) por defecto como ejemplo vivo
+    const def = allDetails[2];
+    def.d.open = true;
+    loadStructure(def.d, def.s);
+
+    // Controles de lectura
+    document.getElementById("btn-toc").addEventListener("click", () => {
+      document.getElementById("layout").classList.toggle("toc-hidden");
+    });
+    document.getElementById("btn-expand").addEventListener("click", () => {
+      allDetails.forEach(({ d, s }) => { if (!d.hidden) { d.open = true; loadStructure(d, s); } });
+    });
+    document.getElementById("btn-collapse").addEventListener("click", () => {
+      allDetails.forEach(({ d }) => { d.open = false; });
+    });
+    document.getElementById("btn-print").addEventListener("click", async () => {
+      await Promise.all(allDetails.map(({ d, s }) => { d.open = true; return loadStructure(d, s); }));
+      window.print();
+    });
+
+    // Temas editoriales
+    document.querySelectorAll("[data-theme-set]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.documentElement.setAttribute("data-theme", btn.dataset.themeSet);
+      });
+    });
+
+    // Buscador (título + contenido cargado)
+    document.getElementById("search-input").addEventListener("input", async (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      if (q) {
+        await Promise.all(allDetails.map(({ d, s }) => loadStructure(d, s)));
+      }
+      for (const { d, s } of allDetails) {
+        const hay = (s.title + " " + s.id + " " + (loadedCache.get(s.id) || "")).toLowerCase();
+        const match = !q || hay.includes(q);
+        d.hidden = !match;
+        if (q && match) d.open = true;
+      }
+    });
+
+    // Consola interactiva del Auto-Calibrador
+    const calMode = document.getElementById("cal-mode");
+    const syncCalFields = () => {
+      const m = calMode.value;
+      document.getElementById("wrap-target").hidden = m !== "carpal_cmc";
+      document.getElementById("wrap-surface").hidden = m === "carpal_cmc";
+      document.getElementById("wrap-probe").hidden = m === "carpal_cmc";
+      document.getElementById("wrap-gel").hidden = m === "carpal_cmc";
+    };
+    calMode.addEventListener("change", syncCalFields);
+    syncCalFields();
+
+    document.getElementById("btn-run-cal").addEventListener("click", () => {
+      const m = calMode.value;
+      const surfaceId = document.getElementById("cal-surface").value;
+      const probeType = document.getElementById("cal-probe").value;
+      const useGel = document.getElementById("cal-gel").checked;
+      const targetDistCm = Number(document.getElementById("cal-target-cm").value) || 0.36;
+
+      const t0 = performance.now();
+      const res =
+        m === "carpal_cmc"
+          ? calibrateCarpalCmcAlignment({ targetDistCm, maxIterations: 300 })
+          : m === "grip_stability"
+            ? calibrateGripStability({ probeType, useGel, surfaceId })
+            : calibrateTransducerContactWindow({ surfaceId, probeType, useGel });
+      const ms = (performance.now() - t0).toFixed(1);
+
+      const out = document.getElementById("cal-output");
+      out.hidden = false;
+      out.innerHTML = `
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+          <strong>${escapeHtml(res.title)}</strong>
+          <span class="badge">${res.totalEvaluations} simulaciones · ${ms} ms</span>
+        </div>
+        <p style="margin:0 0 8px;color:var(--ink-soft);font-size:13px;">${escapeHtml(res.summary)}</p>
+        <table class="cal-table">
+          <thead><tr><th>Parámetro</th><th>Actual / Referencia</th><th>Óptimo encontrado</th></tr></thead>
+          <tbody>
+            ${res.rows.map((r) => `<tr><td>${escapeHtml(r.label)}</td><td><code>${escapeHtml(r.before)}</code></td><td><code>${escapeHtml(r.after)}</code></td></tr>`).join("")}
+          </tbody>
+        </table>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+          <span style="font-size:12px;color:var(--muted);">Código sugerido (auditable, no modifica archivos automáticamente):</span>
+          <button type="button" class="btn" id="btn-copy-snippet">Copiar</button>
+        </div>
+        <pre>${escapeHtml(res.codeSnippet)}</pre>
+      `;
+      document.getElementById("btn-copy-snippet")?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(res.codeSnippet); } catch (_) {}
+      });
+    });
+  </script>
+</body>
+</html>

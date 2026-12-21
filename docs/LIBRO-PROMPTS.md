@@ -578,5 +578,6 @@ Una línea por paso terminado.
 | 2026-12-21 | M-PRO-7 | Mano pieza a pieza (sin 200%) + antebrazo radio-cúbito → escafoides, TFCC, 4 capas, sin brazo | 4/4 (175/175) · 10/10 · 0 err | `cabe195` | pendiente |
 | 2026-12-21 | M-PRO-8 | Alineación carpo↔metacarpianos, epífisis radial sólida, tendones pegados y antebrazo concéntrico FCO | 4/4 (179/179) · 10/10 · 0 err | `f9e0720` | pendiente |
 | 2026-12-21 | M-PRO-9 | Atlas Netter 5a ed. (20 piezas articuladas: ligamentos, túnel carpiano, poleas, tendones, membrana interósea) + 5 capas | 5/5 (184/184) · 10/10 · 0 err | `65250fd` | pendiente |
-| 2026-12-21 | M-PRO-10 | Rediseño Estudio 3D, zoom 1.5–120 cm, acordeones, atajos, Lectura Clínica y 9 paletas + 14 colores por estructura | 4/4 (188/188) · 10/10 · 0 err | commit M-PRO-10 | pendiente |
+| 2026-12-21 | M-PRO-10 | Rediseño Estudio 3D, zoom 1.5–120 cm, acordeones, atajos, Lectura Clínica y 9 paletas + 14 colores por estructura | 4/4 (188/188) · 10/10 · 0 err | `2ad41bb` | pendiente |
+| 2026-12-21 | M-PRO-11 | Libro Vivo de Ingeniería (`docs/libro-ingenieria/`), 10 subcarpetas + Auto-Calibrador + reglas fijas en `AGENTS.md` | 4/4 (192/192) · 10/10 · 0 err | commit M-PRO-11 | pendiente |
 | | | | | | |

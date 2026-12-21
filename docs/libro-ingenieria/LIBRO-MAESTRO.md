@@ -1,0 +1,64 @@
+# Libro Vivo de Ingeniería · EcoCorazón Studio & FCO LAB
+
+> **Manual vivo, actualizable y modular** que documenta **cómo se construye cada estructura**, sus **fórmulas matemáticas exactas**, su **código**, cómo el **traductor visual** (WebGL2/GLSL o Canvas 2D) la convierte en imagen, sus **fuentes científicas verificadas**, los **errores corregidos** y el **Auto-Calibrador en lazo cerrado**.
+>
+> *(Nota: el primer libro histórico de referencia permanece intacto en `eco-corazon/Libro-Tecnico-EcoCorazon/` para el recuerdo).*
+
+---
+
+## Directorio de Aplicaciones en Vivo
+
+| Aplicación | Enlace directo en vivo (GitHub Pages) |
+|---|---|
+| **App principal · Eco Corazón** | https://frverao-max.github.io/ecocardio-studio/ |
+| **Estudio 3D (Transductor + Mano pieza a pieza + Integración)** | https://frverao-max.github.io/ecocardio-studio/laboratorio-basico/ |
+| **Libro Vivo de Ingeniería (esta guía + Auto-Calibrador)** | https://frverao-max.github.io/ecocardio-studio/docs/libro-ingenieria/ |
+| **Visor 3D Anatómico (estilo Blender)** | https://frverao-max.github.io/ecocardio-studio/visor-3d/ |
+| **Monitor 2D aislado** | https://frverao-max.github.io/ecocardio-studio/monitor-aislado.html |
+| **Corte 3D → 2D sobre anatomía real** | https://frverao-max.github.io/ecocardio-studio/monitor-ecografia-real/corte-lab.html |
+| **Fisiología (ciclo, respiración y flujos)** | https://frverao-max.github.io/ecocardio-studio/fisica/ |
+| **Sincronización total (3D/2D/M/Doppler)** | https://frverao-max.github.io/ecocardio-studio/sincronizacion/ |
+
+---
+
+## Las 10 Subcarpetas por Estructura (reutilizables y actualizables)
+
+| # | Subcarpeta / Estructura | Qué explica y permite reutilizar |
+|---|---|---|
+| **01** | [01 · Antebrazo (Radio y Cúbito)](./estructuras/01-antebrazo-radio-cubito/como-se-crea.md) | DRUJ (cúbito fijo + radio móvil), inclinación `22.8°` / *tilt* volar `13.5°`, *loft* sólido distal sin costura y membrana interósea. |
+| **02** | [02 · Muñeca y Carpo](./estructuras/02-muneca-y-carpo/como-se-crea.md) | 8 carpianos en 2 filas, alineación `D3↔Grande` en `X=0`, túnel carpiano, retináculos flexor/extensor, TFCC y ligamentos. |
+| **03** | [03 · Mano, Dedos y Pulgar](./estructuras/03-mano-dedos-y-pulgar/como-se-crea.md) | Pulgar D1 en silla de montar (oposición + rotaciones locales), dedos D2–D5, acople SORL `0.76·PIP`, poleas A1/A2/A4, placas palmares, colaterales y capuchón. |
+| **04** | [04 · Piel 3D y Skinning FCO](./estructuras/04-piel-y-skinning-fco/como-se-crea.md) | Malla `fco-hand.bin` (CC BY 4.0, FCO LAB 1.15), rotación de Rodrigues, quiralidad, centrado suave de puño (`+17.6 → 0.03 mm`) y despeje SDF. |
+| **05** | [05 · Transductor SE(3)](./estructuras/05-transductor-se3/como-se-crea.md) | Cuerpo rígido SE(3), 6 maniobras, signo `±180°`, contacto 9 pts + gel `≤3.5 mm`, FOV, *notch* y suavizado exponencial + SLERP. |
+| **06** | [06 · Superficies S00–S07](./estructuras/06-superficies-s0-s7/como-se-crea.md) | Contrato `BaseSurfaceField` y ecuaciones exactas de plano, inclinado, ondulada, cilindro, cúpula, deformable, costillas y tórax real. |
+| **07** | [07 · Agarre IK y Ergonomía](./estructuras/07-agarre-ik-y-ergonomia/como-se-crea.md) | SDF de carcasa, IK brazo/dedos, fricción/torque (`F=μN`, `τ=r×F`), Keir 2007 (`25/30 mmHg`), Coffin 2012 y RULA Pasos 3–4. |
+| **08** | [08 · Motor 3D WebGL2 y UI](./estructuras/08-motor-3d-webgl2-y-ui/como-se-crea.md) | Pipeline CPU→WebGL2→GLSL, *near/far* adaptativo, DPR `2×`, zoom log `1.5–120 cm`, *picking*, 9 paletas + 14 colores y atajos de teclado. |
+| **09** | [09 · Anatomía Tórax y Corazón](./estructuras/09-anatomia-torax-y-corazon/como-se-crea.md) | Mallas NIH HRA v1.3 (CC BY 4.0), AngioTAC, `anatomy-atlas-v2/` (252 estructuras), SCC-EC y Visor 3D estilo Blender. |
+| **10** | [10 · Ecografía 2D y Fisiología](./estructuras/10-ecografia-2d-y-fisiologia/como-se-crea.md) | B-Mode, acústica, corte 3D→2D, consola de 14 funciones, ciclo Wiggers, Bernoulli `4v²`, respiración/PPV, pulmón y Reloj Maestro. |
+
+---
+
+## Herramienta Ejecutora de Auto-Calibración por Simulaciones
+
+- **Archivo puro:** [`herramientas/auto-calibrador.mjs`](./herramientas/auto-calibrador.mjs) (corre en Node y en el navegador).
+- **3 calibradores reales:**
+  1. `calibrateCarpalCmcAlignment` — ajusta `cmcOffset` respecto a `CARPAL_BONES_LOCAL` sin alterar longitudes óseas.
+  2. `calibrateGripStability` — barre agarre × compresión minimizando falta de contacto, *slip*, torque y carga RULA.
+  3. `calibrateTransducerContactWindow` — barre `rockDeg × compressPct` sobre cualquier superficie (`S0–S6`).
+- **Principio científico:** nunca modifica constantes verificadas en PubMed; únicamente entrega propuestas auditables (`antes → óptimo` + código sugerido).
+
+---
+
+## Historia y Registro Vivo de Actualizaciones
+
+| Fecha | Hito | Resumen de aprendizaje / cambio | Commit |
+|---|---|---|---|
+| 2026-12-20 | `F1` | Base física/cinemática de transductor (`T00–T07`), 8 superficies (`S00–S07`) y signo `±180°` | `3e74358` |
+| 2026-12-21 | `F1–F9` | Auditoría PubMed mano (`FUENTES.md`), cierre F1–F9 completo (`153/153 + 10/10`) | `817de11` |
+| 2026-12-21 | `M-PRO-1..4` | 8 carpianos, perfil mujer (Mall 2001), IK brazo/dedos SDF y físicas de agarre | `45d2985` |
+| 2026-12-21 | `M-PRO-5..6` | Malla esculpida `fco-hand.bin` (FCO LAB 1.15), coherencia brazo-muñeca y 0 penetraciones | `db0bd1e` |
+| 2026-12-21 | `M-PRO-7` | Mano pieza a pieza (sin `200%`), sin brazo, morfometría `22.8°/13.5°` (`PMID 41508619`) | `cabe195` |
+| 2026-12-21 | `M-PRO-8` | Alineación carpo↔5 CMC, epífisis radial sólida 5×12 y puño FCO centrado (`0.03 mm`) | `f9e0720` |
+| 2026-12-21 | `M-PRO-9` | Atlas Netter 5a ed. completo (20 piezas articuladas) + 5 capas aislables + estiloides sin costura | `65250fd` |
+| 2026-12-21 | `M-PRO-10` | Estudio 3D sobrio, zoom log `1.5–120 cm`, acordeones, atajos, `Lectura Clínica` y 9 paletas + 14 colores | `2ad41bb` |
+| 2026-12-21 | `M-PRO-11` | Libro Vivo de Ingeniería (`docs/libro-ingenieria/`), 10 subcarpetas por estructura y Auto-Calibrador | *(commit actual)* |

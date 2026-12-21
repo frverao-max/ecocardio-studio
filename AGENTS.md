@@ -23,3 +23,8 @@ Cada vez que se termine un cambio **verificado** en `ecocardio-studio` (sintaxis
 1. **Actualizar la versión anti-caché (`?v=...`)** de forma consistente en `index.html` y en las importaciones de módulos ES (`src/*.js`, `lapiz-spen-simulado/*` si aplica) para que navegadores, tablets y GitHub Pages carguen siempre la versión más reciente sin caché obsoleta.
 2. **Sincronizar y publicar con Git (`git pull --rebase origin main`, `git commit`, `git push origin main` y `git pull` final)** con un mensaje claro que describa el cambio verificado para mantener local y remoto al día y publicarlo automáticamente en GitHub Pages (`https://frverao-max.github.io/ecocardio-studio/`).
 3. **Avisar explícitamente al usuario** cuando el `push` haya finalizado y la nueva versión esté en vivo en GitHub Pages (incluyendo el enlace directo y el hash del commit publicado).
+
+## Enlaces en vivo y Libro Vivo de Ingeniería (reglas permanentes)
+
+1. **Enlaces directos en vivo siempre al inicio:** al terminar cualquier mejora o cambio verificado, abrir la respuesta con los enlaces en vivo de las aplicaciones (`https://frverao-max.github.io/ecocardio-studio/`, `https://frverao-max.github.io/ecocardio-studio/laboratorio-basico/`, `https://frverao-max.github.io/ecocardio-studio/docs/libro-ingenieria/` y cualquier otro laboratorio afectado).
+2. **Registro vivo por estructura en `docs/libro-ingenieria/`:** cada vez que se perfeccione o agregue una pieza, actualizar su subcarpeta correspondiente en `docs/libro-ingenieria/estructuras/NN-.../como-se-crea.md` y la tabla cronológica en `docs/libro-ingenieria/LIBRO-MAESTRO.md` (fórmulas exactas, código, traductor visual, fuentes verificadas y aprendizajes).
