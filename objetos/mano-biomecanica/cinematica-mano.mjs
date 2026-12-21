@@ -36,9 +36,9 @@ import {
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261221mpro8";
-import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro8";
-import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro8";
+} from "./anatomia-y-rom.mjs?v=20261221mpro9";
+import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro9";
+import { computeGripTargets, solveFingerIKToTarget } from "./agarre-transductor-ik.mjs?v=20261221mpro9";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */

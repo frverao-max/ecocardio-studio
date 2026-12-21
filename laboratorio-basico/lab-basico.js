@@ -38,16 +38,16 @@ import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro8";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro9";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro8";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro8";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro9";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro9";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro8";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro9";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 
 const $ = (id) => document.getElementById(id);
@@ -103,6 +103,8 @@ const labState = {
   handLayers: {
     bones: true,
     joints: true,
+    ligaments: true,
+    tendons: true,
     softTissues: true,
     skin: true,
     skinTranslucent: true,
@@ -941,7 +943,8 @@ const syncLayerCheckboxes = () => {
   for (const [id, key] of [
     ["chk-layer-bones", "bones"], ["chk-layer-bones-int", "bones"],
     ["chk-layer-joints", "joints"], ["chk-layer-joints-int", "joints"],
-    ["chk-layer-soft", "softTissues"], ["chk-layer-soft-int", "softTissues"],
+    ["chk-layer-ligaments", "ligaments"], ["chk-layer-ligaments-int", "ligaments"],
+    ["chk-layer-tendons", "tendons"], ["chk-layer-tendons-int", "tendons"],
     ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
   ]) {
     const el = $(id);
@@ -951,12 +954,16 @@ const syncLayerCheckboxes = () => {
 for (const [id, key] of [
   ["chk-layer-bones", "bones"], ["chk-layer-bones-int", "bones"],
   ["chk-layer-joints", "joints"], ["chk-layer-joints-int", "joints"],
-  ["chk-layer-soft", "softTissues"], ["chk-layer-soft-int", "softTissues"],
+  ["chk-layer-ligaments", "ligaments"], ["chk-layer-ligaments-int", "ligaments"],
+  ["chk-layer-tendons", "tendons"], ["chk-layer-tendons-int", "tendons"],
   ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
 ]) {
   $(id)?.addEventListener("change", (e) => {
     labState.handLayers[key] = e.target.checked;
-    labState.handLayers.skinTranslucent = labState.handLayers.skin && (labState.handLayers.bones || labState.handLayers.joints);
+    labState.handLayers.softTissues = Boolean(labState.handLayers.ligaments || labState.handLayers.tendons);
+    labState.handLayers.skinTranslucent = labState.handLayers.skin && (
+      labState.handLayers.bones || labState.handLayers.joints || labState.handLayers.ligaments || labState.handLayers.tendons
+    );
     syncLayerCheckboxes();
     renderFrame();
   });
@@ -966,11 +973,13 @@ document.querySelectorAll("[data-hand-vis]").forEach((btn) => {
   btn.addEventListener("click", () => {
     labState.handVisualMode = btn.dataset.handVis;
     if (labState.handVisualMode === "skeleton") {
-      labState.handLayers = { bones: true, joints: true, softTissues: false, skin: false, skinTranslucent: false };
+      labState.handLayers = { bones: true, joints: true, ligaments: false, tendons: false, softTissues: false, skin: false, skinTranslucent: false };
+    } else if (labState.handVisualMode === "netter") {
+      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, softTissues: true, skin: false, skinTranslucent: false };
     } else if (labState.handVisualMode === "organic") {
-      labState.handLayers = { bones: false, joints: false, softTissues: true, skin: true, skinTranslucent: false };
+      labState.handLayers = { bones: false, joints: false, ligaments: false, tendons: false, softTissues: false, skin: true, skinTranslucent: false };
     } else {
-      labState.handLayers = { bones: true, joints: true, softTissues: true, skin: true, skinTranslucent: true };
+      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, softTissues: true, skin: true, skinTranslucent: true };
     }
     syncLayerCheckboxes();
     document.querySelectorAll("[data-hand-vis]").forEach((b) => b.classList.toggle("is-active", b.dataset.handVis === labState.handVisualMode));

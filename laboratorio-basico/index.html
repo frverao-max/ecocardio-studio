@@ -134,11 +134,12 @@
         </div>
         <div class="pill-row">
           <button type="button" class="btn" data-hand-vis="skeleton">Esqueleto</button>
+          <button type="button" class="btn" data-hand-vis="netter">Anatomía Netter</button>
           <button type="button" class="btn is-active" data-hand-vis="hybrid">Híbrido</button>
           <button type="button" class="btn" data-hand-vis="organic">Orgánico</button>
         </div>
         <div class="toggle-row">
-          <label for="chk-layer-bones-int">Capa 1 · Huesos (Radio, Cúbito, 8 Carpianos)</label>
+          <label for="chk-layer-bones-int">Capa 1 · Huesos (Radio, Cúbito, Carpo, Sesamoideos)</label>
           <input id="chk-layer-bones-int" type="checkbox" checked />
         </div>
         <div class="toggle-row">
@@ -146,11 +147,15 @@
           <input id="chk-layer-joints-int" type="checkbox" checked />
         </div>
         <div class="toggle-row">
-          <label for="chk-layer-soft-int">Capa 3 · Tejidos blandos y TFCC</label>
-          <input id="chk-layer-soft-int" type="checkbox" checked />
+          <label for="chk-layer-ligaments-int">Capa 3 · Ligamentos, Retináculos, TFCC y Membrana Interósea</label>
+          <input id="chk-layer-ligaments-int" type="checkbox" checked />
         </div>
         <div class="toggle-row">
-          <label for="chk-layer-skin-int">Capa 4 · Piel 3D (Malla FCO LAB)</label>
+          <label for="chk-layer-tendons-int">Capa 4 · Tendones (Flexores + Poleas, Extensores + Capuchón)</label>
+          <input id="chk-layer-tendons-int" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-skin-int">Capa 5 · Piel 3D (Malla FCO LAB)</label>
           <input id="chk-layer-skin-int" type="checkbox" checked />
         </div>
         <div class="toggle-row">
@@ -187,11 +192,12 @@
 
         <div class="pill-row">
           <button type="button" class="btn" data-hand-vis="skeleton">Esqueleto + Radio/Cúbito</button>
+          <button type="button" class="btn" data-hand-vis="netter">Anatomía Netter</button>
           <button type="button" class="btn is-active" data-hand-vis="hybrid">Híbrido</button>
           <button type="button" class="btn" data-hand-vis="organic">Orgánico</button>
         </div>
         <div class="toggle-row">
-          <label for="chk-layer-bones">Capa 1 · Huesos (Radio, Cúbito, 8 Carpianos, Falanges)</label>
+          <label for="chk-layer-bones">Capa 1 · Huesos (Radio, Cúbito, Carpo, Falanges, Sesamoideos)</label>
           <input id="chk-layer-bones" type="checkbox" checked />
         </div>
         <div class="toggle-row">
@@ -199,11 +205,15 @@
           <input id="chk-layer-joints" type="checkbox" checked />
         </div>
         <div class="toggle-row">
-          <label for="chk-layer-soft">Capa 3 · Tejidos blandos y TFCC</label>
-          <input id="chk-layer-soft" type="checkbox" checked />
+          <label for="chk-layer-ligaments">Capa 3 · Ligamentos, Retináculos, TFCC y Membrana Interósea</label>
+          <input id="chk-layer-ligaments" type="checkbox" checked />
         </div>
         <div class="toggle-row">
-          <label for="chk-layer-skin">Capa 4 · Piel 3D (Malla FCO LAB)</label>
+          <label for="chk-layer-tendons">Capa 4 · Tendones (Flexores + Poleas, Extensores + Capuchón)</label>
+          <input id="chk-layer-tendons" type="checkbox" checked />
+        </div>
+        <div class="toggle-row">
+          <label for="chk-layer-skin">Capa 5 · Piel 3D (Malla FCO LAB)</label>
           <input id="chk-layer-skin" type="checkbox" checked />
         </div>
         <div class="toggle-row">
@@ -340,6 +350,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro8"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro9"></script>
 </body>
 </html>

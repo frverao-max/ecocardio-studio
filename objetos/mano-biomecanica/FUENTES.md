@@ -174,3 +174,19 @@ Auditoría rigurosa de **cada valor numérico** presente en:
 - **Sistema de coordenadas articular CMC del pulgar:** Burke SW et al., 2013, *J Biomech*, **PMID `23357698`** (*A thumb carpometacarpal joint coordinate system based on articular surface geometry*) — verificado vía NCBI E-utilities (`esummary.fcgi`).
 - **Coordenadas locales ajustadas (`cmcOffset`, `CARPAL_BONES_LOCAL`, `FCO_CARPALS_MM`, `fcoCenterX/Z`):** aproximaciones geométricas del simulador para asentar las 5 bases metacarpianas directamente sobre sus carillas carpianas distales (`D1↔Trapecio`, `D2↔Trapezoide`, `D3↔Grande` en `X=0`, `D4/D5↔Ganchoso`) y centrar el puño FCO con el eje radio/cúbito (`PENDIENTE DE VERIFICAR` contra atlas morfométrico 3D).
 - **Epífisis distal radial sólida (`appendFlaredDistalRadius`):** utiliza `radialInclinationDeg = 22.8°` y `volarTiltDeg = 13.5°` de Chaitantipongse et al. 2026 (**PMID `41508619`**).
+
+---
+
+## 10. Atlas Anatómico Netter 5a edición (`M-PRO-9`)
+
+Fuente gráfica local consultada: `eco-corazon/Netter - Atlas de anatomía humana - 5a edición.pdf` (596 págs.).
+
+- **Lám. 427** (*Huesos del antebrazo*): tubérculo dorsal de Lister, apófisis coronoides, membrana interósea antebraquial y cuerda oblicua proximal.
+- **Lám. 440–441** (*Huesos y movimientos del carpo*): gancho del ganchoso (*hamulus*), tubérculos del escafoides y trapecio, 2 huesos sesamoideos del pulgar.
+- **Lám. 442–443** (*Ligamentos del carpo y túnel carpiano*): retináculo flexor (techo del túnel carpiano), ligamento radiocarpiano palmar (radiocapitado y radioescafosemilunar), cubitocarpiano palmar, radiocarpiano dorsal, colaterales radial y cubital, y ligamentos DRUJ palmar y dorsal.
+- **Lám. 444–445** (*Huesos y radiografías de carpo y mano*): proporciones relativas y alineación distal de sesamoideos/metacarpianos.
+- **Lám. 446** (*Ligamentos metacarpofalángicos e interfalángicos*): ligamentos metacarpianos transversos profundos, placas palmares (volares) MCP/PIP/DIP y colaterales digitales radial/cubital.
+- **Lám. 448** (*Disecciones palmares profundas*): tendones flexores FDS/FDP/FPL cruzando el túnel carpiano y poleas anulares fibrosas A2/A4 (D2–D5) y A1 (pulgar).
+- **Lám. 452** (*Tendones flexores y extensores en los dedos*): capuchón/expansión dorsal del extensor y bandeletas central/terminal.
+- **Lám. 456–457** (*Disección dorsal superficial y profunda*): retináculo extensor dorsal y tendones extensores EPL/EPB del pulgar.
+- *Espesores, radios y anchos de banda geométricos (`piezas-anatomicas-netter.mjs`):* `PENDIENTE DE VERIFICAR` (aproximaciones visuales del simulador).

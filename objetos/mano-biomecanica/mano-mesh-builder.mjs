@@ -24,8 +24,9 @@ import {
   norm3,
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
-import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro8";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro8";
+import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro9";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro9";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro9";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -242,11 +243,11 @@ function appendFlaredDistalRadius(pos, idx, radNeck, fd, sideSign, rc) {
   const volarTan = Math.tan((RADIOCARPAL_MORPHOMETRY.volarTiltDeg * Math.PI) / 180);
 
   const rings = [
-    { t: 0.00, rx: 0.58, rz: 0.56, flare: 0.00 },
-    { t: 0.30, rx: 0.64, rz: 0.58, flare: 0.14 },
-    { t: 0.62, rx: 0.78, rz: 0.63, flare: 0.45 },
-    { t: 0.86, rx: 0.96, rz: 0.68, flare: 0.82 },
-    { t: 1.00, rx: 1.02, rz: 0.68, flare: 1.00 },
+    { t: 0.00, rx: 0.58, rz: 0.56, flare: 0.00, stylShift: 0.00 },
+    { t: 0.30, rx: 0.64, rz: 0.58, flare: 0.14, stylShift: 0.00 },
+    { t: 0.62, rx: 0.78, rz: 0.63, flare: 0.45, stylShift: 0.00 },
+    { t: 0.86, rx: 0.96, rz: 0.68, flare: 0.82, stylShift: 0.00 },
+    { t: 1.00, rx: 1.02, rz: 0.68, flare: 1.00, stylShift: 0.24 },
   ];
 
   const toW = (lx, ly, lz) => [
@@ -264,10 +265,12 @@ function appendFlaredDistalRadius(pos, idx, radNeck, fd, sideSign, rc) {
       const ang = (s / segs) * Math.PI * 2;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      const lx = cx + ca * r.rx;
-      const lz = cz + sa * r.rz;
+      // En el borde radial (+ca > 0) del anillo distal se funde la apófisis estiloides radial sin costura
+      const stylBias = r.stylShift > 0 && ca > 0.35 ? Math.pow((ca - 0.35) / 0.65, 1.5) * r.stylShift : 0;
+      const lx = cx + ca * r.rx + stylBias * 0.38;
+      const lz = cz + sa * r.rz + stylBias * 0.16;
       // Inclinación radial (lado radial más distal) y tilt volar en la metáfisis distal
-      const yTilt = ((lx - dCenterX) * radIncTan * 0.48 - (lz - dCenterZ) * volarTan * 0.45) * r.flare;
+      const yTilt = ((lx - dCenterX) * radIncTan * 0.48 - (lz - dCenterZ) * volarTan * 0.45) * r.flare + stylBias * 0.62;
       const ly = cy + yTilt;
       const wp = toW(lx, ly, lz);
       pos.push(wp[0], wp[1], wp[2]);
@@ -298,13 +301,6 @@ function appendFlaredDistalRadius(pos, idx, radNeck, fd, sideSign, rc) {
     const sn = (s + 1) % segs;
     idx.push(capA, base + sn, base + s);
     idx.push(capB, lastBase + s, lastBase + sn);
-  }
-
-  // Estiloides radial integrada en el borde radial de la plataforma
-  if (rc?.radialStyloid) {
-    const stylBase = toW(1.52, 0.16, 0.08);
-    appendBoneSegment(pos, idx, stylBase, rc.radialStyloid, 0.38, 0.22, 6);
-    appendSphere(pos, idx, rc.radialStyloid, 0.22, 3, 5);
   }
 }
 
@@ -410,9 +406,11 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const showBones = hasLayers ? opts.layers.bones !== false : visualMode === "skeleton" || visualMode === "hybrid";
   const showJoints = hasLayers ? opts.layers.joints !== false : visualMode === "skeleton" || visualMode === "hybrid";
   const showSoftTissues = hasLayers ? opts.layers.softTissues !== false : visualMode === "organic" || visualMode === "hybrid";
+  const showLigaments = hasLayers ? (opts.layers.ligaments ?? showSoftTissues) : false;
+  const showTendons = hasLayers ? (opts.layers.tendons ?? showSoftTissues) : false;
   const showSkin = hasLayers ? opts.layers.skin !== false : visualMode === "organic" || visualMode === "hybrid";
   const skinTranslucent = hasLayers
-    ? (opts.layers.skinTranslucent ?? (showBones || showJoints))
+    ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons))
     : visualMode === "hybrid";
 
   const includeSkeleton = showBones || showJoints;
@@ -664,8 +662,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   // 2. MALLA ORGÁNICA DE TEJIDOS BLANDOS
   // Si se suministra `opts.fcoHandSkin` (M-PRO-5), se usa la malla esculpida 3D de FCO LAB
   // (29,489 vértices, CC BY 4.0) articulada en vivo con los ángulos biomecánicos M-PRO-1..4.
-  // 3. CAPA 3: TEJIDOS BLANDOS Y COMPLEJO FIBROCARTÍLAGO TRIANGULAR (TFCC)
-  if (hasLayers && showSoftTissues) {
+  // 3. CAPA 3 y 4: TFCC, TENDONES EXTENSORES BASE + ATLAS ANATÓMICO NETTER 5a ED.
+  if (hasLayers && (showLigaments || showSoftTissues)) {
     if (rc?.tfccCenter) {
       const tfPos = [];
       const tfIdx = [];
@@ -684,6 +682,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         priority: 4.4,
       });
     }
+  }
+  if (hasLayers && (showTendons || showSoftTissues)) {
     const stPos = [];
     const stIdx = [];
     if (fcoSkel) {
@@ -717,6 +717,19 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         priority: 4.3,
       });
     }
+  }
+  if (hasLayers && opts.includeNetter !== false) {
+    items.push(
+      ...buildNetterHandForearmPieces(handResult, {
+        fcoSkel,
+        showArm,
+        showBones,
+        showLigaments,
+        showTendons,
+        theme,
+        skinOpaque: showSkin && !skinTranslucent,
+      })
+    );
   }
 
   // 4. CAPA 4: PIEL 3D (Malla esculpida FCO LAB o piel procedural)
