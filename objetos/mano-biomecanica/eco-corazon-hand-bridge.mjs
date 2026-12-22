@@ -102,6 +102,64 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
   let lastWarmKey = "";
   let lastWarmJoints = null;
   const procParams = createDefaultProceduralParams();
+  // EC-02: pool de buffers Float32Array por item id para escalar isotrópicamente sin mutar fcoSkin ni reasignar memoria
+  const scaledPosPool = new Map();
+
+  function scaleItemsAroundOrigin(items, origin, effScale) {
+    const ox = origin[0];
+    const oy = origin[1];
+    const oz = origin[2];
+    const out = new Array(items.length);
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx];
+      const srcMesh = it.mesh;
+      if (!srcMesh || !srcMesh.positions) {
+        out[idx] = it;
+        continue;
+      }
+      const src = srcMesh.positions;
+      const n = src.length;
+      const key = it.id || `__idx_${idx}`;
+      let dst = scaledPosPool.get(key);
+      if (!dst || dst.length !== n) {
+        dst = new Float32Array(n);
+        scaledPosPool.set(key, dst);
+      }
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let i = 0; i < n; i += 3) {
+        const x = ox + (src[i] - ox) * effScale;
+        const y = oy + (src[i + 1] - oy) * effScale;
+        const z = oz + (src[i + 2] - oz) * effScale;
+        dst[i] = x;
+        dst[i + 1] = y;
+        dst[i + 2] = z;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+      const cx = (minX + maxX) * 0.5;
+      const cy = (minY + maxY) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+      const rad = Math.hypot(maxX - cx, maxY - cy, maxZ - cz);
+      const nextGpuVer = ((srcMesh._gpuVersion || 0) + 1) | 0;
+      const scaledMesh = {
+        ...srcMesh,
+        positions: dst,
+        bounds: {
+          min: [minX, minY, minZ],
+          max: [maxX, maxY, maxZ],
+          center: [cx, cy, cz],
+          radius: rad,
+        },
+        _gpuVersion: nextGpuVer,
+        _normalsDirty: false,
+        ephemeral: true,
+      };
+      out[idx] = { ...it, mesh: scaledMesh };
+    }
+    return out;
+  }
 
   return {
     /** Indica si la malla esculpida `fco-hand.bin` ya está cargada. */
@@ -165,6 +223,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         : (isGhost ? 0.52 : 0.96);
       const effSkinRgb = Array.isArray(skinColor) && skinColor.length >= 3 ? skinColor : TERRACOTA_CEL_RGB;
       const effForearm = Boolean(showForearm);
+      const effScale = Math.max(0.45, Math.min(1.8, Number.isFinite(rigScale) ? rigScale : 1.0));
+      const needsScale = Math.abs(effScale - 1.0) > 1e-4;
       const sig = makePoseSig(
         worldPose,
         probeType,
@@ -174,7 +234,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         visualStyle,
         isInteracting,
         useFco,
-        rigScale,
+        effScale,
         Boolean(projectSurfacePoint),
         effForearm,
         gripId,
@@ -192,8 +252,32 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         lastWarmKey = warmKey;
       }
 
-      const surfaceField = typeof projectSurfacePoint === "function"
-        ? { id: "ecocorazon_surface", projectPoint: projectSurfacePoint }
+      const orig = worldPose.origin;
+      const scaledProjectPoint = typeof projectSurfacePoint === "function"
+        ? (needsScale
+            ? (pt) => {
+                const wPt = [
+                  orig[0] + (pt[0] - orig[0]) * effScale,
+                  orig[1] + (pt[1] - orig[1]) * effScale,
+                  orig[2] + (pt[2] - orig[2]) * effScale,
+                ];
+                const r = projectSurfacePoint(wPt);
+                if (!r) return r;
+                const inv = 1 / effScale;
+                return {
+                  ...r,
+                  point: [
+                    orig[0] + (r.point[0] - orig[0]) * inv,
+                    orig[1] + (r.point[1] - orig[1]) * inv,
+                    orig[2] + (r.point[2] - orig[2]) * inv,
+                  ],
+                  signedDistanceCm: r.signedDistanceCm * inv,
+                };
+              }
+            : projectSurfacePoint)
+        : null;
+      const surfaceField = scaledProjectPoint
+        ? { id: "ecocorazon_surface", projectPoint: scaledProjectPoint }
         : null;
 
       const contactPacket = {
@@ -247,11 +331,12 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         deferSubLayers: false,
       });
 
-      const tagged = rawItems.map((it) => ({
+      const taggedRaw = rawItems.map((it) => ({
         ...it,
         tooltipKey: "operator_hand",
         pickId: it.pickId || "operator_hand",
       }));
+      const tagged = needsScale ? scaleItemsAroundOrigin(taggedRaw, orig, effScale) : taggedRaw;
 
       lastSig = sig;
       cachedItems = tagged;

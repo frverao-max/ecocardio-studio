@@ -22,7 +22,7 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261220k";
+} from "./mesh-builders.js?v=20261221ec02";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
@@ -46,7 +46,7 @@ import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=2026122
 import {
   createEcoCorazonHandBridge,
   ECO_HAND_SKIN_TONES,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro28";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221ec02";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -4504,6 +4504,12 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   }
   lastWorldPose = worldPose;
   lastWorldBasePose = worldBasePose;
+  // EC-02: proporciones anatómicas calibradas por escena (brazo derecho ~0.78×, tórax ~0.88×)
+  const anatomicalProbeHandScale =
+    state.activeLab === "orientation" ? 0.72 :
+    state.activeLab === "thorax" ? 0.84 :
+    state.activeLab === "surfaces" ? 0.90 : 1.0;
+  const probeHandScale = rigScale * anatomicalProbeHandScale;
 
   // Map every anatomical structure to its procedural GPU material shader (bone, cartilage, myocardium, vessel, valve, skin, liver, lung, diaphragm, nerve)
   const resolveMaterialId = (s) => {
@@ -4515,7 +4521,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     if (id === "thyroid_gland" || id === "liver" || id === "gallbladder") return 7;
     if (id === "sternum" || id === "ribs" || grp === "bones" || id === "humerus" || id === "radius" || id === "ulna") return 1;
     if (id === "diaphragm") return 9;
-    if (id === "skin" || id === "phantom" || id === "pericardium") return 6;
+    if (id === "skin" || id === "right_hand" || id === "phantom" || id === "pericardium") return 6;
     if (s.isNerve || grp === "nerves") return 10;
     if (s.isTendon || id === "mitral" || id === "tricuspid" || id === "aortic_valve" || id === "pulmonary_valve") return 5;
     if (
@@ -4546,8 +4552,10 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         : true;
       if (!subVis) continue;
       const isThoraxCage = THORAX_BONE_IDS.has(s.id);
-      const isOuterSkin = s.id === "skin" || s.id === "phantom";
-      const cullBackFaces = Boolean(s.id === "skin" && s.thoraxPhysicsManaged);
+      const isThoraxOuterSkin = Boolean(s.id === "skin" && (s.thoraxPhysicsManaged || state.surfaceType === "thorax"));
+      const isOuterSkin = isThoraxOuterSkin || s.id === "phantom";
+      const isArmSkin = Boolean(s.id === "skin" && !isThoraxOuterSkin);
+      const cullBackFaces = Boolean(s.id === "skin" || s.id === "right_hand");
       const effOpacity = isThoraxCage ? s.opacity3D * state.thoraxOpacity : s.opacity3D;
       drawList.push({
         pickId: s.id,
@@ -4560,10 +4568,11 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         isThoraxCage,
         isOuterSkin,
         cullBackFaces,
+        transparentOrder: isArmSkin ? 25 : undefined,
         materialId: resolveMaterialId(s),
         shininess: s.shininess ?? (s.id === "costal_cartilage" ? 58 : 30),
         noOutline: Boolean(s.noOutline) || isOuterSkin || (isThoraxCage && effOpacity < 0.80),
-        outlineScale: s.outlineScale ?? (isThoraxCage ? 0.56 : 0.90),
+        outlineScale: s.outlineScale ?? (isArmSkin ? 0.45 : isThoraxCage ? 0.56 : 0.90),
         priority: s.acousticShadow ? 0.5 : -0.5,
       });
     }
@@ -4692,20 +4701,20 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   let notchWorldCenter = null;
   if (state.showProbe) {
     const probeMeshSig =
-      `${state.probeType}|${state.showCenterLine ? 1 : 0}|${rigScale.toFixed(3)}|` +
+      `${state.probeType}|${state.showCenterLine ? 1 : 0}|${probeHandScale.toFixed(3)}|` +
       `${worldPose.origin[0].toFixed(3)},${worldPose.origin[1].toFixed(3)},${worldPose.origin[2].toFixed(3)}|` +
       `${worldPose.beamDir[0].toFixed(4)},${worldPose.beamDir[1].toFixed(4)},${worldPose.beamDir[2].toFixed(4)}|` +
       `${worldPose.markDir[0].toFixed(4)},${worldPose.markDir[1].toFixed(4)},${worldPose.markDir[2].toFixed(4)}|` +
       `${worldPose.planeNormal[0].toFixed(4)},${worldPose.planeNormal[1].toFixed(4)},${worldPose.planeNormal[2].toFixed(4)}`;
     if (!cachedProbeParts || probeMeshSig !== lastProbeMeshSig) {
       const pm = probeModels[state.probeType];
-      const bodyW = transformLocalToWorldMesh(pm.body, worldPose, rigScale);
-      const lensW = transformLocalToWorldMesh(pm.lens, worldPose, rigScale);
-      const notchW = transformLocalToWorldMesh(pm.notch, worldPose, rigScale);
+      const bodyW = transformLocalToWorldMesh(pm.body, worldPose, probeHandScale);
+      const lensW = transformLocalToWorldMesh(pm.lens, worldPose, probeHandScale);
+      const notchW = transformLocalToWorldMesh(pm.notch, worldPose, probeHandScale);
       const centerLineW = state.showCenterLine && pm.centerLine
-        ? transformLocalToWorldMesh(pm.centerLine, worldPose, rigScale)
+        ? transformLocalToWorldMesh(pm.centerLine, worldPose, probeHandScale)
         : null;
-      const cableW = transformLocalToWorldMesh(pm.cable, worldPose, rigScale);
+      const cableW = transformLocalToWorldMesh(pm.cable, worldPose, probeHandScale);
       cachedProbeParts = {
         bodyW,
         lensW,
@@ -4789,7 +4798,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
             surfaceNormal: rotateDirByRigid(lastThoraxContact.surfaceNormal, state.surfaceTransform),
           }
         : lastThoraxContact;
-      const haloItem = buildThoraxContactHaloItem(haloContact, rigScale);
+      const haloItem = buildThoraxContactHaloItem(haloContact, probeHandScale);
       if (haloItem) drawList.push(haloItem);
     }
 
@@ -4844,7 +4853,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         projectSurfacePoint,
         visualStyle: state.visualStyle,
         isInteracting: isUserInteracting,
-        rigScale,
+        rigScale: probeHandScale,
         gripId: state.handGrip,
         showForearm: state.handShowForearm,
         skinColor: toneObj.rgb,
@@ -4863,7 +4872,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         (state.gestureMode !== "orbit" && state.gestureMode !== "pan" ? state.gestureMode : null);
       if (gizmoAxis) {
         drawList.push(
-          ...buildProbeGizmoItems(worldPose, gizmoAxis, state.moves, rigScale, {
+          ...buildProbeGizmoItems(worldPose, gizmoAxis, state.moves, probeHandScale, {
             gizmoMode: state.gizmoMode,
             gizmoScale: state.gizmoScale,
             gizmoOpacity: state.gizmoOpacity,
@@ -4890,8 +4899,8 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   }
 
   // Render 3D scene
-  const scaledBeamSpec = rigScale !== 1
-    ? { ...probeSpec, footprintWidthCm: probeSpec.footprintWidthCm * rigScale }
+  const scaledBeamSpec = probeHandScale !== 1
+    ? { ...probeSpec, footprintWidthCm: probeSpec.footprintWidthCm * probeHandScale }
     : probeSpec;
 
   // 3D Slice Contours rendered directly by Viewport3D from native `sliceContourSources`

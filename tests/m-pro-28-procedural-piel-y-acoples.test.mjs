@@ -247,5 +247,5 @@ test("M-PRO-28 d: wiring UI de controles procedurales, acoplamiento cromático y
   }
   assert.ok(labJs.includes("deriveCoupledHandColors"), "lab-basico.js debe usar deriveCoupledHandColors");
   assert.ok(labJs.includes("motor-procedural.mjs?v=20261221mpro28"), "lab-basico.js debe cargar mpro28");
-  assert.ok(rootHtml.includes("./src/main.js?v=20261221mpro28"), "index.html raíz debe cargar main.js?v=20261221mpro28");
+  assert.match(rootHtml, /\.\/src\/main\.js\?v=20261221(?:mpro28|ec\d+)/, "index.html raíz debe cargar main.js actualizado (mpro28/ec*)");
 });

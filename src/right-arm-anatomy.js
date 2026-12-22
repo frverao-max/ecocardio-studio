@@ -300,8 +300,8 @@ export function rightArmVolarSurfaceZ(y, x = 0) {
 function buildRightArmSkinSleeve() {
   const yMin = -13.2;
   const yMax = 18.5;
-  const ny = 54;
-  const segs = 36;
+  const ny = 64;
+  const segs = 40;
   const pos = [];
   const idx = [];
 
@@ -315,12 +315,16 @@ function buildRightArmSkinSleeve() {
     // - Olecranon prominence (-Z, y ~ +7.4)
     // - Biceps anterior contour (y ~ +11..+18) & medial bicipital sulcus (+X)
     // - Brachioradialis lateral bulge (-X, y ~ +1..+7)
+    // - Distal radial styloid (-X), ulnar head (+X, -Z) & volar flexor tendon ridge (FCR/PL)
     const epicMedBump = Math.exp(-Math.pow((y - 7.5) / 1.4, 2)) * 0.28;
     const epicLatBump = Math.exp(-Math.pow((y - 7.4) / 1.3, 2)) * 0.16;
     const olecranonBump = Math.exp(-Math.pow((y - 7.4) / 1.5, 2)) * 0.34;
     const cubitalDip = Math.exp(-Math.pow((y - 6.0) / 1.9, 2)) * 0.14;
     const brBulge = Math.exp(-Math.pow((y - 3.0) / 3.8, 2)) * 0.22;
     const bicepsSulcus = smoothstep(8.5, 13.0, y) * 0.16;
+    const radStylBump = Math.exp(-Math.pow((y + 11.8) / 1.1, 2)) * 0.12;
+    const ulnHeadBump = Math.exp(-Math.pow((y + 11.5) / 1.0, 2)) * 0.11;
+    const wristTendonRidge = Math.exp(-Math.pow((y + 10.5) / 2.2, 2)) * 0.06;
 
     for (let s = 0; s < segs; s++) {
       const ang = (s / segs) * Math.PI * 2;
@@ -328,8 +332,8 @@ function buildRightArmSkinSleeve() {
       const sz = Math.sin(ang);
 
       let x = cx * cs.halfX;
-      if (cx > 0) x += Math.pow(cx, 3) * epicMedBump;
-      if (cx < 0) x -= Math.pow(-cx, 3) * (epicLatBump + brBulge);
+      if (cx > 0) x += Math.pow(cx, 3) * (epicMedBump + ulnHeadBump * 0.6);
+      if (cx < 0) x -= Math.pow(-cx, 3) * (epicLatBump + brBulge + radStylBump);
       // Slight medial bicipital groove in the arm (+X, slightly anterior)
       if (cx > 0.35 && sz > -0.15 && sz < 0.65) {
         x -= bicepsSulcus * Math.sin(((sz + 0.15) / 0.8) * Math.PI);
@@ -337,8 +341,13 @@ function buildRightArmSkinSleeve() {
 
       const volarCurve = sz >= 0 ? Math.pow(sz, 0.84) : -Math.pow(-sz, 0.96);
       let z = cs.centerZ + volarCurve * cs.halfZ;
-      if (sz > 0.3) z -= cubitalDip * Math.pow(sz, 2) * Math.exp(-cx * cx * 3.0);
-      if (sz < -0.4) z -= olecranonBump * Math.pow(-sz, 3) * Math.exp(-cx * cx * 3.5);
+      if (sz > 0.3) {
+        z -= cubitalDip * Math.pow(sz, 2) * Math.exp(-cx * cx * 3.0);
+        z += wristTendonRidge * Math.exp(-Math.pow((cx + 0.18) / 0.22, 2));
+      }
+      if (sz < -0.4) {
+        z -= (olecranonBump * Math.exp(-cx * cx * 3.5) + ulnHeadBump * Math.exp(-Math.pow((cx - 0.65) / 0.3, 2))) * Math.pow(-sz, 3);
+      }
 
       pos.push(x, y, z);
     }
@@ -388,22 +397,22 @@ function buildRightHandSupination() {
 
   // 1. Sculpted Palm (carpal crease -> anatomical metacarpal arch with Thenar & Hypothenar eminences)
   const palmPts = sampleSpline([
-    [0.0,  -12.70, 3.10], // Seamless overlap with wrist skin sleeve (-13.2)
-    [-0.10, -14.5, 3.16], // Carpal heel & base of thenar/hypothenar
-    [-0.18, -16.8, 3.22], // Mid-palm (hollow volar center, slightly arched dorsally)
-    [-0.20, -18.8, 3.24], // Distal palmar crease
+    [0.0,  -12.35, 3.12], // Seamless overlap with wrist skin sleeve (-13.2)
+    [-0.08, -14.3, 3.16], // Carpal heel & base of thenar/hypothenar
+    [-0.16, -16.7, 3.22], // Mid-palm (hollow volar center, slightly arched dorsally)
+    [-0.19, -18.8, 3.24], // Distal palmar crease
     [-0.22, -20.15, 3.20], // Distal metacarpal arch apex
   ], 8);
 
   const palmMesh = buildTubeWithCenters(
     palmPts,
     (u) => {
-      // Smoothly widens from wrist (2.94) to broad metacarpal palm (3.65), softly rounds at MCP border
-      const width = 2.94 + 0.86 * Math.sin(u * Math.PI * 0.70) - 0.16 * Math.pow(u, 3);
+      // Smoothly widens from matched wrist (3.04) to broad metacarpal palm (3.72), softly rounds at MCP border
+      const width = 3.04 + 0.80 * Math.sin(u * Math.PI * 0.72) - 0.14 * Math.pow(u, 3);
       return width * roundTip(u, 0.90);
     },
     (u) => {
-      const thick = 1.82 - 0.56 * Math.pow(u, 0.80);
+      const thick = 1.92 - 0.64 * Math.pow(u, 0.82);
       return thick * roundTip(u, 0.89);
     },
     32,
@@ -480,10 +489,10 @@ function buildRightHandSupination() {
   // Real human length ratios, smooth metacarpal arch stagger, subtle natural splay,
   // physiological resting volar flexion cascade (ulnar fingers curl slightly more), PIP/DIP contours & rounded tips!
   const fingerSpecs = [
-    { bx: -2.26, tx: -2.84, by: -19.45, len: 6.75, rb: 0.72, rt: 0.44, curlZ: 0.92, archZ: 0.04 }, // Index (2nd)
-    { bx: -0.78, tx: -0.94, by: -19.95, len: 7.55, rb: 0.76, rt: 0.46, curlZ: 1.12, archZ: 0.08 }, // Middle (3rd, longest)
-    { bx:  0.68, tx:  0.94, by: -19.55, len: 6.95, rb: 0.71, rt: 0.43, curlZ: 1.32, archZ: 0.06 }, // Ring (4th)
-    { bx:  2.02, tx:  2.54, by: -18.70, len: 5.35, rb: 0.60, rt: 0.37, curlZ: 1.50, archZ: 0.00 }, // Pinky (5th, medial/ulnar)
+    { bx: -2.26, tx: -2.86, by: -19.45, len: 7.10, rb: 0.62, rt: 0.42, curlZ: 0.92, archZ: 0.04 }, // Index (2nd)
+    { bx: -0.78, tx: -0.94, by: -19.95, len: 7.90, rb: 0.66, rt: 0.44, curlZ: 1.12, archZ: 0.08 }, // Middle (3rd, longest)
+    { bx:  0.68, tx:  0.94, by: -19.55, len: 7.20, rb: 0.61, rt: 0.41, curlZ: 1.32, archZ: 0.06 }, // Ring (4th)
+    { bx:  2.02, tx:  2.54, by: -18.70, len: 5.60, rb: 0.52, rt: 0.35, curlZ: 1.50, archZ: 0.00 }, // Pinky (5th, medial/ulnar)
   ];
 
   for (const f of fingerSpecs) {
@@ -577,13 +586,15 @@ export function buildRightArmSurfaceStructures() {
       name: "Piel y subcutáneo · Brazo y Antebrazo Derecho (supinación · Netter Lám. 400)",
       shortLabel: "Piel / Subcut.",
       layer: "surface",
-      color3D: [0.92, 0.76, 0.64],
-      opacity3D: 0.28,
+      color3D: [0.78, 0.58, 0.46],
+      opacity3D: 0.34,
+      shininess: 22,
       echogenicity: 0.45,
       acousticImpedance: 0.50,
       acousticShadow: false,
       compressible: true,
-      noOutline: true,
+      noOutline: false,
+      outlineScale: 0.45,
       restPositions: new Float32Array(skinMesh.positions),
       mesh: skinMesh,
     },
@@ -592,13 +603,14 @@ export function buildRightArmSurfaceStructures() {
       name: "Mano Derecha en supinación (Pulgar = Lateral/Radial −X · Meñique = Medial/Ulnar +X)",
       shortLabel: "Mano Der.",
       layer: "surface",
-      color3D: [0.92, 0.76, 0.64],
+      color3D: [0.78, 0.58, 0.46],
       opacity3D: 1.0,
+      shininess: 24,
       echogenicity: 0.42,
       acousticImpedance: 0.44,
       acousticShadow: false,
       compressible: false,
-      outlineScale: 0.68,
+      outlineScale: 0.46,
       restPositions: new Float32Array(handMesh.positions),
       mesh: handMesh,
     },
@@ -736,8 +748,9 @@ function buildSkeletalStructures() {
       shortLabel: "Húmero",
       layer: "structures",
       group: "bones",
-      color3D: [0.93, 0.89, 0.79],
+      color3D: [0.88, 0.82, 0.70],
       opacity3D: 1.0,
+      outlineScale: 0.42,
       echogenicity: 0.96,
       wallEchogenicity: 0.99,
       acousticImpedance: 0.98,
@@ -752,8 +765,9 @@ function buildSkeletalStructures() {
       shortLabel: "Radio",
       layer: "structures",
       group: "bones",
-      color3D: [0.92, 0.88, 0.78],
+      color3D: [0.88, 0.82, 0.70],
       opacity3D: 1.0,
+      outlineScale: 0.42,
       echogenicity: 0.96,
       wallEchogenicity: 0.99,
       acousticImpedance: 0.98,
@@ -768,8 +782,9 @@ function buildSkeletalStructures() {
       shortLabel: "Cúbito",
       layer: "structures",
       group: "bones",
-      color3D: [0.90, 0.85, 0.75],
+      color3D: [0.86, 0.80, 0.68],
       opacity3D: 1.0,
+      outlineScale: 0.42,
       echogenicity: 0.96,
       wallEchogenicity: 0.99,
       acousticImpedance: 0.98,
@@ -1004,8 +1019,8 @@ function buildMuscleAndTendonStructures() {
       id: "biceps_m",
       name: "Músculo Bíceps Braquial (compartimento anterior del brazo · Netter Lám. 419, 423)",
       shortLabel: "M. Bíceps",
-      color3D: [0.78, 0.34, 0.33],
-      opacity3D: 0.34,
+      color3D: [0.74, 0.30, 0.30],
+      opacity3D: 0.42,
       restPositions: new Float32Array(bicepsMesh.positions),
       mesh: bicepsMesh,
     },
@@ -1016,14 +1031,14 @@ function buildMuscleAndTendonStructures() {
       layer: "structures",
       group: "muscles",
       isTendon: true,
-      color3D: [0.94, 0.91, 0.83],
-      opacity3D: 0.88,
+      color3D: [0.90, 0.87, 0.79],
+      opacity3D: 0.92,
       echogenicity: 0.86,
       wallEchogenicity: 0.95,
       acousticImpedance: 0.86,
       acousticShadow: false,
       compressible: false,
-      outlineScale: 0.75,
+      outlineScale: 0.34,
       restPositions: new Float32Array(bicepsTendonMesh.positions),
       mesh: bicepsTendonMesh,
     },
@@ -1032,8 +1047,8 @@ function buildMuscleAndTendonStructures() {
       id: "brachialis_m",
       name: "Músculo Braquial Anterior (suelo muscular de la fosa cubital sobre el húmero · Netter Lám. 419, 423)",
       shortLabel: "M. Braquial",
-      color3D: [0.73, 0.32, 0.32],
-      opacity3D: 0.32,
+      color3D: [0.69, 0.28, 0.28],
+      opacity3D: 0.38,
       restPositions: new Float32Array(brachialisMesh.positions),
       mesh: brachialisMesh,
     },
@@ -1042,8 +1057,8 @@ function buildMuscleAndTendonStructures() {
       id: "triceps_m",
       name: "Músculo Tríceps Braquial (compartimento posterior del brazo · Netter Lám. 420, 423)",
       shortLabel: "M. Tríceps",
-      color3D: [0.70, 0.31, 0.33],
-      opacity3D: 0.28,
+      color3D: [0.66, 0.27, 0.29],
+      opacity3D: 0.36,
       restPositions: new Float32Array(tricepsMesh.positions),
       mesh: tricepsMesh,
     },
@@ -1052,8 +1067,8 @@ function buildMuscleAndTendonStructures() {
       id: "brachioradialis_m",
       name: "Músculo Braquiorradial (borde lateral: cubre A. Radial y N. Radial sup. · Netter Lám. 434, 437)",
       shortLabel: "Braquiorradial",
-      color3D: [0.80, 0.38, 0.35],
-      opacity3D: 0.34,
+      color3D: [0.76, 0.32, 0.31],
+      opacity3D: 0.42,
       restPositions: new Float32Array(brachioradMesh.positions),
       mesh: brachioradMesh,
     },
@@ -1062,8 +1077,8 @@ function buildMuscleAndTendonStructures() {
       id: "pronator_teres_m",
       name: "Músculo Pronador Redondo (pared medial de la fosa cubital · Netter Lám. 434, 437)",
       shortLabel: "Pron. Redondo",
-      color3D: [0.77, 0.36, 0.34],
-      opacity3D: 0.34,
+      color3D: [0.73, 0.31, 0.30],
+      opacity3D: 0.42,
       restPositions: new Float32Array(pronTeresMesh.positions),
       mesh: pronTeresMesh,
     },
@@ -1072,8 +1087,8 @@ function buildMuscleAndTendonStructures() {
       id: "flexor_sup_m",
       name: "Flexores Superficiales (FDS / FCR / Palmar Largo · techo del N. Mediano · Netter Lám. 435, 437)",
       shortLabel: "Flex. Sup. (FDS)",
-      color3D: [0.79, 0.36, 0.35],
-      opacity3D: 0.32,
+      color3D: [0.75, 0.31, 0.31],
+      opacity3D: 0.40,
       restPositions: new Float32Array(fdsMesh.positions),
       mesh: fdsMesh,
     },
@@ -1082,8 +1097,8 @@ function buildMuscleAndTendonStructures() {
       id: "fcu_m",
       name: "Músculo Flexor Cubital del Carpo (FCU · cubre A. y N. Cubitales · Netter Lám. 434, 437)",
       shortLabel: "M. FCU",
-      color3D: [0.75, 0.34, 0.35],
-      opacity3D: 0.32,
+      color3D: [0.71, 0.30, 0.31],
+      opacity3D: 0.40,
       restPositions: new Float32Array(fcuMesh.positions),
       mesh: fcuMesh,
     },
@@ -1092,8 +1107,8 @@ function buildMuscleAndTendonStructures() {
       id: "flexor_deep_m",
       name: "Flexores Profundos (FDP / FPL) y Pronador Cuadrado en muñeca (suelo del N. Mediano · Netter Lám. 436, 437)",
       shortLabel: "Flex. Prof. / PQ",
-      color3D: [0.71, 0.32, 0.33],
-      opacity3D: 0.30,
+      color3D: [0.68, 0.28, 0.29],
+      opacity3D: 0.38,
       restPositions: new Float32Array(flexorDeepMesh.positions),
       mesh: flexorDeepMesh,
     },
@@ -1104,14 +1119,15 @@ function buildMuscleAndTendonStructures() {
       layer: "structures",
       group: "muscles",
       isTendon: true,
-      color3D: [0.94, 0.91, 0.84],
-      opacity3D: 0.86,
+      color3D: [0.90, 0.87, 0.79],
+      opacity3D: 0.90,
+      outlineScale: 0.34,
       echogenicity: 0.86,
       wallEchogenicity: 0.95,
       acousticImpedance: 0.86,
       acousticShadow: false,
       compressible: false,
-      noOutline: true,
+      noOutline: false,
       restPositions: new Float32Array(flexorTendonsMesh.positions),
       mesh: flexorTendonsMesh,
     },
@@ -1140,64 +1156,78 @@ function buildNeurovascularStructures() {
     ]);
 
   // --- 1. SUPERFICIAL VENOUS NETWORK (Subcutaneous "Egyptian eye" compartment -> ULTRA-COMPRESSIBLE! · PMC12064190 / Netter Lám. 403, 404, 423, 437) ---
-  // Cephalic Vein: lateral subcutaneous compartment (~2.3–3.8 mm anterior wall depth, 3.3–4.2 mm adult width)
+  // Cephalic Vein: lateral subcutaneous compartment (~2.3–3.8 mm anterior wall depth, subtle organic S-curve)
   const cephalicPts = sampleSubqSpline([
-    [-2.04, -13.0, 0.36], // Distal wrist lateral (anterior wall ~2.3 mm below skin, above 6.2 mm fascia)
-    [-2.14, -8.5,  0.41], // Distal-mid forearm
-    [-2.24, -2.0,  0.46], // Mid-forearm (~3.1 mm anterior wall, cleanly inside subcutis over Brachioradialis fascia)
-    [-2.48,  4.0,  0.48], // Lateral cubital fossa (joins Median Cubital V.)
-    [-2.56,  7.2,  0.50], // Elbow lateral
-    [-2.74, 11.5,  0.53], // Distal-mid arm lateral (~3.7 mm anterior wall)
-    [-2.68, 15.5,  0.55], // Mid-arm lateral to biceps
-    [-2.42, 18.4,  0.56], // Proximal arm heading toward deltopectoral groove
-  ], 7);
+    [-2.02, -13.0, 0.36],
+    [-2.20, -8.5,  0.41],
+    [-2.16, -4.5,  0.44],
+    [-2.30, -1.0,  0.46],
+    [-2.52,  3.8,  0.48], // Lateral cubital fossa (joins Median Cubital V.)
+    [-2.60,  7.2,  0.50],
+    [-2.78, 11.5,  0.53],
+    [-2.66, 15.5,  0.55],
+    [-2.38, 18.4,  0.56],
+  ], 9);
   const cephalicMesh = buildTubeWithCenters(
     cephalicPts,
-    (u) => 0.165 + 0.045 * u, // 3.3 mm -> 4.2 mm resting width
-    (u) => 0.125 + 0.038 * u, // 2.5 mm -> 3.3 mm resting AP height (natural gentle oval)
-    18,
+    (u) => 0.165 + 0.045 * u,
+    (u) => 0.125 + 0.038 * u,
+    20,
     true
   );
 
-  // Basilic Vein: subcutaneous medial forearm (~2.4–3.5 mm anterior wall) -> PIERCES deep brachial fascia at mid-arm (y ~ +11..+14 cm)
-  // descending alongside the medial brachial neurovascular bundle (authentic PICC ultrasound window · Netter Lám. 403, 423!)
+  // Basilic Vein: subcutaneous medial forearm -> organic gentle arch -> PIERCES deep brachial fascia at mid-arm
   const basilicPts = sampleSubqSpline([
-    [1.92, -12.8, 0.37], // Distal wrist medial
-    [1.98,  -8.0, 0.42], // Distal-mid forearm medial
-    [2.04,  -2.0, 0.47], // Mid-forearm medial (~3.2 mm anterior wall)
-    [2.14,   4.5, 0.50], // Medial cubital
-    [2.12,   7.6, 0.54], // Proximal cubital (about to pierce fascia)
-    [1.86,  11.5, 0.96], // Piercing brachial fascia inside linear probe window (PICC view · ~7.8 mm deep!)
-    [1.82,  15.0, 1.18], // Deep medial alongside brachial veins/artery (~10 mm deep)
-    [1.78,  18.4, 1.28],
-  ], 7);
+    [1.90, -12.8, 0.37],
+    [2.06,  -8.0, 0.42],
+    [1.96,  -3.5, 0.46],
+    [2.12,   1.2, 0.48],
+    [2.18,   4.8, 0.50],
+    [2.12,   7.6, 0.54],
+    [1.86,  11.5, 0.96],
+    [1.80,  15.0, 1.18],
+    [1.76,  18.4, 1.28],
+  ], 9);
   const basilicMesh = buildTubeWithCenters(
     basilicPts,
-    (u) => 0.175 + 0.065 * u, // 3.5 mm -> 4.8 mm in arm PICC zone
-    (u) => 0.135 + 0.055 * u, // 2.7 mm -> 3.8 mm AP
-    18,
+    (u) => 0.175 + 0.065 * u,
+    (u) => 0.135 + 0.055 * u,
+    20,
     true
   );
 
-  // Classic Netter Oblique Median Cubital Vein bridging Cephalic (-X) -> Basilic (+X) over Bicipital Aponeurosis
+  // Curved anatomical Median Cubital Vein confluence (smooth S-arc bridging Cephalic -> Basilic)
   const medCubitalPts = sampleSubqSpline([
-    [-2.48, 4.0, 0.48],
-    [-1.32, 4.8, 0.46],
-    [ 0.02, 5.6, 0.45], // Center of cubital fossa (~3.0 mm anterior wall, cleanly above bicipital aponeurosis at 8.6 mm!)
-    [ 1.18, 6.4, 0.48],
-    [ 2.12, 7.3, 0.52],
-  ], 7);
-  const medianCubitalMesh = buildTubeWithCenters(medCubitalPts, 0.21, 0.155, 18, true);
+    [-2.52, 3.8, 0.48],
+    [-1.48, 4.35, 0.46],
+    [-0.12, 5.45, 0.45],
+    [ 1.08, 6.65, 0.48],
+    [ 2.12, 7.45, 0.52],
+  ], 9);
+  const medianCubitalMesh = buildTubeWithCenters(
+    medCubitalPts,
+    (u) => 0.18 + 0.04 * Math.sin(u * Math.PI),
+    (u) => 0.135 + 0.025 * Math.sin(u * Math.PI),
+    20,
+    true
+  );
 
-  // Separate Median Antebrachial Vein ascending volar forearm midline into Median Cubital Vein (Netter Lám. 404)
+  // Organic Median Antebrachial Vein ascending volar forearm midline with gentle meander
   const medAntebrachialPts = sampleSubqSpline([
-    [-0.18, -12.0, 0.36],
-    [-0.25,  -7.0, 0.40],
-    [-0.32,  -2.0, 0.43],
-    [-0.45,   2.5, 0.45],
-    [-0.65,   5.1, 0.46],
-  ], 6);
-  const medianAntebrachialMesh = buildTubeWithCenters(medAntebrachialPts, 0.145, 0.115, 16, true);
+    [-0.12, -12.0, 0.36],
+    [-0.36,  -8.2, 0.39],
+    [-0.18,  -4.2, 0.42],
+    [-0.44,  -0.4, 0.44],
+    [-0.38,   3.0, 0.45],
+    [-0.78,   5.15, 0.46],
+  ], 9);
+  const medianAntebrachialMesh = buildTubeWithCenters(
+    medAntebrachialPts,
+    (u) => 0.125 + 0.03 * u,
+    (u) => 0.10 + 0.025 * u,
+    20,
+    true
+  );
 
   // --- 2. DEEP ARTERIAL TREE (PULSATILE, RESISTANT TO COMPRESSION · Netter Lám. 421, 423, 435–437) ---
   // Brachial Artery: medial bicipital groove in arm -> cubital fossa (medial to biceps tendon) -> bifurcates at y = +4.4 cm!
@@ -1323,8 +1353,10 @@ function buildNeurovascularStructures() {
       shortLabel: "V. Cefálica",
       layer: "structures",
       group: "superficial_veins",
-      color3D: [0.24, 0.54, 0.90],
+      color3D: [0.20, 0.48, 0.80],
       opacity3D: 1.0,
+      shininess: 48,
+      outlineScale: 0.30,
       echogenicity: 0.08,
       wallEchogenicity: 0.75,
       acousticImpedance: 0.70,
@@ -1341,8 +1373,10 @@ function buildNeurovascularStructures() {
       shortLabel: "V. Basílica",
       layer: "structures",
       group: "superficial_veins",
-      color3D: [0.22, 0.50, 0.88],
+      color3D: [0.19, 0.45, 0.78],
       opacity3D: 1.0,
+      shininess: 48,
+      outlineScale: 0.30,
       echogenicity: 0.08,
       wallEchogenicity: 0.75,
       acousticImpedance: 0.70,
@@ -1359,8 +1393,10 @@ function buildNeurovascularStructures() {
       shortLabel: "V. Med. Cubital",
       layer: "structures",
       group: "superficial_veins",
-      color3D: [0.30, 0.62, 0.94],
+      color3D: [0.24, 0.54, 0.84],
       opacity3D: 1.0,
+      shininess: 48,
+      outlineScale: 0.30,
       echogenicity: 0.08,
       wallEchogenicity: 0.76,
       acousticImpedance: 0.72,
@@ -1377,8 +1413,10 @@ function buildNeurovascularStructures() {
       shortLabel: "V. Med. Antebr.",
       layer: "structures",
       group: "superficial_veins",
-      color3D: [0.28, 0.58, 0.92],
+      color3D: [0.22, 0.51, 0.82],
       opacity3D: 1.0,
+      shininess: 48,
+      outlineScale: 0.30,
       echogenicity: 0.08,
       wallEchogenicity: 0.75,
       acousticImpedance: 0.71,
@@ -1395,8 +1433,9 @@ function buildNeurovascularStructures() {
       shortLabel: "V. Comitantes",
       layer: "structures",
       group: "arteries",
-      color3D: [0.26, 0.48, 0.82],
+      color3D: [0.22, 0.43, 0.74],
       opacity3D: 1.0,
+      shininess: 46,
       echogenicity: 0.09,
       wallEchogenicity: 0.72,
       acousticImpedance: 0.68,
@@ -1414,8 +1453,10 @@ function buildNeurovascularStructures() {
       shortLabel: "A. Braquial",
       layer: "structures",
       group: "arteries",
-      color3D: [0.91, 0.28, 0.30],
+      color3D: [0.84, 0.22, 0.25],
       opacity3D: 1.0,
+      shininess: 52,
+      outlineScale: 0.34,
       echogenicity: 0.07,
       wallEchogenicity: 0.94,
       acousticImpedance: 0.88,
@@ -1433,8 +1474,10 @@ function buildNeurovascularStructures() {
       shortLabel: "A. Radial",
       layer: "structures",
       group: "arteries",
-      color3D: [0.93, 0.31, 0.32],
+      color3D: [0.86, 0.24, 0.26],
       opacity3D: 1.0,
+      shininess: 52,
+      outlineScale: 0.34,
       echogenicity: 0.07,
       wallEchogenicity: 0.94,
       acousticImpedance: 0.88,
@@ -1452,8 +1495,10 @@ function buildNeurovascularStructures() {
       shortLabel: "A. Ulnar",
       layer: "structures",
       group: "arteries",
-      color3D: [0.88, 0.27, 0.31],
+      color3D: [0.82, 0.21, 0.25],
       opacity3D: 1.0,
+      shininess: 52,
+      outlineScale: 0.34,
       echogenicity: 0.07,
       wallEchogenicity: 0.92,
       acousticImpedance: 0.86,
@@ -1471,8 +1516,10 @@ function buildNeurovascularStructures() {
       shortLabel: "N. Mediano",
       layer: "structures",
       group: "nerves",
-      color3D: [0.95, 0.80, 0.32],
+      color3D: [0.88, 0.73, 0.32],
       opacity3D: 1.0,
+      shininess: 40,
+      outlineScale: 0.28,
       echogenicity: 0.82,
       wallEchogenicity: 0.92,
       acousticImpedance: 0.80,
@@ -1488,8 +1535,10 @@ function buildNeurovascularStructures() {
       shortLabel: "N. Cubital",
       layer: "structures",
       group: "nerves",
-      color3D: [0.93, 0.77, 0.29],
+      color3D: [0.86, 0.71, 0.30],
       opacity3D: 1.0,
+      shininess: 40,
+      outlineScale: 0.28,
       echogenicity: 0.80,
       wallEchogenicity: 0.90,
       acousticImpedance: 0.78,
@@ -1505,13 +1554,10 @@ function buildNeurovascularStructures() {
       shortLabel: "N. Radial",
       layer: "structures",
       group: "nerves",
-      color3D: [0.94, 0.79, 0.34],
+      color3D: [0.88, 0.73, 0.34],
       opacity3D: 1.0,
-      echogenicity: 0.78,
-      wallEchogenicity: 0.88,
-      acousticImpedance: 0.76,
-      acousticShadow: false,
-      isNerve: true,
+      shininess: 40,
+      outlineScale: 0.28,
       compressible: false,
       restPositions: new Float32Array(radialNMesh.positions),
       mesh: radialNMesh,

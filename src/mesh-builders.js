@@ -15,7 +15,7 @@ import {
   buildRightArmStructures,
   rightArmVolarSurfaceZ,
   rightArmCrossSection,
-} from "./right-arm-anatomy.js?v=20261220k";
+} from "./right-arm-anatomy.js?v=20261221ec02";
 
 export {
   buildRightArmSurfaceStructures,
