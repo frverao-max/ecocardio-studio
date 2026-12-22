@@ -45,7 +45,8 @@ import {
   projectPointToProbeSurface,
   probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro14";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro16";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro16";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -602,7 +603,8 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   //                            palmFacingDot = 0.97–1.00, 0 penetraciones en palma, metacarpianos y falanges)
   //    Espejado exacto para mano izquierda (s = -1).
   const probeType = opts.probeType || contactPacket.probeType || contactPacket.probeSpec?.id || "linear";
-  const gripTargets = computeGripTargets(probeType, grip.id, handedness);
+  const useFcoRig = Boolean(opts.useFcoRig);
+  const gripTargets = computeGripTargets(probeType, grip.id, handedness, useFcoRig);
   const wp = gripTargets.wristPose;
   const compDrop = comp01 * 0.35;
   const wristOrigin = add3(
@@ -624,8 +626,11 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   wristFrame = rotateFrameLocal(wristFrame, "z", wp.rz * s);
 
   const S = getSegmentLengths(opts.operatorProfile);
+  const fcoProfileScale = clamp(S.fingers.middle.metacarpal / 6.5, 0.82, 1.22);
+  const isRightHand = handedness !== "left";
 
   // 2b. IK de los 5 dedos sobre la carcasa real de la sonda + anclaje cutáneo (meñique/anular en lápiz)
+  //     Cuando `useFcoRig = true`, resuelve DIRECTAMENTE sobre la cadena real de `fco-hand.bin` (0 mm desfase).
   const enableGripIK = opts.enableGripIK !== false;
   const runFingerIKPass = (refineOnly = false) => {
     const contacts = [];
@@ -657,6 +662,9 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
         probePose: pose,
         surfaceField,
         refineOnly,
+        evalChainOverride: useFcoRig
+          ? (candAng) => evalFcoFingerChainWorld(fk, wristFrame, candAng, isRightHand, fcoProfileScale, joints.sorlCoupling !== false)
+          : null,
       });
       joints[fk] = { ...joints[fk], ...ikRes.angles };
       contacts.push(ikRes);
@@ -679,13 +687,21 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     const liftAboveSurface = (maxPasses = 4) => {
       let accumulated = 0;
       for (let pass = 0; pass < maxPasses; pass++) {
-        const checkPts = [
-          wristFrame.origin,
-          handParts.palmCenter,
-          handParts.thenarCenter,
-          handParts.hypothenarCenter,
-          ...Object.values(handParts.fingers).flatMap((f) => f.joints.map((jt) => jt.pos)),
-        ];
+        const checkPts = useFcoRig
+          ? [
+              wristFrame.origin,
+              frameToWorld(wristFrame, [0, 5.8 * fcoProfileScale, 0.3 * fcoProfileScale]),
+              ...["thumb", "index", "middle", "ring", "pinky"].flatMap(
+                (fk) => evalFcoFingerChainWorld(fk, wristFrame, joints[fk], isRightHand, fcoProfileScale, joints.sorlCoupling !== false).pts
+              ),
+            ]
+          : [
+              wristFrame.origin,
+              handParts.palmCenter,
+              handParts.thenarCenter,
+              handParts.hypothenarCenter,
+              ...Object.values(handParts.fingers).flatMap((f) => f.joints.map((jt) => jt.pos)),
+            ];
         let minDist = Infinity;
         let liftNormal = scale3(pose.beamDir, -1);
         for (const pt of checkPts) {
@@ -719,7 +735,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     // Si se elevó la muñeca para no tocar la piel, afinar el IK de dedos sin saltos grandes
     // y aplicar un pase final de elevación rígida para garantizar 0 penetraciones cutáneas.
     if (enableGripIK && totalLift > 0.02) {
-      gripContacts = runFingerIKPass(true);
+      gripContacts = runFingerIKPass(totalLift <= 0.25);
       handParts = buildHandFromWristFrame(
         wristFrame,
         joints,
@@ -733,7 +749,9 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     // Actualizar distancias cutáneas, de carcasa y contacto real post-elevación
     for (const c of gripContacts) {
       const f = handParts.fingers[c.fingerId];
-      const tipPos = f?.joints?.[f.joints.length - 1]?.pos;
+      const tipPos = useFcoRig
+        ? evalFcoFingerChainWorld(c.fingerId, wristFrame, joints[c.fingerId], isRightHand, fcoProfileScale, joints.sorlCoupling !== false).tip
+        : f?.joints?.[f.joints.length - 1]?.pos;
       if (tipPos) {
         const proj = surfaceField.projectPoint(tipPos);
         c.skinSignedDistCm = +proj.signedDistanceCm.toFixed(3);

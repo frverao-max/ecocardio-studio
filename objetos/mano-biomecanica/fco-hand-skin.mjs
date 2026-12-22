@@ -13,7 +13,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro10";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro16";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -647,6 +647,127 @@ const FCO_META_BASES = [
   [10, -40, -7],  // Anular
   [18, -41, -5],  // Meñique
 ];
+
+/**
+ * Evalúa la cadena articular exacta (mm→cm en mundo) de UN dedo del rig esculpido `fco-hand.bin`
+ * (idénticos pivotes, ejes y deformación que `computeFcoInternalSkeleton` y `updatePose`, sin push).
+ * Permite al IK resolver **directamente sobre el mismo esqueleto que dibuja el navegador** (0 mm desfase).
+ */
+export function evalFcoFingerChainWorld(fingerId, wf, angles, isRight = true, profileScale = 1.0, sorl = true) {
+  const s = 0.1 * profileScale;
+  const xSign = isRight ? -1 : 1;
+  const toW = (px, py, pz, ryOrig = py) => {
+    const cxMm = fcoCenterX(ryOrig);
+    const czMm = fcoCenterZ(ryOrig);
+    const lx = xSign * (px - cxMm) * s;
+    const ly = (py - Y_WRIST_MM) * s;
+    const lz = (pz - czMm) * s;
+    return [
+      wf.origin[0] + wf.x[0] * lx + wf.y[0] * ly + wf.z[0] * lz,
+      wf.origin[1] + wf.x[1] * lx + wf.y[1] * ly + wf.z[1] * lz,
+      wf.origin[2] + wf.x[2] * lx + wf.y[2] * ly + wf.z[2] * lz,
+    ];
+  };
+
+  if (fingerId === "thumb") {
+    const cmcFlex = clamp(angles.cmcFlex ?? 0, -15, 50);
+    const cmcAbd = clamp(angles.cmcAbd ?? 20, 0, 60);
+    const cmcPron = clamp(0.55 * cmcAbd + 0.35 * cmcFlex, 0, 58);
+    const mcpFlex = clamp(angles.mcpFlex ?? 0, -10, 55);
+    const ipFlex = clamp(angles.ipFlex ?? 0, -10, 75);
+    const tSpreadZ = clamp((cmcAbd - 20) * 0.45, -12, 22);
+    const tPalmAbdX = clamp((cmcAbd - 20) * 0.55, -14, 24);
+    const tsRad = tSpreadZ * DEG2RAD;
+    const cosTs = Math.cos(tsRad);
+    const sinTs = Math.sin(tsRad);
+    const thAx = FCO_THUMB_AXES.map((ax) => [
+      ax[0] * cosTs - ax[1] * sinTs,
+      ax[0] * sinTs + ax[1] * cosTs,
+      ax[2],
+    ]);
+    const thFlexRad = [cmcFlex * DEG2RAD, mcpFlex * DEG2RAD, ipFlex * DEG2RAD];
+    const thPalmAbdRad = tPalmAbdX * DEG2RAD;
+    const pts = [];
+    for (let k = 0; k < FCO_THUMB_CENTERS.length; k++) {
+      const rest = FCO_THUMB_CENTERS[k];
+      let px = rest[0]; let py = rest[1]; let pz = rest[2];
+      const mask = smoothstep(-px, 16, 28) * smoothstep(pz, 4, 17);
+      const w0 = smoothstep(py, -13, 5) * mask;
+      const w1 = smoothstep(py, -2, 13.4) * mask;
+      const w2 = smoothstep(py, 12, 24.8) * mask;
+      const a2 = thFlexRad[2] * w2;
+      if (Math.abs(a2) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[2][0], FCO_THUMB_CENTERS[2][1], FCO_THUMB_CENTERS[2][2], thAx[2][0], thAx[2][1], thAx[2][2], Math.sin(a2), Math.cos(a2));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const a1 = thFlexRad[1] * w1;
+      if (Math.abs(a1) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[1][0], FCO_THUMB_CENTERS[1][1], FCO_THUMB_CENTERS[1][2], thAx[1][0], thAx[1][1], thAx[1][2], Math.sin(a1), Math.cos(a1));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const a0 = thFlexRad[0] * w0;
+      if (Math.abs(a0) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[0][0], FCO_THUMB_CENTERS[0][1], FCO_THUMB_CENTERS[0][2], thAx[0][0], thAx[0][1], thAx[0][2], Math.sin(a0), Math.cos(a0));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const abdX = thPalmAbdRad * w0;
+      if (Math.abs(abdX) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[0][0], FCO_THUMB_CENTERS[0][1], FCO_THUMB_CENTERS[0][2], 1, 0, 0, Math.sin(abdX), Math.cos(abdX));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      const spZ = tsRad * w0;
+      if (Math.abs(spZ) > 1e-5) {
+        rotAroundPivot(px, py, pz, FCO_THUMB_CENTERS[0][0], FCO_THUMB_CENTERS[0][1], FCO_THUMB_CENTERS[0][2], 0, 0, 1, Math.sin(spZ), Math.cos(spZ));
+        px = _rx; py = _ry; pz = _rz;
+      }
+      pts.push(toW(px, py, pz, rest[1]));
+    }
+    return { pts, tip: pts[pts.length - 1], angles: { cmcFlex, cmcAbd, cmcPron, mcpFlex, ipFlex } };
+  }
+
+  const reg = fingerId === "index" ? 1 : fingerId === "middle" ? 2 : fingerId === "ring" ? 3 : 4;
+  const mcpDeg = clamp(angles.mcpFlex ?? 0, -22, 85);
+  const abdDeg = clamp(angles.mcpAbd ?? 0, -18, 18);
+  const pipDeg = clamp(angles.pipFlex ?? 0, 0, 100);
+  const dipDeg = sorl
+    ? clamp(+(pipDeg * 0.76).toFixed(1), 0, 78)
+    : clamp(angles.dipFlex ?? +(pipDeg * 0.76).toFixed(1), 0, 78);
+  const jList = FCO_FINGER_JOINTS[reg];
+  const j0 = jList[0]; const j1 = jList[1]; const j2 = jList[2];
+  const pts = [toW(FCO_META_BASES[reg][0], FCO_META_BASES[reg][1], FCO_META_BASES[reg][2], FCO_META_BASES[reg][1])];
+  for (let k = 0; k < jList.length; k++) {
+    const rest = jList[k];
+    let px = rest[0]; let py = rest[1]; let pz = rest[2];
+    const w1 = smoothstep(rest[1], j1[1] - 4, j1[1] + 4);
+    const w2 = smoothstep(rest[1], j2[1] - 4, j2[1] + 4);
+    const dAng = dipDeg * DEG2RAD * w2;
+    if (Math.abs(dAng) > 1e-5) {
+      const sa = Math.sin(dAng); const ca = Math.cos(dAng);
+      const vy = py - j2[1]; const vz = pz - j2[2];
+      py = j2[1] + vy * ca - vz * sa; pz = j2[2] + vy * sa + vz * ca;
+    }
+    const pAng = pipDeg * DEG2RAD * w1;
+    if (Math.abs(pAng) > 1e-5) {
+      const sa = Math.sin(pAng); const ca = Math.cos(pAng);
+      const vy = py - j1[1]; const vz = pz - j1[2];
+      py = j1[1] + vy * ca - vz * sa; pz = j1[2] + vy * sa + vz * ca;
+    }
+    const mAng = mcpDeg * DEG2RAD;
+    if (Math.abs(mAng) > 1e-5) {
+      const sa = Math.sin(mAng); const ca = Math.cos(mAng);
+      const vy = py - j0[1]; const vz = pz - j0[2];
+      py = j0[1] + vy * ca - vz * sa; pz = j0[2] + vy * sa + vz * ca;
+    }
+    const abd = abdDeg * DEG2RAD * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+    if (Math.abs(abd) > 1e-5) {
+      const sa = Math.sin(abd); const ca = Math.cos(abd);
+      const vx = px - j0[0]; const vy = py - j0[1];
+      px = j0[0] + vx * ca - vy * sa; py = j0[1] + vx * sa + vy * ca;
+    }
+    pts.push(toW(px, py, pz, rest[1]));
+  }
+  return { pts, tip: pts[pts.length - 1], angles: { mcpFlex: mcpDeg, mcpAbd: abdDeg, pipFlex: pipDeg, dipFlex: dipDeg } };
+}
 
 /**
  * Calcula el esqueleto interno alineado 1:1 con los pivotes y deformación de la malla FCO LAB,

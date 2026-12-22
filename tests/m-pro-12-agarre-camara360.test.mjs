@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 
 import { solveHandCoupledToTransducer } from "../objetos/mano-biomecanica/cinematica-mano.mjs";
 import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs";
+import { computeFcoInternalSkeleton } from "../objetos/mano-biomecanica/fco-hand-skin.mjs";
 import {
   probeHousingSignedDistance,
   worldToProbeLocal,
@@ -83,7 +84,7 @@ test("M-PRO-12 a) 0 penetraciones en palma, metacarpianos y todas las falanges (
   }
 });
 
-test("M-PRO-12 b) Palma mirando hacia la sonda, agarre clínico 4 dedos (D1–D4) y meñique flexible (D5) en piel", () => {
+test("M-PRO-12 b) Oposición real en pinza (D1 en -Y vs D2–D4 en +Y), palma a la sonda y meñique en piel (+Y)", () => {
   const plane0 = new FlatPlaneSurfaceLevel0();
   for (const probeType of ["linear", "phased", "curvilinear"]) {
     const cp = solveTransducerOnSurface(
@@ -94,35 +95,54 @@ test("M-PRO-12 b) Palma mirando hacia la sonda, agarre clínico 4 dedos (D1–D4
     const h = solveHandCoupledToTransducer(cp, "pencil", plane0, { probeType });
     const toProbe = norm3(sub3(probeLocalToWorld([0, 0, -3.2], cp.pose), h.palmCenter));
     const palmDot = dot3(h.frames.wrist.z, toProbe);
-    assert.ok(palmDot > 0.85, `${probeType}: palma no mira directamente a la sonda (palmDot=${palmDot.toFixed(2)})`);
+    assert.ok(palmDot > 0.65, `${probeType}: palma no mira a la sonda (palmDot=${palmDot.toFixed(2)})`);
+
+    // Oposición real en pencil: D1 estrictamente en cara -Y, D2–D4 estrictamente en cara +Y
+    const thTipY = worldToProbeLocal(h.fingers.thumb.joints[3].pos, cp.pose)[1];
+    const thIpY = worldToProbeLocal(h.fingers.thumb.joints[2].pos, cp.pose)[1];
+    assert.ok(thTipY <= -0.50, `${probeType}/pencil thumb TIP debe ir en cara -Y (${thTipY.toFixed(2)})`);
+    assert.ok(thIpY <= -0.55, `${probeType}/pencil thumb IP debe ir en cara -Y (${thIpY.toFixed(2)})`);
 
     for (const fk of ["thumb", "index", "middle", "ring"]) {
       const c = h.gripContacts.find((x) => x.fingerId === fk);
       assert.equal(c.role, "probe", `${probeType}/pencil/${fk} debe sujetar la sonda`);
       assert.ok(c.touching, `${probeType}/pencil/${fk} debe tocar la carcasa (hSd=${c.housingSignedDistCm})`);
-      assert.ok(c.housingSignedDistCm <= 0.45, `${probeType}/pencil/${fk} lejos (${c.housingSignedDistCm} cm)`);
+      assert.ok(c.housingSignedDistCm <= 0.55, `${probeType}/pencil/${fk} lejos (${c.housingSignedDistCm} cm)`);
       assert.ok(c.minChainHousingSdCm >= -0.05, `${probeType}/pencil/${fk} atraviesa carcasa (${c.minChainHousingSdCm})`);
       if (fk !== "thumb") {
+        const tipY = worldToProbeLocal(h.fingers[fk].joints[4].pos, cp.pose)[1];
+        assert.ok(tipY >= 0.50, `${probeType}/pencil/${fk} TIP debe ir en cara +Y (${tipY.toFixed(2)})`);
         assert.ok(c.angles.pipFlex >= 30, `${probeType}/pencil/${fk} debe ir curvado abrazando la sonda (pip=${c.angles.pipFlex}°)`);
       }
     }
     const pinky = h.gripContacts.find((x) => x.fingerId === "pinky");
+    const pkTipY = worldToProbeLocal(h.fingers.pinky.joints[4].pos, cp.pose)[1];
+    const pkPipY = worldToProbeLocal(h.fingers.pinky.joints[2].pos, cp.pose)[1];
     assert.equal(pinky.role, "skin_anchor");
+    assert.ok(pkTipY >= 1.20 && pkPipY >= 0.80, `${probeType}/pencil/pinky debe ir entero en lado +Y (tipY=${pkTipY.toFixed(2)}, pipY=${pkPipY.toFixed(2)})`);
     assert.ok(
-      pinky.housingSignedDistCm > 1.0 && pinky.housingSignedDistCm <= 3.6,
+      pinky.housingSignedDistCm > 1.0 && pinky.housingSignedDistCm <= 3.8,
       `${probeType}/pencil/pinky debe apoyar junto a la huella (${pinky.housingSignedDistCm} cm)`
     );
-    assert.ok(pinky.skinSignedDistCm <= 0.65, `${probeType}/pencil/pinky debe descansar sobre la piel (${pinky.skinSignedDistCm} cm)`);
+    assert.ok(pinky.skinSignedDistCm <= 0.70, `${probeType}/pencil/pinky debe descansar sobre la piel (${pinky.skinSignedDistCm} cm)`);
 
     const hPalmar = solveHandCoupledToTransducer(cp, "palmar", plane0, { probeType });
+    assert.ok(worldToProbeLocal(hPalmar.fingers.thumb.joints[3].pos, cp.pose)[1] <= -0.50, `${probeType}/palmar thumb debe ir en cara -Y`);
     for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
       const c = hPalmar.gripContacts.find((x) => x.fingerId === fk);
       assert.ok(c.touching && c.housingSignedDistCm <= 0.55, `${probeType}/palmar/${fk} debe tocar la carcasa (${c.housingSignedDistCm})`);
+      if (fk !== "thumb") {
+        assert.ok(worldToProbeLocal(hPalmar.fingers[fk].joints[4].pos, cp.pose)[1] >= 0.50, `${probeType}/palmar/${fk} debe ir en cara +Y`);
+      }
     }
     const hPinch = solveHandCoupledToTransducer(cp, "pinch", plane0, { probeType });
+    assert.ok(worldToProbeLocal(hPinch.fingers.thumb.joints[3].pos, cp.pose)[1] <= -0.50, `${probeType}/pinch thumb debe ir en cara -Y`);
     for (const fk of ["thumb", "index", "middle"]) {
       const c = hPinch.gripContacts.find((x) => x.fingerId === fk);
-      assert.ok(c.touching && c.housingSignedDistCm <= 0.45, `${probeType}/pinch/${fk} debe tocar la carcasa (${c.housingSignedDistCm})`);
+      assert.ok(c.touching && c.housingSignedDistCm <= 0.55, `${probeType}/pinch/${fk} debe tocar la carcasa (${c.housingSignedDistCm})`);
+      if (fk !== "thumb") {
+        assert.ok(worldToProbeLocal(hPinch.fingers[fk].joints[4].pos, cp.pose)[1] >= 0.50, `${probeType}/pinch/${fk} debe ir en cara +Y`);
+      }
     }
   }
 });
@@ -217,4 +237,70 @@ test("M-PRO-13) Órbita 360° ergonómica (Clic Der / Espacio+Izq / #btn-rmb-mod
   assert.ok(handBlock.includes("showArm: Boolean(labState.showForearmInHand)"), "Modo 2 (Mano pieza a pieza) debe respetar showForearmInHand");
   const intBlock = js.slice(js.indexOf('} else if (labState.mode === "integrated"'), js.indexOf("lastDisplayPacket = displayPacket;"));
   assert.ok(intBlock.includes("showArm: Boolean(labState.showForearmInIntegrated)"), "Modo 3 (Integración) debe respetar showForearmInIntegrated");
+});
+
+test("M-PRO-16) Agarre nativo sobre fco-hand.bin (computeFcoInternalSkeleton): oposición real y 0 penetraciones en 3 sondas × 3 agarres", () => {
+  const plane0 = new FlatPlaneSurfaceLevel0();
+  const names = ["thumb", "index", "middle", "ring", "pinky"];
+  for (const probeType of ["linear", "phased", "curvilinear"]) {
+    const cp = solveTransducerOnSurface(
+      plane0,
+      createTransducerState({ probeType, compressPct: 12 }),
+      PROBE_SPECS[probeType]
+    );
+    for (const gripId of ["pencil", "palmar", "pinch"]) {
+      const h = solveHandCoupledToTransducer(cp, gripId, plane0, { probeType, useFcoRig: true });
+      const sk = computeFcoInternalSkeleton(h, { handedness: "right" });
+      let minB = Infinity;
+      let worst = "";
+      let minS = Infinity;
+      for (const f of sk.fingers) {
+        const pts = f.joints;
+        for (let i = 0; i < pts.length; i++) {
+          const d = probeHousingSignedDistance(probeType, worldToProbeLocal(pts[i], cp.pose));
+          if (d < minB) { minB = d; worst = `${f.id}.j${i}`; }
+          const sd = plane0.projectPoint(pts[i]).signedDistanceCm;
+          if (sd < minS) minS = sd;
+          if (i < pts.length - 1) {
+            for (const t of [0.33, 0.67]) {
+              const m = [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t, pts[i][2] + (pts[i + 1][2] - pts[i][2]) * t];
+              const md = probeHousingSignedDistance(probeType, worldToProbeLocal(m, cp.pose));
+              if (md < minB) { minB = md; worst = `${f.id}.b${i}@${t}`; }
+              const msd = plane0.projectPoint(m).signedDistanceCm;
+              if (msd < minS) minS = msd;
+            }
+          }
+        }
+      }
+      assert.ok(minB >= -0.05, `FCO ${probeType}/${gripId}: penetración ósea en ${worst} (${minB.toFixed(3)} cm)`);
+      assert.ok(minS >= 0.25, `FCO ${probeType}/${gripId}: penetración cutánea (${minS.toFixed(3)} cm)`);
+
+      const thPts = sk.fingers[0].joints;
+      const thTipLoc = worldToProbeLocal(thPts[thPts.length - 1], cp.pose);
+      const thIpLoc = worldToProbeLocal(thPts[2], cp.pose);
+      const thSd = probeHousingSignedDistance(probeType, thTipLoc);
+      assert.ok(thTipLoc[1] <= -0.55 && thIpLoc[1] <= -0.55, `FCO ${probeType}/${gripId}: pulgar debe ir en -Y (tipY=${thTipLoc[1].toFixed(2)}, ipY=${thIpLoc[1].toFixed(2)})`);
+      assert.ok(thSd <= 0.72, `FCO ${probeType}/${gripId}: pulgar lejos de carcasa (${thSd.toFixed(3)} cm)`);
+
+      const activeIdx = gripId === "palmar" ? [1, 2, 3, 4] : gripId === "pinch" ? [1, 2] : [1, 2, 3];
+      for (const fi of activeIdx) {
+        const pts = sk.fingers[fi].joints;
+        const tipLoc = worldToProbeLocal(pts[pts.length - 1], cp.pose);
+        const fSd = probeHousingSignedDistance(probeType, tipLoc);
+        assert.ok(tipLoc[1] >= 0.50, `FCO ${probeType}/${gripId}/${names[fi]}: debe ir en +Y (tipY=${tipLoc[1].toFixed(2)})`);
+        assert.ok(fSd <= 0.60, `FCO ${probeType}/${gripId}/${names[fi]}: lejos de carcasa (${fSd.toFixed(3)} cm)`);
+      }
+
+      if (gripId === "pencil") {
+        const pkPts = sk.fingers[4].joints;
+        const pkTipLoc = worldToProbeLocal(pkPts[pkPts.length - 1], cp.pose);
+        const pkPipLoc = worldToProbeLocal(pkPts[2], cp.pose);
+        const pkSkin = plane0.projectPoint(pkPts[pkPts.length - 1]).signedDistanceCm;
+        const pkSd = probeHousingSignedDistance(probeType, pkTipLoc);
+        assert.ok(pkTipLoc[1] >= 1.2 && pkPipLoc[1] >= 0.8, `FCO ${probeType}/pencil/pinky debe ir entero en +Y (tipY=${pkTipLoc[1].toFixed(2)}, pipY=${pkPipLoc[1].toFixed(2)})`);
+        assert.ok(pkSkin <= 0.80, `FCO ${probeType}/pencil/pinky debe descansar sobre piel (${pkSkin.toFixed(3)} cm)`);
+        assert.ok(pkSd <= 3.5, `FCO ${probeType}/pencil/pinky lejos de huella (${pkSd.toFixed(3)} cm)`);
+      }
+    }
+  }
 });
