@@ -28,3 +28,11 @@ Cada vez que se termine un cambio **verificado** en `ecocardio-studio` (sintaxis
 
 1. **Enlaces directos en vivo siempre al inicio:** al terminar cualquier mejora o cambio verificado, abrir la respuesta con los enlaces en vivo de las aplicaciones (`https://frverao-max.github.io/ecocardio-studio/`, `https://frverao-max.github.io/ecocardio-studio/laboratorio-basico/`, `https://frverao-max.github.io/ecocardio-studio/docs/libro-ingenieria/` y cualquier otro laboratorio afectado).
 2. **Registro vivo por estructura en `docs/libro-ingenieria/`:** cada vez que se perfeccione o agregue una pieza, actualizar su subcarpeta correspondiente en `docs/libro-ingenieria/estructuras/NN-.../como-se-crea.md` y la tabla cronológica en `docs/libro-ingenieria/LIBRO-MAESTRO.md` (fórmulas exactas, código, traductor visual, fuentes verificadas y aprendizajes).
+
+## Confirmación previa antes de ejecutar y vista en tiempo real (reglas permanentes)
+
+1. **Primero resumir qué se entendió y evaluar si hay una vía más eficiente:** cada vez que el usuario escriba una solicitud nueva, **antes de editar archivos o ejecutar cambios**, responder brevemente con:
+   - **Qué se entendió** exactamente del pedido.
+   - **Si existe una forma más eficiente, limpia o robusta** de lograrlo (proponiendo alternativas claras si aplica).
+   - Esperar la confirmación del usuario (`ok` / `sí` / `dale`) antes de ejecutar, salvo que el usuario pida expresamente ejecutar sin preguntar (`dale directo` / `sin preguntar`).
+2. **Vista en tiempo real en la barra derecha:** al verificar cualquier cambio visual o interactivo, abrir/recargar siempre la aplicación en el navegador lateral derecho para que el usuario vea el resultado en vivo en tiempo real.
