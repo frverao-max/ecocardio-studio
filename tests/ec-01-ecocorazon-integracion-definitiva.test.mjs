@@ -55,10 +55,10 @@ test("EC-01 a: paletas oscuras Cel-Shading, menús desplegables y wiring UI ?v=2
     "sl-cardiac-phase",
     "cardiac-phase-hud",
     "./styles.css?v=20261221ec01",
-    "./src/main.js?v=20261221ec01",
   ]) {
     assert.ok(html.includes(id), `index.html debe incluir ${id}`);
   }
+  assert.match(html, /\.\/src\/main\.js\?v=20261221(?:ec\d+|mpro\d+)/, "index.html debe cargar main.js actualizado");
   for (const theme of ["obsidiana", "tinta", "sepia"]) {
     assert.ok(css.includes(`html[data-theme="${theme}"]`), `styles.css debe definir ${theme}`);
     assert.ok(webgl.includes(`${theme}: {`), `webgl3d.js STYLE_CONFIG debe definir ${theme}`);

@@ -44,6 +44,100 @@ export function applyToneGain(rgb, gain = 1.0) {
   return [clamp(rgb[0] * g, 0, 1), clamp(rgb[1] * g, 0, 1), clamp(rgb[2] * g, 0, 1)];
 }
 
+function mixRgb(a, b, t) {
+  const k = clamp(t, 0, 1);
+  return [
+    clamp(a[0] + (b[0] - a[0]) * k, 0, 1),
+    clamp(a[1] + (b[1] - a[1]) * k, 0, 1),
+    clamp(a[2] + (b[2] - a[2]) * k, 0, 1),
+  ];
+}
+
+function shiftWarmth(rgb, warmth = 0) {
+  const w = clamp(Number(warmth) || 0, -30, 30) / 30 * 0.085;
+  return [
+    clamp(rgb[0] + w, 0, 1),
+    clamp(rgb[1] + w * 0.25, 0, 1),
+    clamp(rgb[2] - w * 0.65, 0, 1),
+  ];
+}
+
+/**
+ * Motor de acoplamiento cromático procedural (M-PRO-28):
+ * Propaga los cambios hechos individualmente en `skin`, `bone`, `ligament`, `radius`, `extensorTendon`
+ * hacia todas las estructuras asociadas (`forearmSkin`, `dermis`, `hypodermis`, `nail`, `muscle`,
+ * `retinaculum`, `aponeurosis`, `membrane`, `cartilage`, y opcionalmente `landmarkBone`).
+ */
+export function deriveCoupledHandColors(rgbByStructure, opts = {}) {
+  const base = rgbByStructure || {};
+  const skinWarmth = Number(opts.skinWarmth ?? 0);
+  const vasc = clamp(Number(opts.vascularity ?? 0.35), 0, 1);
+  const couplingEnabled = opts.couplingEnabled !== false;
+  const customKeys = new Set(Array.isArray(opts.customKeys) ? opts.customKeys : []);
+  const isLight = Boolean(opts.isLight);
+
+  const skinBase = base.skin || [0.71, 0.50, 0.38];
+  const boneBase = base.bone || [0.87, 0.82, 0.74];
+  const ligBase = base.ligament || [0.53, 0.62, 0.68];
+  const radBase = base.radius || [0.30, 0.59, 0.56];
+  const extBase = base.extensorTendon || [0.79, 0.75, 0.67];
+  const landBase = base.landmarkBone || boneBase;
+
+  const skin = shiftWarmth(skinBase, skinWarmth);
+  const skinLum = skin[0] * 0.299 + skin[1] * 0.587 + skin[2] * 0.114;
+
+  const dermis = couplingEnabled
+    ? mixRgb(skin, [0.84, 0.42, 0.38], 0.42 + 0.25 * vasc)
+    : (isLight ? [0.78, 0.45, 0.39] : [0.85, 0.51, 0.44]);
+  const hypodermis = couplingEnabled
+    ? mixRgb(skin, [0.90, 0.75, 0.38], 0.58)
+    : (isLight ? [0.82, 0.68, 0.34] : [0.90, 0.76, 0.40]);
+  const nailBase = mixRgb(skin, [0.93, 0.85, 0.82], 0.56);
+  const nail = couplingEnabled
+    ? mixRgb(nailBase, [0.86, 0.60, 0.58], 0.08 + 0.14 * vasc)
+    : (isLight ? [0.92, 0.80, 0.74] : [0.96, 0.87, 0.83]);
+
+  const muscleBase = isLight ? [0.66, 0.22, 0.20] : [0.72, 0.24, 0.22];
+  const muscle = couplingEnabled
+    ? [
+        clamp(muscleBase[0] + (skinLum - 0.52) * 0.10 + (vasc - 0.35) * 0.09, 0.54, 0.82),
+        clamp(muscleBase[1] + (skinLum - 0.52) * 0.05 - (vasc - 0.35) * 0.04, 0.16, 0.32),
+        clamp(muscleBase[2] + (skinLum - 0.52) * 0.04 - (vasc - 0.35) * 0.03, 0.15, 0.30),
+      ]
+    : muscleBase;
+
+  const retinaculum = couplingEnabled
+    ? mixRgb(ligBase, boneBase, 0.42)
+    : ligBase;
+  const aponeurosis = couplingEnabled
+    ? mixRgb(mixRgb(ligBase, boneBase, 0.56), extBase, 0.30)
+    : extBase;
+  const membrane = couplingEnabled
+    ? mixRgb(ligBase, radBase, 0.18)
+    : ligBase;
+  const cartilage = couplingEnabled
+    ? mixRgb(boneBase, [0.74, 0.88, 0.94], 0.62)
+    : (isLight ? [0.70, 0.84, 0.90] : [0.78, 0.89, 0.96]);
+  const landmarkBone = couplingEnabled && !customKeys.has("landmarkBone")
+    ? mixRgb(landBase, boneBase, 0.40)
+    : landBase;
+
+  return {
+    ...base,
+    skin,
+    forearmSkin: skin,
+    dermis,
+    hypodermis,
+    nail,
+    muscle,
+    retinaculum,
+    aponeurosis,
+    membrane,
+    cartilage,
+    landmarkBone,
+  };
+}
+
 /** 12 paletas completas sobrias de estudio / atlas médico (Nivel 1, oscuras primero, cero estética neón IA). */
 export const LAB_PALETTES = Object.freeze({
   obsidiana_cel: Object.freeze({

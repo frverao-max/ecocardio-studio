@@ -188,6 +188,43 @@ function appendRibbonBox(pos, idx, a, b, widthDir, halfWidth, halfThick) {
   idx.push(base + 4, base + 5, base + 6, base + 4, base + 6, base + 7);
 }
 
+/** Banda/cinta fibrosa sólida continua en arco (comparte anillos consecutivos, cero grietas). */
+function appendContinuousArchRibbon(pos, idx, pts, widthDir, halfWidth, halfThick) {
+  if (!Array.isArray(pts) || pts.length < 2) return;
+  const base = pos.length / 3;
+  for (let i = 0; i < pts.length; i++) {
+    const pPrev = pts[Math.max(0, i - 1)];
+    const pNext = pts[Math.min(pts.length - 1, i + 1)];
+    const dir = sub3(pNext, pPrev);
+    const len = Math.hypot(dir[0], dir[1], dir[2]);
+    const t = len > 1e-4 ? scale3(dir, 1 / len) : [1, 0, 0];
+    const proj = sub3(widthDir, scale3(t, dot3(widthDir, t)));
+    const pLen = Math.hypot(proj[0], proj[1], proj[2]);
+    const w = pLen > 1e-4 ? scale3(proj, 1 / pLen) : norm3(cross3(t, Math.abs(t[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0]));
+    const n = norm3(cross3(t, w));
+    const c = pts[i];
+    const ring = [
+      add3(add3(c, scale3(w, halfWidth)), scale3(n, halfThick)),
+      add3(add3(c, scale3(w, -halfWidth)), scale3(n, halfThick)),
+      add3(add3(c, scale3(w, -halfWidth)), scale3(n, -halfThick)),
+      add3(add3(c, scale3(w, halfWidth)), scale3(n, -halfThick)),
+    ];
+    for (const p of ring) pos.push(p[0], p[1], p[2]);
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const r0 = base + i * 4;
+    const r1 = r0 + 4;
+    for (let s = 0; s < 4; s++) {
+      const sn = (s + 1) % 4;
+      idx.push(r0 + s, r0 + sn, r1 + sn, r0 + s, r1 + sn, r1 + s);
+    }
+  }
+  // Tapas solo en los 2 extremos del arco
+  idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  const last = base + (pts.length - 1) * 4;
+  idx.push(last, last + 1, last + 2, last, last + 2, last + 3);
+}
+
 /** Polilínea continua de tubos finos conectados con referencia de sección estable. */
 function appendPolylineCord(pos, idx, pts, radii, segs = 5, refAxis = null) {
   for (let i = 0; i < pts.length - 1; i++) {
@@ -340,12 +377,15 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
   const skinOpaque = Boolean(opts.skinOpaque);
   const theme = opts.theme === "paper" ? "paper" : "atlas";
   const ov = opts.colorOverrides || null;
+  const proc = opts.procedural || null;
+  const tendonRelief = Math.max(0.72, Math.min(1.38, proc?.tendonRelief ?? 1.0));
+  const boneCaliber = Math.max(0.80, Math.min(1.22, proc?.boneCaliber ?? 1.0));
   const basePal = getNetterPalette(theme);
   const pal = ov
     ? {
         landmarkBone: ov.landmarkBone || basePal.landmarkBone,
-        membrane: ov.ligament || basePal.membrane,
-        retinaculum: ov.ligament || basePal.retinaculum,
+        membrane: ov.membrane || ov.ligament || basePal.membrane,
+        retinaculum: ov.retinaculum || ov.ligament || basePal.retinaculum,
         ligament: ov.ligament || basePal.ligament,
         handLigament: ov.ligament || basePal.handLigament,
         flexorTendon: ov.flexorTendon || basePal.flexorTendon,
@@ -379,6 +419,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
 
   const items = [];
   const scaleTag = fcoSkel ? 0.78 : 1.0;
+  const landmarkScale = scaleTag * boneCaliber;
 
   // =========================================================================
   // A. RELIEVES ÓSEOS Y SESAMOIDEOS (Netter Lám. 427, 440, 441, 444)
@@ -398,9 +439,9 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
     }
 
     // Gancho del ganchoso (hamulus), tubérculo del escafoides y tubérculo del trapecio
-    appendEllipsoid(pos, idx, hamHook, wf.x, wf.y, wf.z, 0.16 * scaleTag, 0.24 * scaleTag, 0.30 * scaleTag, 3, 5);
-    appendEllipsoid(pos, idx, scaphTub, wf.x, wf.y, wf.z, 0.20 * scaleTag, 0.18 * scaleTag, 0.20 * scaleTag, 3, 5);
-    appendEllipsoid(pos, idx, trapTub, wf.x, wf.y, wf.z, 0.18 * scaleTag, 0.20 * scaleTag, 0.20 * scaleTag, 3, 5);
+    appendEllipsoid(pos, idx, hamHook, wf.x, wf.y, wf.z, 0.16 * landmarkScale, 0.24 * landmarkScale, 0.30 * landmarkScale, 3, 5);
+    appendEllipsoid(pos, idx, scaphTub, wf.x, wf.y, wf.z, 0.18 * landmarkScale, 0.17 * landmarkScale, 0.18 * landmarkScale, 3, 5);
+    appendEllipsoid(pos, idx, trapTub, wf.x, wf.y, wf.z, 0.17 * landmarkScale, 0.18 * landmarkScale, 0.18 * landmarkScale, 3, 5);
 
     // 2 huesos sesamoideos (radial y cubital) en la cara palmar de la MCF del pulgar
     const th = fingers.thumb;
@@ -489,7 +530,8 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       mesh: finalizeMesh(pos, idx),
       color3D: pal.membrane,
       materialId: 5,
-      opacity: 0.78,
+      opacity: 0.82,
+      transparentOrder: 4,
       noOutline: true,
       visible: true,
       shininess: 22,
@@ -506,31 +548,28 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
     const rIdx = [];
     const archSegs = 6;
 
-    // Retináculo flexor: arco palmar (z ≈ +0.86..+1.16 cm en wristFrame) de radial a cubital
+    // Retináculo flexor: arco palmar continuo (z ≈ +0.86..+1.16 cm en wristFrame) de radial a cubital
     const flexPts = [];
-    for (let i = 0; i <= archSegs; i++) {
-      const u = i / archSegs;
-      const lx = sideSign * (1.52 - 2.86 * u);
-      const ly = 0.92 + 0.08 * Math.sin(u * Math.PI);
-      const lz = 0.86 + 0.30 * Math.sin(u * Math.PI);
+    const archSteps = 10;
+    for (let i = 0; i <= archSteps; i++) {
+      const u = i / archSteps;
+      const lx = sideSign * (1.44 - 2.74 * u);
+      const ly = 0.88 + 0.08 * Math.sin(u * Math.PI);
+      const lz = 0.78 + 0.26 * Math.sin(u * Math.PI);
       flexPts.push(frameToWorld(wf, lx, ly, lz));
     }
-    for (let i = 0; i < archSegs; i++) {
-      appendRibbonBox(rPos, rIdx, flexPts[i], flexPts[i + 1], wf.y, 0.56, 0.075);
-    }
+    appendContinuousArchRibbon(rPos, rIdx, flexPts, wf.y, 0.52, 0.068);
 
-    // Retináculo extensor dorsal: banda dorsal cruzando radio distal → piramidal/estiloides cubital
+    // Retináculo extensor dorsal: banda dorsal continua cruzando radio distal → piramidal/estiloides cubital
     const extPts = [];
-    for (let i = 0; i <= archSegs; i++) {
-      const u = i / archSegs;
-      const lx = sideSign * (1.62 - 2.95 * u);
-      const ly = -0.35 + 0.25 * u;
-      const lz = -0.68 - 0.16 * Math.sin(u * Math.PI);
+    for (let i = 0; i <= archSteps; i++) {
+      const u = i / archSteps;
+      const lx = sideSign * (1.48 - 2.74 * u);
+      const ly = -0.32 + 0.22 * u;
+      const lz = -0.58 - 0.12 * Math.sin(u * Math.PI);
       extPts.push(frameToWorld(fd, lx, ly, lz));
     }
-    for (let i = 0; i < archSegs; i++) {
-      appendRibbonBox(rPos, rIdx, extPts[i], extPts[i + 1], fd.y, 0.52, 0.065);
-    }
+    appendContinuousArchRibbon(rPos, rIdx, extPts, fd.y, 0.48, 0.056);
 
     items.push({
       id: "netter_carpal_retinacula",
@@ -539,7 +578,8 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       mesh: finalizeMesh(rPos, rIdx),
       color3D: pal.retinaculum,
       materialId: 5,
-      opacity: 0.72,
+      opacity: 0.86,
+      transparentOrder: 4,
       noOutline: true,
       visible: true,
       shininess: 30,
@@ -590,7 +630,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       mesh: finalizeMesh(wPos, wIdx),
       color3D: pal.ligament,
       materialId: 5,
-      opacity: 0.90,
+      opacity: 1.0,
       noOutline: false,
       visible: true,
       shininess: 30,
@@ -672,7 +712,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         mesh: finalizeMesh(hPos, hIdx),
         color3D: pal.handLigament,
         materialId: 5,
-        opacity: 0.88,
+        opacity: 1.0,
         noOutline: false,
         visible: true,
         shininess: 28,
@@ -747,48 +787,49 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
           appendAnnularPulley(pPos, pIdx, lerp3(a, b, 0.35), fr.y, fr.z, r + 0.04, r + 0.12, 0.28 * scaleTag, 7);
         }
       }
-      appendPolylineCord(fPos, fIdx, flexPts, isThumb ? 0.12 : 0.105, 5, wf.z);
+      appendPolylineCord(fPos, fIdx, flexPts, (isThumb ? 0.115 : 0.10) * tendonRelief, 5, wf.z);
 
       // --- 3. TENDÓN EXTENSOR (antebrazo dorsal -> bajo retináculo extensor -> capuchón -> distal) ---
       const eSlotX = fingerDorsSlots[fk] * sideSign;
       const extPts = [];
       if (showArm) {
-        extPts.push(frameToWorld(fd, eSlotX * 1.45, -5.6, -0.58));
-        extPts.push(frameToWorld(fd, eSlotX * 1.15, -0.45, -0.58));
+        extPts.push(frameToWorld(fd, eSlotX * 1.45, -5.6, -0.50));
+        extPts.push(frameToWorld(fd, eSlotX * 1.15, -0.45, -0.50));
       }
       for (let k = 0; k < f.joints.length - 1; k++) {
         const a = f.joints[k];
         const b = f.joints[k + 1];
         const fr = makeSegmentFrame(a, b, wf.z, refRad);
         const r = f.radii[Math.min(k, f.radii.length - 1)] || 0.30;
-        const dOff = k === 0 ? (fcoSkel ? 0.20 : 0.30) : r + 0.05;
+        const dOff = isThumb && k === 0 ? 0.06 : k === 0 ? (fcoSkel ? 0.16 : 0.28) : r + 0.032;
         if (k === 0) {
           extPts.push(add3(a, scale3(fr.z, -dOff)));
-          extPts.push(add3(b, scale3(fr.z, -(r + 0.08))));
-          // Capuchón / expansión dorsal del extensor + bandas sagitales (Lám. 452)
+          extPts.push(add3(b, scale3(fr.z, -(r + 0.032))));
+          // Capuchón / expansión dorsal del extensor + bandas sagitales ceñidas (Lám. 452 · M-PRO-28)
           if (!isThumb) {
-            const hoodC = add3(b, scale3(fr.z, -(r + 0.08)));
-            appendRibbonBox(ePos, eIdx, add3(hoodC, scale3(fr.y, -0.32)), add3(hoodC, scale3(fr.y, 0.34)), fr.x, r + 0.14, 0.045);
+            const hoodC = add3(b, scale3(fr.z, -(r + 0.032)));
+            const hoodW = (r + 0.055) * Math.max(0.82, Math.min(1.22, tendonRelief));
+            appendRibbonBox(ePos, eIdx, add3(hoodC, scale3(fr.y, -0.26)), add3(hoodC, scale3(fr.y, 0.26)), fr.x, hoodW, 0.030);
             // Bandas sagitales radial y cubital abrazando la cápsula MCP
-            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, r + 0.14)), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4, fr.z);
-            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, -(r + 0.14))), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4, fr.z);
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, hoodW)), add3(b, scale3(fr.z, r * 0.42)), 0.044, 0.040, 4, fr.z);
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, -hoodW)), add3(b, scale3(fr.z, r * 0.42)), 0.044, 0.040, 4, fr.z);
           }
         } else if (k === f.joints.length - 2) {
-          extPts.push(add3(lerp3(a, b, 0.35), scale3(fr.z, -(r + 0.04))));
+          extPts.push(add3(lerp3(a, b, 0.35), scale3(fr.z, -(r + 0.025))));
         } else {
-          extPts.push(add3(lerp3(a, b, 0.50), scale3(fr.z, -(r + 0.06))));
-          extPts.push(add3(b, scale3(fr.z, -(r + 0.05))));
+          extPts.push(add3(lerp3(a, b, 0.50), scale3(fr.z, -(r + 0.036))));
+          extPts.push(add3(b, scale3(fr.z, -(r + 0.030))));
         }
       }
-      appendPolylineCord(ePos, eIdx, extPts, isThumb ? 0.10 : 0.09, 5, wf.z);
+      appendPolylineCord(ePos, eIdx, extPts, (isThumb ? 0.092 : 0.082) * tendonRelief, 5, wf.z);
     }
 
     // Tendón APL (abductor largo del pulgar): estiloides radial → base 1.er metacarpiano (Lám. 457)
     if (fingers.thumb && fingers.thumb.joints.length >= 2) {
       const aplPts = [];
-      if (showArm) aplPts.push(frameToWorld(fd, sideSign * 1.38, -3.8, 0.10));
-      aplPts.push(frameToWorld(fd, sideSign * 1.62, 0.25, 0.14));
-      aplPts.push(add3(fingers.thumb.joints[0], scale3(wf.x, sideSign * 0.26)));
+      if (showArm) aplPts.push(frameToWorld(fd, sideSign * 1.30, -3.8, 0.10));
+      aplPts.push(frameToWorld(fd, sideSign * 1.38, 0.25, 0.14));
+      aplPts.push(add3(fingers.thumb.joints[0], scale3(wf.x, sideSign * 0.12)));
       appendPolylineCord(ePos, eIdx, aplPts, 0.095, 4, wf.z);
     }
 
@@ -800,7 +841,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         mesh: finalizeMesh(fPos, fIdx),
         color3D: pal.flexorTendon,
         materialId: 5,
-        opacity: 0.96,
+        opacity: 1.0,
         noOutline: false,
         visible: true,
         shininess: 32,
@@ -815,7 +856,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         mesh: finalizeMesh(pPos, pIdx),
         color3D: pal.pulley,
         materialId: 5,
-        opacity: 0.90,
+        opacity: 1.0,
         noOutline: false,
         visible: true,
         shininess: 34,
@@ -830,7 +871,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         mesh: finalizeMesh(ePos, eIdx),
         color3D: pal.extensorTendon,
         materialId: 5,
-        opacity: 0.92,
+        opacity: 1.0,
         noOutline: false,
         visible: true,
         shininess: 28,

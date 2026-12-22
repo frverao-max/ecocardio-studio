@@ -36,8 +36,8 @@ export const FCO_THUMB_CENTERS = [
 
 // M-PRO-21: puntos anatómicos reales del esqueleto interno del pulgar dentro de fco-hand.bin
 // (el 1.er metacarpiano nace junto al Trapecio [-16.2, -45.5, -2.5] mm -> brecha 0.57 cm en vez de 5.01 cm)
-export const FCO_THUMB_CMC_BASE_MM = Object.freeze([-16.4, -44.8, -1.0]);
-export const FCO_THUMB_MCP_REST_MM = Object.freeze([-33.5, -4.0, 22.0]);
+export const FCO_THUMB_CMC_BASE_MM = Object.freeze([-14.8, -44.8, 2.2]);
+export const FCO_THUMB_MCP_REST_MM = Object.freeze([-31.8, -3.5, 21.5]);
 
 const FCO_THUMB_AXES_RAW = [
   [0.47, 0.0, -0.88],
@@ -140,6 +140,51 @@ export function parseFcoHandBinary(input) {
   const wJ1 = new Float32Array(points);
   const wJ2 = new Float32Array(points);
 
+  // M-PRO-28: normales de reposo + máscaras regionales precalculadas (0 asignaciones por frame)
+  const restNormals = new Float32Array(points * 3);
+  for (let i = 0; i < indicesLeft.length; i += 3) {
+    const a = indicesLeft[i] * 3;
+    const b = indicesLeft[i + 1] * 3;
+    const c = indicesLeft[i + 2] * 3;
+    const e1x = restPositions[b] - restPositions[a];
+    const e1y = restPositions[b + 1] - restPositions[a + 1];
+    const e1z = restPositions[b + 2] - restPositions[a + 2];
+    const e2x = restPositions[c] - restPositions[a];
+    const e2y = restPositions[c + 1] - restPositions[a + 1];
+    const e2z = restPositions[c + 2] - restPositions[a + 2];
+    const nx = e1y * e2z - e1z * e2y;
+    const ny = e1z * e2x - e1x * e2z;
+    const nz = e1x * e2y - e1y * e2x;
+    restNormals[a] += nx; restNormals[a + 1] += ny; restNormals[a + 2] += nz;
+    restNormals[b] += nx; restNormals[b + 1] += ny; restNormals[b + 2] += nz;
+    restNormals[c] += nx; restNormals[c + 1] += ny; restNormals[c + 2] += nz;
+  }
+  for (let i = 0; i < points * 3; i += 3) {
+    const len = Math.hypot(restNormals[i], restNormals[i + 1], restNormals[i + 2]);
+    if (len > 1e-8) {
+      const inv = 1 / len;
+      restNormals[i] *= inv;
+      restNormals[i + 1] *= inv;
+      restNormals[i + 2] *= inv;
+    } else {
+      restNormals[i] = 0;
+      restNormals[i + 1] = 0;
+      restNormals[i + 2] = -1;
+    }
+  }
+  // Verificar orientación externa usando volumen signado en reposo
+  if (computeSignedVolume(restPositions, indicesLeft) < 0) {
+    for (let i = 0; i < restNormals.length; i++) restNormals[i] = -restNormals[i];
+  }
+
+  const wDorsum = new Float32Array(points);
+  const wThenar = new Float32Array(points);
+  const wHypo = new Float32Array(points);
+  const wKnuckle = new Float32Array(points);
+  const wWrist = new Float32Array(points);
+  const wTendonRay = new Float32Array(points);
+  const rayXs = [-22, -4, 14, 31];
+
   for (let i = 0; i < points; i++) {
     const i3 = i * 3;
     const x = restPositions[i3];
@@ -162,6 +207,43 @@ export function parseFcoHandBinary(input) {
       wJ1[i] = smoothstep(y, joints[1][1] - 4, joints[1][1] + 4);
       wJ2[i] = smoothstep(y, joints[2][1] - 4, joints[2][1] + 4);
     }
+
+    // Máscaras suaves de acoplamiento piel procedural ↔ anatomía interna (M-PRO-28)
+    if (r === 5) {
+      const dBandY = smoothstep(y, -56, -34) * (1 - smoothstep(y, 12, 26));
+      const dBack = smoothstep(-z, 4, 16);
+      wDorsum[i] = dBandY * dBack;
+      // 4 crestas finas sobre los tendones extensores dorsales
+      if (z < -10 && y > -46 && y < 18) {
+        let best = 0;
+        for (let k = 0; k < 4; k++) {
+          const dx = x - rayXs[k];
+          const g = Math.exp(-(dx * dx) / (2 * 4.2 * 4.2));
+          if (g > best) best = g;
+        }
+        wTendonRay[i] = best * dBandY * smoothstep(-z, 10, 18);
+      }
+      wHypo[i] = smoothstep(x, 8, 26) * smoothstep(y, -56, -40) * (1 - smoothstep(y, 4, 20));
+    }
+    if ((r === 5 || r === 0) && x < -2 && y < 16 && y > -56) {
+      wThenar[i] = smoothstep(-x, 2, 22) * smoothstep(y, -56, -40) * (1 - smoothstep(y, 2, 18));
+    } else if (r === 5 && x < -10 && y > -52 && y < 6) {
+      wThenar[i] = Math.max(wThenar[i], smoothstep(-x, 10, 24) * smoothstep(y, -52, -38) * (1 - smoothstep(y, -2, 8)));
+    }
+    if (r >= 1 && r <= 4 && z < -5) {
+      const joints = FCO_FINGER_JOINTS[r];
+      const d0 = y - joints[0][1];
+      const d1 = y - joints[1][1];
+      const g0 = Math.exp(-(d0 * d0) / (2 * 9.0 * 9.0));
+      const g1 = Math.exp(-(d1 * d1) / (2 * 7.0 * 7.0));
+      wKnuckle[i] = Math.min(1, g0 + g1 * 0.72) * smoothstep(-z, 5, 13);
+    }
+    if (y > -72 && y < -26) {
+      const wY = smoothstep(y, -70, -56) * (1 - smoothstep(y, -40, -28));
+      const radialBias = smoothstep(-x, -8, 14);
+      const dorsalBias = smoothstep(-z, -4, 10);
+      wWrist[i] = wY * clamp(0.45 + 0.55 * Math.max(radialBias, dorsalBias), 0, 1);
+    }
   }
 
   return {
@@ -169,6 +251,7 @@ export function parseFcoHandBinary(input) {
     points,
     faces,
     restPositions,
+    restNormals,
     indicesLeft,
     indicesRight,
     regions,
@@ -176,6 +259,12 @@ export function parseFcoHandBinary(input) {
     wJ0,
     wJ1,
     wJ2,
+    wDorsum,
+    wThenar,
+    wHypo,
+    wKnuckle,
+    wWrist,
+    wTendonRay,
   };
 }
 
@@ -255,7 +344,11 @@ function buildPoseSignature(angles, wf, ef, handedness, profileScale, probePose,
  * @param {ReturnType<typeof parseFcoHandBinary>} parsed
  */
 export function createFcoHandSkinInstance(parsed) {
-  const { points, restPositions, indicesLeft, indicesRight, regions, wBase, wJ0, wJ1, wJ2 } = parsed;
+  const {
+    points, restPositions, restNormals, indicesLeft, indicesRight, regions,
+    wBase, wJ0, wJ1, wJ2,
+    wDorsum, wThenar, wHypo, wKnuckle, wWrist, wTendonRay,
+  } = parsed;
   const positions = new Float32Array(points * 3);
   const normals = new Float32Array(points * 3);
   const dermisPositions = new Float32Array(points * 3);
@@ -375,7 +468,17 @@ export function createFcoHandSkinInstance(parsed) {
     const baseDermCm = proc ? proc.dermisThickCm : 0.085;
     const baseHypoCm = proc ? proc.hypodermisThickCm : 0.175;
     const padSquishAmt = proc ? proc.padSquishAmt || 0 : 0;
-    const procSig = proc ? `${Math.round(baseDermCm * 1000)}_${Math.round(baseHypoCm * 1000)}_${Math.round(padSquishAmt * 100)}` : "";
+    const sc = proc?.skinCoupling || null;
+    const baseOffMm = sc ? sc.baseOffsetMm : 0;
+    const dorsumLiftMm = sc ? sc.dorsumLiftMm : 1.25;
+    const thenarLiftMm = sc ? sc.thenarLiftMm : 0.65;
+    const hypoLiftMm = sc ? sc.hypothenarLiftMm : 0.55;
+    const knuckleLiftMm = sc ? sc.knuckleLiftMm : 0.75;
+    const wristLiftMm = sc ? sc.wristLiftMm : 1.00;
+    const tendonRidgeMm = sc ? sc.tendonRidgeMm : 0.25;
+    const procSig = proc
+      ? `${Math.round(baseDermCm * 1000)}_${Math.round(baseHypoCm * 1000)}_${Math.round(padSquishAmt * 100)}_${Math.round(baseOffMm * 100)}_${Math.round(dorsumLiftMm * 100)}_${Math.round(thenarLiftMm * 100)}_${Math.round(hypoLiftMm * 100)}_${Math.round(knuckleLiftMm * 100)}_${Math.round(wristLiftMm * 100)}_${Math.round(tendonRidgeMm * 100)}`
+      : "";
     const sig = buildPoseSignature(
       [
         tCmcFlex, tCmcAbd, tMcpFlex, tIpFlex,
@@ -468,9 +571,28 @@ export function createFcoHandSkinInstance(parsed) {
       const rx = restPositions[i3];
       const ry = restPositions[i3 + 1];
       const rz = restPositions[i3 + 2];
+      // M-PRO-28: inflado/alineación procedural de la piel antes de la rotación articular (0 asignaciones)
       let px = rx;
       let py = ry;
       let pz = rz;
+      if (restNormals) {
+        const inflateMm = clamp(
+          baseOffMm +
+          (wDorsum ? wDorsum[i] * dorsumLiftMm : 0) +
+          (wThenar ? wThenar[i] * thenarLiftMm : 0) +
+          (wHypo ? wHypo[i] * hypoLiftMm : 0) +
+          (wKnuckle ? wKnuckle[i] * knuckleLiftMm : 0) +
+          (wWrist ? wWrist[i] * wristLiftMm : 0) +
+          (wTendonRay ? wTendonRay[i] * tendonRidgeMm : 0),
+          -1.4,
+          4.4
+        );
+        if (Math.abs(inflateMm) > 1e-4) {
+          px += restNormals[i3] * inflateMm;
+          py += restNormals[i3 + 1] * inflateMm;
+          pz += restNormals[i3 + 2] * inflateMm;
+        }
+      }
       const reg = regions[i];
 
       if (reg === 0) {
@@ -1081,22 +1203,23 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
   // 8 huesos carpianos en 2 filas arqueadas alineadas con FCO_META_BASES y FCO_THUMB_CENTERS[0]
   // (espacio mm FCO izquierda: -X radial/pulgar, +X cubital/meñique, +Y distal, +Z palmar)
   const FCO_CARPALS_MM = [
-    // Fila proximal
-    { pos: [-11.5, -54.5, -4.5], radii: [0.50, 0.40, 0.34] }, // Escafoides
+    // Fila proximal (M-PRO-28: escafoides/pisiforme ajustados dentro de la envoltura cutánea radial/palmar)
+    { pos: [-10.8, -54.0, -4.2], radii: [0.44, 0.36, 0.30] }, // Escafoides
     { pos: [-1.5, -56.0, -5.8], radii: [0.45, 0.36, 0.34] },  // Semilunar
     { pos: [9.5, -55.0, -5.8], radii: [0.42, 0.34, 0.32] },   // Piramidal
-    { pos: [12.5, -54.0, -0.8], radii: [0.26, 0.24, 0.22] },  // Pisiforme (palmar)
+    { pos: [11.8, -54.0, -1.2], radii: [0.24, 0.22, 0.20] },  // Pisiforme (palmar)
     // Fila distal
-    { pos: [-16.2, -45.5, -2.5], radii: [0.42, 0.36, 0.34] }, // Trapecio
+    { pos: [-14.6, -45.5, 0.2], radii: [0.38, 0.34, 0.29] }, // Trapecio
     { pos: [-8.8, -45.0, -6.0], radii: [0.38, 0.34, 0.32] },  // Trapezoide
     { pos: [0.2, -45.5, -6.5], radii: [0.46, 0.50, 0.36] },   // Grande
     { pos: [11.8, -46.0, -5.5], radii: [0.56, 0.42, 0.36] },  // Ganchoso
   ];
+  const boneCaliber = clamp(opts.procedural?.boneCaliber ?? 1.0, 0.78, 1.25);
   const carpals = [];
   const carpalRadii = [];
   for (const cb of FCO_CARPALS_MM) {
     carpals.push(toWorld(cb.pos[0], cb.pos[1], cb.pos[2], cb.pos[1]));
-    carpalRadii.push(cb.radii.map((r) => r * profileScale));
+    carpalRadii.push(cb.radii.map((r) => r * profileScale * boneCaliber));
   }
 
   // Dedos 0..4 (pulgar + índice..meñique) con los pivotes exactos de FCO LAB
@@ -1140,7 +1263,7 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
       }
       pts.push(toWorld(px, py, pz, rest[1]));
     }
-    fingers.push({ id: "thumb", joints: pts, radii: [0.46, 0.40, 0.34] });
+    fingers.push({ id: "thumb", joints: pts, radii: [0.36, 0.34, 0.30].map((r) => r * boneCaliber) });
   }
   // Dedos 1..4
   const names = ["", "index", "middle", "ring", "pinky"];
@@ -1180,7 +1303,7 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
       }
       pts.push(toWorld(px, py, pz, rest[1]));
     }
-    const rScale = reg === 4 ? 0.8 : 1.0;
+    const rScale = (reg === 4 ? 0.8 : 1.0) * boneCaliber;
     fingers.push({ id: names[reg], joints: pts, radii: [0.38 * rScale, 0.34 * rScale, 0.28 * rScale, 0.24 * rScale] });
   }
 

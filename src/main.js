@@ -46,7 +46,7 @@ import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=2026122
 import {
   createEcoCorazonHandBridge,
   ECO_HAND_SKIN_TONES,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221ec01";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro28";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();

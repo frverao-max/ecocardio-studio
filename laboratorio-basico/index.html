@@ -270,12 +270,39 @@
             <button type="button" class="btn" data-proc-preset="delgada">Grácil</button>
             <button type="button" class="btn" data-proc-preset="atletica">Atlética</button>
             <button type="button" class="btn" data-proc-preset="edematosa">Edema</button>
+            <button type="button" class="btn" data-proc-preset="senil">Tendinosa</button>
+            <button type="button" class="btn" data-proc-preset="robusta">Robusta</button>
             <button type="button" class="btn" id="btn-proc-random" title="Generar variante reproducible por semilla">🎲 Variar</button>
           </div>
           <div class="slider-row">
             <label for="sl-proc-muscle">Masa muscular</label>
             <span class="val mono" id="val-proc-muscle">100%</span>
             <input id="sl-proc-muscle" type="range" min="65" max="145" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-bone">Calibre óseo</label>
+            <span class="val mono" id="val-proc-bone">100%</span>
+            <input id="sl-proc-bone" type="range" min="78" max="125" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-tendon">Tendones / capuchón</label>
+            <span class="val mono" id="val-proc-tendon">100%</span>
+            <input id="sl-proc-tendon" type="range" min="65" max="145" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-forearm">Volumen antebrazo</label>
+            <span class="val mono" id="val-proc-forearm">100%</span>
+            <input id="sl-proc-forearm" type="range" min="75" max="135" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-skin-pad">Piel procedural (volumen)</label>
+            <span class="val mono" id="val-proc-skin-pad">100%</span>
+            <input id="sl-proc-skin-pad" type="range" min="75" max="145" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-skin-relief">Relieve piel (nudillos/tend.)</label>
+            <span class="val mono" id="val-proc-skin-relief">55%</span>
+            <input id="sl-proc-skin-relief" type="range" min="0" max="100" step="1" value="55" />
           </div>
           <div class="slider-row">
             <label for="sl-proc-hypo">Subcutáneo (adiposo)</label>
@@ -288,6 +315,16 @@
             <input id="sl-proc-dermis" type="range" min="60" max="160" step="2" value="100" />
           </div>
           <div class="slider-row">
+            <label for="sl-proc-warmth">Calidez cutánea</label>
+            <span class="val mono" id="val-proc-warmth">0</span>
+            <input id="sl-proc-warmth" type="range" min="-30" max="30" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-vasc">Perfusión / dermis</label>
+            <span class="val mono" id="val-proc-vasc">35%</span>
+            <input id="sl-proc-vasc" type="range" min="0" max="100" step="1" value="35" />
+          </div>
+          <div class="slider-row">
             <label for="sl-proc-detail">Micro-textura GPU</label>
             <span class="val mono" id="val-proc-detail">85%</span>
             <input id="sl-proc-detail" type="range" min="0" max="100" step="5" value="85" />
@@ -297,9 +334,10 @@
             <span class="val mono" id="val-proc-ink">90%</span>
             <input id="sl-proc-ink" type="range" min="0" max="160" step="5" value="90" />
           </div>
+          <div class="toggle-row"><label for="chk-proc-auto-align">Alinear piel ↔ anatomía</label><input id="chk-proc-auto-align" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-proc-contraction">Contracción muscular viva</label><input id="chk-proc-contraction" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-proc-squish">Pulpejos elásticos</label><input id="chk-proc-squish" type="checkbox" checked /></div>
-          <div id="lbl-proc-telemetry" class="mono" style="font-size:10.5px;color:var(--text-muted);padding-top:2px;">Tenar 0% · Interós. 0% · #0</div>
+          <div id="lbl-proc-telemetry" class="mono" style="font-size:10.5px;color:var(--text-muted);padding-top:2px;">Tenar 0% · Interós. 0% · Piel +1.4mm · #0</div>
         </div>
       </details>
 
@@ -359,6 +397,11 @@
           <div class="toggle-row">
             <label for="chk-skin-outline">Contorno tinta Cel en piel</label>
             <input id="chk-skin-outline" type="checkbox" checked />
+          </div>
+
+          <div class="toggle-row">
+            <label for="chk-color-coupling">Acoplar colores asociados</label>
+            <input id="chk-color-coupling" type="checkbox" checked />
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -491,6 +534,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro27"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro28"></script>
 </body>
 </html>

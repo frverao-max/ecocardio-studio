@@ -25,9 +25,9 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro27";
-import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro27";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro27";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro28";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro28";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro28";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -416,6 +416,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         fingerJoints: ov.fingerJoints || basePalette.fingerJoints,
         skinHybrid: ov.skin || basePalette.skinHybrid,
         skinOrganic: ov.skin || basePalette.skinOrganic,
+        nail: ov.nail || basePalette.nail,
       }
     : basePalette;
   const skinOpacityOverride = Number.isFinite(opts.skinOpacity) ? opts.skinOpacity : null;
@@ -442,6 +443,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const skinTranslucent = hasLayers
     ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons || showMuscles))
     : visualMode === "hybrid";
+  const skinOpaque = showSkin && !skinTranslucent;
 
   const proc = opts.procedural || null;
   const includeSkeleton = showBones || showJoints;
@@ -463,11 +465,12 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         probePose: opts.probePose || null,
         probeType: opts.probeType || handResult.probeType || null,
         surfaceField: opts.surfaceField || null,
+        procedural: proc,
       })
     : null;
 
   // 1. CAPA 1: HUESOS (Cúbito, Radio con epífisis distal real → escafoides/semilunar, 8 carpianos, metacarpianos y falanges)
-  if (showBones) {
+  if (showBones && !skinOpaque) {
     const bonePos = [];
     const boneIdx = [];
     const radiusPos = [];
@@ -586,7 +589,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   }
 
   // 2. CAPA 2: ARTICULACIONES Y EJE PRONO-SUPINACIÓN
-  if (showJoints) {
+  if (showJoints && !skinOpaque) {
     // Esferas articulares coloreadas según semáforo WRMSD
     const wristZone = worstZone([erg.wristFlexExt.zone, erg.wristRadUln.zone]);
     const elbowZone = worstZone([erg.elbowFlex.zone, erg.forearmPronoSup.zone]);
@@ -607,7 +610,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       color3D: zoneToColor(wristZone, palette),
       materialId: 2,
       emissive: theme === "paper" ? 0.22 : 0.35,
-      opacity: 0.96,
+      opacity: 1.0,
       noOutline: false,
       visible: true,
       shininess: 50,
@@ -698,7 +701,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       color3D: palette.fingerJoints,
       materialId: 2,
       emissive: theme === "paper" ? 0.16 : 0.28,
-      opacity: 0.96,
+      opacity: 1.0,
       noOutline: false,
       visible: true,
       shininess: 46,
@@ -729,9 +732,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           pickId: "hand_articular_cartilage",
           label: "Cartílago hialino articular (radiocarpiano y digital)",
           mesh: finalizeMesh(cPos, cIdx),
-          color3D: theme === "paper" ? [0.70, 0.84, 0.90] : [0.78, 0.89, 0.96],
+          color3D: ov?.cartilage || (theme === "paper" ? [0.70, 0.84, 0.90] : [0.78, 0.89, 0.96]),
           materialId: 2,
-          opacity: 0.94,
+          opacity: 1.0,
           noOutline: false,
           visible: true,
           shininess: 62,
@@ -745,7 +748,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   // Si se suministra `opts.fcoHandSkin` (M-PRO-5), se usa la malla esculpida 3D de FCO LAB
   // (29,489 vértices, CC BY 4.0) articulada en vivo con los ángulos biomecánicos M-PRO-1..4.
   // 3. CAPA 3 y 4: TFCC, TENDONES EXTENSORES BASE + ATLAS ANATÓMICO NETTER 5a ED.
-  if (hasLayers && (showLigaments || showSoftTissues)) {
+  if (hasLayers && !skinOpaque && (showLigaments || showSoftTissues)) {
     if (rc?.tfccCenter) {
       const tfPos = [];
       const tfIdx = [];
@@ -758,7 +761,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         mesh: finalizeMesh(tfPos, tfIdx),
         color3D: ov?.tfcc || (theme === "paper" ? [0.16, 0.64, 0.66] : [0.36, 0.88, 0.90]),
         materialId: 2,
-        opacity: skinTranslucent || !showSkin ? 0.82 : 0.45,
+        opacity: skinTranslucent || !showSkin ? 1.0 : 0.45,
         noOutline: false,
         visible: true,
         shininess: 40,
@@ -773,9 +776,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       for (const fk of ["index", "middle", "ring", "pinky"]) {
         const f = fcoSkel.fingers.find((x) => x.id === fk);
         if (!f || f.joints.length < 2) continue;
-        const cDorsal = add3(f.joints[0], scale3(wf.z, -0.22));
-        const mDorsal = add3(f.joints[1], scale3(wf.z, -0.22));
-        appendSoftLimbSegment(stPos, stIdx, cDorsal, mDorsal, 0.14, 0.13, 0.11, 5);
+        const cDorsal = add3(f.joints[0], scale3(wf.z, -0.09));
+        const mDorsal = add3(f.joints[1], scale3(wf.z, -0.09));
+        appendSoftLimbSegment(stPos, stIdx, cDorsal, mDorsal, 0.10, 0.09, 0.08, 5);
       }
     } else {
       for (const fk of ["index", "middle", "ring", "pinky"]) {
@@ -794,7 +797,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         mesh: finalizeMesh(stPos, stIdx),
         color3D: ov?.extensorTendon || (theme === "paper" ? [0.76, 0.68, 0.58] : [0.88, 0.82, 0.74]),
         materialId: 5,
-        opacity: showSkin && !skinTranslucent ? 0.0 : 0.84,
+        opacity: showSkin && !skinTranslucent ? 0.0 : 1.0,
         noOutline: false,
         visible: !(showSkin && !skinTranslucent),
         shininess: 28,
@@ -813,6 +816,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         theme,
         skinOpaque: showSkin && !skinTranslucent,
         colorOverrides: ov,
+        procedural: proc,
       })
     );
   }
@@ -835,8 +839,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   // 4. CAPA 6: PIEL HISTOLÓGICA EN 3 CAPAS (Subcutáneo/Hipodermis → Dermis → Epidermis)
   if (includeOrganic) {
     const isTranslucent = skinTranslucent;
-    const dermisCol = theme === "paper" ? [0.78, 0.45, 0.39] : [0.85, 0.51, 0.44];
-    const hypoCol = theme === "paper" ? [0.82, 0.68, 0.34] : [0.90, 0.76, 0.40];
+    const dermisCol = ov?.dermis || (theme === "paper" ? [0.78, 0.45, 0.39] : [0.85, 0.51, 0.44]);
+    const hypoCol = ov?.hypodermis || (theme === "paper" ? [0.82, 0.68, 0.34] : [0.90, 0.76, 0.40]);
     const baseOpacity = skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : 0.96);
 
     if (useFcoMesh && fcoMesh) {
@@ -961,7 +965,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
               label: "Uñas dorsales (lámina ungueal D1–D5)",
               mesh: finalizeMesh(nailPos, nailIdx),
               color3D: palette.nail,
-              opacity: isTranslucent ? Math.min(0.88, baseOpacity + 0.28) : 0.98,
+              opacity: isTranslucent ? Math.min(0.62, baseOpacity + 0.14) : 0.98,
               cullBackFaces: true,
               transparentOrder: 32,
               noOutline: true,
@@ -973,27 +977,89 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         }
       }
 
-      // Antebrazo conectado concéntricamente al centro real del puño FCO (sin brazo/hombro si showUpperArm === false)
+      // Antebrazo conectado concéntricamente al centro real del puño FCO (M-PRO-28: loft único continuo sin anillo en codo ni escalón en muñeca)
       if (showArm) {
         const armPos = [];
         const armIdx = [];
         const hum = handResult.armBones.humerus;
         const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
-        const cuffTarget = add3(fcoMesh.cuffCenter || wf.origin, scale3(fd.y, 0.55));
-        const rWrist = Math.max(fcoMesh.cuffRadiusCm || 2.05, 2.05);
-        const rFlat = Math.max(fcoMesh.cuffFlatRatio || 0.80, 0.78);
-        appendSoftLimbSegment(armPos, armIdx, midProx, cuffTarget, 3.05, 3.18, rWrist, 18, fd.z, rFlat);
-        appendSphere(armPos, armIdx, midProx, 3.05, 10, 16);
+        const fSkinScale = proc?.skinCoupling?.forearmSkinScale ?? 1.0;
+        const cuffTarget = add3(fcoMesh.cuffCenter || wf.origin, scale3(fd.y, 0.06));
+        const rWrist = Math.max((fcoMesh.cuffRadiusCm || 2.05) * 0.995, 2.02);
+        const rFlat = Math.max(fcoMesh.cuffFlatRatio || 0.82, 0.80);
+        const rProx = 3.24 * fSkinScale;
+        const rMid = 3.42 * fSkinScale;
+        const appendCappedLoft = (pA, pB, ringDefs, segs = 18, flatAxis = fd.z, flatRatio = rFlat) => {
+          const dVec = sub3(pB, pA);
+          const len = Math.hypot(dVec[0], dVec[1], dVec[2]);
+          if (len < 1e-4) return;
+          const tAx = scale3(dVec, 1 / len);
+          const proj = sub3(flatAxis, scale3(tAx, flatAxis[0] * tAx[0] + flatAxis[1] * tAx[1] + flatAxis[2] * tAx[2]));
+          const pLen = Math.hypot(proj[0], proj[1], proj[2]);
+          const vAx = pLen > 1e-3 ? scale3(proj, 1 / pLen) : norm3(cross3(tAx, Math.abs(tAx[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0]));
+          const uAx = norm3(cross3(vAx, tAx));
+          const base = armPos.length / 3;
+          for (const rd of ringDefs) {
+            const c = add3(pA, scale3(dVec, rd.frac));
+            const rv = rd.r * flatRatio;
+            for (let s = 0; s < segs; s++) {
+              const ang = (s / segs) * Math.PI * 2;
+              const ca = Math.cos(ang);
+              const sa = Math.sin(ang);
+              armPos.push(
+                c[0] + uAx[0] * ca * rd.r + vAx[0] * sa * rv,
+                c[1] + uAx[1] * ca * rd.r + vAx[1] * sa * rv,
+                c[2] + uAx[2] * ca * rd.r + vAx[2] * sa * rv
+              );
+            }
+          }
+          for (let i = 0; i < ringDefs.length - 1; i++) {
+            for (let s = 0; s < segs; s++) {
+              const sn = (s + 1) % segs;
+              const p0 = base + i * segs + s;
+              const p1 = base + i * segs + sn;
+              const p2 = base + (i + 1) * segs + s;
+              const p3 = base + (i + 1) * segs + sn;
+              armIdx.push(p0, p1, p3, p0, p3, p2);
+            }
+          }
+          const tipA = add3(pA, scale3(dVec, ringDefs[0].frac - 0.015));
+          const capA = armPos.length / 3;
+          armPos.push(tipA[0], tipA[1], tipA[2]);
+          const capB = armPos.length / 3;
+          armPos.push(pB[0], pB[1], pB[2]);
+          const lastBase = base + (ringDefs.length - 1) * segs;
+          for (let s = 0; s < segs; s++) {
+            const sn = (s + 1) % segs;
+            armIdx.push(capA, base + sn, base + s);
+            armIdx.push(capB, lastBase + s, lastBase + sn);
+          }
+        };
+        appendCappedLoft(midProx, cuffTarget, [
+          { frac: -0.09, r: rProx * 0.42 },
+          { frac: -0.05, r: rProx * 0.76 },
+          { frac: 0.0, r: rProx * 0.96 },
+          { frac: 0.08, r: rProx },
+          { frac: 0.30, r: rMid },
+          { frac: 0.72, r: rMid * 0.58 + rWrist * 0.42 },
+          { frac: 1.0, r: rWrist },
+        ]);
         if (showUpperArm) {
-          appendSoftLimbSegment(armPos, armIdx, hum.a, hum.b, 3.80, 3.55, 3.05, 18);
-          appendSphere(armPos, armIdx, hum.a, 3.80, 10, 16);
+          const rSh = 3.80 * fSkinScale;
+          appendCappedLoft(hum.a, hum.b, [
+            { frac: -0.06, r: rSh * 0.48 },
+            { frac: -0.02, r: rSh * 0.85 },
+            { frac: 0.06, r: rSh },
+            { frac: 0.48, r: 3.55 * fSkinScale },
+            { frac: 1.0, r: rProx },
+          ]);
         }
         items.push({
           id: "hand_organic_forearm",
           pickId: "hand_organic_forearm",
           label: showUpperArm ? "Brazo y antebrazo" : "Antebrazo",
           mesh: finalizeMesh(armPos, armIdx),
-          color3D: showSkin ? (isTranslucent ? palette.skinHybrid : palette.skinOrganic) : (showDermis ? dermisCol : hypoCol),
+          color3D: ov?.forearmSkin || (showSkin ? (isTranslucent ? palette.skinHybrid : palette.skinOrganic) : (showDermis ? dermisCol : hypoCol)),
           materialId: 6,
           opacity: baseOpacity,
           cullBackFaces: true,

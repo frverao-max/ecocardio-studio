@@ -309,7 +309,7 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
         thenar: ov.muscle || basePal.thenar,
         hypothenar: ov.muscle || basePal.hypothenar,
         interossei: ov.muscle || basePal.interossei,
-        aponeurosis: ov.ligament || basePal.aponeurosis,
+        aponeurosis: ov.aponeurosis || ov.extensorTendon || basePal.aponeurosis,
         forearm: ov.muscle || basePal.forearm,
       }
     : basePal;
@@ -321,12 +321,15 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
   const clearFn = makeClearanceFn(opts.probePose || null, opts.probeType || null, opts.surfaceField || null);
   const scaleTag = fcoSkel ? 0.86 : 1.0;
 
-  // M-PRO-22: factores procedurales vivos (conservación de volumen + tinte hiperémico)
+  // M-PRO-22 / M-PRO-28: factores procedurales vivos (conservación de volumen + acoplamiento óseo/antebrazo)
   const proc = opts.procedural || null;
   const thenarB = proc ? proc.thenarBulge : 1.0;
   const hypoB = proc ? proc.hypothenarBulge : 1.0;
   const interB = proc ? proc.interosseiBulge : 1.0;
   const armB = proc ? proc.forearmBulge : 1.0;
+  const forearmScale = proc ? (proc.forearmScale ?? 1.0) : 1.0;
+  const armEff = Math.min(1.55, Math.max(0.68, armB * 0.62 + forearmScale * 0.38));
+  const interEff = Math.min(1.32, Math.max(0.65, interB));
   // M-PRO-27: limitar el tinte dinámico por esfuerzo para evitar cambios cromáticos al mover la mano
   const eTint = Math.min(0.035, (proc?.effortTint || 0) * 0.25);
   const tintRgb = (rgb) => [
@@ -361,9 +364,9 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
     const thRad = scale3(wf.x, sideSign);
 
     // Abductor corto del pulgar (APB): escafoides/retináculo flexor → base radial falange proximal D1
-    const apbOrig = add3(lerp3(scaphPos, trapPos, 0.5), add3(scale3(wf.z, 0.65 * scaleTag), scale3(thRad, 0.25 * scaleTag)));
-    const apbIns = add3(thMcp, add3(scale3(thRad, 0.28 * scaleTag), scale3(wf.z, 0.30 * scaleTag)));
-    appendMuscleBelly(pos, idx, apbOrig, apbIns, 0.62 * scaleTag * thenarB, 0.52 * scaleTag * thenarB, wf.z, clearFn, 4, 6, 0.42);
+    const apbOrig = add3(lerp3(scaphPos, trapPos, 0.5), add3(scale3(wf.z, 0.58 * scaleTag), scale3(thRad, 0.08 * scaleTag)));
+    const apbIns = add3(thMcp, add3(scale3(thRad, 0.10 * scaleTag), scale3(wf.z, 0.26 * scaleTag)));
+    appendMuscleBelly(pos, idx, apbOrig, apbIns, 0.48 * scaleTag * thenarB, 0.44 * scaleTag * thenarB, wf.z, clearFn, 4, 6, 0.42);
 
     // Flexor corto del pulgar (FPB): trapecio/retináculo → sesamoideo radial MCF D1
     const fpbOrig = add3(lerp3(retCenter, trapPos, 0.62), scale3(wf.z, 0.48 * scaleTag));
@@ -460,23 +463,23 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
     const idx = [];
     const fingerArr = [ix, md, rg, pk];
 
-    // 4 interóseos dorsales (ocupan los 4 espacios intermetacarpianos, sellan huecos entre huesos)
-    // DI1: D1–D2 (más voluminoso, dorsal y radial del 1.er espacio)
+    // 4 interóseos dorsales (M-PRO-28: asentados en el espacio intermetacarpiano sin perforar el dorso)
+    // DI1: D1–D2 (más voluminoso, pero contenido dentro de la envoltura cutánea)
     if (th && th.joints.length >= 2) {
       const di1Orig = lerp3(th.joints[0], ix.joints[0], 0.45);
-      const di1MidA = add3(lerp3(th.joints[0], th.joints[1], 0.55), scale3(wf.z, -0.18 * scaleTag));
-      const di1Ins = add3(ix.joints[1], add3(scale3(wf.x, sideSign * 0.24 * scaleTag), scale3(wf.z, -0.10 * scaleTag)));
-      appendMuscleBelly(pos, idx, di1MidA, di1Ins, 0.62 * scaleTag * interB, 0.44 * scaleTag * interB, wf.z, clearFn, 4, 6, 0.45);
-      appendMuscleBelly(pos, idx, add3(di1Orig, scale3(wf.z, -0.14 * scaleTag)), di1Ins, 0.52 * scaleTag * interB, 0.36 * scaleTag * interB, wf.z, clearFn, 3, 5, 0.45);
+      const di1MidA = add3(lerp3(th.joints[0], th.joints[1], 0.55), scale3(wf.z, 0.02 * scaleTag));
+      const di1Ins = add3(ix.joints[1], add3(scale3(wf.x, sideSign * 0.18 * scaleTag), scale3(wf.z, 0.01 * scaleTag)));
+      appendMuscleBelly(pos, idx, di1MidA, di1Ins, 0.42 * scaleTag * interEff, 0.26 * scaleTag * interEff, wf.z, clearFn, 4, 6, 0.45);
+      appendMuscleBelly(pos, idx, add3(di1Orig, scale3(wf.z, 0.01 * scaleTag)), di1Ins, 0.38 * scaleTag * interEff, 0.24 * scaleTag * interEff, wf.z, clearFn, 3, 5, 0.45);
     }
 
     // DI2 (D2–D3), DI3 (D3–D4), DI4 (D4–D5)
     for (let i = 0; i < 3; i++) {
       const fA = fingerArr[i];
       const fB = fingerArr[i + 1];
-      const mOrig = add3(lerp3(fA.joints[0], fB.joints[0], 0.5), scale3(wf.z, -0.16 * scaleTag));
-      const mDist = add3(lerp3(fA.joints[1], fB.joints[1], 0.5), scale3(wf.z, -0.12 * scaleTag));
-      appendMuscleBelly(pos, idx, mOrig, mDist, 0.46 * scaleTag * interB, 0.36 * scaleTag * interB, wf.z, clearFn, 4, 6, 0.48);
+      const mOrig = add3(lerp3(fA.joints[0], fB.joints[0], 0.5), scale3(wf.z, -0.05 * scaleTag));
+      const mDist = add3(lerp3(fA.joints[1], fB.joints[1], 0.5), scale3(wf.z, -0.03 * scaleTag));
+      appendMuscleBelly(pos, idx, mOrig, mDist, 0.42 * scaleTag * interEff, 0.24 * scaleTag * interEff, wf.z, clearFn, 4, 6, 0.48);
     }
 
     // 3 interóseos palmares (adductores: D2 cara cubital, D4 cara radial, D5 cara radial)
@@ -516,24 +519,30 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
     }
 
     // =========================================================================
-    // 4. APONEUROSIS PALMAR EN 4 HACES FIBROSOS + BANDA TRANSVERSA (Lám. 448)
+    // 4. APONEUROSIS PALMAR EN 4 HACES FIBROSOS SUAVES + LÁMINA CENTRAL (Lám. 448 · M-PRO-28)
     // =========================================================================
     const aPos = [];
     const aIdx = [];
-    const apex = add3(retCenter, scale3(wf.z, 0.22 * scaleTag));
-    const ixBase = add3(ix.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.62 * scaleTag)));
-    const mdBase = add3(md.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.64 * scaleTag)));
-    const rgBase = add3(rg.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.62 * scaleTag)));
-    const pkBase = add3(pk.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.54 * scaleTag)));
+    const apex = add3(retCenter, scale3(wf.z, -0.22 * scaleTag));
+    const ixBase = add3(ix.joints[1], add3(scale3(wf.y, -0.45 * scaleTag), scale3(wf.z, 0.48 * scaleTag)));
+    const mdBase = add3(md.joints[1], add3(scale3(wf.y, -0.45 * scaleTag), scale3(wf.z, 0.52 * scaleTag)));
+    const rgBase = add3(rg.joints[1], add3(scale3(wf.y, -0.45 * scaleTag), scale3(wf.z, 0.50 * scaleTag)));
+    const pkBase = add3(pk.joints[1], add3(scale3(wf.y, -0.45 * scaleTag), scale3(wf.z, 0.44 * scaleTag)));
 
-    appendMuscleBelly(aPos, aIdx, apex, ixBase, 0.34 * scaleTag, 0.045, wf.z, clearFn, 3, 5, 0.55);
-    appendMuscleBelly(aPos, aIdx, apex, mdBase, 0.38 * scaleTag, 0.048, wf.z, clearFn, 3, 5, 0.55);
-    appendMuscleBelly(aPos, aIdx, apex, rgBase, 0.36 * scaleTag, 0.046, wf.z, clearFn, 3, 5, 0.55);
-    appendMuscleBelly(aPos, aIdx, apex, pkBase, 0.30 * scaleTag, 0.042, wf.z, clearFn, 3, 5, 0.55);
-    // Banda transversa superficial (ligamento natatorio palmar proximal)
-    const trA = lerp3(apex, ixBase, 0.78);
-    const trB = lerp3(apex, pkBase, 0.78);
-    appendMuscleBelly(aPos, aIdx, trA, trB, 0.26 * scaleTag, 0.040, wf.z, clearFn, 3, 5, 0.50);
+    // Lámina triangular central suave de vértice proximal (sin aristas en "T" salientes)
+    const midIx = lerp3(apex, ixBase, 0.72);
+    const midPk = lerp3(apex, pkBase, 0.72);
+    appendTriPlate(aPos, aIdx, apex, midIx, midPk, wf.z, 0.022, clearFn);
+
+    // 4 haces longitudinales ahusados hacia la base de D2–D5
+    appendMuscleBelly(aPos, aIdx, apex, ixBase, 0.24 * scaleTag, 0.030, wf.z, clearFn, 3, 5, 0.52);
+    appendMuscleBelly(aPos, aIdx, apex, mdBase, 0.28 * scaleTag, 0.032, wf.z, clearFn, 3, 5, 0.52);
+    appendMuscleBelly(aPos, aIdx, apex, rgBase, 0.26 * scaleTag, 0.031, wf.z, clearFn, 3, 5, 0.52);
+    appendMuscleBelly(aPos, aIdx, apex, pkBase, 0.22 * scaleTag, 0.028, wf.z, clearFn, 3, 5, 0.52);
+    // Banda transversa superficial contenida (ligamento natatorio palmar proximal)
+    const trA = lerp3(apex, ixBase, 0.80);
+    const trB = lerp3(apex, pkBase, 0.80);
+    appendMuscleBelly(aPos, aIdx, trA, trB, 0.16 * scaleTag, 0.026, wf.z, clearFn, 3, 5, 0.50);
 
     items.push({
       id: "netter_palmar_aponeurosis",
@@ -542,16 +551,18 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
       mesh: finalizeMesh(aPos, aIdx),
       color3D: pal.aponeurosis,
       materialId: 5,
-      opacity: 0.86,
+      opacity: 0.90,
+      transparentOrder: 4,
       noOutline: false,
       visible: true,
-      shininess: 34,
+      shininess: 30,
       priority: 4.22,
     });
   }
 
   // =========================================================================
   // 5. MASAS MUSCULARES DEL ANTEBRAZO (solo si showArm === true; Lám. 432–438)
+  // M-PRO-28: escaladas y contenidas estrictamente dentro de la piel del antebrazo
   // =========================================================================
   const radBone = handResult.armBones?.radius;
   const ulnBone = handResult.armBones?.ulna;
@@ -560,19 +571,19 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
     const idx = [];
     const proxMid = lerp3(radBone.a, ulnBone.a, 0.5);
     const distMid = lerp3(radBone.b, ulnBone.b, 0.5);
-    const flexOrig = add3(proxMid, add3(scale3(fd.z, 0.78), scale3(fd.x, -sideSign * 0.45)));
-    const flexIns = add3(lerp3(proxMid, distMid, 0.72), scale3(fd.z, 0.62));
-    appendMuscleBelly(pos, idx, flexOrig, flexIns, 2.05 * armB, 1.32 * armB, fd.z, clearFn, 6, 8, 0.34);
+    const flexOrig = add3(lerp3(proxMid, distMid, 0.08), add3(scale3(fd.z, 0.56), scale3(fd.x, -sideSign * 0.36)));
+    const flexIns = add3(lerp3(proxMid, distMid, 0.68), scale3(fd.z, 0.44));
+    appendMuscleBelly(pos, idx, flexOrig, flexIns, 1.78 * armEff, 1.06 * armEff, fd.z, clearFn, 6, 8, 0.34);
 
     // Braquiorradial (borde lateral/radial hacia apófisis estiloides radial)
-    const brOrig = add3(radBone.a, add3(scale3(fd.x, sideSign * 0.75), scale3(fd.z, 0.20)));
-    const brIns = add3(lerp3(radBone.a, radBone.b, 0.78), scale3(fd.x, sideSign * 0.55));
-    appendMuscleBelly(pos, idx, brOrig, brIns, 1.05 * armB, 0.92 * armB, fd.z, clearFn, 5, 7, 0.32);
+    const brOrig = add3(lerp3(radBone.a, radBone.b, 0.06), add3(scale3(fd.x, sideSign * 0.56), scale3(fd.z, 0.14)));
+    const brIns = add3(lerp3(radBone.a, radBone.b, 0.72), scale3(fd.x, sideSign * 0.38));
+    appendMuscleBelly(pos, idx, brOrig, brIns, 0.86 * armEff, 0.76 * armEff, fd.z, clearFn, 5, 7, 0.32);
 
     // Masa extensora dorsal (ECRL/ED/ECU)
-    const extOrig = add3(proxMid, add3(scale3(fd.z, -0.78), scale3(fd.x, sideSign * 0.20)));
-    const extIns = add3(lerp3(proxMid, distMid, 0.74), scale3(fd.z, -0.58));
-    appendMuscleBelly(pos, idx, extOrig, extIns, 1.85 * armB, 1.15 * armB, fd.z, clearFn, 6, 8, 0.35);
+    const extOrig = add3(lerp3(proxMid, distMid, 0.08), add3(scale3(fd.z, -0.58), scale3(fd.x, sideSign * 0.14)));
+    const extIns = add3(lerp3(proxMid, distMid, 0.70), scale3(fd.z, -0.44));
+    appendMuscleBelly(pos, idx, extOrig, extIns, 1.62 * armEff, 0.94 * armEff, fd.z, clearFn, 6, 8, 0.35);
 
     if (idx.length > 0) {
       items.push({

@@ -11,15 +11,16 @@
  */
 
 import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261221mpro27";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261221mpro27";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261221mpro28";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "./fco-hand-skin.mjs?v=20261221mpro27";
+} from "./fco-hand-skin.mjs?v=20261221mpro28";
 import {
   createDefaultProceduralParams,
   evaluateProceduralDynamics,
-} from "./motor-procedural.mjs?v=20261221mpro27";
+} from "./motor-procedural.mjs?v=20261221mpro28";
+import { deriveCoupledHandColors } from "../../laboratorio-basico/paletas-y-atajos.mjs?v=20261221mpro28";
 
 export const ECO_HAND_SKIN_TONES = Object.freeze({
   terracota: Object.freeze({ id: "terracota", label: "Terracota", hex: "#b57f61", rgb: Object.freeze([0.71, 0.50, 0.38]) }),
@@ -225,7 +226,15 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         showArm: effForearm,
         showUpperArm: false,
         theme,
-        colorOverrides: { skin: effSkinRgb },
+        colorOverrides: deriveCoupledHandColors(
+          { skin: effSkinRgb },
+          {
+            skinWarmth: procDyn.skinWarmth,
+            vascularity: procDyn.vascularity01,
+            couplingEnabled: true,
+            isLight: theme === "paper",
+          }
+        ),
         skinOpacity: effOpacity,
         skinOutline: true,
         skinShininess: isGhost ? 20 : 24,
