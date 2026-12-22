@@ -76,5 +76,13 @@ Los huesos se construyen como cilindros anatómicos con epífisis (`appendBoneSe
   - **`D4` (anular, contrapeso inferior):** `dzExtra = -0.22·rockN - 0.06·slideV + 0.10·tiltN`, `dAngExtra = s·(+0.055·rotNorm - 0.025·tiltN - 0.015·slideU)`.
 - **`pinkyBias` asimétrico (`-Tilt/+Tilt` y `-Rock/+Rock`):** en `-Tilt` y `+Rock` acerca `DIP` para ampliar soporte cutáneo; en `+Tilt` y `-Rock` eleva `PIP` para alcance natural sin flotar ni abducir (`|mcpAbd| ≤ 10°` objetivo). Probado en `tests/m-pro-25-naturalidad-y-grafica.test.mjs`.
 
+### F. Puente Eco Corazón y simetría especular exacta `Der`/`Izq` (`M-PRO-26`, `?v=20261221mpro26`)
+- **Reflexión sagital exacta (`cinematica-mano.mjs`, `det(M) = -1`):** al espejar el marco base de muñeca across `planeNormal` (`wristOrigin` con `wx, s·wy, wz + compDrop` y ejes `-s·beamDir, s·planeNormal, markDir`), los giros locales deben aplicar `rx`, `ry·s` y **`rz·s`**. Antes, omitir `* s` en `rz` (`0.5°` en `phased`/`curvilinear`) desplazaba pulgar/meñique `0.38–0.63 cm` en la mano izquierda; con `rz·s`, las **3 sondas** (`linear`, `phased`, `curvilinear`) espejan en `< 0.02 cm` sobre Plano 0 y se adaptan independientemente al tórax asimétrico.
+- **Puente puro `objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs`:**
+  - `createEcoCorazonHandBridge({ parsedFco })`: `loadFcoArrayBuffer(buf)`, `invalidate()`, `buildDrawItems(...)`.
+  - Caché por firma cuantizada de pose/maniobras/modo (`0.00 ms` durante latidos y reposo), *warm-start* por `${probeType}|${side}|${gripId}|${useFco}` y `deferSubLayers` durante arrastre interactivo.
+  - Modos `ghost` (esqueleto + Netter + músculos + piel `Terracota Cel #b57f61` translúcida `0.44` con `skinOutline: true`, `skinShininess: 20`), `solid` (`0.96` opaca) y `off` (`[]`). Todas las piezas llevan `tooltipKey: "operator_hand"`.
+  - Probado en `tests/m-pro-26-eco-corazon-mano-y-capas.test.mjs`.
+
 ## 7. Cómo reutilizar y calibrar
 Las funciones de `piezas-anatomicas-netter.mjs` funcionan sobre **cualquier** esqueleto que exponga listas de articulaciones `[CMC, MCP, PIP, DIP, TIP]`, permitiendo reutilizar ligamentos, tendones y poleas en otras manos o animaciones.

@@ -31,7 +31,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro25";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro26";
 import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro10";
 
 /** Catálogo declarativo de todos los músculos de la mano/antebrazo modelados en M-PRO-20. */

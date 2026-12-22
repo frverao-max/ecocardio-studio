@@ -45,8 +45,8 @@ import {
   projectPointToProbeSurface,
   probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro25";
-import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro25";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro26";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro26";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -631,7 +631,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     : comp01 * 0.35;
   const wristOrigin = add3(
     add3(
-      add3(pose.origin, scale3(pose.markDir, s * wp.wx)),
+      add3(pose.origin, scale3(pose.markDir, wp.wx)),
       scale3(pose.planeNormal, s * wp.wy)
     ),
     scale3(pose.beamDir, wp.wz + compDrop)
@@ -639,11 +639,11 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
 
   let wristFrame = makeFrame(
     wristOrigin,
-    scale3(pose.beamDir, -1),
+    scale3(pose.beamDir, -s),
     scale3(pose.planeNormal, s),
-    scale3(pose.markDir, s)
+    pose.markDir
   );
-  wristFrame = rotateFrameLocal(wristFrame, "x", wp.rx * s);
+  wristFrame = rotateFrameLocal(wristFrame, "x", wp.rx);
   wristFrame = rotateFrameLocal(wristFrame, "y", wp.ry * s);
   wristFrame = rotateFrameLocal(wristFrame, "z", wp.rz * s);
   if (useFcoRig && gripTargets.dynamicPivot) {

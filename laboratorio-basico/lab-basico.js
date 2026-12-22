@@ -42,18 +42,18 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro25";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro25";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro26";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro26";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro25";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro26";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro25";
+} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro26";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
   DEFAULT_PALETTE_ID,
@@ -66,7 +66,7 @@ import {
   applyKeyboardMechanicStep,
   quatFromYawPitch,
   orbitQuaternion,
-} from "./paletas-y-atajos.mjs?v=20261221mpro25";
+} from "./paletas-y-atajos.mjs?v=20261221mpro26";
 import { AxisGizmo } from "../src/axis-gizmo.js?v=20261221tab05";
 import {
   computeTwoFingerGesture,

@@ -43,11 +43,12 @@ import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.j
 import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
 import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261220k";
 import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
-import { buildOperatorHandDrawItems } from "../transductor/operator-hand-model.mjs?v=20261221tab06";
+import { createEcoCorazonHandBridge } from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro26";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
 const sandboxFields = createSandboxSurfaceFields();
+const ecoHandBridge = createEcoCorazonHandBridge();
 let lastThoraxContact = null;
 let rawAcousticWindowsList = [];
 
@@ -4083,6 +4084,90 @@ function isExtraHeartStructVisible(s) {
   return true;
 }
 
+let cachedMainScene = null;
+let lastCamSig = "";
+let lastGeomSig = "";
+let wasFastMainFrame = false;
+let lastHandWasFast = false;
+let lastDeformSig = "";
+let lastThoraxSkinSig = "";
+let lastThoraxSkinRef = null;
+let lastProbeMeshSig = "";
+let cachedProbeParts = null;
+let lastHudSig = "";
+
+function updateOverlayPins(pins) {
+  if (!pins) return;
+  const { showSpotsNow, worldSpots, activeSpot, notchWorldCenter } = pins;
+  const pinEl = $("notch-pin");
+  if (pinEl) {
+    if (state.showProbe && state.showNotchPin && notchWorldCenter) {
+      const p2d = viewport3d.projectToCss(notchWorldCenter);
+      if (p2d && p2d.x > 0 && p2d.x < canvas3d.clientWidth && p2d.y > 0 && p2d.y < canvas3d.clientHeight) {
+        pinEl.style.display = "block";
+        pinEl.style.left = `${Math.round(Math.max(12, Math.min(canvas3d.clientWidth - 130, p2d.x)))}px`;
+        pinEl.style.top = `${Math.round(Math.max(48, Math.min(canvas3d.clientHeight - 36, p2d.y)))}px`;
+      } else {
+        pinEl.style.display = "none";
+      }
+    } else {
+      pinEl.style.display = "none";
+    }
+  }
+
+  const pinsLayerEl = $("window-pins-layer");
+  if (pinsLayerEl) {
+    pinsLayerEl.classList.toggle("is-passthrough", Boolean(state.thoraxExploreMode && state.gestureMode === "slide"));
+  }
+  for (const sp of CHEST_WINDOW_SPOTS) {
+    const el = $(`wpin-${sp.id}`);
+    if (!el) continue;
+    if (!showSpotsNow || !worldSpots) {
+      el.style.display = "none";
+      continue;
+    }
+    const wsp = worldSpots.find((w) => w.id === sp.id);
+    const p2d = viewport3d.projectToCss(wsp.position);
+    const isAct = activeSpot && activeSpot.id === sp.id;
+    el.classList.toggle("is-active", Boolean(isAct));
+    if (p2d && p2d.x > 24 && p2d.x < canvas3d.clientWidth - 24 && p2d.y > 54 && p2d.y < canvas3d.clientHeight - 54) {
+      el.style.display = "block";
+      el.style.left = `${Math.round(p2d.x)}px`;
+      el.style.top = `${Math.round(p2d.y)}px`;
+    } else {
+      el.style.display = "none";
+    }
+  }
+}
+
+function renderCameraOnlyMain(isInteracting = false) {
+  if (!cachedMainScene) return false;
+  const fastMode = Boolean(isInteracting || emaGpuFrameMs > 55);
+  viewport3d.render({
+    ...cachedMainScene.renderArgs,
+    camera: state.camera,
+    fastOutlineMode: fastMode,
+    maxDpr: isInteracting ? 1.35 : 2.0,
+  });
+  axisGizmo.render(viewport3d.lastCamBasis);
+  updateOverlayPins(cachedMainScene.pins);
+  wasFastMainFrame = Boolean(isInteracting);
+  return true;
+}
+
+async function loadFcoHandMesh() {
+  try {
+    const res = await fetch("./objetos/mano-biomecanica/assets/fco-hand.bin?v=20261221fco");
+    if (!res.ok) throw new Error(`HTTP ${res.status} al cargar fco-hand.bin`);
+    const buf = await res.arrayBuffer();
+    ecoHandBridge.loadFcoArrayBuffer(buf);
+    lastSceneSig = "";
+    lastGeomSig = "";
+  } catch (err) {
+    console.warn("No se pudo cargar fco-hand.bin; usando mano procedural:", err);
+  }
+}
+
 function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   const localPose = getActiveProbePose();
   const probeSpec = PROBE_SPECS[state.probeType];
@@ -4095,20 +4180,31 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   const hasSurfTf = hasRigidTransform(state.surfaceTransform);
   const hasStructTf = hasRigidTransform(state.structTransform);
 
-  // Layer 1 (Surface): only reset positions if compressible or previously transformed (saves copying 44k AngioTAC verts/frame!)
+  const deformSig =
+    `${state.surfaceType}|${state.anatomyPack}|${state.tourniquet ? 1 : 0}|${comp01.toFixed(3)}|` +
+    `${state.anatomyPack === "vessels" ? arterialPulse.toFixed(2) : "0"}|` +
+    `${localPose.origin[0].toFixed(2)},${localPose.origin[1].toFixed(2)},${localPose.origin[2].toFixed(2)}|` +
+    `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.beamDir[2].toFixed(3)}|` +
+    `${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)},${localPose.markDir[2].toFixed(3)}|` +
+    `${hasSurfTf ? 1 : 0}|${hasStructTf ? 1 : 0}`;
+  const needsDeform = forceMonitor || hasSurfTf || hasStructTf || deformSig !== lastDeformSig;
+
+  // Layer 1 (Surface): only reset/deform positions when compression, pulse, pose or transform changed
   const activeSurface = surfaceSets[state.surfaceType] || [];
   for (const s of activeSurface) {
     if (s.id === "skin" || s.id === "phantom") s.opacity3D = state.surfaceOpacity;
     else if (s.id === "right_hand") s.opacity3D = 1.0;
-    if (hasSurfTf) {
-      s.mesh.positions.set(s.restPositions);
-    } else {
-      restoreRigidRestIfNeeded(s);
+    if (needsDeform) {
+      if (hasSurfTf) {
+        s.mesh.positions.set(s.restPositions);
+      } else {
+        restoreRigidRestIfNeeded(s);
+      }
     }
   }
 
-  // Layer 2 vessels: only reset & deform in vessel pack
-  if (state.anatomyPack === "vessels") {
+  // Layer 2 vessels: only reset & deform in vessel pack when needed
+  if (state.anatomyPack === "vessels" && needsDeform) {
     for (const s of vesselStructures) {
       if (hasStructTf || (state.autoAlignToSurface && hasSurfTf)) {
         s.mesh.positions.set(s.restPositions);
@@ -4119,17 +4215,30 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   }
 
   // Physical compression, venous tourniquet engorgement & arterial pulsation in canonical frame
-  const deformTargets = [
-    ...activeSurface.filter((s) => !s.thoraxPhysicsManaged),
-    ...(state.anatomyPack === "vessels" ? vesselStructures : []),
-  ];
-  applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse, { tourniquet: state.tourniquet });
+  if (needsDeform) {
+    const deformTargets = [
+      ...activeSurface.filter((s) => !s.thoraxPhysicsManaged),
+      ...(state.anatomyPack === "vessels" ? vesselStructures : []),
+    ];
+    applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse, { tourniquet: state.tourniquet });
+    lastDeformSig = deformSig;
+  }
 
   // Anatomical thoracic wall physics: closed-chain respiratory lift + bone/intercostal-bounded local skin indentation
   if (!skip3D && state.surfaceType === "thorax") {
     const thoraxSkin = activeSurface.find((s) => s.id === "skin" && s.thoraxPhysicsManaged);
     if (thoraxSkin) {
-      thoraxSurfaceField.applySkinPhysics(thoraxSkin, lastThoraxContact, state.playResp ? respState.insp01 : 0);
+      const inspForSkin = state.playResp ? respState.insp01 : 0;
+      const tc = lastThoraxContact;
+      const tcSig = tc
+        ? `${tc.surfacePoint[0].toFixed(2)},${tc.surfacePoint[1].toFixed(2)},${tc.surfacePoint[2].toFixed(2)},${tc.effectiveIndentCm.toFixed(3)},${tc.boneBlocked ? 1 : 0},${tc.tissueType}`
+        : "none";
+      const thoraxSkinSig = `${state.surfaceType}|${inspForSkin.toFixed(3)}|${tcSig}|${hasSurfTf ? 1 : 0}|${state.autoAlignToSurface ? 1 : 0}`;
+      if (forceMonitor || (pulseTick && state.playResp) || thoraxSkin !== lastThoraxSkinRef || thoraxSkinSig !== lastThoraxSkinSig || hasSurfTf) {
+        thoraxSurfaceField.applySkinPhysics(thoraxSkin, tc, inspForSkin);
+        lastThoraxSkinRef = thoraxSkin;
+        lastThoraxSkinSig = thoraxSkinSig;
+      }
     }
   }
 
@@ -4404,15 +4513,33 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   // Layer 3: Probe 3D model + Marigold Notch + Blender 3D Transform Gizmos
   let notchWorldCenter = null;
   if (state.showProbe) {
-    const pm = probeModels[state.probeType];
-    const bodyW = transformLocalToWorldMesh(pm.body, worldPose, rigScale);
-    const lensW = transformLocalToWorldMesh(pm.lens, worldPose, rigScale);
-    const notchW = transformLocalToWorldMesh(pm.notch, worldPose, rigScale);
-    const centerLineW = state.showCenterLine && pm.centerLine
-      ? transformLocalToWorldMesh(pm.centerLine, worldPose, rigScale)
-      : null;
-    const cableW = transformLocalToWorldMesh(pm.cable, worldPose, rigScale);
-    notchWorldCenter = notchW.bounds.center;
+    const probeMeshSig =
+      `${state.probeType}|${state.showCenterLine ? 1 : 0}|${rigScale.toFixed(3)}|` +
+      `${worldPose.origin[0].toFixed(3)},${worldPose.origin[1].toFixed(3)},${worldPose.origin[2].toFixed(3)}|` +
+      `${worldPose.beamDir[0].toFixed(4)},${worldPose.beamDir[1].toFixed(4)},${worldPose.beamDir[2].toFixed(4)}|` +
+      `${worldPose.markDir[0].toFixed(4)},${worldPose.markDir[1].toFixed(4)},${worldPose.markDir[2].toFixed(4)}|` +
+      `${worldPose.planeNormal[0].toFixed(4)},${worldPose.planeNormal[1].toFixed(4)},${worldPose.planeNormal[2].toFixed(4)}`;
+    if (!cachedProbeParts || probeMeshSig !== lastProbeMeshSig) {
+      const pm = probeModels[state.probeType];
+      const bodyW = transformLocalToWorldMesh(pm.body, worldPose, rigScale);
+      const lensW = transformLocalToWorldMesh(pm.lens, worldPose, rigScale);
+      const notchW = transformLocalToWorldMesh(pm.notch, worldPose, rigScale);
+      const centerLineW = state.showCenterLine && pm.centerLine
+        ? transformLocalToWorldMesh(pm.centerLine, worldPose, rigScale)
+        : null;
+      const cableW = transformLocalToWorldMesh(pm.cable, worldPose, rigScale);
+      cachedProbeParts = {
+        bodyW,
+        lensW,
+        notchW,
+        centerLineW,
+        cableW,
+        notchWorldCenter: notchW.bounds.center,
+      };
+      lastProbeMeshSig = probeMeshSig;
+    }
+    const { bodyW, lensW, notchW, centerLineW, cableW } = cachedProbeParts;
+    notchWorldCenter = cachedProbeParts.notchWorldCenter;
 
     drawList.push(
       {
@@ -4529,15 +4656,19 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
             : { point: pt, normal: n, signedDistanceCm: lPt[2] - zSurf };
         };
       }
-      drawList.push(
-        ...buildOperatorHandDrawItems(worldPose, state.probeType, {
-          mode: state.handMode,
-          handedness: state.handSide,
-          rigScale,
-          moves: state.moves,
-          projectSurfacePoint,
-        })
-      );
+      const handItems = ecoHandBridge.buildDrawItems({
+        worldPose,
+        probeType: state.probeType,
+        moves: state.moves,
+        handedness: state.handSide,
+        handMode: state.handMode,
+        projectSurfacePoint,
+        visualStyle: state.visualStyle,
+        isInteracting: isUserInteracting,
+        rigScale,
+      });
+      lastHandWasFast = Boolean(isUserInteracting && handItems.length > 0);
+      drawList.push(...handItems);
     }
 
     // Blender-style 3D Transform Gizmo (isolated 1 ring per axis by default; 3-axis sphere only in Free mode!)
@@ -4584,8 +4715,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   // (2D Ultrasound Monitor isolated in monitor-ecografia-real/monitor-aislado.html)
   const sliceContour2D = null;
 
-  viewport3d.render({
-    camera: state.camera,
+  const renderArgs = {
     drawList,
     beamPose: worldPose,
     probeSpec: scaledBeamSpec,
@@ -4605,129 +4735,128 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     inkWidthScale: state.inkWidthScale,
     detailStrength: state.detailStrength,
     lightPreset: state.lightPreset,
+  };
+  const pins = { showSpotsNow, worldSpots, activeSpot, notchWorldCenter };
+  cachedMainScene = { renderArgs, pins };
+  wasFastMainFrame = Boolean(isUserInteracting);
+
+  viewport3d.render({
+    ...renderArgs,
+    camera: state.camera,
     fastOutlineMode: isUserInteracting || emaGpuFrameMs > 55,
+    maxDpr: isUserInteracting ? 1.35 : 2.0,
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation
   axisGizmo.render(viewport3d.lastCamBasis);
 
-  // Update 3D Notch floating badge pin position
-  const pinEl = $("notch-pin");
-  if (state.showProbe && state.showNotchPin && notchWorldCenter) {
-    const p2d = viewport3d.projectToCss(notchWorldCenter);
-    if (p2d && p2d.x > 0 && p2d.x < canvas3d.clientWidth && p2d.y > 0 && p2d.y < canvas3d.clientHeight) {
-      pinEl.style.display = "block";
-      pinEl.style.left = `${Math.round(Math.max(12, Math.min(canvas3d.clientWidth - 130, p2d.x)))}px`;
-      pinEl.style.top = `${Math.round(Math.max(48, Math.min(canvas3d.clientHeight - 36, p2d.y)))}px`;
-    } else {
-      pinEl.style.display = "none";
-    }
-  } else {
-    pinEl.style.display = "none";
-  }
+  // Update 3D Notch floating badge pin & chest acoustic window pins
+  updateOverlayPins(pins);
 
-  // Update clickable 3D Chest Acoustic Window pins (1. Paraesternal, 2. Apical, 3. Subxifoidea)
-  const pinsLayerEl = $("window-pins-layer");
-  if (pinsLayerEl) {
-    pinsLayerEl.classList.toggle("is-passthrough", Boolean(state.thoraxExploreMode && state.gestureMode === "slide"));
-  }
-  for (const sp of CHEST_WINDOW_SPOTS) {
-    const el = $(`wpin-${sp.id}`);
-    if (!el) continue;
-    if (!showSpotsNow || !worldSpots) {
-      el.style.display = "none";
-      continue;
-    }
-    const wsp = worldSpots.find((w) => w.id === sp.id);
-    const p2d = viewport3d.projectToCss(wsp.position);
-    const isAct = activeSpot && activeSpot.id === sp.id;
-    el.classList.toggle("is-active", Boolean(isAct));
-    if (p2d && p2d.x > 24 && p2d.x < canvas3d.clientWidth - 24 && p2d.y > 54 && p2d.y < canvas3d.clientHeight - 54) {
-      el.style.display = "block";
-      el.style.left = `${Math.round(p2d.x)}px`;
-      el.style.top = `${Math.round(p2d.y)}px`;
-    } else {
-      el.style.display = "none";
-    }
-  }
-
-  // Update live Surface Recognition, 2-Step Operator Flow, 9-Point Contact Strip & Notch Orientation Compass
-  const thoraxHudEl = $("thorax-contact-hud");
-  if (thoraxHudEl) {
-    if (lastThoraxContact) {
-      const c = lastThoraxContact;
-      const pctContact = Math.round(c.contactRatio01 * 100);
-      const pctWin = Math.round(c.acousticWindowQuality01 * 100);
-      const indentMm = (c.effectiveIndentCm * 10).toFixed(1);
-      const airPct = Math.round(c.airDropoutPct || 0);
-      const landmarkTag = c.landmark?.shortTag || c.tissueLabel;
-      const nw = c.nearbyWindow;
-
-      if (state.thoraxExploreMode && nw && nw.inWindow && !state.discoveredWindows[nw.id]) {
-        state.discoveredWindows[nw.id] = true;
-        state.uiDirty = true;
-      }
-
-      const hasAirAlert = airPct >= 18;
-      let statusSuffix;
-      if (hasAirAlert) {
-        const fixHint = c.useGel ? "T Compr. o centra" : "💧 Gel o T Compr.";
-        statusSuffix = `⚠ Aire ${airPct}% (${fixHint})`;
-      } else if (c.hitBoneStop) {
-        statusSuffix = `Tope óseo (${indentMm} mm) · Desliza Q al surco`;
-      } else if (c.boneBlocked) {
-        statusSuffix = `${c.tissueLabel} (Sombra) · Desliza Q al surco`;
-      } else if (c.phaseStage === "afinar" && nw) {
-        statusSuffix = `✓ Paso 2 · Afinar en ${nw.label} (${pctWin}%) · ${nw.hint}`;
-      } else {
-        const gelTag = c.useGel ? "" : " · Sin Gel";
-        statusSuffix = `Contacto ${pctContact}% · Indent ${indentMm} mm${gelTag}`;
-      }
-
-      thoraxHudEl.style.display = "inline-flex";
-      thoraxHudEl.dataset.tissue = c.tissueType;
-      thoraxHudEl.classList.toggle("is-air-dropout", hasAirAlert);
-      thoraxHudEl.classList.toggle("is-in-window", !hasAirAlert && c.phaseStage === "afinar" && Boolean(nw || state.activeLab === "surfaces"));
-      const textEl = $("thorax-contact-text");
-      if (textEl) {
-        textEl.textContent = `${landmarkTag} · ${statusSuffix}`;
-      }
-    } else {
-      thoraxHudEl.style.display = "none";
-      thoraxHudEl.classList.remove("is-in-window", "is-air-dropout");
-    }
-  }
-
-  // 9-Point Tactile Lens Footprint Micro-Bar (Green=skin, Cyan=gel bridge, Rose=air drop-out, Amber=rigid bone)
-  const fpBar = $("contact-footprint-bar");
-  if (fpBar) {
+  // Update live Surface Recognition, 2-Step Operator Flow, 9-Point Contact Strip & Notch Orientation Compass (deduped)
+  let thoraxHudKey = "none";
+  let thoraxStatusText = "";
+  let thoraxTissueType = "";
+  let thoraxAirAlert = false;
+  let thoraxInWin = false;
+  if (lastThoraxContact) {
     const c = lastThoraxContact;
-    if (c && c.footprintTrans && c.footprintTrans.length === 9) {
-      fpBar.style.display = "inline-flex";
-      const leds = fpBar.querySelectorAll(".fp-led");
-      for (let i = 0; i < 9 && i < leds.length; i++) {
-        const tr = c.footprintTrans[i];
-        const gap = c.footprintGapsCm ? c.footprintGapsCm[i] : 0;
-        const bone = c.footprintBone ? c.footprintBone[i] : 0;
-        const el = leds[i];
-        el.classList.toggle("is-air", tr < 0.08);
-        el.classList.toggle("is-bone", tr >= 0.08 && bone > 0.56);
-        el.classList.toggle("is-gel", tr >= 0.08 && bone <= 0.56 && gap > 0.03);
-      }
-    } else {
-      fpBar.style.display = "none";
+    const pctContact = Math.round(c.contactRatio01 * 100);
+    const pctWin = Math.round(c.acousticWindowQuality01 * 100);
+    const indentMm = (c.effectiveIndentCm * 10).toFixed(1);
+    const airPct = Math.round(c.airDropoutPct || 0);
+    const landmarkTag = c.landmark?.shortTag || c.tissueLabel;
+    const nw = c.nearbyWindow;
+
+    if (state.thoraxExploreMode && nw && nw.inWindow && !state.discoveredWindows[nw.id]) {
+      state.discoveredWindows[nw.id] = true;
+      state.uiDirty = true;
     }
+
+    thoraxAirAlert = airPct >= 18;
+    let statusSuffix;
+    if (thoraxAirAlert) {
+      const fixHint = c.useGel ? "T Compr. o centra" : "💧 Gel o T Compr.";
+      statusSuffix = `⚠ Aire ${airPct}% (${fixHint})`;
+    } else if (c.hitBoneStop) {
+      statusSuffix = `Tope óseo (${indentMm} mm) · Desliza Q al surco`;
+    } else if (c.boneBlocked) {
+      statusSuffix = `${c.tissueLabel} (Sombra) · Desliza Q al surco`;
+    } else if (c.phaseStage === "afinar" && nw) {
+      statusSuffix = `✓ Paso 2 · Afinar en ${nw.label} (${pctWin}%) · ${nw.hint}`;
+    } else {
+      const gelTag = c.useGel ? "" : " · Sin Gel";
+      statusSuffix = `Contacto ${pctContact}% · Indent ${indentMm} mm${gelTag}`;
+    }
+    thoraxTissueType = c.tissueType;
+    thoraxInWin = !thoraxAirAlert && c.phaseStage === "afinar" && Boolean(nw || state.activeLab === "surfaces");
+    thoraxStatusText = `${landmarkTag} · ${statusSuffix}`;
+    thoraxHudKey = `${thoraxTissueType}|${thoraxAirAlert ? 1 : 0}|${thoraxInWin ? 1 : 0}|${thoraxStatusText}`;
   }
 
-  // Live Anatomical Notch Orientation Compass (Arriba/Abajo · Derecha/Izquierda · Anterior/Posterior)
-  const compassEl = $("notch-compass");
-  if (compassEl && worldPose && worldPose.markDir) {
+  let fpBarKey = "none";
+  const fpStates = [];
+  if (lastThoraxContact && lastThoraxContact.footprintTrans && lastThoraxContact.footprintTrans.length === 9) {
+    const c = lastThoraxContact;
+    for (let i = 0; i < 9; i++) {
+      const tr = c.footprintTrans[i];
+      const gap = c.footprintGapsCm ? c.footprintGapsCm[i] : 0;
+      const bone = c.footprintBone ? c.footprintBone[i] : 0;
+      const cls = tr < 0.08 ? "a" : bone > 0.56 ? "b" : gap > 0.03 ? "g" : "s";
+      fpStates.push(cls);
+    }
+    fpBarKey = fpStates.join("");
+  }
+
+  let compassText = "";
+  if (worldPose && worldPose.markDir) {
     const m = worldPose.markDir;
     const dirs = [];
     if (Math.abs(m[0]) >= 0.36) dirs.push(m[0] > 0 ? "Izq (+X)" : "Der (−X)");
     if (Math.abs(m[1]) >= 0.36) dirs.push(m[1] > 0 ? "Arriba (+Y)" : "Abajo (−Y)");
     if (!dirs.length) dirs.push(m[2] >= 0 ? "Anterior" : "Posterior");
-    compassEl.textContent = `Notch → ${dirs.join(" · ")}`;
+    compassText = `Notch → ${dirs.join(" · ")}`;
+  }
+
+  const nextHudSig = `${thoraxHudKey}#${fpBarKey}#${compassText}`;
+  if (nextHudSig !== lastHudSig) {
+    lastHudSig = nextHudSig;
+    const thoraxHudEl = $("thorax-contact-hud");
+    if (thoraxHudEl) {
+      if (thoraxHudKey !== "none") {
+        thoraxHudEl.style.display = "inline-flex";
+        thoraxHudEl.dataset.tissue = thoraxTissueType;
+        thoraxHudEl.classList.toggle("is-air-dropout", thoraxAirAlert);
+        thoraxHudEl.classList.toggle("is-in-window", thoraxInWin);
+        const textEl = $("thorax-contact-text");
+        if (textEl) textEl.textContent = thoraxStatusText;
+      } else {
+        thoraxHudEl.style.display = "none";
+        thoraxHudEl.classList.remove("is-in-window", "is-air-dropout");
+      }
+    }
+
+    const fpBar = $("contact-footprint-bar");
+    if (fpBar) {
+      if (fpBarKey !== "none") {
+        fpBar.style.display = "inline-flex";
+        const leds = fpBar.querySelectorAll(".fp-led");
+        for (let i = 0; i < 9 && i < leds.length; i++) {
+          const st = fpStates[i];
+          const el = leds[i];
+          el.classList.toggle("is-air", st === "a");
+          el.classList.toggle("is-bone", st === "b");
+          el.classList.toggle("is-gel", st === "g");
+        }
+      } else {
+        fpBar.style.display = "none";
+      }
+    }
+
+    const compassEl = $("notch-compass");
+    if (compassEl && compassText) {
+      compassEl.textContent = compassText;
+    }
   }
 }
 
@@ -4748,14 +4877,17 @@ let lastSpectralFastTs = 0;
 let lastPhaseAdvanceTs = 0;
 let emaGpuFrameMs = 10;
 
-function computeSceneSignature() {
+function computeCameraSignature() {
   const c = state.camera;
+  return `${c.yaw.toFixed(4)},${c.pitch.toFixed(4)},${c.distance.toFixed(3)},${c.target[0].toFixed(3)},${c.target[1].toFixed(3)},${c.target[2].toFixed(3)}|${canvas3d.clientWidth}x${canvas3d.clientHeight}`;
+}
+
+function computeGeometrySignature() {
   const m = state.moves;
   const st = state.surfaceTransform;
   const lt = state.structTransform;
   const bp = currentHeartBasePose.origin;
   return (
-    `${c.yaw.toFixed(4)},${c.pitch.toFixed(4)},${c.distance.toFixed(3)},${c.target[0].toFixed(3)},${c.target[1].toFixed(3)},${c.target[2].toFixed(3)}|` +
     `${m.slideX.toFixed(3)},${m.slideY.toFixed(3)},${m.rotate.toFixed(3)},${m.tilt.toFixed(3)},${m.rock.toFixed(3)},${m.compress.toFixed(2)}|` +
     `${bp[0].toFixed(3)},${bp[1].toFixed(3)},${bp[2].toFixed(3)}|` +
     `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
@@ -4764,9 +4896,12 @@ function computeSceneSignature() {
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.sandboxSurface},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.useGel ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
-    `${state.showProbe},${state.handMode},${state.handSide},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}|` +
-    `${canvas3d.clientWidth}x${canvas3d.clientHeight}`
+    `${state.showProbe},${state.handMode},${state.handSide},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}`
   );
+}
+
+function computeSceneSignature() {
+  return `${computeCameraSignature()}|${computeGeometrySignature()}`;
 }
 
 function tick(now) {
@@ -4899,8 +5034,13 @@ function tick(now) {
   // - Tier A (~50 FPS, <0.4ms CPU): Spectral PW/CW Doppler + ECG fast overlay (razor-smooth continuous waveforms!)
   // - Tier B (~20 FPS hardware / ~10 FPS software): 2D B-mode + Color Doppler heartbeat (skips 330k-tri WebGL redraw!)
   // - Tier C (~12 FPS hardware / ~3 FPS software): Passive 3D WebGL heart & thorax beat (never saturates GPU/tablets!)
-  const sig = computeSceneSignature();
-  const sceneChanged = sig !== lastSceneSig || moved || gliding || pendingHdRefine2d || Boolean(state.activeDemo);
+  const camSig = computeCameraSignature();
+  const geomSig = computeGeometrySignature();
+  const sig = `${camSig}|${geomSig}`;
+  const isInteractingNow = activePointers.size > 0 || Boolean(heldVirtualKey);
+  const camChanged = camSig !== lastCamSig;
+  const geomChanged = geomSig !== lastGeomSig || moved || pendingHdRefine2d || Boolean(state.activeDemo);
+  const sceneChanged = camChanged || geomChanged || gliding;
   const canPulse =
     state.playPulse &&
     !state.isFrozen &&
@@ -4926,13 +5066,23 @@ function tick(now) {
     }
   };
 
-  if (sceneChanged || wants3dPulse) {
+  const handNeedsSettle = lastHandWasFast && !isInteractingNow && !inertiaActive;
+  if (!geomChanged && !wants3dPulse && !handNeedsSettle && cachedMainScene && (camChanged || (wasFastMainFrame && !isInteractingNow && !inertiaActive))) {
+    lastCamSig = camSig;
+    lastSceneSig = sig;
+    const tRender0 = performance.now();
+    renderCameraOnlyMain(isInteractingNow || inertiaActive);
+    const renderCostMs = Math.min(200, Math.max(0.5, performance.now() - tRender0));
+    emaGpuFrameMs = emaGpuFrameMs * 0.85 + renderCostMs * 0.15;
+  } else if (sceneChanged || wants3dPulse || handNeedsSettle) {
     if (wants3dPulse) {
       advancePhase();
       last3dPulseTs = now;
     } else if (sceneChanged) {
       last3dPulseTs = now;
     }
+    lastCamSig = camSig;
+    lastGeomSig = geomSig;
     lastSceneSig = sig;
     const tRender0 = performance.now();
     renderOnce(false, wants3dPulse, false);
@@ -4960,15 +5110,21 @@ window.addEventListener("resize", () => {
 });
 
 applyLabPreset("surfaces");
-lastSceneSig = computeSceneSignature();
+lastCamSig = computeCameraSignature();
+lastGeomSig = computeGeometrySignature();
+lastSceneSig = `${lastCamSig}|${lastGeomSig}`;
 lastPulseRenderTs = performance.now();
 renderOnce(true);
-Promise.all([loadAcousticWindows(), loadNihHeartAtlas(), loadRealThoraxAtlas()]).then(() => {
+Promise.all([loadAcousticWindows(), loadNihHeartAtlas(), loadRealThoraxAtlas(), loadFcoHandMesh()]).then(() => {
   if (state.anatomyPack === "heart" && cardiacWindowPoses.has(state.activeWindowId)) {
     currentHeartBasePose = cardiacWindowPoses.get(state.activeWindowId);
     targetHeartBasePose = currentHeartBasePose;
   }
   lastSceneSig = "";
+  lastGeomSig = "";
+  lastThoraxSkinRef = null;
+  lastThoraxSkinSig = "";
+  ecoHandBridge.invalidate();
   renderOnce(true);
 });
 requestAnimationFrame(tick);
