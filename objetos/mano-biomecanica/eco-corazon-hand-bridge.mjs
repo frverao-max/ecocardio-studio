@@ -10,17 +10,36 @@
  *   - Fallback procedural limpio si `fco-hand.bin` todavía está descargando.
  */
 
-import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261221mpro27";
+import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261221ec03";
 import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261221mpro28";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "./fco-hand-skin.mjs?v=20261221mpro28";
+} from "./fco-hand-skin.mjs?v=20261221ec03";
 import {
+  PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
+  generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "./motor-procedural.mjs?v=20261221mpro28";
+} from "./motor-procedural.mjs?v=20261221ec03";
 import { deriveCoupledHandColors } from "../../laboratorio-basico/paletas-y-atajos.mjs?v=20261221mpro28";
+
+export {
+  PROCEDURAL_PRESETS,
+  createDefaultProceduralParams,
+  generateProceduralHandVariant,
+};
+
+export const DEFAULT_ECO_HAND_LAYERS = Object.freeze({
+  bones: true,
+  joints: true,
+  ligaments: true,
+  tendons: true,
+  muscles: true,
+  hypodermis: false,
+  dermis: false,
+  skin: true,
+});
 
 export const ECO_HAND_SKIN_TONES = Object.freeze({
   terracota: Object.freeze({ id: "terracota", label: "Terracota", hex: "#b57f61", rgb: Object.freeze([0.71, 0.50, 0.38]) }),
@@ -74,15 +93,27 @@ function makePoseSig(
   showForearm,
   gripId,
   skinColor,
-  skinOpacity
+  skinOpacity,
+  layers,
+  operatorProfile,
+  procP,
+  skinShininess,
+  skinOutline,
+  colorCoupling
 ) {
   const o = worldPose.origin;
   const b = worldPose.beamDir;
   const m = worldPose.markDir;
   const n = worldPose.planeNormal;
   const sc = skinColor ? `${q(skinColor[0], 2)},${q(skinColor[1], 2)},${q(skinColor[2], 2)}` : "def";
+  const ly = layers
+    ? `${layers.bones ? 1 : 0}${layers.joints ? 1 : 0}${layers.ligaments ? 1 : 0}${layers.tendons ? 1 : 0}${layers.muscles ? 1 : 0}${layers.hypodermis ? 1 : 0}${layers.dermis ? 1 : 0}${layers.skin ? 1 : 0}${layers.skinTranslucent ? 1 : 0}`
+    : "def";
+  const pp = procP
+    ? `${procP.presetId || procP.id || "e"}:${q(procP.muscleScale, 2)},${q(procP.boneCaliber, 2)},${q(procP.tendonRelief, 2)},${q(procP.forearmScale, 2)},${q(procP.skinPaddingScale, 2)},${q(procP.skinRelief, 0)},${q(procP.hypodermisScale, 2)},${q(procP.dermisScale, 2)},${q(procP.skinWarmth, 0)},${q(procP.vascularity, 0)},${procP.autoAlignSkin !== false ? 1 : 0}${procP.liveContraction !== false ? 1 : 0}${procP.padSquish !== false ? 1 : 0},${procP.seed || 0}`
+    : "def";
   return (
-    `${hasFco ? 1 : 0}|${handMode}|${handedness}|${probeType}|${gripId}|${showForearm ? 1 : 0}|${visualStyle}|${isInteracting ? 1 : 0}|${hasSurfProj ? 1 : 0}|${q(rigScale, 2)}|${sc}|${q(skinOpacity, 2)}|` +
+    `${hasFco ? 1 : 0}|${handMode}|${handedness}|${probeType}|${gripId}|${operatorProfile}|${showForearm ? 1 : 0}|${visualStyle}|${isInteracting ? 1 : 0}|${hasSurfProj ? 1 : 0}|${q(rigScale, 2)}|${sc}|${q(skinOpacity, 2)}|${q(skinShininess, 0)}|${skinOutline ? 1 : 0}|${colorCoupling ? 1 : 0}|${ly}|${pp}|` +
     `${q(o[0], 2)},${q(o[1], 2)},${q(o[2], 2)}|` +
     `${q(b[0], 3)},${q(b[1], 3)},${q(b[2], 3)}|` +
     `${q(m[0], 3)},${q(m[1], 3)},${q(m[2], 3)}|` +
@@ -101,6 +132,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
   let cachedItems = [];
   let lastWarmKey = "";
   let lastWarmJoints = null;
+  let lastTelemetry = null;
   const procParams = createDefaultProceduralParams();
   // EC-02: pool de buffers Float32Array por item id para escalar isotrópicamente sin mutar fcoSkin ni reasignar memoria
   const scaledPosPool = new Map();
@@ -183,6 +215,11 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       cachedItems = [];
     },
 
+    /** Devuelve la última telemetría biomecánica, WRMSD/RULA y procedural sin recalcular. */
+    getLastTelemetry() {
+      return lastTelemetry;
+    },
+
     /**
      * Construye (o reutiliza desde caché) los `drawItems` WebGL2 de la mano FCO/Netter.
      */
@@ -200,6 +237,12 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       showForearm = false,
       skinColor = null,
       skinOpacity = null,
+      layers = null,
+      proceduralParams = null,
+      operatorProfile = "promedio",
+      skinShininess = null,
+      skinOutline = true,
+      colorCoupling = true,
     } = {}) {
       if (handMode === "off" || !worldPose) {
         return [];
@@ -225,6 +268,29 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       const effForearm = Boolean(showForearm);
       const effScale = Math.max(0.45, Math.min(1.8, Number.isFinite(rigScale) ? rigScale : 1.0));
       const needsScale = Math.abs(effScale - 1.0) > 1e-4;
+      const effProfile = ["promedio", "hombre", "mujer"].includes(operatorProfile) ? operatorProfile : "promedio";
+      const effLayers = layers && typeof layers === "object"
+        ? {
+            bones: Boolean(layers.bones),
+            joints: Boolean(layers.joints),
+            ligaments: Boolean(layers.ligaments),
+            tendons: Boolean(layers.tendons),
+            muscles: Boolean(layers.muscles),
+            hypodermis: Boolean(layers.hypodermis),
+            dermis: Boolean(layers.dermis),
+            skin: Boolean(layers.skin),
+            skinTranslucent: isGhost && effOpacity < 0.92,
+          }
+        : (isGhost ? GHOST_LAYERS : SOLID_LAYERS);
+      const effProc = proceduralParams && typeof proceduralParams === "object"
+        ? { ...procParams, ...proceduralParams }
+        : procParams;
+      const effShininess = Number.isFinite(skinShininess)
+        ? Math.max(8, Math.min(64, skinShininess))
+        : (isGhost ? 20 : 24);
+      const effOutline = skinOutline !== false;
+      const effCoupling = colorCoupling !== false;
+
       const sig = makePoseSig(
         worldPose,
         probeType,
@@ -239,14 +305,20 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         effForearm,
         gripId,
         effSkinRgb,
-        effOpacity
+        effOpacity,
+        effLayers,
+        effProfile,
+        effProc,
+        effShininess,
+        effOutline,
+        effCoupling
       );
 
       if (sig === lastSig && cachedItems.length > 0) {
         return cachedItems;
       }
 
-      const warmKey = `${probeType}|${side}|${gripId}|${useFco ? 1 : 0}`;
+      const warmKey = `${probeType}|${side}|${gripId}|${effProfile}|${useFco ? 1 : 0}`;
       if (warmKey !== lastWarmKey) {
         lastWarmJoints = null;
         lastWarmKey = warmKey;
@@ -293,6 +365,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         {
           handedness: side,
           probeType,
+          operatorProfile: effProfile,
           useFcoRig: useFco,
           fastInteractive: Boolean(isInteracting && lastWarmJoints && useFco),
           warmStartJoints: lastWarmJoints,
@@ -301,12 +374,30 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       );
       lastWarmJoints = handResult.joints;
 
-      const procDyn = evaluateProceduralDynamics(handResult, contactPacket, procParams);
+      const procDyn = evaluateProceduralDynamics(handResult, contactPacket, effProc);
       const theme = visualStyle === "paper" ? "paper" : "atlas";
+
+      lastTelemetry = {
+        ergonomics: handResult.ergonomics || null,
+        procDyn: {
+          presetId: procDyn.presetId || effProc.presetId || effProc.id || "estandar",
+          label: procDyn.label || "Estándar",
+          seed: Number(procDyn.seed ?? effProc.seed ?? 0),
+          thenarPct: Math.round((procDyn.activations?.thenar || 0) * 100),
+          interosseiPct: Math.round((procDyn.activations?.interossei || 0) * 100),
+          dorsumLiftMm: Number((procDyn.skinCoupling?.dorsumLiftMm || 0).toFixed(1)),
+        },
+        gripPhysics: handResult.gripPhysics || null,
+        joints: handResult.joints || null,
+        handedness: side,
+        gripId,
+        operatorProfile: effProfile,
+        rigScale: effScale,
+      };
 
       const rawItems = buildHandBiomechanicsDrawItems(handResult, {
         visualMode: isGhost ? "hybrid" : "organic",
-        layers: isGhost ? GHOST_LAYERS : SOLID_LAYERS,
+        layers: effLayers,
         showArm: effForearm,
         showUpperArm: false,
         theme,
@@ -315,13 +406,13 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
           {
             skinWarmth: procDyn.skinWarmth,
             vascularity: procDyn.vascularity01,
-            couplingEnabled: true,
+            couplingEnabled: effCoupling,
             isLight: theme === "paper",
           }
         ),
         skinOpacity: effOpacity,
-        skinOutline: true,
-        skinShininess: isGhost ? 20 : 24,
+        skinOutline: effOutline,
+        skinShininess: effShininess,
         fcoHandSkin: useFco ? fcoSkin : null,
         useFcoMesh: useFco,
         probePose: worldPose,

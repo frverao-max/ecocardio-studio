@@ -6,7 +6,7 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261221ec01" />
+  <link rel="stylesheet" href="./styles.css?v=20261221ec03" />
   <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261221tab06" />
   <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220k" />
 </head>
@@ -265,8 +265,10 @@
     <nav id="dock-icon-rail" class="dock-icon-rail" aria-label="Accesos rápidos de controles">
       <button type="button" class="rail-btn" data-rail-target="scene" title="Escena · Ventanas · Banco de Superficies"><span>🧭</span><small>Escena</small></button>
       <button type="button" class="rail-btn" data-rail-target="card-layer-3" title="Transductor & Movimientos (Q/W/E/R/T)"><span>🎛</span><small>Sonda</small></button>
+      <button type="button" class="rail-btn" data-rail-target="ec-hand-studio" title="Mano Biomecánica, Capas 1–6c, Procedural y Ergonomía"><span>✋</span><small>Mano</small></button>
       <button type="button" class="rail-btn" data-rail-target="card-layer-1" title="Capa 1 · Superficie y Relieves"><span>◫</span><small>Piel</small></button>
       <button type="button" class="rail-btn" data-rail-target="card-layer-2" title="Capa 2 · Anatomía Profunda y Física Viva"><span>🫀</span><small>Órganos</small></button>
+      <button type="button" class="rail-btn" data-rail-target="acc-ec-graphics" title="Gráfica, Paletas y Acoplamiento Cromático"><span>🎨</span><small>Visual</small></button>
     </nav>
 
     <!-- DRAWER BACKDROP -->
@@ -577,6 +579,209 @@
             <input id="sl-depth" type="range" min="4" max="28" step="0.5" value="19" />
           </div>
         </div>
+      </section>
+
+      <!-- LAB F1 INTEGRATED STUDIO: MANO 1–6c, MOTOR PROCEDURAL, ERGONOMÍA WRMSD Y GRÁFICA (EC-03) -->
+      <section id="ec-hand-studio" class="panel-card ec-hand-studio-card" aria-label="Estudio Mano Lab F1">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="layer-dot l3"></span>Estudio Lab F1 · Mano &amp; Visual</h2>
+          <span style="font-size:10px;color:var(--teal);font-weight:700;">Acordeones</span>
+        </div>
+
+        <!-- 1. CAPAS DE LA MANO BIOMECÁNICA (1–6c) Y PERFIL -->
+        <details id="acc-hand-layers" class="ec-acc" open>
+          <summary>
+            <span class="ec-acc-title">Mano Biomecánica · Capas (1–6c)</span>
+            <span class="ec-acc-meta" id="lbl-ec-hand-summary">Guía · Lápiz</span>
+          </summary>
+          <div class="ec-acc-body">
+            <div class="ec-pill-grid" role="group" aria-label="Modo mano en panel Lab F1">
+              <button type="button" data-hand-mode="ghost" class="is-active">Guía</button>
+              <button type="button" data-hand-mode="solid">Sólida</button>
+              <button type="button" data-hand-mode="off">Off</button>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <div class="ec-pill-grid" style="flex:1;" role="group" aria-label="Lateralidad">
+                <button type="button" data-hand-side="left">Izq</button>
+                <button type="button" data-hand-side="right" class="is-active">Der</button>
+              </div>
+              <div class="ec-pill-grid" style="flex:1.45;" role="group" aria-label="Agarre">
+                <button type="button" data-ec-grip="pencil" class="is-active">Lápiz</button>
+                <button type="button" data-ec-grip="palmar">Palmar</button>
+                <button type="button" data-ec-grip="pinch">Pinza</button>
+              </div>
+            </div>
+            <select id="sel-ec-operator-profile" class="ec-select" aria-label="Perfil óseo del operador">
+              <option value="promedio">Perfil: Promedio adulto</option>
+              <option value="hombre">Perfil: Hombre (Quddusi 2026)</option>
+              <option value="mujer">Perfil: Mujer (Mall 2001)</option>
+            </select>
+            <div class="ec-toggle-row">
+              <label for="chk-ec-sidebar-forearm">Mostrar antebrazo (radio/cúbito)</label>
+              <input id="chk-ec-sidebar-forearm" type="checkbox" />
+            </div>
+            <div class="ec-pill-grid" role="group" aria-label="Presets de capas de mano">
+              <button type="button" data-ec-hand-vis="skeleton">Esqueleto</button>
+              <button type="button" data-ec-hand-vis="netter">Netter</button>
+              <button type="button" data-ec-hand-vis="hybrid" class="is-active">Híbrido</button>
+              <button type="button" data-ec-hand-vis="organic">Piel</button>
+            </div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-bones">1 · Huesos y sesamoideos</label><input id="chk-ec-layer-bones" type="checkbox" checked /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-joints">2 · Articulaciones y eje</label><input id="chk-ec-layer-joints" type="checkbox" checked /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-ligaments">3 · Ligamentos, TFCC y membrana</label><input id="chk-ec-layer-ligaments" type="checkbox" checked /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-tendons">4 · Tendones, poleas y capuchón</label><input id="chk-ec-layer-tendons" type="checkbox" checked /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-muscles">5 · Músculos intrínsecos (Netter)</label><input id="chk-ec-layer-muscles" type="checkbox" checked /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-hypodermis">6a · Tejido subcutáneo (adiposo)</label><input id="chk-ec-layer-hypodermis" type="checkbox" /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-dermis">6b · Dermis (colágeno/vascular)</label><input id="chk-ec-layer-dermis" type="checkbox" /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-layer-skin">6c · Piel (epidermis + uñas)</label><input id="chk-ec-layer-skin" type="checkbox" checked /></div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-sidebar-skin-opacity">Opacidad piel mano</label>
+              <span class="val" id="val-ec-sidebar-skin-opacity">52%</span>
+              <input id="sl-ec-sidebar-skin-opacity" type="range" min="15" max="100" step="1" value="52" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-skin-shininess">Brillo especular piel</label>
+              <span class="val" id="val-ec-skin-shininess">22</span>
+              <input id="sl-ec-skin-shininess" type="range" min="8" max="64" step="1" value="22" />
+            </div>
+            <div class="ec-toggle-row">
+              <label for="chk-ec-skin-outline">Contorno tinta Cel en piel</label>
+              <input id="chk-ec-skin-outline" type="checkbox" checked />
+            </div>
+          </div>
+        </details>
+
+        <!-- 2. MOTOR PROCEDURAL (ANATOMÍA + PIEL) -->
+        <details id="acc-ec-procedural" class="ec-acc">
+          <summary>
+            <span class="ec-acc-title">Motor Procedural (Anatomía + Piel)</span>
+            <span class="ec-acc-meta" id="lbl-ec-proc-summary">Estándar</span>
+          </summary>
+          <div class="ec-acc-body">
+            <div class="ec-pill-grid">
+              <button type="button" class="is-active" data-ec-proc-preset="estandar">Estándar</button>
+              <button type="button" data-ec-proc-preset="delgada">Grácil</button>
+              <button type="button" data-ec-proc-preset="atletica">Atlética</button>
+              <button type="button" data-ec-proc-preset="edematosa">Edema</button>
+              <button type="button" data-ec-proc-preset="senil">Tendinosa</button>
+              <button type="button" data-ec-proc-preset="robusta">Robusta</button>
+              <button type="button" id="btn-ec-proc-random" title="Generar variante reproducible por semilla">🎲 Variar</button>
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-muscle">Masa muscular</label>
+              <span class="val" id="val-ec-proc-muscle">100%</span>
+              <input id="sl-ec-proc-muscle" type="range" min="65" max="145" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-bone">Calibre óseo</label>
+              <span class="val" id="val-ec-proc-bone">100%</span>
+              <input id="sl-ec-proc-bone" type="range" min="78" max="125" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-tendon">Tendones / capuchón</label>
+              <span class="val" id="val-ec-proc-tendon">100%</span>
+              <input id="sl-ec-proc-tendon" type="range" min="65" max="145" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-forearm">Volumen antebrazo</label>
+              <span class="val" id="val-ec-proc-forearm">100%</span>
+              <input id="sl-ec-proc-forearm" type="range" min="75" max="135" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-skin-pad">Piel procedural (volumen)</label>
+              <span class="val" id="val-ec-proc-skin-pad">100%</span>
+              <input id="sl-ec-proc-skin-pad" type="range" min="75" max="145" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-skin-relief">Relieve piel (nudillos/tend.)</label>
+              <span class="val" id="val-ec-proc-skin-relief">55%</span>
+              <input id="sl-ec-proc-skin-relief" type="range" min="0" max="100" step="1" value="55" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-hypo">Subcutáneo (adiposo)</label>
+              <span class="val" id="val-ec-proc-hypo">100%</span>
+              <input id="sl-ec-proc-hypo" type="range" min="50" max="180" step="2" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-dermis">Dermis (espesor)</label>
+              <span class="val" id="val-ec-proc-dermis">100%</span>
+              <input id="sl-ec-proc-dermis" type="range" min="60" max="160" step="2" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-warmth">Calidez cutánea</label>
+              <span class="val" id="val-ec-proc-warmth">0</span>
+              <input id="sl-ec-proc-warmth" type="range" min="-30" max="30" step="1" value="0" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-proc-vasc">Perfusión / dermis</label>
+              <span class="val" id="val-ec-proc-vasc">35%</span>
+              <input id="sl-ec-proc-vasc" type="range" min="0" max="100" step="1" value="35" />
+            </div>
+            <div class="ec-toggle-row"><label for="chk-ec-proc-auto-align">Alinear piel ↔ anatomía</label><input id="chk-ec-proc-auto-align" type="checkbox" checked /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-proc-contraction">Contracción muscular viva</label><input id="chk-ec-proc-contraction" type="checkbox" checked /></div>
+            <div class="ec-toggle-row"><label for="chk-ec-proc-squish">Pulpejos elásticos</label><input id="chk-ec-proc-squish" type="checkbox" checked /></div>
+            <div id="lbl-ec-proc-telemetry" class="ec-telemetry-line">Tenar 0% · Interós. 0% · Piel +1.4mm · #0</div>
+          </div>
+        </details>
+
+        <!-- 3. ERGONOMÍA WRMSD Y LECTURA CLÍNICA -->
+        <details id="acc-ec-ergonomics" class="ec-acc">
+          <summary>
+            <span class="ec-acc-title">Ergonomía WRMSD y Lectura Clínica</span>
+            <span id="ec-ergo-badge" class="ec-ergo-badge safe">SEGURO · RULA 2</span>
+          </summary>
+          <div class="ec-acc-body">
+            <ul id="ec-ergo-alerts" class="ec-alert-list">
+              <li>Postura articular dentro de zona segura clínica.</li>
+            </ul>
+            <div id="ec-clinical-readout" class="ec-clinical-box">
+              <span>Muñeca F/E: <strong>0°</strong></span>
+              <span>Desv. R/U: <strong>0°</strong></span>
+              <span>Prono-sup.: <strong>0°</strong></span>
+              <span>Escala rig: <strong>1.00×</strong></span>
+              <span>Agarre: <strong>Lápiz</strong></span>
+              <span>Ciclo: <strong>72 bpm</strong></span>
+            </div>
+          </div>
+        </details>
+
+        <!-- 4. GRÁFICA, PALETAS Y ACOPLAMIENTO -->
+        <details id="acc-ec-graphics" class="ec-acc">
+          <summary>
+            <span class="ec-acc-title">Gráfica, Paletas y Acoplamiento</span>
+            <span class="ec-acc-meta" id="lbl-ec-side-theme">Obsidiana Cel</span>
+          </summary>
+          <div class="ec-acc-body">
+            <div class="ec-pill-grid" role="group" aria-label="Modo descanso visual rápido">
+              <button id="btn-ec-side-dark" type="button" class="is-active">☾ Oscuro</button>
+              <button id="btn-ec-side-light" type="button">☀ Claro</button>
+            </div>
+            <div class="ec-pill-grid" role="group" aria-label="Paletas rápidas">
+              <button type="button" data-ec-side-pal="obsidiana" class="is-active">Obsidiana</button>
+              <button type="button" data-ec-side-pal="tinta">Tinta</button>
+              <button type="button" data-ec-side-pal="sepia">Sepia</button>
+              <button type="button" data-ec-side-pal="atlas">Atlas</button>
+              <button type="button" data-ec-side-pal="paper">Papel</button>
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-ec-side-brightness">Brillo de escena</label>
+              <span class="val" id="val-ec-side-brightness">94%</span>
+              <input id="sl-ec-side-brightness" type="range" min="65" max="115" step="1" value="94" />
+            </div>
+            <div class="ec-pill-grid" role="group" aria-label="Tono piel mano rápido">
+              <button type="button" data-hand-tone="terracota" class="is-active">Terracota</button>
+              <button type="button" data-hand-tone="canela">Canela</button>
+              <button type="button" data-hand-tone="oliva">Oliva</button>
+              <button type="button" data-hand-tone="bronce">Bronce</button>
+              <button type="button" data-hand-tone="marfil">Marfil</button>
+            </div>
+            <div class="ec-toggle-row">
+              <label for="chk-ec-color-coupling">Acoplar colores piel ↔ anatomía</label>
+              <input id="chk-ec-color-coupling" type="checkbox" checked />
+            </div>
+            <button id="btn-ec-open-customize" type="button" class="btn-sm" style="width:100%;font-weight:700;">✦ Abrir Estudio Visual Completo</button>
+          </div>
+        </details>
       </section>
 
       <!-- LAYER 1: SURFACE -->
@@ -999,6 +1204,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261221ec02"></script>
+  <script type="module" src="./src/main.js?v=20261221ec03"></script>
 </body>
 </html>

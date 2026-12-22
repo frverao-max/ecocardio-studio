@@ -2306,6 +2306,268 @@ button.btn-sm.is-warning:hover {
   gap: 8px;
 }
 
+/* === LAB F1 ACCORDION & DOCKED SIDEBAR SYSTEM (EC-03) === */
+.ec-hand-studio-card {
+  gap: 7px;
+  padding: 9px 9px;
+}
+
+.ec-hand-studio-card .panel-head {
+  margin-bottom: 1px;
+}
+
+details.ec-acc {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: visible;
+}
+
+details.ec-acc > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 7px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+  border-radius: var(--radius-sm);
+}
+
+details.ec-acc > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ec-acc-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ec-acc-title::before {
+  content: "▸";
+  font-size: 10px;
+  color: var(--teal);
+  transition: transform 0.14s ease;
+  flex-shrink: 0;
+}
+
+details.ec-acc[open] > summary .ec-acc-title::before {
+  transform: rotate(90deg);
+}
+
+details.ec-acc[open] > summary {
+  border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: var(--surface-card);
+}
+
+.ec-acc-meta {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ec-acc-body {
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ec-pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ec-pill-grid button {
+  flex: 1 1 auto;
+  min-width: 58px;
+  padding: 4px 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-card);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ec-pill-grid button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.ec-pill-grid button.is-active {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
+}
+
+.ec-select {
+  width: 100%;
+  padding: 5px 7px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.ec-slider-row {
+  display: grid;
+  grid-template-columns: 1fr 48px;
+  gap: 2px 6px;
+  align-items: center;
+}
+
+.ec-slider-row label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.ec-slider-row .val {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--teal-text);
+}
+
+.ec-slider-row input[type="range"] {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.ec-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text);
+}
+
+.ec-toggle-row label {
+  cursor: pointer;
+  flex: 1 1 auto;
+}
+
+.ec-ergo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.ec-ergo-badge.safe {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #34d399;
+}
+
+.ec-ergo-badge.caution {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+.ec-ergo-badge.risk {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.48);
+  color: #f87171;
+}
+
+html[data-theme="paper"] .ec-ergo-badge.safe,
+html[data-theme="hyrule"] .ec-ergo-badge.safe {
+  color: #166534;
+}
+
+html[data-theme="paper"] .ec-ergo-badge.caution,
+html[data-theme="hyrule"] .ec-ergo-badge.caution {
+  color: #92400e;
+}
+
+html[data-theme="paper"] .ec-ergo-badge.risk,
+html[data-theme="hyrule"] .ec-ergo-badge.risk {
+  color: #991b1b;
+}
+
+.ec-alert-list {
+  margin: 0;
+  padding-left: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.ec-telemetry-line {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 4px 6px;
+}
+
+.ec-clinical-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 6px 7px;
+}
+
+.ec-clinical-box strong {
+  color: var(--text);
+}
+
+/* Panel izquierdo fijado limpio sin oscurecer el 3D */
+.workspace.is-sidebar-pinned:not(.is-sidebar-hidden) .sidebar-backdrop {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+@media (min-width: 1120px) {
+  .workspace.is-sidebar-pinned:not(.is-sidebar-hidden) .stage-hud-top {
+    left: 404px;
+    max-width: calc(100% - 416px);
+  }
+  .workspace.is-sidebar-pinned:not(.is-sidebar-hidden) .stage-hud-bottom {
+    left: 404px;
+  }
+  .workspace.is-sidebar-pinned:not(.is-sidebar-hidden) .touch-dock[data-pad-layout="bottom"] {
+    left: 404px;
+    max-width: calc(100% - 610px);
+  }
+}
+
 /* ============================================================================
    FULL-BLEED PROTAGONIST 3D LAYOUT (base rules BEFORE responsive @media · TAB-01)
    ~92% unobstructed 3D viewport · Floating 44px Icon Rail · Auto-Hide Drawer

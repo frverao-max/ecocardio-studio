@@ -22,7 +22,7 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261221ec02";
+} from "./mesh-builders.js?v=20261221ec03";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
@@ -46,7 +46,11 @@ import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=2026122
 import {
   createEcoCorazonHandBridge,
   ECO_HAND_SKIN_TONES,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221ec02";
+  DEFAULT_ECO_HAND_LAYERS,
+  PROCEDURAL_PRESETS,
+  createDefaultProceduralParams,
+  generateProceduralHandVariant,
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221ec03";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -68,6 +72,12 @@ const state = {
   handGrip: "pencil", // pencil | palmar | pinch
   handSkinToneId: "terracota",
   handSkinOpacityPct: 52,
+  handLayers: { ...DEFAULT_ECO_HAND_LAYERS },
+  handOperatorProfile: "promedio",
+  handProcedural: createDefaultProceduralParams(),
+  handSkinShininess: 22,
+  handSkinOutline: true,
+  handColorCoupling: true,
   cycleSpeed: 1.0,
   respAmp: 1.0,
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
@@ -1040,6 +1050,11 @@ const DEFAULT_PREFS = {
   handGrip: "pencil",
   handSkinToneId: "terracota",
   handSkinOpacityPct: 52,
+  handOperatorProfile: "promedio",
+  handSkinShininess: 22,
+  handSkinOutline: true,
+  handColorCoupling: true,
+  sidebarPinned: false,
   cycleSpeed: 1.0,
   respAmp: 1.0,
   respRate: 14,
@@ -1081,6 +1096,26 @@ function loadUserPrefs() {
     if (["pencil", "palmar", "pinch"].includes(p.handGrip)) state.handGrip = p.handGrip;
     if (p.handSkinToneId && ECO_HAND_SKIN_TONES[p.handSkinToneId]) state.handSkinToneId = p.handSkinToneId;
     if (typeof p.handSkinOpacityPct === "number") state.handSkinOpacityPct = Math.max(15, Math.min(100, p.handSkinOpacityPct));
+    if (p.handLayers && typeof p.handLayers === "object") {
+      state.handLayers = {
+        bones: p.handLayers.bones !== undefined ? Boolean(p.handLayers.bones) : DEFAULT_ECO_HAND_LAYERS.bones,
+        joints: p.handLayers.joints !== undefined ? Boolean(p.handLayers.joints) : DEFAULT_ECO_HAND_LAYERS.joints,
+        ligaments: p.handLayers.ligaments !== undefined ? Boolean(p.handLayers.ligaments) : DEFAULT_ECO_HAND_LAYERS.ligaments,
+        tendons: p.handLayers.tendons !== undefined ? Boolean(p.handLayers.tendons) : DEFAULT_ECO_HAND_LAYERS.tendons,
+        muscles: p.handLayers.muscles !== undefined ? Boolean(p.handLayers.muscles) : DEFAULT_ECO_HAND_LAYERS.muscles,
+        hypodermis: Boolean(p.handLayers.hypodermis),
+        dermis: Boolean(p.handLayers.dermis),
+        skin: p.handLayers.skin !== undefined ? Boolean(p.handLayers.skin) : DEFAULT_ECO_HAND_LAYERS.skin,
+      };
+    }
+    if (["promedio", "hombre", "mujer"].includes(p.handOperatorProfile)) state.handOperatorProfile = p.handOperatorProfile;
+    if (p.handProcedural && typeof p.handProcedural === "object") {
+      state.handProcedural = { ...createDefaultProceduralParams(), ...p.handProcedural };
+    }
+    if (typeof p.handSkinShininess === "number") state.handSkinShininess = Math.max(8, Math.min(64, p.handSkinShininess));
+    if (typeof p.handSkinOutline === "boolean") state.handSkinOutline = p.handSkinOutline;
+    if (typeof p.handColorCoupling === "boolean") state.handColorCoupling = p.handColorCoupling;
+    if (typeof p.sidebarPinned === "boolean") state.sidebarPinned = p.sidebarPinned;
     if ([0.25, 0.5, 1, 1.0].includes(p.cycleSpeed)) state.cycleSpeed = p.cycleSpeed;
     if (typeof p.respAmp === "number") state.respAmp = Math.max(0.5, Math.min(1.6, p.respAmp));
     if (typeof p.respRate === "number") state.respRate = Math.max(8, Math.min(28, p.respRate));
@@ -1126,6 +1161,13 @@ function flushUserPrefs() {
       handGrip: state.handGrip,
       handSkinToneId: state.handSkinToneId,
       handSkinOpacityPct: state.handSkinOpacityPct,
+      handLayers: state.handLayers,
+      handOperatorProfile: state.handOperatorProfile,
+      handProcedural: state.handProcedural,
+      handSkinShininess: state.handSkinShininess,
+      handSkinOutline: state.handSkinOutline,
+      handColorCoupling: state.handColorCoupling,
+      sidebarPinned: state.sidebarPinned,
       cycleSpeed: state.cycleSpeed,
       respAmp: state.respAmp,
       respRate: state.respRate,
@@ -2206,6 +2248,17 @@ $("btn-touch-pad").addEventListener("click", () => {
 function setSidebarHidden(hidden) {
   const ws = document.querySelector(".workspace");
   ws.classList.toggle("is-sidebar-hidden", hidden);
+  if (hidden && state.sidebarPinned) {
+    state.sidebarPinned = false;
+    ws.classList.remove("is-sidebar-pinned");
+    const pinBtn = $("btn-sidebar-pin");
+    if (pinBtn) {
+      pinBtn.classList.remove("is-active");
+      pinBtn.textContent = "📌 Fijar";
+    }
+  } else {
+    ws.classList.toggle("is-sidebar-pinned", Boolean(state.sidebarPinned) && !hidden);
+  }
   const btn = $("btn-toggle-sidebar");
   if (btn) {
     btn.classList.toggle("is-active", !hidden);
@@ -3016,6 +3069,7 @@ function syncUiFromState() {
   }
   setActiveButtons(["hand-mode-off", "hand-mode-ghost", "hand-mode-solid"], `hand-mode-${state.handMode}`);
   setActiveButtons(["hand-side-right", "hand-side-left"], `hand-side-${state.handSide}`);
+  syncHandStudioUi();
 
   if ($("card-probe-only")) $("card-probe-only").style.display = isProbeMode ? "flex" : "none";
   if ($("card-surfaces")) $("card-surfaces").style.display = isSurfMode ? "flex" : "none";
@@ -3471,11 +3525,18 @@ document.addEventListener("pointerdown", (e) => {
   }
 });
 
-// Floating Left Icon Rail & Drawer Pin (Full-Bleed 3D Protagonist)
+// Floating Left Icon Rail & Drawer Pin (Full-Bleed 3D Protagonist · Docked Pin Support EC-03)
 $("btn-sidebar-pin")?.addEventListener("click", () => {
+  const ws = document.querySelector(".workspace");
   state.sidebarPinned = !state.sidebarPinned;
+  if (state.sidebarPinned && ws.classList.contains("is-sidebar-hidden")) {
+    ws.classList.remove("is-sidebar-hidden");
+  }
+  ws.classList.toggle("is-sidebar-pinned", state.sidebarPinned);
   $("btn-sidebar-pin").classList.toggle("is-active", state.sidebarPinned);
   $("btn-sidebar-pin").textContent = state.sidebarPinned ? "📌 Fijado" : "📌 Fijar";
+  saveUserPrefs();
+  renderOnce(true);
 });
 
 for (const railBtn of document.querySelectorAll("#dock-icon-rail [data-rail-target]")) {
@@ -3493,13 +3554,262 @@ for (const railBtn of document.querySelectorAll("#dock-icon-rail [data-rail-targ
       targetKey === "scene"
         ? (state.activeLab === "probe" ? "card-probe-only" : state.activeLab === "surfaces" ? "card-surfaces" : state.anatomyPack === "heart" ? "card-windows" : "card-forearm-levels")
         : targetKey;
-    const card = $(cardId);
-    if (card) {
-      card.classList.remove("is-folded");
-      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    const targetEl = $(cardId);
+    if (targetEl) {
+      const parentCard = targetEl.closest(".panel-card");
+      if (parentCard) parentCard.classList.remove("is-folded");
+      if (targetEl.tagName === "DETAILS") targetEl.open = true;
+      targetEl.classList.remove("is-folded");
+      targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   });
 }
+
+// =============================================================================
+// EC-03 · LAB F1 HAND STUDIO (CAPAS 1–6c, MOTOR PROCEDURAL, ERGONOMÍA & VISUAL)
+// =============================================================================
+const EC_HAND_LAYER_MAP = [
+  ["chk-ec-layer-bones", "bones"],
+  ["chk-ec-layer-joints", "joints"],
+  ["chk-ec-layer-ligaments", "ligaments"],
+  ["chk-ec-layer-tendons", "tendons"],
+  ["chk-ec-layer-muscles", "muscles"],
+  ["chk-ec-layer-hypodermis", "hypodermis"],
+  ["chk-ec-layer-dermis", "dermis"],
+  ["chk-ec-layer-skin", "skin"],
+];
+
+const EC_PROC_SLIDERS = [
+  ["sl-ec-proc-muscle", "val-ec-proc-muscle", "muscleScale", 100, "%"],
+  ["sl-ec-proc-bone", "val-ec-proc-bone", "boneCaliber", 100, "%"],
+  ["sl-ec-proc-tendon", "val-ec-proc-tendon", "tendonRelief", 100, "%"],
+  ["sl-ec-proc-forearm", "val-ec-proc-forearm", "forearmScale", 100, "%"],
+  ["sl-ec-proc-skin-pad", "val-ec-proc-skin-pad", "skinPaddingScale", 100, "%"],
+  ["sl-ec-proc-skin-relief", "val-ec-proc-skin-relief", "skinRelief", 1, "%"],
+  ["sl-ec-proc-hypo", "val-ec-proc-hypo", "hypodermisScale", 100, "%"],
+  ["sl-ec-proc-dermis", "val-ec-proc-dermis", "dermisScale", 100, "%"],
+  ["sl-ec-proc-warmth", "val-ec-proc-warmth", "skinWarmth", 1, ""],
+  ["sl-ec-proc-vasc", "val-ec-proc-vasc", "vascularity", 1, "%"],
+];
+
+const EC_THEME_NAMES = {
+  obsidiana: "Obsidiana Cel",
+  tinta: "Tinta Nocturna",
+  sepia: "Sepia Nocturno",
+  zonai: "Zonai",
+  atlas: "Atlas",
+  anime: "Anime",
+  soft: "Suave",
+  hyrule: "Hyrule",
+  paper: "Papel",
+};
+
+const EC_GRIP_LABELS = { pencil: "Lápiz", palmar: "Palmar", pinch: "Pinza" };
+
+function inferHandVisPreset() {
+  const l = state.handLayers || DEFAULT_ECO_HAND_LAYERS;
+  if (l.bones && !l.muscles && !l.skin && !l.dermis && !l.hypodermis) return "skeleton";
+  if (l.bones && l.muscles && !l.skin) return "netter";
+  if (!l.bones && !l.muscles && l.skin) return "organic";
+  return "hybrid";
+}
+
+function syncHandStudioUi() {
+  const l = state.handLayers || DEFAULT_ECO_HAND_LAYERS;
+  const p = state.handProcedural || createDefaultProceduralParams();
+  const modeLbl = state.handMode === "ghost" ? "Guía" : state.handMode === "solid" ? "Sólida" : "Off";
+  const gripLbl = EC_GRIP_LABELS[state.handGrip] || "Lápiz";
+  if ($("lbl-ec-hand-summary")) $("lbl-ec-hand-summary").textContent = `${modeLbl} · ${gripLbl}`;
+
+  for (const btn of document.querySelectorAll('#ec-hand-studio [data-hand-mode]')) {
+    btn.classList.toggle("is-active", btn.dataset.handMode === state.handMode);
+  }
+  for (const btn of document.querySelectorAll('#ec-hand-studio [data-hand-side]')) {
+    btn.classList.toggle("is-active", btn.dataset.handSide === state.handSide);
+  }
+  for (const btn of document.querySelectorAll('#ec-hand-studio [data-ec-grip]')) {
+    btn.classList.toggle("is-active", btn.dataset.ecGrip === state.handGrip);
+  }
+  if ($("sel-ec-operator-profile")) $("sel-ec-operator-profile").value = state.handOperatorProfile;
+  if ($("chk-ec-sidebar-forearm")) $("chk-ec-sidebar-forearm").checked = Boolean(state.handShowForearm);
+
+  const visPreset = inferHandVisPreset();
+  for (const btn of document.querySelectorAll("[data-ec-hand-vis]")) {
+    btn.classList.toggle("is-active", btn.dataset.ecHandVis === visPreset);
+  }
+  for (const [elId, key] of EC_HAND_LAYER_MAP) {
+    if ($(elId)) $(elId).checked = Boolean(l[key]);
+  }
+  if ($("sl-ec-sidebar-skin-opacity")) {
+    $("sl-ec-sidebar-skin-opacity").value = String(state.handSkinOpacityPct);
+    $("val-ec-sidebar-skin-opacity").textContent = `${Math.round(state.handSkinOpacityPct)}%`;
+  }
+  if ($("sl-ec-skin-shininess")) {
+    $("sl-ec-skin-shininess").value = String(state.handSkinShininess);
+    $("val-ec-skin-shininess").textContent = `${Math.round(state.handSkinShininess)}`;
+  }
+  if ($("chk-ec-skin-outline")) $("chk-ec-skin-outline").checked = state.handSkinOutline !== false;
+
+  const activePreset = p.presetId || p.id || "estandar";
+  if ($("lbl-ec-proc-summary")) $("lbl-ec-proc-summary").textContent = p.label || (PROCEDURAL_PRESETS[activePreset]?.label ?? "Estándar");
+  for (const btn of document.querySelectorAll("[data-ec-proc-preset]")) {
+    btn.classList.toggle("is-active", btn.dataset.ecProcPreset === activePreset);
+  }
+  for (const [slId, valId, key, mult, unit] of EC_PROC_SLIDERS) {
+    const raw = Number(p[key] ?? 0);
+    const disp = Math.round(raw * mult);
+    if ($(slId)) $(slId).value = String(disp);
+    if ($(valId)) $(valId).textContent = `${disp > 0 && key === "skinWarmth" ? "+" : ""}${disp}${unit}`;
+  }
+  if ($("chk-ec-proc-auto-align")) $("chk-ec-proc-auto-align").checked = p.autoAlignSkin !== false;
+  if ($("chk-ec-proc-contraction")) $("chk-ec-proc-contraction").checked = p.liveContraction !== false;
+  if ($("chk-ec-proc-squish")) $("chk-ec-proc-squish").checked = p.padSquish !== false;
+
+  const isDark = !["hyrule", "paper"].includes(state.visualStyle);
+  $("btn-ec-side-dark")?.classList.toggle("is-active", isDark);
+  $("btn-ec-side-light")?.classList.toggle("is-active", !isDark);
+  for (const btn of document.querySelectorAll("[data-ec-side-pal]")) {
+    btn.classList.toggle("is-active", btn.dataset.ecSidePal === state.visualStyle);
+  }
+  if ($("lbl-ec-side-theme")) $("lbl-ec-side-theme").textContent = EC_THEME_NAMES[state.visualStyle] || state.visualStyle;
+  if ($("sl-ec-side-brightness")) {
+    $("sl-ec-side-brightness").value = String(state.sceneBrightnessPct);
+    $("val-ec-side-brightness").textContent = `${Math.round(state.sceneBrightnessPct)}%`;
+  }
+  if ($("chk-ec-color-coupling")) $("chk-ec-color-coupling").checked = state.handColorCoupling !== false;
+}
+
+$("sel-ec-operator-profile")?.addEventListener("change", (e) => {
+  state.handOperatorProfile = e.target.value;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("chk-ec-sidebar-forearm")?.addEventListener("change", (e) => {
+  state.handShowForearm = Boolean(e.target.checked);
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-ec-hand-vis]")) {
+  btn.addEventListener("click", () => {
+    const mode = btn.dataset.ecHandVis;
+    if (mode === "skeleton") {
+      state.handLayers = { bones: true, joints: true, ligaments: true, tendons: false, muscles: false, hypodermis: false, dermis: false, skin: false };
+      state.handMode = "ghost";
+    } else if (mode === "netter") {
+      state.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, muscles: true, hypodermis: false, dermis: false, skin: false };
+      state.handMode = "ghost";
+    } else if (mode === "organic") {
+      state.handLayers = { bones: false, joints: false, ligaments: false, tendons: false, muscles: false, hypodermis: false, dermis: false, skin: true };
+      state.handMode = "solid";
+    } else {
+      state.handLayers = { ...DEFAULT_ECO_HAND_LAYERS };
+      state.handMode = "ghost";
+    }
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+for (const [elId, key] of EC_HAND_LAYER_MAP) {
+  $(elId)?.addEventListener("change", (e) => {
+    state.handLayers = { ...(state.handLayers || DEFAULT_ECO_HAND_LAYERS), [key]: Boolean(e.target.checked) };
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("sl-ec-sidebar-skin-opacity")?.addEventListener("input", (e) => {
+  state.handSkinOpacityPct = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("sl-ec-skin-shininess")?.addEventListener("input", (e) => {
+  state.handSkinShininess = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("chk-ec-skin-outline")?.addEventListener("change", (e) => {
+  state.handSkinOutline = Boolean(e.target.checked);
+  saveUserPrefs();
+  syncUiFromState();
+});
+
+for (const btn of document.querySelectorAll("[data-ec-proc-preset]")) {
+  btn.addEventListener("click", () => {
+    const preset = PROCEDURAL_PRESETS[btn.dataset.ecProcPreset];
+    if (!preset) return;
+    state.handProcedural = { ...preset, presetId: preset.id };
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+let ecProcSeedCounter = 17;
+$("btn-ec-proc-random")?.addEventListener("click", () => {
+  ecProcSeedCounter = ((ecProcSeedCounter * 37 + 13) % 9999) + 1;
+  state.handProcedural = generateProceduralHandVariant(ecProcSeedCounter);
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const [slId, , key, mult] of EC_PROC_SLIDERS) {
+  $(slId)?.addEventListener("input", (e) => {
+    const nextVal = Number(e.target.value) / mult;
+    state.handProcedural = {
+      ...(state.handProcedural || createDefaultProceduralParams()),
+      [key]: nextVal,
+      presetId: "custom",
+      label: "Personalizado",
+    };
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+for (const [elId, key] of [
+  ["chk-ec-proc-auto-align", "autoAlignSkin"],
+  ["chk-ec-proc-contraction", "liveContraction"],
+  ["chk-ec-proc-squish", "padSquish"],
+]) {
+  $(elId)?.addEventListener("change", (e) => {
+    state.handProcedural = {
+      ...(state.handProcedural || createDefaultProceduralParams()),
+      [key]: Boolean(e.target.checked),
+    };
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+
+$("btn-ec-side-dark")?.addEventListener("click", () => {
+  state.visualStyle = "obsidiana";
+  state.lightPreset = "dramatic";
+  state.sceneBrightnessPct = 94;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("btn-ec-side-light")?.addEventListener("click", () => {
+  state.visualStyle = "paper";
+  state.lightPreset = "anatomical";
+  state.sceneBrightnessPct = 100;
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-ec-side-pal]")) {
+  btn.addEventListener("click", () => {
+    state.visualStyle = btn.dataset.ecSidePal;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("sl-ec-side-brightness")?.addEventListener("input", (e) => {
+  state.sceneBrightnessPct = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("chk-ec-color-coupling")?.addEventListener("change", (e) => {
+  state.handColorCoupling = Boolean(e.target.checked);
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("btn-ec-open-customize")?.addEventListener("click", () => {
+  setCustomizeOpen(true);
+});
 
 // Parametric Surface Sandbox buttons (both inside drawer & in stage HUD strip)
 for (const btn of document.querySelectorAll("[data-sandbox-surf]")) {
@@ -4267,6 +4577,7 @@ let lastCamSig = "";
 let lastGeomSig = "";
 let wasFastMainFrame = false;
 let lastHandWasFast = false;
+let lastHandStudioTelSig = "";
 let lastDeformSig = "";
 let lastThoraxSkinSig = "";
 let lastThoraxSkinRef = null;
@@ -4858,6 +5169,12 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         showForearm: state.handShowForearm,
         skinColor: toneObj.rgb,
         skinOpacity: state.handMode === "solid" ? 0.96 : state.handSkinOpacityPct / 100,
+        layers: state.handLayers,
+        proceduralParams: state.handProcedural,
+        operatorProfile: state.handOperatorProfile,
+        skinShininess: state.handSkinShininess,
+        skinOutline: state.handSkinOutline,
+        colorCoupling: state.handColorCoupling,
       });
       lastHandWasFast = Boolean(isUserInteracting && handItems.length > 0);
       drawList.push(...handItems);
@@ -5068,6 +5385,56 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     }
   }
 
+  // Live Lab F1 Hand Studio telemetry (WRMSD/RULA + Procedural + Clinical Readout, deduped)
+  const tel = ecoHandBridge.getLastTelemetry();
+  if (tel && state.handMode !== "off") {
+    const ergo = tel.ergonomics;
+    const pd = tel.procDyn;
+    const wFE = Math.round(tel.joints?.wristFlexExt ?? 0);
+    const wRU = Math.round(tel.joints?.wristRadUln ?? 0);
+    const prono = Math.round(tel.joints?.forearmPronoSup ?? 0);
+    const rulaTotal = ergo?.rula?.wristForearmTotal ?? 2;
+    const level = ergo?.level || "safe";
+    const alertsKey = (ergo?.alerts || []).slice(0, 3).join("|");
+    const telSig = `${level}|${rulaTotal}|${pd.thenarPct}|${pd.interosseiPct}|${pd.dorsumLiftMm}|${pd.seed}|${wFE}|${wRU}|${prono}|${tel.rigScale.toFixed(2)}|${tel.gripId}|${state.bpm}|${alertsKey}`;
+    if (telSig !== lastHandStudioTelSig) {
+      lastHandStudioTelSig = telSig;
+      const procLine = $("lbl-ec-proc-telemetry");
+      if (procLine) {
+        procLine.textContent = `Tenar ${pd.thenarPct}% · Interós. ${pd.interosseiPct}% · Piel +${pd.dorsumLiftMm.toFixed(1)}mm · #${pd.seed}`;
+      }
+      const badge = $("ec-ergo-badge");
+      if (badge) {
+        badge.className = `ec-ergo-badge ${level}`;
+        const lblLvl = level === "risk" ? "RIESGO" : level === "caution" ? "PRECAUCIÓN" : "SEGURO";
+        badge.textContent = `${lblLvl} · RULA ${rulaTotal}`;
+      }
+      const alertUl = $("ec-ergo-alerts");
+      if (alertUl) {
+        const list = (ergo?.alerts && ergo.alerts.length > 0)
+          ? ergo.alerts.slice(0, 3)
+          : ["Postura articular dentro de zona segura clínica."];
+        alertUl.innerHTML = "";
+        for (const msg of list) {
+          const li = document.createElement("li");
+          li.textContent = msg;
+          alertUl.appendChild(li);
+        }
+      }
+      const clinBox = $("ec-clinical-readout");
+      if (clinBox) {
+        const gripName = EC_GRIP_LABELS[tel.gripId] || tel.gripId;
+        clinBox.innerHTML =
+          `<span>Muñeca F/E: <strong>${wFE}°</strong></span>` +
+          `<span>Desv. R/U: <strong>${wRU}°</strong></span>` +
+          `<span>Prono-sup.: <strong>${prono}°</strong></span>` +
+          `<span>Escala rig: <strong>${tel.rigScale.toFixed(2)}×</strong></span>` +
+          `<span>Agarre: <strong>${gripName}</strong></span>` +
+          `<span>Ciclo: <strong>${state.bpm} bpm</strong></span>`;
+      }
+    }
+  }
+
   // Live 7-phase Systole / Diastole cardiac HUD pill (deduped via lastCardiacHudKey)
   const cHud = $("cardiac-phase-hud");
   if (cHud) {
@@ -5126,6 +5493,9 @@ function computeGeometrySignature() {
   const st = state.surfaceTransform;
   const lt = state.structTransform;
   const bp = currentHeartBasePose.origin;
+  const hl = state.handLayers || DEFAULT_ECO_HAND_LAYERS;
+  const hpp = state.handProcedural || createDefaultProceduralParams();
+  const handExtraSig = `${state.handOperatorProfile},${state.handSkinShininess},${state.handSkinOutline ? 1 : 0},${state.handColorCoupling ? 1 : 0},${hl.bones ? 1 : 0}${hl.joints ? 1 : 0}${hl.ligaments ? 1 : 0}${hl.tendons ? 1 : 0}${hl.muscles ? 1 : 0}${hl.hypodermis ? 1 : 0}${hl.dermis ? 1 : 0}${hl.skin ? 1 : 0},${hpp.presetId || hpp.id}:${hpp.muscleScale}:${hpp.boneCaliber}:${hpp.tendonRelief}:${hpp.forearmScale}:${hpp.skinPaddingScale}:${hpp.skinRelief}:${hpp.hypodermisScale}:${hpp.dermisScale}:${hpp.skinWarmth}:${hpp.vascularity}:${hpp.autoAlignSkin ? 1 : 0}${hpp.liveContraction ? 1 : 0}${hpp.padSquish ? 1 : 0}:${hpp.seed || 0}`;
   return (
     `${m.slideX.toFixed(3)},${m.slideY.toFixed(3)},${m.rotate.toFixed(3)},${m.tilt.toFixed(3)},${m.rock.toFixed(3)},${m.compress.toFixed(2)}|` +
     `${bp[0].toFixed(3)},${bp[1].toFixed(3)},${bp[2].toFixed(3)}|` +
@@ -5135,7 +5505,7 @@ function computeGeometrySignature() {
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.sandboxSurface},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.useGel ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
     `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${state.respAmp.toFixed(2)}|` +
-    `${state.showProbe},${state.handMode},${state.handSide},${state.handShowForearm ? 1 : 0},${state.handGrip},${state.handSkinToneId},${state.handSkinOpacityPct},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}`
+    `${state.showProbe},${state.handMode},${state.handSide},${state.handShowForearm ? 1 : 0},${state.handGrip},${state.handSkinToneId},${state.handSkinOpacityPct},${handExtraSig},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}`
   );
 }
 
