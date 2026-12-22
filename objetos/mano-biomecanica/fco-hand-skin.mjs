@@ -252,6 +252,8 @@ export function createFcoHandSkinInstance(parsed) {
   const { points, restPositions, indicesLeft, indicesRight, regions, wBase, wJ0, wJ1, wJ2 } = parsed;
   const positions = new Float32Array(points * 3);
   const normals = new Float32Array(points * 3);
+  const dermisPositions = new Float32Array(points * 3);
+  const hypoPositions = new Float32Array(points * 3);
   const mesh = {
     positions,
     normals,
@@ -265,9 +267,40 @@ export function createFcoHandSkinInstance(parsed) {
     _gpuVersion: 0,
     _normalsDirty: true,
     ephemeral: false,
+    dermisMesh: null,
+    hypodermisMesh: null,
+  };
+  const dermisMesh = {
+    positions: dermisPositions,
+    normals,
+    indices: indicesRight,
+    bounds: {
+      min: [0, 0, 0],
+      max: [0, 0, 0],
+      center: [0, 0, 0],
+      radius: 10,
+    },
+    _gpuVersion: 0,
+    _normalsDirty: false,
+    ephemeral: false,
+  };
+  const hypodermisMesh = {
+    positions: hypoPositions,
+    normals,
+    indices: indicesRight,
+    bounds: {
+      min: [0, 0, 0],
+      max: [0, 0, 0],
+      center: [0, 0, 0],
+      radius: 10,
+    },
+    _gpuVersion: 0,
+    _normalsDirty: false,
+    ephemeral: false,
   };
 
   let lastSig = "";
+  let lastSubLayersBuilt = false;
 
   // Índices precalculados del borde proximal del puño (ry < -70 mm) para 0 asignaciones por cuadro
   const cuffIdxArr = [];
@@ -327,6 +360,7 @@ export function createFcoHandSkinInstance(parsed) {
       [clamp(fP.mcpFlex ?? 0, -22, 85), clamp(fP.mcpAbd ?? 0, -18, 18), clamp(fP.pipFlex ?? 0, 0, 100), clamp(fP.dipFlex ?? 0, 0, 78)],
     ];
 
+    const includeSubLayers = Boolean(opts.includeSubLayers);
     const sig = buildPoseSignature(
       [
         tCmcFlex, tCmcAbd, tMcpFlex, tIpFlex,
@@ -340,12 +374,20 @@ export function createFcoHandSkinInstance(parsed) {
       probeType,
       surfaceField
     );
-    if (sig === lastSig) {
+    if (sig === lastSig && (!includeSubLayers || lastSubLayersBuilt)) {
+      if (includeSubLayers) {
+        mesh.dermisMesh = dermisMesh;
+        mesh.hypodermisMesh = hypodermisMesh;
+      }
       return mesh;
     }
+    const poseChanged = sig !== lastSig;
     lastSig = sig;
 
-    // Ejes locales del pulgar rotados alrededor de +Z por apertura tSpreadZ (pulgar.mjs)
+    // Si la pose cambió, actualizamos epidermis y normales; si solo pidieron subcapas, reutilizamos positions/normals
+    if (poseChanged) {
+      lastSubLayersBuilt = false;
+      // Ejes locales del pulgar rotados alrededor de +Z por apertura tSpreadZ (pulgar.mjs)
     const tsRad = tSpreadZ * DEG2RAD;
     const cosTs = Math.cos(tsRad);
     const sinTs = Math.sin(tsRad);
@@ -633,6 +675,100 @@ export function createFcoHandSkinInstance(parsed) {
     mesh.fcoSkinAnchors = fcoSkinAnchors;
     mesh._normalsDirty = true;
     mesh._gpuVersion = (mesh._gpuVersion || 0) + 1;
+    } // end if (poseChanged)
+
+    // Subcapas histológicas concéntricas: Dermis (-0.085 cm) y Tejido Subcutáneo/Hipodermis (-0.175..-0.22 cm)
+    // Valores anatómicos aproximados del simulador (PENDIENTE DE VERIFICAR contra ultrasonografía cutánea de alta frecuencia)
+    if (includeSubLayers && !lastSubLayersBuilt) {
+      const activeIndicesSub = isRight ? indicesRight : indicesLeft;
+      dermisMesh.indices = activeIndicesSub;
+      hypodermisMesh.indices = activeIndicesSub;
+      const useProbePushSub = Boolean(probePose && probeType);
+      const useSkinPushSub = Boolean(surfaceField);
+      const ptSub = [0, 0, 0];
+
+      for (let i = 0; i < points; i++) {
+        const i3 = i * 3;
+        const px = positions[i3];
+        const py = positions[i3 + 1];
+        const pz = positions[i3 + 2];
+        const nx = normals[i3];
+        const ny = normals[i3 + 1];
+        const nz = normals[i3 + 2];
+
+        const reg = regions[i];
+        const rzRest = restPositions[i3 + 2];
+        // Acolchado subcutáneo levemente mayor en palma/tenar/hipotenar y pulpejos (cara palmar rzRest > -10 mm)
+        const isPalmarPad = (reg === 5 && rzRest > -8) || (reg >= 0 && reg <= 4 && rzRest > 0);
+        const dermOff = 0.085 * profileScale;
+        const hypoOff = (isPalmarPad ? 0.215 : 0.175) * profileScale;
+
+        let dx = px - nx * dermOff;
+        let dy = py - ny * dermOff;
+        let dz = pz - nz * dermOff;
+        let hx = px - nx * hypoOff;
+        let hy = py - ny * hypoOff;
+        let hz = pz - nz * hypoOff;
+
+        if (useProbePushSub) {
+          ptSub[0] = dx; ptSub[1] = dy; ptSub[2] = dz;
+          const locD = worldToProbeLocal(ptSub, probePose);
+          if (probeHousingSignedDistance(probeType, locD) < 0.04) {
+            const pD = projectPointToProbeSurface(probeType, locD);
+            const wD = probeLocalToWorld([
+              pD.localPoint[0] + pD.localNormal[0] * 0.04,
+              pD.localPoint[1] + pD.localNormal[1] * 0.04,
+              pD.localPoint[2] + pD.localNormal[2] * 0.04,
+            ], probePose);
+            dx = wD[0]; dy = wD[1]; dz = wD[2];
+          }
+          ptSub[0] = hx; ptSub[1] = hy; ptSub[2] = hz;
+          const locH = worldToProbeLocal(ptSub, probePose);
+          if (probeHousingSignedDistance(probeType, locH) < 0.04) {
+            const pH = projectPointToProbeSurface(probeType, locH);
+            const wH = probeLocalToWorld([
+              pH.localPoint[0] + pH.localNormal[0] * 0.04,
+              pH.localPoint[1] + pH.localNormal[1] * 0.04,
+              pH.localPoint[2] + pH.localNormal[2] * 0.04,
+            ], probePose);
+            hx = wH[0]; hy = wH[1]; hz = wH[2];
+          }
+        }
+        if (useSkinPushSub) {
+          ptSub[0] = dx; ptSub[1] = dy; ptSub[2] = dz;
+          const psD = surfaceField.projectPoint(ptSub);
+          if (psD.signedDistanceCm < 0.04) {
+            const push = 0.04 - psD.signedDistanceCm;
+            dx += psD.normal[0] * push; dy += psD.normal[1] * push; dz += psD.normal[2] * push;
+          }
+          ptSub[0] = hx; ptSub[1] = hy; ptSub[2] = hz;
+          const psH = surfaceField.projectPoint(ptSub);
+          if (psH.signedDistanceCm < 0.04) {
+            const push = 0.04 - psH.signedDistanceCm;
+            hx += psH.normal[0] * push; hy += psH.normal[1] * push; hz += psH.normal[2] * push;
+          }
+        }
+
+        dermisPositions[i3] = dx; dermisPositions[i3 + 1] = dy; dermisPositions[i3 + 2] = dz;
+        hypoPositions[i3] = hx; hypoPositions[i3 + 1] = hy; hypoPositions[i3 + 2] = hz;
+      }
+
+      dermisMesh.bounds.min = [...mesh.bounds.min];
+      dermisMesh.bounds.max = [...mesh.bounds.max];
+      dermisMesh.bounds.center = [...mesh.bounds.center];
+      dermisMesh.bounds.radius = mesh.bounds.radius;
+      dermisMesh._gpuVersion = (dermisMesh._gpuVersion || 0) + 1;
+
+      hypodermisMesh.bounds.min = [...mesh.bounds.min];
+      hypodermisMesh.bounds.max = [...mesh.bounds.max];
+      hypodermisMesh.bounds.center = [...mesh.bounds.center];
+      hypodermisMesh.bounds.radius = mesh.bounds.radius;
+      hypodermisMesh._gpuVersion = (hypodermisMesh._gpuVersion || 0) + 1;
+
+      mesh.dermisMesh = dermisMesh;
+      mesh.hypodermisMesh = hypodermisMesh;
+      lastSubLayersBuilt = true;
+    }
 
     return mesh;
   }

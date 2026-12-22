@@ -50,12 +50,13 @@ export const NETTER_ANATOMY_CATALOG = Object.freeze([
 
   // Mano y dedos
   Object.freeze({ id: "thumb_sesamoids", label: "Huesos sesamoideos del pulgar (radial y cubital)", unit: "hand", layer: "bones", netterPlate: "441, 444" }),
+  Object.freeze({ id: "cmc_intercarpal_ligaments", label: "Ligamentos carpometacarpianos (CMC 1–5) e intercarpianos", unit: "hand", layer: "ligaments", netterPlate: "442, 443" }),
   Object.freeze({ id: "deep_transverse_metacarpal", label: "Ligamentos metacarpianos transversos profundos", unit: "hand", layer: "ligaments", netterPlate: "446" }),
-  Object.freeze({ id: "volar_plates", label: "Placas palmares (ligamentos volares MCP/PIP/DIP)", unit: "hand", layer: "ligaments", netterPlate: "446" }),
+  Object.freeze({ id: "volar_plates", label: "Placas palmares redondeadas (ligamentos volares MCP/PIP/DIP)", unit: "hand", layer: "ligaments", netterPlate: "446" }),
   Object.freeze({ id: "digital_collaterals", label: "Ligamentos colaterales digitales (radial y cubital)", unit: "hand", layer: "ligaments", netterPlate: "446" }),
   Object.freeze({ id: "flexor_tendons", label: "Tendones flexores (FDS/FDP D2–D5 y FPL pulgar)", unit: "hand", layer: "tendons", netterPlate: "442, 446, 448" }),
-  Object.freeze({ id: "flexor_pulleys", label: "Poleas anulares fibrosas (A2/A4 D2–D5 y A1 pulgar)", unit: "hand", layer: "tendons", netterPlate: "448" }),
-  Object.freeze({ id: "extensor_tendons_hood", label: "Tendones extensores (ED/EPL/EPB) y capuchón dorsal", unit: "hand", layer: "tendons", netterPlate: "452, 457" }),
+  Object.freeze({ id: "flexor_pulleys", label: "Poleas anulares fibrosas (A1/A2/A3/A4 D2–D5 y A1 pulgar)", unit: "hand", layer: "tendons", netterPlate: "448" }),
+  Object.freeze({ id: "extensor_tendons_hood", label: "Tendones extensores (ED/EPL/EPB/APL), capuchón dorsal y bandas sagitales", unit: "hand", layer: "tendons", netterPlate: "452, 457" }),
 ]);
 
 function finalizeMesh(posArr, idxArr) {
@@ -411,7 +412,9 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         label: "Relieves óseos Netter (Lister, Coronoides, Hamulus, Tubérculos, 2 Sesamoideos)",
         mesh: finalizeMesh(pos, idx),
         color3D: pal.landmarkBone,
+        materialId: 1,
         opacity: 1.0,
+        noOutline: false,
         visible: true,
         shininess: 38,
         priority: 4.55,
@@ -477,6 +480,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       label: "Membrana interósea y cuerda oblicua (Netter Lám. 427)",
       mesh: finalizeMesh(pos, idx),
       color3D: pal.membrane,
+      materialId: 5,
       opacity: 0.78,
       noOutline: true,
       visible: true,
@@ -526,6 +530,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       label: "Retináculo flexor (túnel carpiano) y extensor dorsal (Netter Lám. 442, 456)",
       mesh: finalizeMesh(rPos, rIdx),
       color3D: pal.retinaculum,
+      materialId: 5,
       opacity: 0.72,
       noOutline: true,
       visible: true,
@@ -564,15 +569,21 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
     // DRUJ palmar y dorsal
     appendCord(wPos, wIdx, sigNotchPalm, ulnPalm, 0.11, 0.11, 5);
     appendCord(wPos, wIdx, sigNotchDors, ulnDors, 0.11, 0.11, 5);
+    // Ligamentos intercarpianos palmares/dorsales (escafolunar, lunopiramidal, escafotrapecio, capitohamato)
+    appendCord(wPos, wIdx, scaphPos, lunPos, 0.085, 0.085, 4);
+    appendCord(wPos, wIdx, lunPos, triqPos, 0.085, 0.085, 4);
+    appendCord(wPos, wIdx, scaphPos, trapPos, 0.080, 0.080, 4);
+    appendCord(wPos, wIdx, capPos, hamPos, 0.090, 0.090, 4);
 
     items.push({
       id: "netter_wrist_ligaments",
       pickId: "netter_wrist_ligaments",
-      label: "Ligamentos del carpo y DRUJ (Netter Lám. 442–443)",
+      label: "Ligamentos del carpo, intercarpianos y DRUJ (Netter Lám. 442–443)",
       mesh: finalizeMesh(wPos, wIdx),
       color3D: pal.ligament,
-      opacity: 0.88,
-      noOutline: true,
+      materialId: 5,
+      opacity: 0.90,
+      noOutline: false,
       visible: true,
       shininess: 30,
       priority: 4.32,
@@ -598,7 +609,22 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       appendRibbonBox(hPos, hIdx, pA, pB, wf.y, 0.24 * scaleTag, 0.065);
     }
 
-    // Placas palmares y ligamentos colaterales radial/cubital en articulaciones MCP/PIP/DIP (y MCP/IP pulgar)
+    // Ligamentos carpometacarpianos CMC 1–5 (palmares y dorsales compactos, Lám. 442–443)
+    const cmcPairs = [
+      { fk: "thumb", carp: trapPos },
+      { fk: "index", carp: getActiveCarpalPos(handResult, fcoSkel, "trapezoid", sideSign) },
+      { fk: "middle", carp: capPos },
+      { fk: "ring", carp: hamPos },
+      { fk: "pinky", carp: hamPos },
+    ];
+    for (const pair of cmcPairs) {
+      const f = fingers[pair.fk];
+      if (!f || f.joints.length < 2) continue;
+      appendCord(hPos, hIdx, add3(pair.carp, scale3(wf.z, 0.24 * scaleTag)), add3(f.joints[0], scale3(wf.z, 0.22 * scaleTag)), 0.085, 0.080, 4);
+      appendCord(hPos, hIdx, add3(pair.carp, scale3(wf.z, -0.22 * scaleTag)), add3(f.joints[0], scale3(wf.z, -0.20 * scaleTag)), 0.075, 0.072, 4);
+    }
+
+    // Placas palmares redondeadas (fibrocartílago volar liso, sin esquinas salientes) y colaterales en MCP/PIP/DIP
     for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
       const f = fingers[fk];
       if (!f) continue;
@@ -610,19 +636,21 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         const pNext = f.joints[j + 1];
         const frP = makeSegmentFrame(pPrev, pJoint, wf.z, refRad);
         const frD = makeSegmentFrame(pJoint, pNext, wf.z, refRad);
-        const rJ = (f.radii[Math.min(j, f.radii.length - 1)] || 0.30) * 0.92;
+        const rJ = (f.radii[Math.min(j, f.radii.length - 1)] || 0.30) * 0.90;
 
-        // Placa palmar (volar plate)
-        const vpA = add3(pJoint, add3(scale3(frP.y, -0.22), scale3(frP.z, rJ + 0.07)));
-        const vpB = add3(pJoint, add3(scale3(frD.y, 0.22), scale3(frD.z, rJ + 0.07)));
-        appendRibbonBox(hPos, hIdx, vpA, vpB, frP.x, rJ * 0.72, 0.055);
+        // Placa palmar (elipsoide liso redondeado pegado a la cápsula volar)
+        const vpCenter = add3(pJoint, scale3(norm3(add3(frP.z, frD.z)), rJ + 0.035));
+        const vpAxisY = norm3(add3(frP.y, frD.y));
+        const vpAxisZ = norm3(add3(frP.z, frD.z));
+        const vpAxisX = norm3(cross3(vpAxisY, vpAxisZ));
+        appendEllipsoid(hPos, hIdx, vpCenter, vpAxisX, vpAxisY, vpAxisZ, rJ * 0.68, rJ * 0.72, 0.065, 2, 4);
 
         // Colaterales radial y cubital (MCP y PIP en D2–D5; MCP e IP en pulgar)
         if (j <= 2) {
           for (const latSign of [-1, 1]) {
             const cA = add3(pJoint, add3(scale3(frP.y, -0.26), scale3(frP.x, latSign * (rJ + 0.04))));
             const cB = add3(pJoint, add3(scale3(frD.y, 0.22), add3(scale3(frD.x, latSign * (rJ + 0.03)), scale3(frD.z, rJ * 0.32))));
-            appendCord(hPos, hIdx, cA, cB, 0.068, 0.062, 4);
+            appendCord(hPos, hIdx, cA, cB, 0.064, 0.058, 4);
           }
         }
       }
@@ -632,11 +660,12 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       items.push({
         id: "netter_hand_ligaments",
         pickId: "netter_hand_ligaments",
-        label: "Ligamentos de mano y dedos: transverso profundo, placas palmares y colaterales (Netter Lám. 446)",
+        label: "Ligamentos de mano y dedos: CMC, transverso profundo, placas palmares y colaterales (Netter Lám. 446)",
         mesh: finalizeMesh(hPos, hIdx),
         color3D: pal.handLigament,
-        opacity: 0.86,
-        noOutline: true,
+        materialId: 5,
+        opacity: 0.88,
+        noOutline: false,
         visible: true,
         shininess: 28,
         priority: 4.3,
@@ -694,13 +723,20 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
           flexPts.push(add3(b, scale3(fr.z, r + 0.08)));
         }
 
-        // --- 2. POLEAS ANULARES FIBROSAS (A2 en falange proximal, A4 en media, A1 en pulgar) ---
-        if (!isThumb && (k === 1 || k === 2)) {
+        // --- 2. POLEAS ANULARES FIBROSAS (A1/A2/A3/A4 en D2–D5 y A1 en pulgar, Lám. 448) ---
+        if (!isThumb && k === 0) {
+          // Polea A1 sobre cabeza metacarpiana / cuello MCP
+          appendAnnularPulley(pPos, pIdx, add3(b, scale3(fr.y, -0.18 * scaleTag)), fr.y, fr.z, r + 0.04, r + 0.11, 0.18 * scaleTag, 6);
+        } else if (!isThumb && (k === 1 || k === 2)) {
           const frac = k === 1 ? 0.45 : 0.50;
-          const hLen = k === 1 ? 0.40 * scaleTag : 0.26 * scaleTag;
-          appendAnnularPulley(pPos, pIdx, lerp3(a, b, frac), fr.y, fr.z, r + 0.04, r + 0.12, hLen, 8);
+          const hLen = k === 1 ? 0.38 * scaleTag : 0.24 * scaleTag;
+          appendAnnularPulley(pPos, pIdx, lerp3(a, b, frac), fr.y, fr.z, r + 0.04, r + 0.12, hLen, 7);
+          if (k === 1) {
+            // Polea A3 sobre articulación IFP
+            appendAnnularPulley(pPos, pIdx, b, fr.y, fr.z, r + 0.02, r + 0.09, 0.14 * scaleTag, 6);
+          }
         } else if (isThumb && k === 1) {
-          appendAnnularPulley(pPos, pIdx, lerp3(a, b, 0.35), fr.y, fr.z, r + 0.04, r + 0.12, 0.28 * scaleTag, 8);
+          appendAnnularPulley(pPos, pIdx, lerp3(a, b, 0.35), fr.y, fr.z, r + 0.04, r + 0.12, 0.28 * scaleTag, 7);
         }
       }
       appendPolylineCord(fPos, fIdx, flexPts, isThumb ? 0.12 : 0.105, 5);
@@ -721,10 +757,13 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         if (k === 0) {
           extPts.push(add3(a, scale3(fr.z, -dOff)));
           extPts.push(add3(b, scale3(fr.z, -(r + 0.08))));
-          // Capuchón / expansión dorsal del extensor (dosel sobre la cabeza MCP, Lám. 452)
+          // Capuchón / expansión dorsal del extensor + bandas sagitales (Lám. 452)
           if (!isThumb) {
             const hoodC = add3(b, scale3(fr.z, -(r + 0.08)));
             appendRibbonBox(ePos, eIdx, add3(hoodC, scale3(fr.y, -0.32)), add3(hoodC, scale3(fr.y, 0.34)), fr.x, r + 0.14, 0.045);
+            // Bandas sagitales radial y cubital abrazando la cápsula MCP
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, r + 0.14)), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4);
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, -(r + 0.14))), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4);
           }
         } else if (k === f.joints.length - 2) {
           extPts.push(add3(lerp3(a, b, 0.35), scale3(fr.z, -(r + 0.04))));
@@ -736,6 +775,15 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       appendPolylineCord(ePos, eIdx, extPts, isThumb ? 0.10 : 0.09, 5);
     }
 
+    // Tendón APL (abductor largo del pulgar): estiloides radial → base 1.er metacarpiano (Lám. 457)
+    if (fingers.thumb && fingers.thumb.joints.length >= 2) {
+      const aplPts = [];
+      if (showArm) aplPts.push(frameToWorld(fd, sideSign * 1.38, -3.8, 0.10));
+      aplPts.push(frameToWorld(fd, sideSign * 1.62, 0.25, 0.14));
+      aplPts.push(add3(fingers.thumb.joints[0], scale3(wf.x, sideSign * 0.26)));
+      appendPolylineCord(ePos, eIdx, aplPts, 0.095, 4);
+    }
+
     if (fIdx.length > 0) {
       items.push({
         id: "netter_flexor_tendons",
@@ -743,8 +791,9 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         label: "Tendones flexores (FDS/FDP y FPL · túnel carpiano) (Netter Lám. 442, 448)",
         mesh: finalizeMesh(fPos, fIdx),
         color3D: pal.flexorTendon,
-        opacity: 0.94,
-        noOutline: true,
+        materialId: 5,
+        opacity: 0.96,
+        noOutline: false,
         visible: true,
         shininess: 32,
         priority: 4.38,
@@ -754,11 +803,12 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       items.push({
         id: "netter_flexor_pulleys",
         pickId: "netter_flexor_pulleys",
-        label: "Poleas anulares fibrosas (A2/A4 y A1 pulgar) (Netter Lám. 448)",
+        label: "Poleas anulares fibrosas (A1/A2/A3/A4 y A1 pulgar) (Netter Lám. 448)",
         mesh: finalizeMesh(pPos, pIdx),
         color3D: pal.pulley,
-        opacity: 0.88,
-        noOutline: true,
+        materialId: 5,
+        opacity: 0.90,
+        noOutline: false,
         visible: true,
         shininess: 34,
         priority: 4.42,
@@ -768,11 +818,12 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       items.push({
         id: "netter_extensor_tendons",
         pickId: "netter_extensor_tendons",
-        label: "Tendones extensores (ED/EPL/EPB) y capuchón dorsal (Netter Lám. 452, 457)",
+        label: "Tendones extensores (ED/EPL/EPB/APL), capuchón y bandas sagitales (Netter Lám. 452, 457)",
         mesh: finalizeMesh(ePos, eIdx),
         color3D: pal.extensorTendon,
-        opacity: 0.88,
-        noOutline: true,
+        materialId: 5,
+        opacity: 0.92,
+        noOutline: false,
         visible: true,
         shininess: 28,
         priority: 4.34,

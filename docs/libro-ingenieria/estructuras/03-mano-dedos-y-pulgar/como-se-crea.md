@@ -37,11 +37,13 @@ Para cada segmento óseo `A → B` se construye una base ortonormal `(x, y, z)` 
 ## 4. Código, archivos y pruebas
 - `objetos/mano-biomecanica/anatomia-y-rom.mjs` (`DIP_PIP_COUPLING_RATIO`, `SEGMENT_LENGTHS_CM.fingers`)
 - `objetos/mano-biomecanica/cinematica-mano.mjs` (`buildHandFromWristFrame`)
-- `objetos/mano-biomecanica/piezas-anatomicas-netter.mjs` (`netter_hand_ligaments`, `netter_flexor_tendons`, `netter_flexor_pulleys`, `netter_extensor_tendons`)
-- **Pruebas:** `tests/f1-m-articulaciones.test.mjs`, `tests/m-pro-8-estructura-mano.test.mjs`, `tests/m-pro-9-netter-piezas.test.mjs` (`d`).
+- `objetos/mano-biomecanica/piezas-anatomicas-netter.mjs` (`netter_hand_ligaments`, `netter_flexor_tendons`, `netter_flexor_pulleys`, `netter_extensor_tendons` — en **M-PRO-20**: placas palmares redondeadas con elipsoides sin esquinas salientes, ligamentos CMC 1–5 e intercarpianos, poleas `A1/A2/A3/A4`, tendón `APL`, bandas sagitales y `materialId` `1/5`)
+- `objetos/mano-biomecanica/musculos-mano-netter.mjs` (**M-PRO-20**, módulo puro `<= 4,500` tris): 23 entradas de catálogo `NETTER_MUSCLES_CATALOG` (eminencia tenar, aductor del pulgar oblicuo y transverso, hipotenar + palmar corto, 4 interóseos dorsales, 3 palmares, 4 lumbricales, aponeurosis palmar y masas flexora/extensora del antebrazo cuando `showArm === true`). Cada vientre muscular es fusiforme asimétrico con despeje SDF contra la carcasa de la sonda (`≥ 0.08 cm`) y la piel (`≥ 0.16 cm`). *Nota: espesores y radios musculares marcados `PENDIENTE DE VERIFICAR` contra RM/morfometría cadavérica.*
+- `objetos/mano-biomecanica/mano-mesh-builder.mjs` (**M-PRO-20**): cartílago hialino articular (`hand_articular_cartilage`, `materialId: 2`), asignación de `materialId` (`1` hueso, `2` cartílago/TFCC, `3` músculo estriado SSS, `5` ligamentos/tendones/aponeurosis, `6` piel), contornos nítidos Cel-Shading (`noOutline: false`).
+- **Pruebas:** `tests/f1-m-articulaciones.test.mjs`, `tests/m-pro-8-estructura-mano.test.mjs`, `tests/m-pro-9-netter-piezas.test.mjs` (`d`), `tests/m-pro-20-musculos-piel-cel.test.mjs` (`6/6`).
 
 ## 5. Traductor visual
-Los huesos se construyen como cilindros anatómicos con epífisis (`appendBoneSegment`), las poleas como anillos cerrados (`appendAnnularPulley`), y los tendones como polilíneas continuas (`appendPolylineCord`). En **M-PRO-10**, cada grupo recibe su propio selector de color (`bone`, `fingerJoints`, `flexorTendon`, `extensorTendon`, `pulley`).
+Los huesos se construyen como cilindros anatómicos con epífisis (`appendBoneSegment`), las poleas como anillos cerrados (`appendAnnularPulley`), los músculos como vientres fusiformes (`appendMuscleBelly` con `materialId: 3` → estrías helicoidales y *subsurface* de hemoglobina en `src/webgl3d.js`), y los tendones como polilíneas continuas (`appendPolylineCord`, `materialId: 5`). En **M-PRO-20**, el **Estudio 3D** activa **`Cel-Shading` (`hyrule`)** por defecto (además de `Cel Anime`, `Lámina Netter` y `Atlas HD`) con contornos de tinta nítidos (`showInk: true`, `detailStrength: 0.85`).
 
 ## 6. Errores históricos corregidos y aprendizajes
 - **Antes (`F1-M-CORRECCIONES`):** `DIP/PIP` usaba `0.67` en vez de `0.76` (Hahn 1995) y `MCF ext` estaba en `-15°` en vez de `-22°` (B K 2024).

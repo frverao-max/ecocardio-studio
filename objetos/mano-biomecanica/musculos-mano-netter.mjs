@@ -1,0 +1,570 @@
+/**
+ * Músculos Intrínsecos de la Mano, Aponeurosis Palmar y Masas Musculares del Antebrazo
+ * según Netter, Atlas de Anatomía Humana, 5a ed. (`objetos/mano-biomecanica/musculos-mano-netter.mjs`, M-PRO-20).
+ *
+ * Referencias gráficas (Netter 5a ed.):
+ *   - Lám. 446: Aductor del pulgar (cabezas oblicua y transversa), primer espacio interóseo.
+ *   - Lám. 448: Aponeurosis palmar, músculo palmar corto (palmaris brevis).
+ *   - Lám. 449: Músculos intrínsecos de la mano (tenares, hipotenares, lumbricales).
+ *   - Lám. 450–451: Músculos interóseos dorsales (4) y palmares (3).
+ *   - Lám. 432–438: Masas flexoras y extensoras del antebrazo (solo si `showArm === true`).
+ *
+ * Nota: los radios, espesores y anchuras geométricas de cada vientre muscular son
+ * aproximaciones visuales del simulador (PENDIENTE DE VERIFICAR contra mediciones
+ * morfométricas cadavéricas / RM).
+ *
+ * Módulo puro: CERO dependencias de DOM o WebGL.
+ */
+
+import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261221f";
+import {
+  add3,
+  sub3,
+  scale3,
+  dot3,
+  cross3,
+  norm3,
+} from "../../superficies-base/surface-contract.mjs?v=20261221f";
+
+import {
+  probeHousingSignedDistance,
+  projectPointToProbeSurface,
+  worldToProbeLocal,
+  probeLocalToWorld,
+} from "./agarre-transductor-ik.mjs?v=20261221mpro19";
+import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro10";
+
+/** Catálogo declarativo de todos los músculos de la mano/antebrazo modelados en M-PRO-20. */
+export const NETTER_MUSCLES_CATALOG = Object.freeze([
+  // Eminencia tenar (Lám. 449)
+  Object.freeze({ id: "abductor_pollicis_brevis", label: "Abductor corto del pulgar", group: "thenar", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "flexor_pollicis_brevis", label: "Flexor corto del pulgar", group: "thenar", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "opponens_pollicis", label: "Oponente del pulgar", group: "thenar", netterPlate: "449", materialId: 3 }),
+  // Aductor del pulgar — sella el 1.er espacio interóseo (Lám. 446, 449, 450)
+  Object.freeze({ id: "adductor_pollicis_oblique", label: "Aductor del pulgar (cabeza oblicua)", group: "thenar", netterPlate: "446, 449", materialId: 3 }),
+  Object.freeze({ id: "adductor_pollicis_transverse", label: "Aductor del pulgar (cabeza transversa)", group: "thenar", netterPlate: "446, 449", materialId: 3 }),
+
+  // Eminencia hipotenar (Lám. 448, 449)
+  Object.freeze({ id: "abductor_digiti_minimi", label: "Abductor del meñique", group: "hypothenar", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "flexor_digiti_minimi_brevis", label: "Flexor corto del meñique", group: "hypothenar", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "opponens_digiti_minimi", label: "Oponente del meñique", group: "hypothenar", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "palmaris_brevis", label: "Palmar corto (palmaris brevis)", group: "hypothenar", netterPlate: "448", materialId: 3 }),
+
+  // Interóseos dorsales (4) y palmares (3) (Lám. 450–451)
+  Object.freeze({ id: "dorsal_interosseous_1", label: "1.er interóseo dorsal (D1–D2)", group: "interossei", netterPlate: "450, 451", materialId: 3 }),
+  Object.freeze({ id: "dorsal_interosseous_2", label: "2.º interóseo dorsal (D2–D3)", group: "interossei", netterPlate: "450, 451", materialId: 3 }),
+  Object.freeze({ id: "dorsal_interosseous_3", label: "3.er interóseo dorsal (D3–D4)", group: "interossei", netterPlate: "450, 451", materialId: 3 }),
+  Object.freeze({ id: "dorsal_interosseous_4", label: "4.º interóseo dorsal (D4–D5)", group: "interossei", netterPlate: "450, 451", materialId: 3 }),
+  Object.freeze({ id: "palmar_interosseous_1", label: "1.er interóseo palmar (D2)", group: "interossei", netterPlate: "450", materialId: 3 }),
+  Object.freeze({ id: "palmar_interosseous_2", label: "2.º interóseo palmar (D4)", group: "interossei", netterPlate: "450", materialId: 3 }),
+  Object.freeze({ id: "palmar_interosseous_3", label: "3.er interóseo palmar (D5)", group: "interossei", netterPlate: "450", materialId: 3 }),
+
+  // Lumbricales (4) (Lám. 449)
+  Object.freeze({ id: "lumbrical_1", label: "1.er lumbrical (D2)", group: "interossei", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "lumbrical_2", label: "2.º lumbrical (D3)", group: "interossei", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "lumbrical_3", label: "3.er lumbrical (D4)", group: "interossei", netterPlate: "449", materialId: 3 }),
+  Object.freeze({ id: "lumbrical_4", label: "4.º lumbrical (D5)", group: "interossei", netterPlate: "449", materialId: 3 }),
+
+  // Aponeurosis palmar (Lám. 448)
+  Object.freeze({ id: "palmar_aponeurosis", label: "Aponeurosis palmar (fascia triangular central)", group: "aponeurosis", netterPlate: "448", materialId: 5 }),
+
+  // Antebrazo (solo si showArm === true; Lám. 432–438)
+  Object.freeze({ id: "forearm_flexor_mass", label: "Masa flexora del antebrazo (pronador redondo, FCR/FCU/FDS/FDP)", group: "forearm", netterPlate: "432, 434", materialId: 3 }),
+  Object.freeze({ id: "forearm_extensor_mass", label: "Masa extensora del antebrazo (braquiorradial, ECRL/ED/ECU)", group: "forearm", netterPlate: "436, 438", materialId: 3 }),
+]);
+
+function finalizeMesh(posArr, idxArr) {
+  const positions = new Float32Array(posArr);
+  const indices = new Uint32Array(idxArr);
+  return {
+    positions,
+    indices,
+    normals: computeVertexNormals(positions, indices),
+    bounds: computeBounds(positions),
+    ephemeral: true,
+  };
+}
+
+function lerp3(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+function frameToWorld(f, lx, ly, lz) {
+  return [
+    f.origin[0] + f.x[0] * lx + f.y[0] * ly + f.z[0] * lz,
+    f.origin[1] + f.x[1] * lx + f.y[1] * ly + f.z[1] * lz,
+    f.origin[2] + f.x[2] * lx + f.y[2] * ly + f.z[2] * lz,
+  ];
+}
+
+/**
+ * Despeja un punto contra la carcasa de la sonda (`>= 0.08 cm`) y la superficie cutánea (`>= 0.16 cm`)
+ * para garantizar que ningún vientre muscular atraviese la sonda ni salga por la piel.
+ */
+function makeClearanceFn(probePose, probeType, surfaceField) {
+  const useProbe = Boolean(probePose && probeType);
+  const useSurf = Boolean(surfaceField);
+  if (!useProbe && !useSurf) return (p) => p;
+  return (p) => {
+    let wx = p[0];
+    let wy = p[1];
+    let wz = p[2];
+    if (useProbe) {
+      const loc = worldToProbeLocal([wx, wy, wz], probePose);
+      const sd = probeHousingSignedDistance(probeType, loc);
+      if (sd < 0.08) {
+        const proj = projectPointToProbeSurface(probeType, loc);
+        const wp = probeLocalToWorld([
+          proj.localPoint[0] + proj.localNormal[0] * 0.08,
+          proj.localPoint[1] + proj.localNormal[1] * 0.08,
+          proj.localPoint[2] + proj.localNormal[2] * 0.08,
+        ], probePose);
+        wx = wp[0];
+        wy = wp[1];
+        wz = wp[2];
+      }
+    }
+    if (useSurf) {
+      const projS = surfaceField.projectPoint([wx, wy, wz]);
+      if (projS.signedDistanceCm < 0.16) {
+        const push = 0.16 - projS.signedDistanceCm;
+        wx += projS.normal[0] * push;
+        wy += projS.normal[1] * push;
+        wz += projS.normal[2] * push;
+      }
+    }
+    return [wx, wy, wz];
+  };
+}
+
+/**
+ * Genera un vientre muscular fusiforme elíptico entre `a` y `b` con extremos afilados (inserciones tendinosas).
+ * Aplana opcionalmente según `flatRatio` perpendicular al eje `flatAxis` (e.g., palmar/dorsal).
+ */
+function appendMuscleBelly(pos, idx, a, b, rWid, rThick, flatAxis, clearFn, rings = 5, segs = 6, bellySkew = 0.45) {
+  const dir = sub3(b, a);
+  const len = Math.hypot(dir[0], dir[1], dir[2]);
+  if (len < 1e-4) return;
+  const t = scale3(dir, 1 / len);
+  const fProj = sub3(flatAxis, scale3(t, dot3(flatAxis, t)));
+  const fLen = Math.hypot(fProj[0], fProj[1], fProj[2]);
+  const nAx = fLen > 1e-4 ? scale3(fProj, 1 / fLen) : norm3(cross3(t, Math.abs(t[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0]));
+  const wAx = norm3(cross3(t, nAx));
+
+  const base = pos.length / 3;
+  // Polos (inicio y fin) + anillos intermedios
+  const pA = clearFn(a);
+  const pB = clearFn(b);
+  pos.push(pA[0], pA[1], pA[2]);
+
+  for (let r = 1; r <= rings; r++) {
+    const u = r / (rings + 1);
+    const c = lerp3(a, b, u);
+    // Perfil fusiforme asimétrico (más grueso cerca de bellySkew)
+    const s = Math.pow(Math.sin(Math.PI * Math.pow(u, Math.log(0.5) / Math.log(Math.max(0.15, Math.min(0.85, bellySkew))))), 0.78);
+    const rw = rWid * s;
+    const rt = rThick * s;
+    for (let k = 0; k < segs; k++) {
+      const ang = (k / segs) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const rawPt = [
+        c[0] + wAx[0] * (ca * rw) + nAx[0] * (sa * rt),
+        c[1] + wAx[1] * (ca * rw) + nAx[1] * (sa * rt),
+        c[2] + wAx[2] * (ca * rw) + nAx[2] * (sa * rt),
+      ];
+      const pt = clearFn(rawPt);
+      pos.push(pt[0], pt[1], pt[2]);
+    }
+  }
+  pos.push(pB[0], pB[1], pB[2]);
+  const endIdx = base + 1 + rings * segs;
+
+  // Tapa proximal
+  for (let k = 0; k < segs; k++) {
+    const kn = (k + 1) % segs;
+    idx.push(base, base + 1 + kn, base + 1 + k);
+  }
+  // Bandas intermedias
+  for (let r = 0; r < rings - 1; r++) {
+    const r0 = base + 1 + r * segs;
+    const r1 = r0 + segs;
+    for (let k = 0; k < segs; k++) {
+      const kn = (k + 1) % segs;
+      idx.push(r0 + k, r0 + kn, r1 + kn, r0 + k, r1 + kn, r1 + k);
+    }
+  }
+  // Tapa distal
+  const lastRing = base + 1 + (rings - 1) * segs;
+  for (let k = 0; k < segs; k++) {
+    const kn = (k + 1) % segs;
+    idx.push(endIdx, lastRing + k, lastRing + kn);
+  }
+}
+
+/** Lámina triangular fina con espesor (para aponeurosis palmar y abanico muscular). */
+function appendTriPlate(pos, idx, p0, p1, p2, normalDir, halfThick, clearFn) {
+  const n = norm3(normalDir);
+  const base = pos.length / 3;
+  const top = [
+    clearFn(add3(p0, scale3(n, halfThick))),
+    clearFn(add3(p1, scale3(n, halfThick))),
+    clearFn(add3(p2, scale3(n, halfThick))),
+  ];
+  const bot = [
+    clearFn(add3(p0, scale3(n, -halfThick))),
+    clearFn(add3(p1, scale3(n, -halfThick))),
+    clearFn(add3(p2, scale3(n, -halfThick))),
+  ];
+  for (const p of top) pos.push(p[0], p[1], p[2]);
+  for (const p of bot) pos.push(p[0], p[1], p[2]);
+  // Caras superior e inferior
+  idx.push(base, base + 1, base + 2);
+  idx.push(base + 3, base + 5, base + 4);
+  // Bordes laterales
+  for (let s = 0; s < 3; s++) {
+    const sn = (s + 1) % 3;
+    const t0 = base + s;
+    const t1 = base + sn;
+    const b0 = base + 3 + s;
+    const b1 = base + 3 + sn;
+    idx.push(t0, b0, b1, t0, b1, t1);
+  }
+}
+
+function getActiveFingerJointLists(handResult, fcoSkel) {
+  const out = {};
+  for (const id of ["thumb", "index", "middle", "ring", "pinky"]) {
+    if (fcoSkel && Array.isArray(fcoSkel.fingers)) {
+      const f = fcoSkel.fingers.find((item) => item.id === id);
+      if (f && Array.isArray(f.joints)) {
+        out[id] = { joints: f.joints, radii: f.radii || [0.36, 0.32, 0.26, 0.22] };
+      }
+    } else {
+      const f = handResult.fingers?.[id];
+      if (f && Array.isArray(f.joints)) {
+        out[id] = {
+          joints: f.joints.map((j) => j.pos),
+          radii: (f.radii || [0.5, 0.44, 0.38, 0.32]).map((r) => r * 0.62),
+        };
+      }
+    }
+  }
+  return out;
+}
+
+function getActiveCarpalPos(handResult, fcoSkel, id, sideSign) {
+  const wf = handResult.frames.wrist;
+  const order = ["scaphoid", "lunate", "triquetrum", "pisiform", "trapezium", "trapezoid", "capitate", "hamate"];
+  const idx = order.indexOf(id);
+  if (fcoSkel && Array.isArray(fcoSkel.carpals) && idx >= 0 && fcoSkel.carpals[idx]) {
+    return fcoSkel.carpals[idx];
+  }
+  const cb = CARPAL_BONES_LOCAL.find((c) => c.id === id) || CARPAL_BONES_LOCAL[6];
+  return frameToWorld(wf, cb.pos[0] * sideSign, cb.pos[1], cb.pos[2]);
+}
+
+function getMusclePalette(theme = "atlas") {
+  if (theme === "paper") {
+    return {
+      thenar: [0.70, 0.24, 0.21],
+      hypothenar: [0.68, 0.25, 0.23],
+      interossei: [0.62, 0.20, 0.19],
+      aponeurosis: [0.84, 0.80, 0.72],
+      forearm: [0.66, 0.24, 0.22],
+    };
+  }
+  return {
+    thenar: [0.74, 0.26, 0.23],
+    hypothenar: [0.71, 0.25, 0.24],
+    interossei: [0.66, 0.21, 0.20],
+    aponeurosis: [0.90, 0.87, 0.80],
+    forearm: [0.69, 0.24, 0.23],
+  };
+}
+
+/**
+ * Construye las masas musculares intrínsecas de la mano (Netter 5a ed., Lám. 446–451),
+ * la aponeurosis palmar (Lám. 448) y, si `showArm === true`, las masas flexora y extensora
+ * del antebrazo (Lám. 432–438).
+ *
+ * Presupuesto: <= 4,500 triángulos totales.
+ */
+export function buildNetterHandMuscles(handResult, opts = {}) {
+  if (opts.visible === false || opts.skinOpaque) return [];
+
+  const fcoSkel = opts.fcoSkel || null;
+  const showArm = opts.showArm !== false;
+  const theme = opts.theme === "paper" ? "paper" : "atlas";
+  const ov = opts.colorOverrides || null;
+  const basePal = getMusclePalette(theme);
+  const pal = ov
+    ? {
+        thenar: ov.muscle || basePal.thenar,
+        hypothenar: ov.muscle || basePal.hypothenar,
+        interossei: ov.muscle || basePal.interossei,
+        aponeurosis: ov.ligament || basePal.aponeurosis,
+        forearm: ov.muscle || basePal.forearm,
+      }
+    : basePal;
+
+  const wf = handResult.frames.wrist;
+  const fd = handResult.frames.forearmDistal || wf;
+  const sideSign = handResult.handedness === "left" ? -1 : 1;
+  const fingers = getActiveFingerJointLists(handResult, fcoSkel);
+  const clearFn = makeClearanceFn(opts.probePose || null, opts.probeType || null, opts.surfaceField || null);
+  const scaleTag = fcoSkel ? 0.86 : 1.0;
+
+  const th = fingers.thumb;
+  const ix = fingers.index;
+  const md = fingers.middle;
+  const rg = fingers.ring;
+  const pk = fingers.pinky;
+
+  const scaphPos = getActiveCarpalPos(handResult, fcoSkel, "scaphoid", sideSign);
+  const trapPos = getActiveCarpalPos(handResult, fcoSkel, "trapezium", sideSign);
+  const capPos = getActiveCarpalPos(handResult, fcoSkel, "capitate", sideSign);
+  const pisPos = getActiveCarpalPos(handResult, fcoSkel, "pisiform", sideSign);
+  const hamPos = getActiveCarpalPos(handResult, fcoSkel, "hamate", sideSign);
+  const retCenter = frameToWorld(wf, 0.0, 1.0, 0.78 * scaleTag);
+
+  const items = [];
+
+  // =========================================================================
+  // 1. EMINENCIA TENAR + ADUCTOR DEL PULGAR (sella el 1.er espacio interóseo)
+  // =========================================================================
+  if (th && th.joints.length >= 3 && md && md.joints.length >= 2) {
+    const pos = [];
+    const idx = [];
+    const thCmc = th.joints[0];
+    const thMcp = th.joints[1];
+    const thRad = scale3(wf.x, sideSign);
+
+    // Abductor corto del pulgar (APB): escafoides/retináculo flexor → base radial falange proximal D1
+    const apbOrig = add3(lerp3(scaphPos, trapPos, 0.5), add3(scale3(wf.z, 0.65 * scaleTag), scale3(thRad, 0.25 * scaleTag)));
+    const apbIns = add3(thMcp, add3(scale3(thRad, 0.28 * scaleTag), scale3(wf.z, 0.30 * scaleTag)));
+    appendMuscleBelly(pos, idx, apbOrig, apbIns, 0.62 * scaleTag, 0.52 * scaleTag, wf.z, clearFn, 4, 6, 0.42);
+
+    // Flexor corto del pulgar (FPB): trapecio/retináculo → sesamoideo radial MCF D1
+    const fpbOrig = add3(lerp3(retCenter, trapPos, 0.62), scale3(wf.z, 0.48 * scaleTag));
+    const fpbIns = add3(thMcp, scale3(wf.z, 0.38 * scaleTag));
+    appendMuscleBelly(pos, idx, fpbOrig, fpbIns, 0.58 * scaleTag, 0.48 * scaleTag, wf.z, clearFn, 4, 6, 0.44);
+
+    // Oponente del pulgar (OP): profundo, trapecio/retináculo → borde radial diáfisis 1.er metacarpiano
+    const opOrig = add3(trapPos, add3(scale3(wf.z, 0.30 * scaleTag), scale3(thRad, 0.16 * scaleTag)));
+    const opIns = add3(lerp3(thCmc, thMcp, 0.68), add3(scale3(thRad, 0.24 * scaleTag), scale3(wf.z, 0.12 * scaleTag)));
+    appendMuscleBelly(pos, idx, opOrig, opIns, 0.54 * scaleTag, 0.44 * scaleTag, wf.z, clearFn, 4, 6, 0.48);
+
+    // Aductor del pulgar — cabeza oblicua (grande/trapezoide → sesamoideo cubital MCF D1)
+    const addObOrig = add3(capPos, scale3(wf.z, 0.30 * scaleTag));
+    const addObIns = add3(thMcp, add3(scale3(thRad, -0.26 * scaleTag), scale3(wf.z, 0.22 * scaleTag)));
+    appendMuscleBelly(pos, idx, addObOrig, addObIns, 0.62 * scaleTag, 0.42 * scaleTag, wf.z, clearFn, 4, 6, 0.42);
+
+    // Aductor del pulgar — cabeza transversa (3.er metacarpiano palmar → MCF D1, forma el abanico de la 1.ª comisura)
+    const mdMid = lerp3(md.joints[0], md.joints[1], 0.52);
+    const mdDist = lerp3(md.joints[0], md.joints[1], 0.78);
+    const addTrOrigA = add3(mdMid, scale3(wf.z, 0.24 * scaleTag));
+    const addTrOrigB = add3(mdDist, scale3(wf.z, 0.22 * scaleTag));
+    appendMuscleBelly(pos, idx, addTrOrigA, addObIns, 0.52 * scaleTag, 0.34 * scaleTag, wf.z, clearFn, 4, 6, 0.38);
+    appendMuscleBelly(pos, idx, addTrOrigB, addObIns, 0.44 * scaleTag, 0.28 * scaleTag, wf.z, clearFn, 3, 5, 0.36);
+
+    if (idx.length > 0) {
+      items.push({
+        id: "netter_muscles_thenar",
+        pickId: "netter_muscles_thenar",
+        label: "Músculos tenares y aductor del pulgar (Netter Lám. 446, 449)",
+        mesh: finalizeMesh(pos, idx),
+        color3D: pal.thenar,
+        materialId: 3,
+        opacity: 1.0,
+        noOutline: false,
+        visible: true,
+        shininess: 24,
+        priority: 4.18,
+      });
+    }
+  }
+
+  // =========================================================================
+  // 2. EMINENCIA HIPOTENAR + PALMAR CORTO
+  // =========================================================================
+  if (pk && pk.joints.length >= 3) {
+    const pos = [];
+    const idx = [];
+    const pkCmc = pk.joints[0];
+    const pkMcp = pk.joints[1];
+    const ulnDir = scale3(wf.x, -sideSign);
+
+    // Abductor del meñique (ADM): pisiforme → base cubital falange proximal D5
+    const admOrig = add3(pisPos, add3(scale3(ulnDir, 0.28 * scaleTag), scale3(wf.z, 0.30 * scaleTag)));
+    const admIns = add3(pkMcp, add3(scale3(ulnDir, 0.24 * scaleTag), scale3(wf.z, 0.14 * scaleTag)));
+    appendMuscleBelly(pos, idx, admOrig, admIns, 0.56 * scaleTag, 0.44 * scaleTag, wf.z, clearFn, 4, 6, 0.42);
+
+    // Flexor corto del meñique (FDMB): gancho del ganchoso/retináculo → cara palmar MCF D5
+    const fdmOrig = add3(hamPos, add3(scale3(wf.z, 0.46 * scaleTag), scale3(ulnDir, 0.08 * scaleTag)));
+    const fdmIns = add3(pkMcp, scale3(wf.z, 0.28 * scaleTag));
+    appendMuscleBelly(pos, idx, fdmOrig, fdmIns, 0.46 * scaleTag, 0.38 * scaleTag, wf.z, clearFn, 4, 6, 0.44);
+
+    // Oponente del meñique (ODM): profundo, ganchoso → borde cubital diáfisis 5.º metacarpiano
+    const odmOrig = add3(hamPos, scale3(wf.z, 0.24 * scaleTag));
+    const odmIns = add3(lerp3(pkCmc, pkMcp, 0.68), add3(scale3(ulnDir, 0.20 * scaleTag), scale3(wf.z, 0.08 * scaleTag)));
+    appendMuscleBelly(pos, idx, odmOrig, odmIns, 0.48 * scaleTag, 0.38 * scaleTag, wf.z, clearFn, 4, 6, 0.50);
+
+    // Palmar corto (palmaris brevis): banda subcutánea superficial cubital transversal
+    const pbA = add3(lerp3(retCenter, pisPos, 0.58), add3(scale3(wf.y, 0.85 * scaleTag), scale3(wf.z, 0.72 * scaleTag)));
+    const pbB = add3(pbA, scale3(ulnDir, 1.35 * scaleTag));
+    appendMuscleBelly(pos, idx, pbA, pbB, 0.42 * scaleTag, 0.15 * scaleTag, wf.z, clearFn, 3, 5, 0.50);
+
+    if (idx.length > 0) {
+      items.push({
+        id: "netter_muscles_hypothenar",
+        pickId: "netter_muscles_hypothenar",
+        label: "Músculos hipotenares y palmar corto (Netter Lám. 448, 449)",
+        mesh: finalizeMesh(pos, idx),
+        color3D: pal.hypothenar,
+        materialId: 3,
+        opacity: 1.0,
+        noOutline: false,
+        visible: true,
+        shininess: 24,
+        priority: 4.16,
+      });
+    }
+  }
+
+  // =========================================================================
+  // 3. INTERÓSEOS DORSALES (4), PALMARES (3) Y LUMBRICALES (4)
+  // =========================================================================
+  if (ix && md && rg && pk && ix.joints.length >= 3 && md.joints.length >= 3 && rg.joints.length >= 3 && pk.joints.length >= 3) {
+    const pos = [];
+    const idx = [];
+    const fingerArr = [ix, md, rg, pk];
+
+    // 4 interóseos dorsales (ocupan los 4 espacios intermetacarpianos, sellan huecos entre huesos)
+    // DI1: D1–D2 (más voluminoso, dorsal y radial del 1.er espacio)
+    if (th && th.joints.length >= 2) {
+      const di1Orig = lerp3(th.joints[0], ix.joints[0], 0.45);
+      const di1MidA = add3(lerp3(th.joints[0], th.joints[1], 0.55), scale3(wf.z, -0.18 * scaleTag));
+      const di1Ins = add3(ix.joints[1], add3(scale3(wf.x, sideSign * 0.24 * scaleTag), scale3(wf.z, -0.10 * scaleTag)));
+      appendMuscleBelly(pos, idx, di1MidA, di1Ins, 0.62 * scaleTag, 0.44 * scaleTag, wf.z, clearFn, 4, 6, 0.45);
+      appendMuscleBelly(pos, idx, add3(di1Orig, scale3(wf.z, -0.14 * scaleTag)), di1Ins, 0.52 * scaleTag, 0.36 * scaleTag, wf.z, clearFn, 3, 5, 0.45);
+    }
+
+    // DI2 (D2–D3), DI3 (D3–D4), DI4 (D4–D5)
+    for (let i = 0; i < 3; i++) {
+      const fA = fingerArr[i];
+      const fB = fingerArr[i + 1];
+      const mOrig = add3(lerp3(fA.joints[0], fB.joints[0], 0.5), scale3(wf.z, -0.16 * scaleTag));
+      const mDist = add3(lerp3(fA.joints[1], fB.joints[1], 0.5), scale3(wf.z, -0.12 * scaleTag));
+      appendMuscleBelly(pos, idx, mOrig, mDist, 0.46 * scaleTag, 0.36 * scaleTag, wf.z, clearFn, 4, 6, 0.48);
+    }
+
+    // 3 interóseos palmares (adductores: D2 cara cubital, D4 cara radial, D5 cara radial)
+    const piSpecs = [
+      { f: ix, side: -1 },
+      { f: rg, side: 1 },
+      { f: pk, side: 1 },
+    ];
+    for (const sp of piSpecs) {
+      const pOrig = add3(sp.f.joints[0], add3(scale3(wf.x, sideSign * sp.side * 0.22 * scaleTag), scale3(wf.z, 0.14 * scaleTag)));
+      const pIns = add3(sp.f.joints[1], add3(scale3(wf.x, sideSign * sp.side * 0.20 * scaleTag), scale3(wf.z, 0.16 * scaleTag)));
+      appendMuscleBelly(pos, idx, pOrig, pIns, 0.34 * scaleTag, 0.28 * scaleTag, wf.z, clearFn, 3, 5, 0.50);
+    }
+
+    // 4 lumbricales (en la cara radial palmar de D2–D5, unen región FDP → capuchón extensor)
+    for (let i = 0; i < 4; i++) {
+      const f = fingerArr[i];
+      const lOrig = add3(lerp3(f.joints[0], f.joints[1], 0.34), add3(scale3(wf.x, sideSign * 0.24 * scaleTag), scale3(wf.z, 0.34 * scaleTag)));
+      const lIns = add3(lerp3(f.joints[1], f.joints[2], 0.14), add3(scale3(wf.x, sideSign * 0.28 * scaleTag), scale3(wf.z, 0.12 * scaleTag)));
+      appendMuscleBelly(pos, idx, lOrig, lIns, 0.22 * scaleTag, 0.18 * scaleTag, wf.z, clearFn, 3, 5, 0.42);
+    }
+
+    if (idx.length > 0) {
+      items.push({
+        id: "netter_muscles_interossei",
+        pickId: "netter_muscles_interossei",
+        label: "Interóseos dorsales (4), palmares (3) y lumbricales (4) (Netter Lám. 449–451)",
+        mesh: finalizeMesh(pos, idx),
+        color3D: pal.interossei,
+        materialId: 3,
+        opacity: 1.0,
+        noOutline: false,
+        visible: true,
+        shininess: 22,
+        priority: 4.14,
+      });
+    }
+
+    // =========================================================================
+    // 4. APONEUROSIS PALMAR (lámina fibrosa triangular central superficial, Lám. 448)
+    // =========================================================================
+    const aPos = [];
+    const aIdx = [];
+    const apex = add3(retCenter, scale3(wf.z, 0.22 * scaleTag));
+    const ixBase = add3(ix.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.62 * scaleTag)));
+    const mdBase = add3(md.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.64 * scaleTag)));
+    const rgBase = add3(rg.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.62 * scaleTag)));
+    const pkBase = add3(pk.joints[1], add3(scale3(wf.y, -0.35 * scaleTag), scale3(wf.z, 0.54 * scaleTag)));
+
+    appendTriPlate(aPos, aIdx, apex, ixBase, mdBase, wf.z, 0.045, clearFn);
+    appendTriPlate(aPos, aIdx, apex, mdBase, rgBase, wf.z, 0.045, clearFn);
+    appendTriPlate(aPos, aIdx, apex, rgBase, pkBase, wf.z, 0.040, clearFn);
+
+    items.push({
+      id: "netter_palmar_aponeurosis",
+      pickId: "netter_palmar_aponeurosis",
+      label: "Aponeurosis palmar (Netter Lám. 448)",
+      mesh: finalizeMesh(aPos, aIdx),
+      color3D: pal.aponeurosis,
+      materialId: 5,
+      opacity: 0.78,
+      noOutline: false,
+      visible: true,
+      shininess: 32,
+      priority: 4.22,
+    });
+  }
+
+  // =========================================================================
+  // 5. MASAS MUSCULARES DEL ANTEBRAZO (solo si showArm === true; Lám. 432–438)
+  // =========================================================================
+  const radBone = handResult.armBones?.radius;
+  const ulnBone = handResult.armBones?.ulna;
+  if (showArm && radBone && ulnBone) {
+    const pos = [];
+    const idx = [];
+    const proxMid = lerp3(radBone.a, ulnBone.a, 0.5);
+    const distMid = lerp3(radBone.b, ulnBone.b, 0.5);
+    const flexOrig = add3(proxMid, add3(scale3(fd.z, 0.78), scale3(fd.x, -sideSign * 0.45)));
+    const flexIns = add3(lerp3(proxMid, distMid, 0.72), scale3(fd.z, 0.62));
+    appendMuscleBelly(pos, idx, flexOrig, flexIns, 2.05, 1.32, fd.z, clearFn, 6, 8, 0.34);
+
+    // Braquiorradial (borde lateral/radial hacia apófisis estiloides radial)
+    const brOrig = add3(radBone.a, add3(scale3(fd.x, sideSign * 0.75), scale3(fd.z, 0.20)));
+    const brIns = add3(lerp3(radBone.a, radBone.b, 0.78), scale3(fd.x, sideSign * 0.55));
+    appendMuscleBelly(pos, idx, brOrig, brIns, 1.05, 0.92, fd.z, clearFn, 5, 7, 0.32);
+
+    // Masa extensora dorsal (ECRL/ED/ECU)
+    const extOrig = add3(proxMid, add3(scale3(fd.z, -0.78), scale3(fd.x, sideSign * 0.20)));
+    const extIns = add3(lerp3(proxMid, distMid, 0.74), scale3(fd.z, -0.58));
+    appendMuscleBelly(pos, idx, extOrig, extIns, 1.85, 1.15, fd.z, clearFn, 6, 8, 0.35);
+
+    if (idx.length > 0) {
+      items.push({
+        id: "netter_muscles_forearm",
+        pickId: "netter_muscles_forearm",
+        label: "Masas flexora y extensora del antebrazo (Netter Lám. 432–438)",
+        mesh: finalizeMesh(pos, idx),
+        color3D: pal.forearm,
+        materialId: 3,
+        opacity: 1.0,
+        noOutline: false,
+        visible: true,
+        shininess: 24,
+        priority: 4.12,
+      });
+    }
+  }
+
+  return items;
+}

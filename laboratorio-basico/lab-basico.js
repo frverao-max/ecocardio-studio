@@ -42,12 +42,12 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro19";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro19";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro20";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro20";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro19";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro20";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
   LAB_PALETTES,
@@ -125,6 +125,7 @@ function savePalettePrefs() {
         paletteId: labState.paletteId,
         colorOverrides: labState.colorOverrides,
         skinOpacityPct: labState.skinOpacityPct,
+        renderStyle: labState.renderStyle,
       })
     );
   } catch (_) {}
@@ -140,6 +141,7 @@ const labState = {
   paletteId: savedPal?.paletteId && LAB_PALETTES[savedPal.paletteId] ? savedPal.paletteId : "netter",
   colorOverrides: savedPal?.colorOverrides && typeof savedPal.colorOverrides === "object" ? savedPal.colorOverrides : {},
   skinOpacityPct: Number.isFinite(savedPal?.skinOpacityPct) ? savedPal.skinOpacityPct : 38,
+  renderStyle: ["hyrule", "anime", "paper", "atlas"].includes(savedPal?.renderStyle) ? savedPal.renderStyle : "hyrule",
   theme: "paper", // sincronizado desde palette.visualStyle ("paper" | "atlas")
   showCutPlane: true,
   showPhysicsDebug: true,
@@ -155,7 +157,10 @@ const labState = {
     joints: true,
     ligaments: true,
     tendons: true,
+    muscles: true,
     softTissues: true,
+    hypodermis: true,
+    dermis: true,
     skin: true,
     skinTranslucent: true,
   },
@@ -871,10 +876,10 @@ function renderFrame(dtMs = 0, opts = null) {
     showCenterLine: Boolean(beamPose),
     sliceCut3D: false,
     showSliceContours3D: false,
-    visualStyle: labState.theme === "paper" ? "paper" : "atlas",
+    visualStyle: labState.renderStyle || "hyrule",
     showInk: true,
-    inkWidthScale: 0.72,
-    detailStrength: 0.65,
+    inkWidthScale: labState.renderStyle === "anime" ? 1.05 : 0.90,
+    detailStrength: 0.85,
     lightPreset: "anatomical",
     clearColor: pal.clearColor,
     maxDpr: 2.0,
@@ -981,6 +986,9 @@ function applyPaletteToUi() {
   document.querySelectorAll(".palette-chip").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.palette === pal.id);
   });
+  document.querySelectorAll("[data-render-style]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.renderStyle === labState.renderStyle);
+  });
   for (const s of CUSTOMIZABLE_STRUCTURES) {
     const inp = $(`col-ov-${s.id}`);
     if (inp) inp.value = pal.hexByStructure[s.id];
@@ -992,6 +1000,18 @@ function applyPaletteToUi() {
 }
 
 function buildPaletteAndShortcutMenus() {
+  // Nivel 0: selector de estilo Cel-Shading / Anime / Lámina / Atlas HD
+  document.querySelectorAll("[data-render-style]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.renderStyle;
+      if (!["hyrule", "anime", "paper", "atlas"].includes(next)) return;
+      labState.renderStyle = next;
+      savePalettePrefs();
+      applyPaletteToUi();
+      renderFrame();
+    });
+  });
+
   // Nivel 1: 9 paletas editoriales
   const pGrid = $("palette-grid");
   if (pGrid) {
@@ -1087,7 +1107,10 @@ $("btn-reset").addEventListener("click", () => {
     joints: true,
     ligaments: true,
     tendons: true,
+    muscles: true,
     softTissues: true,
+    hypodermis: true,
+    dermis: true,
     skin: true,
     skinTranslucent: true,
   };
@@ -1224,6 +1247,9 @@ const syncLayerCheckboxes = () => {
     ["chk-layer-joints", "joints"], ["chk-layer-joints-int", "joints"],
     ["chk-layer-ligaments", "ligaments"], ["chk-layer-ligaments-int", "ligaments"],
     ["chk-layer-tendons", "tendons"], ["chk-layer-tendons-int", "tendons"],
+    ["chk-layer-muscles", "muscles"], ["chk-layer-muscles-int", "muscles"],
+    ["chk-layer-hypodermis", "hypodermis"], ["chk-layer-hypodermis-int", "hypodermis"],
+    ["chk-layer-dermis", "dermis"], ["chk-layer-dermis-int", "dermis"],
     ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
   ]) {
     const el = $(id);
@@ -1235,13 +1261,17 @@ for (const [id, key] of [
   ["chk-layer-joints", "joints"], ["chk-layer-joints-int", "joints"],
   ["chk-layer-ligaments", "ligaments"], ["chk-layer-ligaments-int", "ligaments"],
   ["chk-layer-tendons", "tendons"], ["chk-layer-tendons-int", "tendons"],
+  ["chk-layer-muscles", "muscles"], ["chk-layer-muscles-int", "muscles"],
+  ["chk-layer-hypodermis", "hypodermis"], ["chk-layer-hypodermis-int", "hypodermis"],
+  ["chk-layer-dermis", "dermis"], ["chk-layer-dermis-int", "dermis"],
   ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
 ]) {
   $(id)?.addEventListener("change", (e) => {
     labState.handLayers[key] = e.target.checked;
     labState.handLayers.softTissues = Boolean(labState.handLayers.ligaments || labState.handLayers.tendons);
-    labState.handLayers.skinTranslucent = labState.handLayers.skin && (
-      labState.handLayers.bones || labState.handLayers.joints || labState.handLayers.ligaments || labState.handLayers.tendons
+    const anySkin = Boolean(labState.handLayers.skin || labState.handLayers.dermis || labState.handLayers.hypodermis);
+    labState.handLayers.skinTranslucent = anySkin && (
+      labState.handLayers.bones || labState.handLayers.joints || labState.handLayers.ligaments || labState.handLayers.tendons || labState.handLayers.muscles
     );
     syncLayerCheckboxes();
     renderFrame();
@@ -1252,13 +1282,13 @@ document.querySelectorAll("[data-hand-vis]").forEach((btn) => {
   btn.addEventListener("click", () => {
     labState.handVisualMode = btn.dataset.handVis;
     if (labState.handVisualMode === "skeleton") {
-      labState.handLayers = { bones: true, joints: true, ligaments: false, tendons: false, softTissues: false, skin: false, skinTranslucent: false };
+      labState.handLayers = { bones: true, joints: true, ligaments: false, tendons: false, muscles: false, softTissues: false, hypodermis: false, dermis: false, skin: false, skinTranslucent: false };
     } else if (labState.handVisualMode === "netter") {
-      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, softTissues: true, skin: false, skinTranslucent: false };
+      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, muscles: true, softTissues: true, hypodermis: false, dermis: false, skin: false, skinTranslucent: false };
     } else if (labState.handVisualMode === "organic") {
-      labState.handLayers = { bones: false, joints: false, ligaments: false, tendons: false, softTissues: false, skin: true, skinTranslucent: false };
+      labState.handLayers = { bones: false, joints: false, ligaments: false, tendons: false, muscles: false, softTissues: false, hypodermis: false, dermis: false, skin: true, skinTranslucent: false };
     } else {
-      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, softTissues: true, skin: true, skinTranslucent: true };
+      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, muscles: true, softTissues: true, hypodermis: true, dermis: true, skin: true, skinTranslucent: true };
     }
     syncLayerCheckboxes();
     document.querySelectorAll("[data-hand-vis]").forEach((b) => b.classList.toggle("is-active", b.dataset.handVis === labState.handVisualMode));

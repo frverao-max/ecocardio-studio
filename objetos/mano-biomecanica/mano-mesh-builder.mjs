@@ -25,8 +25,9 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro19";
-import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro12";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro20";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro20";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro20";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -421,13 +422,17 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const showSoftTissues = hasLayers ? opts.layers.softTissues !== false : visualMode === "organic" || visualMode === "hybrid";
   const showLigaments = hasLayers ? (opts.layers.ligaments ?? showSoftTissues) : false;
   const showTendons = hasLayers ? (opts.layers.tendons ?? showSoftTissues) : false;
+  const showMuscles = hasLayers ? Boolean(opts.layers.muscles) : false;
+  const showHypodermis = hasLayers ? Boolean(opts.layers.hypodermis) : false;
+  const showDermis = hasLayers ? Boolean(opts.layers.dermis) : false;
   const showSkin = hasLayers ? opts.layers.skin !== false : visualMode === "organic" || visualMode === "hybrid";
+  const hasAnySkinLayer = showSkin || showDermis || showHypodermis;
   const skinTranslucent = hasLayers
-    ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons))
+    ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons || showMuscles))
     : visualMode === "hybrid";
 
   const includeSkeleton = showBones || showJoints;
-  const includeOrganic = showSkin;
+  const includeOrganic = hasAnySkinLayer;
   const useFcoMesh = Boolean(opts.fcoHandSkin) && opts.useFcoMesh !== false;
   const fcoMesh = useFcoMesh && includeOrganic
     ? opts.fcoHandSkin.updatePose(handResult, {
@@ -435,9 +440,10 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         probePose: opts.probePose || null,
         probeType: opts.probeType || handResult.probeType || null,
         surfaceField: opts.surfaceField || null,
+        includeSubLayers: showDermis || showHypodermis,
       })
     : null;
-  const fcoSkel = useFcoMesh && showSkin && skinTranslucent
+  const fcoSkel = useFcoMesh && (showBones || showJoints || showLigaments || showTendons || showMuscles) && (hasAnySkinLayer || !showSkin)
     ? computeFcoInternalSkeleton(handResult, {
         handedness: opts.handedness || handResult.handedness || "right",
         probePose: opts.probePose || null,
@@ -525,7 +531,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: "Esqueleto Mano (Carpo, Metacarpianos y 14 Falanges)",
         mesh: finalizeMesh(bonePos, boneIdx),
         color3D: palette.bone,
+        materialId: 1,
         opacity: 1.0,
+        noOutline: false,
         visible: true,
         shininess: 34,
         priority: 4.5,
@@ -538,7 +546,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: "Cúbito (Eje fijo en Prono-Supinación)",
         mesh: finalizeMesh(ulnaPos, ulnaIdx),
         color3D: palette.ulna,
+        materialId: 1,
         opacity: 1.0,
+        noOutline: false,
         visible: true,
         shininess: 38,
         priority: 4.5,
@@ -551,7 +561,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: "Radio (epífisis distal → escafoides y semilunar · inclinación 22.8°)",
         mesh: finalizeMesh(radiusPos, radiusIdx),
         color3D: palette.radius,
+        materialId: 1,
         opacity: 1.0,
+        noOutline: false,
         visible: true,
         shininess: 44,
         priority: 4.6,
@@ -579,8 +591,10 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       label: `Muñeca (${erg.wristFlexExt.value}° Flex/Ext · ${erg.wristRadUln.value}° Rad/Cub)`,
       mesh: finalizeMesh(wPos, wIdx),
       color3D: zoneToColor(wristZone, palette),
+      materialId: 2,
       emissive: theme === "paper" ? 0.22 : 0.35,
       opacity: 0.96,
+      noOutline: false,
       visible: true,
       shininess: 50,
       priority: 5.0,
@@ -596,8 +610,10 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: `Codo / Radiocubital (${erg.elbowFlex.value}° Flex · ${erg.forearmPronoSup.value}° Prono/Sup)`,
         mesh: finalizeMesh(ePos, eIdx),
         color3D: zoneToColor(elbowZone, palette),
+        materialId: 2,
         emissive: theme === "paper" ? 0.20 : 0.32,
         opacity: 0.96,
+        noOutline: false,
         visible: true,
         shininess: 50,
         priority: 5.0,
@@ -612,8 +628,10 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: `Hombro (${erg.shoulderFlexExt.value}° Flex · ${erg.shoulderAbdAdd.value}° Abd · ${erg.shoulderRot.value}° Rot)`,
         mesh: finalizeMesh(sPos, sIdx),
         color3D: zoneToColor(shoulderZone, palette),
+        materialId: 2,
         emissive: theme === "paper" ? 0.20 : 0.30,
         opacity: 0.96,
+        noOutline: false,
         visible: true,
         shininess: 48,
         priority: 5.0,
@@ -664,12 +682,49 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       label: "Articulaciones Digitales (CMC / MCP / PIP / DIP)",
       mesh: finalizeMesh(jPos, jIdx),
       color3D: palette.fingerJoints,
+      materialId: 2,
       emissive: theme === "paper" ? 0.16 : 0.28,
       opacity: 0.96,
+      noOutline: false,
       visible: true,
       shininess: 46,
       priority: 4.9,
     });
+
+    // Cartílago hialino articular nacarado sobre epífisis distales del antebrazo y superficies MCP/PIP/DIP
+    if (hasLayers) {
+      const cPos = [];
+      const cIdx = [];
+      if (showArm && rc) {
+        if (rc.scaphoidFossa) appendEllipsoid(cPos, cIdx, rc.scaphoidFossa, fd.x, fd.y, fd.z, 0.56, 0.14, 0.44, 3, 5);
+        if (rc.lunateFossa) appendEllipsoid(cPos, cIdx, rc.lunateFossa, fd.x, fd.y, fd.z, 0.48, 0.14, 0.42, 3, 5);
+        if (rc.ulnarHead) appendEllipsoid(cPos, cIdx, add3(rc.ulnarHead, scale3(fd.y, 0.12)), fd.x, fd.y, fd.z, 0.44, 0.12, 0.40, 3, 5);
+      }
+      const listCart = fcoSkel
+        ? fcoSkel.fingers.map((f) => ({ joints: f.joints, radii: f.radii }))
+        : Object.values(handResult.fingers).map((f) => ({ joints: f.joints.map((j) => j.pos), radii: f.radii.map((r) => r * 0.62) }));
+      for (const fc of listCart) {
+        for (let k = 1; k < fc.joints.length - 1; k++) {
+          const rC = (fc.radii[Math.min(k, fc.radii.length - 1)] || 0.30) * 1.04;
+          appendSphere(cPos, cIdx, fc.joints[k], rC, 3, 5);
+        }
+      }
+      if (cIdx.length > 0) {
+        items.push({
+          id: "hand_articular_cartilage",
+          pickId: "hand_articular_cartilage",
+          label: "Cartílago hialino articular (radiocarpiano y digital)",
+          mesh: finalizeMesh(cPos, cIdx),
+          color3D: theme === "paper" ? [0.70, 0.84, 0.90] : [0.78, 0.89, 0.96],
+          materialId: 2,
+          opacity: 0.94,
+          noOutline: false,
+          visible: true,
+          shininess: 62,
+          priority: 4.85,
+        });
+      }
+    }
   }
 
   // 2. MALLA ORGÁNICA DE TEJIDOS BLANDOS
@@ -688,8 +743,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: "TFCC (Fibrocartílago triangular cubitocarpiano)",
         mesh: finalizeMesh(tfPos, tfIdx),
         color3D: ov?.tfcc || (theme === "paper" ? [0.16, 0.64, 0.66] : [0.36, 0.88, 0.90]),
+        materialId: 2,
         opacity: skinTranslucent || !showSkin ? 0.82 : 0.45,
-        noOutline: true,
+        noOutline: false,
         visible: true,
         shininess: 40,
         priority: 4.4,
@@ -723,8 +779,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         label: "Tendones extensores dorsales",
         mesh: finalizeMesh(stPos, stIdx),
         color3D: ov?.extensorTendon || (theme === "paper" ? [0.76, 0.68, 0.58] : [0.88, 0.82, 0.74]),
-        opacity: showSkin && !skinTranslucent ? 0.0 : 0.78,
-        noOutline: true,
+        materialId: 5,
+        opacity: showSkin && !skinTranslucent ? 0.0 : 0.84,
+        noOutline: false,
         visible: !(showSkin && !skinTranslucent),
         shininess: 28,
         priority: 4.3,
@@ -745,24 +802,78 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       })
     );
   }
+  if (hasLayers && showMuscles) {
+    items.push(
+      ...buildNetterHandMuscles(handResult, {
+        fcoSkel,
+        showArm,
+        theme,
+        skinOpaque: showSkin && !skinTranslucent,
+        colorOverrides: ov,
+        probePose: opts.probePose || null,
+        probeType: opts.probeType || handResult.probeType || null,
+        surfaceField: opts.surfaceField || null,
+      })
+    );
+  }
 
-  // 4. CAPA 4: PIEL 3D (Malla esculpida FCO LAB o piel procedural)
+  // 4. CAPA 6: PIEL HISTOLÓGICA EN 3 CAPAS (Subcutáneo/Hipodermis → Dermis → Epidermis)
   if (includeOrganic) {
     const isTranslucent = skinTranslucent;
+    const dermisCol = theme === "paper" ? [0.78, 0.45, 0.39] : [0.85, 0.51, 0.44];
+    const hypoCol = theme === "paper" ? [0.82, 0.68, 0.34] : [0.90, 0.76, 0.40];
+    const baseOpacity = skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : 0.96);
 
     if (useFcoMesh && fcoMesh) {
-      items.push({
-        id: "hand_fco_skin",
-        pickId: "hand_fco_skin",
-        label: `Mano 3D FCO LAB (${handResult.handedness === "left" ? "Izquierda" : "Derecha"} · CC BY 4.0)`,
-        mesh: fcoMesh,
-        color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
-        opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : 0.96),
-        noOutline: isTranslucent,
-        visible: true,
-        shininess: isTranslucent ? 16 : 26,
-        priority: isTranslucent ? 1.5 : 4.1,
-      });
+      if (showHypodermis && fcoMesh.hypodermisMesh) {
+        const isOuter = !showDermis && !showSkin;
+        const hOp = isOuter ? Math.max(baseOpacity, 0.88) : Math.min(0.46, Math.max(0.24, baseOpacity + 0.14));
+        items.push({
+          id: "hand_skin_hypodermis",
+          pickId: "hand_skin_hypodermis",
+          label: "Tejido subcutáneo / Hipodermis (panículo adiposo palmar)",
+          mesh: fcoMesh.hypodermisMesh,
+          color3D: hypoCol,
+          materialId: 6,
+          opacity: hOp,
+          noOutline: !isOuter,
+          visible: true,
+          shininess: 18,
+          priority: isOuter ? 3.85 : 1.25,
+        });
+      }
+      if (showDermis && fcoMesh.dermisMesh) {
+        const isOuter = !showSkin;
+        const dOp = isOuter ? Math.max(baseOpacity, 0.86) : Math.min(0.40, Math.max(0.20, baseOpacity + 0.08));
+        items.push({
+          id: "hand_skin_dermis",
+          pickId: "hand_skin_dermis",
+          label: "Dermis (colágeno y red vascular dérmica)",
+          mesh: fcoMesh.dermisMesh,
+          color3D: dermisCol,
+          materialId: 6,
+          opacity: dOp,
+          noOutline: !isOuter,
+          visible: true,
+          shininess: 22,
+          priority: isOuter ? 3.95 : 1.38,
+        });
+      }
+      if (showSkin) {
+        items.push({
+          id: "hand_fco_skin",
+          pickId: "hand_fco_skin",
+          label: `Epidermis · Mano 3D FCO LAB (${handResult.handedness === "left" ? "Izquierda" : "Derecha"} · CC BY 4.0)`,
+          mesh: fcoMesh,
+          color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
+          materialId: 6,
+          opacity: baseOpacity,
+          noOutline: isTranslucent,
+          visible: true,
+          shininess: isTranslucent ? 16 : 26,
+          priority: isTranslucent ? 1.5 : 4.1,
+        });
+      }
 
       // Antebrazo conectado concéntricamente al centro real del puño FCO (sin brazo/hombro si showUpperArm === false)
       if (showArm) {
@@ -784,8 +895,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           pickId: "hand_organic_forearm",
           label: showUpperArm ? "Brazo y antebrazo" : "Antebrazo",
           mesh: finalizeMesh(armPos, armIdx),
-          color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
-          opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : 0.96),
+          color3D: showSkin ? (isTranslucent ? palette.skinHybrid : palette.skinOrganic) : (showDermis ? dermisCol : hypoCol),
+          materialId: 6,
+          opacity: baseOpacity,
           noOutline: isTranslucent,
           visible: true,
           shininess: isTranslucent ? 16 : 24,
@@ -868,18 +980,66 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       appendSphere(skinPos, skinIdx, midProx, 3.05, 4, 7);
     }
 
-      items.push({
-        id: "hand_organic_skin",
-        pickId: "hand_organic_skin",
-        label: `Mano Anatómica (${handResult.handedness === "right" ? "Derecha" : "Izquierda"})`,
-        mesh: finalizeMesh(skinPos, skinIdx),
-        color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
-        opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : palette.organicOpacity),
-        noOutline: isTranslucent,
-        visible: true,
-        shininess: isTranslucent ? 16 : 24,
-        priority: isTranslucent ? 1.5 : 4.1,
-      });
+      const procMesh = finalizeMesh(skinPos, skinIdx);
+      if (showHypodermis) {
+        const hPos = new Float32Array(procMesh.positions.length);
+        for (let i = 0; i < procMesh.positions.length; i += 3) {
+          hPos[i] = procMesh.positions[i] - procMesh.normals[i] * 0.16;
+          hPos[i + 1] = procMesh.positions[i + 1] - procMesh.normals[i + 1] * 0.16;
+          hPos[i + 2] = procMesh.positions[i + 2] - procMesh.normals[i + 2] * 0.16;
+        }
+        const isOuter = !showDermis && !showSkin;
+        items.push({
+          id: "hand_skin_hypodermis",
+          pickId: "hand_skin_hypodermis",
+          label: "Tejido subcutáneo / Hipodermis",
+          mesh: { positions: hPos, normals: procMesh.normals, indices: procMesh.indices, bounds: computeBounds(hPos), ephemeral: true },
+          color3D: hypoCol,
+          materialId: 6,
+          opacity: isOuter ? 0.88 : 0.34,
+          noOutline: !isOuter,
+          visible: true,
+          shininess: 18,
+          priority: isOuter ? 3.85 : 1.25,
+        });
+      }
+      if (showDermis) {
+        const dPos = new Float32Array(procMesh.positions.length);
+        for (let i = 0; i < procMesh.positions.length; i += 3) {
+          dPos[i] = procMesh.positions[i] - procMesh.normals[i] * 0.08;
+          dPos[i + 1] = procMesh.positions[i + 1] - procMesh.normals[i + 1] * 0.08;
+          dPos[i + 2] = procMesh.positions[i + 2] - procMesh.normals[i + 2] * 0.08;
+        }
+        const isOuter = !showSkin;
+        items.push({
+          id: "hand_skin_dermis",
+          pickId: "hand_skin_dermis",
+          label: "Dermis",
+          mesh: { positions: dPos, normals: procMesh.normals, indices: procMesh.indices, bounds: computeBounds(dPos), ephemeral: true },
+          color3D: dermisCol,
+          materialId: 6,
+          opacity: isOuter ? 0.86 : 0.30,
+          noOutline: !isOuter,
+          visible: true,
+          shininess: 22,
+          priority: isOuter ? 3.95 : 1.38,
+        });
+      }
+      if (showSkin) {
+        items.push({
+          id: "hand_organic_skin",
+          pickId: "hand_organic_skin",
+          label: `Epidermis · Mano Anatómica (${handResult.handedness === "right" ? "Derecha" : "Izquierda"})`,
+          mesh: procMesh,
+          color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
+          materialId: 6,
+          opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : palette.organicOpacity),
+          noOutline: isTranslucent,
+          visible: true,
+          shininess: isTranslucent ? 16 : 24,
+          priority: isTranslucent ? 1.5 : 4.1,
+        });
+      }
 
       if (nailIdx.length > 0 && !isTranslucent) {
         items.push({

@@ -20,10 +20,18 @@ Envolver la cinemática real de `ecocardio-studio` con una **malla anatómica es
   Con esto el puño pasa de un desfase palmar de **`+17.6 mm`** a **`0.03 mm`**, dejando radio y cúbito concéntricos dentro del antebrazo.
 - **Empuje anti-penetración SDF:** si un vértice cae a `signedDistance < 0.04 cm` dentro de la carcasa de la sonda o la piel del paciente, se proyecta a la superficie `+ 0.04 cm`.
 
+## 3b. Piel histológica en 3 capas concéntricas (`M-PRO-20`)
+Cuando se solicita `includeSubLayers: true` en `updatePose`, `fco-hand-skin.mjs` reutiliza `indices` y `normals` suaves de la epidermis (cero duplicación de topología) y desplaza hacia el interior (`-n`) dos mallas preasignadas concéntricas, cada una con despeje SDF `≥ 0.04 cm` respecto de sonda y superficie cutánea:
+1. **Epidermis (`hand_fco_skin`, `6c`):** superficie externa FCO (`offset = 0 cm`).
+2. **Dermis (`hand_skin_dermis`, `6b`, coral `#d88270`):** `offset = -0.085 cm · profileScale` (colágeno y red vascular dérmica).
+3. **Tejido subcutáneo / Hipodermis (`hand_skin_hypodermis`, `6a`, ámbar `#e5c166`):** `offset = -0.175 cm · profileScale` en dorso y **`-0.215 cm · profileScale`** en acolchado palmar/tenar/hipotenar y pulpejos.
+
+*Nota: los espesores histológicos (`0.85 mm` dermis, `1.75–2.15 mm` hipodermis) son aproximaciones visuales del simulador (`PENDIENTE DE VERIFICAR` frente a ultrasonografía cutánea de alta frecuencia). Volúmenes verificados estrictamente concéntricos en `tests/m-pro-20-musculos-piel-cel.test.mjs` (`vHypo < vDerm < vEpi`).*
+
 ## 4. Código, archivos y pruebas
 - `objetos/mano-biomecanica/assets/fco-hand.bin` (708.172 bytes)
-- `objetos/mano-biomecanica/fco-hand-skin.mjs` (`parseFcoHandBinary`, `createFcoHandSkinInstance`, `computeFcoInternalSkeleton`, `computeSignedVolume`)
-- **Pruebas:** `tests/m-pro-5-fco-hand.test.mjs` (`5/5`), `tests/m-pro-8-estructura-mano.test.mjs` (`c`).
+- `objetos/mano-biomecanica/fco-hand-skin.mjs` (`parseFcoHandBinary`, `createFcoHandSkinInstance`, `computeFcoInternalSkeleton`, `computeSignedVolume`, `dermisMesh`, `hypodermisMesh`)
+- **Pruebas:** `tests/m-pro-5-fco-hand.test.mjs` (`5/5`), `tests/m-pro-8-estructura-mano.test.mjs` (`c`), `tests/m-pro-20-musculos-piel-cel.test.mjs` (`6/6`).
 
 ## 5. Traductor visual
 Los buffers `positions` y `normals` se reutilizan en memoria (0 asignaciones por cuadro) y solo se incrementa `_gpuVersion` cuando cambia la firma de pose (`buildPoseSignature`). Así **WebGL2** evita re-subir los `58.880` triángulos si el usuario solo está orbitando la cámara o cambiando colores.

@@ -149,7 +149,10 @@
           <div class="toggle-row"><label for="chk-layer-joints-int">2 · Articulaciones y eje</label><input id="chk-layer-joints-int" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-ligaments-int">3 · Ligamentos, TFCC y membrana</label><input id="chk-layer-ligaments-int" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-tendons-int">4 · Tendones, poleas y capuchón</label><input id="chk-layer-tendons-int" type="checkbox" checked /></div>
-          <div class="toggle-row"><label for="chk-layer-skin-int">5 · Piel 3D (FCO LAB)</label><input id="chk-layer-skin-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-muscles-int">5 · Músculos intrínsecos (Netter)</label><input id="chk-layer-muscles-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-hypodermis-int">6a · Tejido subcutáneo (adiposo)</label><input id="chk-layer-hypodermis-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-dermis-int">6b · Dermis (colágeno/vascular)</label><input id="chk-layer-dermis-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-skin-int">6c · Epidermis (piel externa FCO)</label><input id="chk-layer-skin-int" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-fco-hand-mesh-int">Usar malla esculpida FCO LAB</label><input id="chk-fco-hand-mesh-int" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-show-forearm-int">Mostrar antebrazo (radio/cúbito)</label><input id="chk-show-forearm-int" type="checkbox" /></div>
         </div>
@@ -187,7 +190,10 @@
           <div class="toggle-row"><label for="chk-layer-joints">2 · Articulaciones y eje prono-sup.</label><input id="chk-layer-joints" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-ligaments">3 · Ligamentos, retináculos y membrana</label><input id="chk-layer-ligaments" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-tendons">4 · Tendones, poleas y capuchón</label><input id="chk-layer-tendons" type="checkbox" checked /></div>
-          <div class="toggle-row"><label for="chk-layer-skin">5 · Piel 3D (FCO LAB)</label><input id="chk-layer-skin" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-muscles">5 · Músculos intrínsecos (Netter)</label><input id="chk-layer-muscles" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-hypodermis">6a · Tejido subcutáneo (adiposo)</label><input id="chk-layer-hypodermis" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-dermis">6b · Dermis (colágeno/vascular)</label><input id="chk-layer-dermis" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-skin">6c · Epidermis (piel externa FCO)</label><input id="chk-layer-skin" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-fco-hand-mesh">Usar malla esculpida FCO LAB</label><input id="chk-fco-hand-mesh" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-show-forearm-hand">Mostrar antebrazo (radio/cúbito)</label><input id="chk-show-forearm-hand" type="checkbox" checked /></div>
 
@@ -254,6 +260,14 @@
           <span class="acc-meta" id="lbl-palette-name">Lámina Netter</span>
         </summary>
         <div class="acc-body">
+          <div class="sub-label">Estilo de renderizado</div>
+          <div class="pill-row" id="render-style-row" style="flex-wrap:wrap;gap:4px;">
+            <button type="button" class="btn is-active" data-render-style="hyrule">Cel-Shading</button>
+            <button type="button" class="btn" data-render-style="anime">Cel Anime</button>
+            <button type="button" class="btn" data-render-style="paper">Lámina Netter</button>
+            <button type="button" class="btn" data-render-style="atlas">Atlas HD</button>
+          </div>
+
           <div class="sub-label">Nivel 1 · Paletas completas</div>
           <div id="palette-grid" class="palette-grid"></div>
 
@@ -393,6 +407,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro19"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro20"></script>
 </body>
 </html>
