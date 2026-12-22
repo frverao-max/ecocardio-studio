@@ -48,6 +48,7 @@ Los huesos se construyen como cilindros anatómicos con epífisis (`appendBoneSe
 ## 6. Errores históricos corregidos y aprendizajes
 - **Antes (`F1-M-CORRECCIONES`):** `DIP/PIP` usaba `0.67` en vez de `0.76` (Hahn 1995) y `MCF ext` estaba en `-15°` en vez de `-22°` (B K 2024).
 - **Antes (`M-PRO-7`):** los tendones dorsales flotaban fuera de la piel FCO en modo Híbrido. **Fix (`M-PRO-8`):** leer siempre el esqueleto activo (`fcoSkel` o `handResult`).
+- **Antes (`M-PRO-20`):** en `fco-hand-skin.mjs`, `thumb.joints[0]` arrancaba en `FCO_THUMB_CENTERS[0] = [-32.0, -10.0, 22.0] mm`, dejando **`5.01 cm`** de vacío entre Trapecio y 1.er metacarpiano (y el tendón FPL cruzaba el aire); además, en maniobras combinadas extremas (`Tilt -45° + Rock ±35°`), el pulgar se despegaba hasta `1.61 cm`. **Fix (`M-PRO-21`):** `FCO_THUMB_CMC_BASE_MM = [-16.4, -44.8, -1.0]` mm y `FCO_THUMB_MCP_REST_MM = [-33.5, -4.0, 22.0]` mm (1.er MC real `~4.6 cm` pegado al Trapecio, tendón FPL pegado al hueso), radio real del pulgar FCO (`0.38/0.34/0.32/0.28 cm`), pivote de elevación `2.5°` (solo en maniobras activas) y adhesión deslizante sobre la carcasa (`tipSd` peso `260`, `padOffset = 0.34 cm`) → **`162/162` combinaciones** con `touch = true` y `thSd <= 0.68 cm` (`tests/m-pro-21-pulgar-transductor.test.mjs`).
 - **Aprendizaje:** crear un marco local seguro por cada falange garantiza que poleas, placas palmares y ligamentos jamás se inviertan ni se despeguen a `MCP=70°, PIP=80°`.
 
 ## 7. Cómo reutilizar y calibrar

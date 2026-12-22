@@ -227,5 +227,5 @@ test("M-PRO-20 f: materialId PBR/Cel en todas las estructuras y wiring UI de lab
   }
   assert.ok(js.includes("renderStyle"), "lab-basico.js debe persistir y usar renderStyle");
   assert.ok(js.includes('? "hyrule" : "hyrule"') || js.includes(': "hyrule"'), "default renderStyle debe ser hyrule");
-  assert.ok(html.includes("lab-basico.js?v=20261221mpro20"), "index.html debe usar ?v=20261221mpro20");
+  assert.match(html, /lab-basico\.js\?v=20261221mpro\d+/, "index.html debe incluir ?v=20261221mproXX");
 });

@@ -45,8 +45,8 @@ import {
   projectPointToProbeSurface,
   probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro19";
-import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro20";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro21";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro21";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -714,7 +714,8 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   if (surfaceField) {
     const minClearCm = 0.36;
     const liftAboveSurface = (maxPasses = 4) => {
-      let accumulated = 0;
+      let accumulatedAxial = 0;
+      const maxAxial = 2.6;
       for (let pass = 0; pass < maxPasses; pass++) {
         const checkPts = useFcoRig
           ? [
@@ -746,22 +747,29 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
         if (useFcoRig) {
           const probeUp = scale3(pose.beamDir, -1);
           const cosUp = dot3(probeUp, liftNormal);
-          if (cosUp > 0.45) {
-            const slide = lift / cosUp;
-            accumulated += slide;
+          const remAxial = Math.max(0, maxAxial - accumulatedAxial);
+          if (cosUp > 0.45 && remAxial > 0.01) {
+            const slide = Math.min(lift / cosUp, remAxial);
+            accumulatedAxial += slide;
             wristFrame = {
               ...wristFrame,
               origin: add3(wristFrame.origin, scale3(probeUp, slide)),
             };
+            const covered = slide * cosUp;
+            if (covered < lift - 1e-3) {
+              wristFrame = {
+                ...wristFrame,
+                origin: add3(wristFrame.origin, scale3(liftNormal, lift - covered)),
+              };
+            }
           } else {
-            accumulated += lift;
             wristFrame = {
               ...wristFrame,
               origin: add3(wristFrame.origin, scale3(liftNormal, lift)),
             };
           }
         } else {
-          accumulated += lift;
+          accumulatedAxial += lift;
           wristFrame = {
             ...wristFrame,
             origin: add3(wristFrame.origin, scale3(liftNormal, lift)),
@@ -776,13 +784,63 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
           S
         );
       }
-      return accumulated;
+      return accumulatedAxial;
     };
+
+    // M-PRO-21: ante maniobras activas (p. ej. Tilt -45° + Rock ±35°), pivotar la muñeca
+    // hacia arriba alrededor del centro de agarre mantiene los dedos pegados al cuerpo de la sonda
+    // sin alterar los presets neutros de M-PRO-16/17/18.
+    let didPivotLift = false;
+    let pivotLiftDeg = 0;
+    const hasManeuver =
+      Math.abs(mv.tiltDeg || 0) > 1 ||
+      Math.abs(mv.rockDeg || 0) > 1 ||
+      Math.abs(mv.rotateDeg || 0) > 1 ||
+      Math.abs(mv.slideU || 0) > 0.1 ||
+      Math.abs(mv.slideV || 0) > 0.1 ||
+      Math.abs((mv.compressPct ?? 12) - 12) > 2;
+    if (useFcoRig && hasManeuver) {
+      const gripPivot = probeLocalToWorld([0, 0, -3.3], pose);
+      for (let pIt = 0; pIt < 28; pIt++) {
+        const probePts = [
+          wristFrame.origin,
+          frameToWorld(wristFrame, [0, 5.8 * fcoProfileScale, 0.3 * fcoProfileScale]),
+          ...["thumb", "index", "middle", "ring", "pinky"].flatMap(
+            (fk) => evalFcoFingerChainWorld(fk, wristFrame, joints[fk], isRightHand, fcoProfileScale, joints.sorlCoupling !== false).pts
+          ),
+        ];
+        let minD = Infinity;
+        for (const pt of probePts) {
+          const sd = surfaceField.projectPoint(pt).signedDistanceCm;
+          if (sd < minD) minD = sd;
+        }
+        if (minD >= minClearCm) break;
+        // Probar pequeño giro en markDir (+) y planeNormal (-) y aplicar el que más eleva respecto de piel
+        const candA = pivotFrameAround(wristFrame, gripPivot, pose.markDir, 2.5 * s);
+        const candB = pivotFrameAround(wristFrame, gripPivot, pose.planeNormal, -2.5);
+        const minOf = (fr) => {
+          let m = surfaceField.projectPoint(fr.origin).signedDistanceCm;
+          for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
+            for (const pt of evalFcoFingerChainWorld(fk, fr, joints[fk], isRightHand, fcoProfileScale, joints.sorlCoupling !== false).pts) {
+              const sd = surfaceField.projectPoint(pt).signedDistanceCm;
+              if (sd < m) m = sd;
+            }
+          }
+          return m;
+        };
+        const mA = minOf(candA);
+        const mB = minOf(candB);
+        if (Math.max(mA, mB) <= minD + 0.01) break;
+        wristFrame = mA >= mB ? candA : candB;
+        didPivotLift = true;
+        pivotLiftDeg += 2.5;
+      }
+    }
 
     const totalLift = liftAboveSurface(4);
     // Si se deslizó/elevó la muñeca para despejar piel, actualizar objetivos axiales en FCO
     // para que el pulgar y los dedos permanezcan SIEMPRE pegados a la carcasa.
-    if (enableGripIK && totalLift > 0.02) {
+    if (enableGripIK && (totalLift > 0.02 || didPivotLift)) {
       if (useFcoRig) {
         gripTargets = computeGripTargets(probeType, grip.id, handedness, true, mv, totalLift);
         gripContacts = runFingerIKPass(false);

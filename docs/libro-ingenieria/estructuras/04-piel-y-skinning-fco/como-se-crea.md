@@ -39,6 +39,7 @@ Los buffers `positions` y `normals` se reutilizan en memoria (0 asignaciones por
 ## 6. Errores históricos corregidos y aprendizajes
 - **Antes (`M-PRO-5`):** invertir `X` sin invertir el orden de índices volvía las normales hacia adentro (mano "hueca"). **Fix:** comprobar siempre `computeSignedVolume > 0`.
 - **Antes (`M-PRO-7`):** el desfase fijo `Z_CENTER_MM = -14.5` desplazaba la muñeca `+17.6 mm` hacia palmar y dejaba salir el radio cian por el dorso. **Fix (`M-PRO-8`):** interpolación suave `fcoCenterX/Z`.
+- **Antes (`M-PRO-20`):** el esqueleto interno del pulgar usaba directamente el pivote de deformación `FCO_THUMB_CENTERS[0]` (a `5.01 cm` del Trapecio) y el radio procedural sobredimensionado (`0.51 cm`). **Fix (`M-PRO-21`):** separar pivotes de *skinning* (`FCO_THUMB_CENTERS`, sin tocar la piel) de las articulaciones óseas reales (`FCO_THUMB_CMC_BASE_MM = [-16.4, -44.8, -1.0]`, `FCO_THUMB_MCP_REST_MM = [-33.5, -4.0, 22.0]`) y radio anatómico FCO (`0.38/0.34/0.32/0.28 cm`). Verificado en `tests/m-pro-21-pulgar-transductor.test.mjs` (`3/3`, `162/162` combinaciones).
 
 ## 7. Cómo reutilizar y calibrar
 El mismo formato binario (`1024 B` cabecera JSON + `Float32` XYZ + `Uint16` índices) permite cargar futuras mallas anatómicas esculpidas sin Three.js.

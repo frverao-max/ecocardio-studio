@@ -13,7 +13,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro19";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro21";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -28,11 +28,16 @@ const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 // Pivotes exactos de FCO LAB (mm) en espacio local de reposo (mano izquierda)
 export const FCO_THUMB_CENTERS = [
-  [-32.0, -10.0, 22.0], // CMC
-  [-36.5, 5.7, 24.6],   // MCP
+  [-32.0, -10.0, 22.0], // CMC (pivote de skinning FCO LAB)
+  [-36.5, 5.7, 24.6],   // MCP (pivote de skinning FCO LAB)
   [-38.6, 18.4, 26.7],  // IP
   [-41.5, 32.0, 28.8],  // TIP
 ];
+
+// M-PRO-21: puntos anatómicos reales del esqueleto interno del pulgar dentro de fco-hand.bin
+// (el 1.er metacarpiano nace junto al Trapecio [-16.2, -45.5, -2.5] mm -> brecha 0.57 cm en vez de 5.01 cm)
+export const FCO_THUMB_CMC_BASE_MM = Object.freeze([-16.4, -44.8, -1.0]);
+export const FCO_THUMB_MCP_REST_MM = Object.freeze([-33.5, -4.0, 22.0]);
 
 const FCO_THUMB_AXES_RAW = [
   [0.47, 0.0, -0.88],
@@ -824,8 +829,11 @@ export function evalFcoFingerChainWorld(fingerId, wf, angles, isRight = true, pr
     const thFlexRad = [cmcFlex * DEG2RAD, mcpFlex * DEG2RAD, ipFlex * DEG2RAD];
     const thPalmAbdRad = tPalmAbdX * DEG2RAD;
     const pts = [];
-    for (let k = 0; k < FCO_THUMB_CENTERS.length; k++) {
-      const rest = FCO_THUMB_CENTERS[k];
+    // j0: base real del 1.er metacarpiano articulada sobre el Trapecio (M-PRO-21)
+    pts.push(toW(FCO_THUMB_CMC_BASE_MM[0], FCO_THUMB_CMC_BASE_MM[1], FCO_THUMB_CMC_BASE_MM[2], FCO_THUMB_CMC_BASE_MM[1]));
+    const thumbBoneRests = [FCO_THUMB_MCP_REST_MM, FCO_THUMB_CENTERS[2], FCO_THUMB_CENTERS[3]];
+    for (let k = 0; k < thumbBoneRests.length; k++) {
+      const rest = thumbBoneRests[k];
       let px = rest[0]; let py = rest[1]; let pz = rest[2];
       const mask = smoothstep(-px, 16, 28) * smoothstep(pz, 4, 17);
       const w0 = smoothstep(py, -13, 5) * mask;
@@ -1030,11 +1038,13 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
 
   // Dedos 0..4 (pulgar + índice..meñique) con los pivotes exactos de FCO LAB
   const fingers = [];
-  // Pulgar
+  // Pulgar (M-PRO-21: 1.er metacarpiano nace sobre el Trapecio)
   {
     const pts = [];
-    for (let k = 0; k < FCO_THUMB_CENTERS.length; k++) {
-      const rest = FCO_THUMB_CENTERS[k];
+    pts.push(toWorld(FCO_THUMB_CMC_BASE_MM[0], FCO_THUMB_CMC_BASE_MM[1], FCO_THUMB_CMC_BASE_MM[2], FCO_THUMB_CMC_BASE_MM[1]));
+    const thumbBoneRests = [FCO_THUMB_MCP_REST_MM, FCO_THUMB_CENTERS[2], FCO_THUMB_CENTERS[3]];
+    for (let k = 0; k < thumbBoneRests.length; k++) {
+      const rest = thumbBoneRests[k];
       let px = rest[0]; let py = rest[1]; let pz = rest[2];
       const mask = smoothstep(-px, 16, 28) * smoothstep(pz, 4, 17);
       const w0 = smoothstep(py, -13, 5) * mask;

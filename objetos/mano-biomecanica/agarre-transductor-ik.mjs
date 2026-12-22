@@ -241,7 +241,7 @@ export function computeGripTargets(
     const rock = clamp(mv.rockDeg || 0, -35, 35);
     const rockN = rock / 25;
     const compDelta = clamp(((mv.compressPct ?? 12) - 12) / 100, -0.15, 0.90);
-    const zLift = clamp(shaftSlideCm, 0, 1.8);
+    const zLift = clamp(shaftSlideCm, 0, 2.6);
 
     const isNeutral =
       Math.abs(slideU) < 1e-4 &&
@@ -253,16 +253,16 @@ export function computeGripTargets(
       Math.abs(zLift) < 1e-4;
 
     if (!isNeutral) {
-      dThumbZ = -rockN * 0.28 - compDelta * 0.35 + slideU * 0.12 - zLift;
+      dThumbZ = -rockN * 0.22 - compDelta * 0.28 + slideU * 0.12 - zLift;
       dThumbAngRatio = s * (rotNorm * 0.12 + tiltN * 0.08 + slideU * 0.025 + slideV * 0.02 + compDelta * 0.06);
       dFingerZ = -compDelta * 0.20 - zLift;
       dFingerAngRatio = -s * (rotNorm * 0.06 + tiltN * 0.04);
       dynamicPivot = {
         pivotLocalZ: -3.3,
         compShaftShift: -compDelta * 0.25,
-        tiltCompDeg: s * (tilt < 0 ? -tilt * 0.65 : -tilt * 0.25) - slideV * 1.1,
-        rockCompDeg: (rock > 0 ? -rock * 0.65 : -rock * 0.25) + s * slideU * 1.1,
-        rotCompDeg: s * (rotNorm * 5.0 + slideU * 0.8),
+        tiltCompDeg: clamp(s * (-tilt * 0.26) - slideV * 0.9, -13, 13),
+        rockCompDeg: clamp((-rock * 0.26) + s * slideU * 0.9, -11, 11),
+        rotCompDeg: clamp(s * (rotNorm * 5.0 + slideU * 0.8), -8, 8),
       };
     }
   }
@@ -270,13 +270,13 @@ export function computeGripTargets(
   const thTarget = (baseZ, baseRatio) =>
     surfaceTargetAtAngle(
       probeType,
-      useFcoRig ? clamp(baseZ + dThumbZ, -5.2, -1.8) : baseZ,
+      useFcoRig ? clamp(baseZ + dThumbZ, -5.8, -1.6) : baseZ,
       -s * Math.PI * (useFcoRig ? clamp(baseRatio + dThumbAngRatio, 0.26, 0.66) : baseRatio)
     );
   const fTarget = (baseZ, baseRatio) =>
     surfaceTargetAtAngle(
       probeType,
-      useFcoRig ? clamp(baseZ + dFingerZ, -5.4, -1.0) : baseZ,
+      useFcoRig ? clamp(baseZ + dFingerZ, -5.8, -1.0) : baseZ,
       s * Math.PI * (useFcoRig ? clamp(baseRatio + dFingerAngRatio, 0.34, 0.58) : baseRatio)
     );
 
@@ -456,7 +456,7 @@ export function solveFingerIKToTarget({
 
   let surfWorld = targetLocal && probePose ? probeLocalToWorld(targetLocal, probePose) : null;
   let normWorld = targetNormalLocal && probePose ? probeLocalDirToWorld(targetNormalLocal, probePose) : null;
-  const padOffset = evalChainOverride ? (fingerId === "thumb" ? 0.38 : 0.34) : tipRadius * 0.90;
+  const padOffset = evalChainOverride ? (fingerId === "thumb" ? 0.34 : 0.34) : tipRadius * 0.90;
   const targetWorld = surfWorld && normWorld ? add3(surfWorld, scale3(normWorld, padOffset)) : null;
 
   const costFn = (candAngles) => {
@@ -467,7 +467,9 @@ export function solveFingerIKToTarget({
     // Penalización de colisión en TODA la cadena (articulaciones + tercios 0.33/0.67 de cada falange)
     for (let i = 0; i < pts.length; i++) {
       const pt = pts[i];
-      const rad = seg.radii[Math.min(i, seg.radii.length - 1)] * 0.88;
+      const rad = evalChainOverride && fingerId === "thumb"
+        ? (i === 0 ? 0.38 : i === 1 ? 0.34 : i === 2 ? 0.32 : 0.28)
+        : seg.radii[Math.min(i, seg.radii.length - 1)] * 0.88;
       if (probePose) {
         const hSd = probeHousingSignedDistance(probeType, worldToProbeLocal(pt, probePose));
         const minAllow = evalChainOverride
@@ -497,18 +499,31 @@ export function solveFingerIKToTarget({
     }
 
     if (role === "probe" && targetWorld && probePose) {
-      const tipY = worldToProbeLocal(tip, probePose)[1] * sideSign;
+      const tipLoc = worldToProbeLocal(tip, probePose);
+      const tipY = tipLoc[1] * sideSign;
       const dTarget = Math.hypot(tip[0] - targetWorld[0], tip[1] - targetWorld[1], tip[2] - targetWorld[2]);
-      const w = fingerId === "thumb" ? 50 : (evalChainOverride ? 40 : 30);
-      cost += dTarget * dTarget * w;
+      if (fingerId === "thumb" && evalChainOverride) {
+        // Adhesión deslizante sobre la carcasa (el pulpejo sigue la sonda en TODAS las maniobras)
+        const tipSd = probeHousingSignedDistance(probeType, tipLoc);
+        cost += Math.pow(tipSd - padOffset, 2) * 260;
+        cost += dTarget * dTarget * 16;
+        if (tipLoc[2] < -5.8) cost += Math.pow(-5.8 - tipLoc[2], 2) * 120;
+        if (tipLoc[2] > -1.5) cost += Math.pow(tipLoc[2] + 1.5, 2) * 120;
+      } else {
+        const w = fingerId === "thumb" ? 50 : (evalChainOverride ? 40 : 30);
+        cost += dTarget * dTarget * w;
+      }
       if (fingerId === "thumb") {
         // Oposición estricta: pulgar (TIP e IP) DEBE quedar en la cara ancha -planeNormal
-        const ipY = worldToProbeLocal(pts[2], probePose)[1] * sideSign;
+        const ipLoc = worldToProbeLocal(pts[2], probePose);
+        const ipY = ipLoc[1] * sideSign;
         const tipMin = evalChainOverride ? -0.72 : -0.62;
         const ipMin = evalChainOverride ? -0.68 : -0.62;
         if (tipY > tipMin) cost += Math.pow(tipY - tipMin, 2) * 600;
         if (ipY > ipMin) cost += Math.pow(ipY - ipMin, 2) * 300;
         if (evalChainOverride) {
+          const ipSd = probeHousingSignedDistance(probeType, ipLoc);
+          if (ipSd > 0.78) cost += Math.pow(ipSd - 0.78, 2) * 24;
           if (res.angles.cmcFlex < 10) cost += Math.pow((10 - res.angles.cmcFlex) / 15, 2) * 4;
           if (res.angles.cmcAbd < 10) cost += Math.pow((10 - res.angles.cmcAbd) / 15, 2) * 4;
         }
@@ -631,7 +646,14 @@ export function solveFingerIKToTarget({
   if (role === "probe" || (role === "skin_anchor" && surfaceField) || (role === "tucked" && (probePose || surfaceField))) {
     const stepSchedule = refineOnly ? [6, 3, 1] : [16, 8, 4, 2, 1];
     const seeds = !refineOnly && fingerId === "thumb" && role === "probe"
-      ? [{ ...angles }, evalChainOverride ? { cmcFlex: 35, cmcAbd: 35, mcpFlex: 30, ipFlex: 30 } : { cmcFlex: 48, cmcAbd: 10, mcpFlex: 52, ipFlex: 24 }]
+      ? (evalChainOverride
+          ? [
+              { ...angles },
+              { cmcFlex: 22, cmcAbd: 6, mcpFlex: 22, ipFlex: 24 },
+              { cmcFlex: 38, cmcAbd: 12, mcpFlex: 26, ipFlex: 16 },
+              { cmcFlex: 44, cmcAbd: 0, mcpFlex: 36, ipFlex: -4 },
+            ]
+          : [{ ...angles }, { cmcFlex: 48, cmcAbd: 10, mcpFlex: 52, ipFlex: 24 }])
       : !refineOnly && evalChainOverride && role === "probe" && fingerId !== "thumb"
         ? [{ ...angles }, { mcpFlex: 22, mcpAbd: 0, pipFlex: 50 }]
         : !refineOnly && fingerId === "pinky" && role === "skin_anchor"

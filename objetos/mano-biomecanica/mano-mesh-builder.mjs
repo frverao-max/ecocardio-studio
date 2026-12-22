@@ -25,9 +25,9 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro20";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro21";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro20";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro20";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro21";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
