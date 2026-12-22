@@ -26,8 +26,8 @@ import {
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
 import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro28";
-import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro28";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro28";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro29";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro29";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -94,8 +94,8 @@ function appendEllipsoid(pos, idx, center, axX, axY, axZ, rx, ry, rz, lat = 8, l
   }
 }
 
-/** Cilindro anatómico con epífisis sutiles entre punto A y punto B (huesos), con eje de referencia estable. */
-function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10, refAxis = null) {
+/** Hueso anatómico con epífisis bicondilares redondeadas y cúpula distal/ungueal (M-PRO-29: cero tapas planas). */
+function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10, refAxis = null, isDistal = false) {
   const dir = sub3(b, a);
   const len = Math.hypot(dir[0], dir[1], dir[2]);
   if (len < 1e-4) return;
@@ -112,25 +112,39 @@ function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10, refAxis = null) {
   }
   const v = norm3(cross3(u, t));
 
-  const rings = [
-    { frac: 0.0, r: rA * 1.05 },
-    { frac: 0.16, r: rA * 0.86 },
-    { frac: 0.50, r: (rA + rB) * 0.41 },
-    { frac: 0.84, r: rB * 0.86 },
-    { frac: 1.0, r: rB * 1.05 },
-  ];
+  // Perfil anatómico: base proximal redondeada → diáfisis estilizada → cabeza distal / tuberosidad ungueal redondeada
+  const rings = isDistal
+    ? [
+        { frac: 0.00, r: rA * 0.56, flatV: 0.88 },
+        { frac: 0.06, r: rA * 0.96, flatV: 0.88 },
+        { frac: 0.18, r: rA * 0.98, flatV: 0.86 },
+        { frac: 0.52, r: (rA + rB) * 0.37, flatV: 0.84 },
+        { frac: 0.82, r: rB * 0.86, flatV: 0.80 },
+        { frac: 0.94, r: rB * 0.68, flatV: 0.76 },
+        { frac: 1.00, r: rB * 0.38, flatV: 0.72 },
+      ]
+    : [
+        { frac: 0.00, r: rA * 0.58, flatV: 0.92 },
+        { frac: 0.05, r: rA * 0.95, flatV: 0.92 },
+        { frac: 0.16, r: rA * 0.98, flatV: 0.90 },
+        { frac: 0.50, r: (rA + rB) * 0.39, flatV: 0.90 },
+        { frac: 0.84, r: rB * 0.96, flatV: 0.90 },
+        { frac: 0.95, r: rB * 0.90, flatV: 0.90 },
+        { frac: 1.00, r: rB * 0.54, flatV: 0.90 },
+      ];
 
   const base = pos.length / 3;
   for (const ring of rings) {
     const c = add3(a, scale3(dir, ring.frac));
+    const rv = ring.r * ring.flatV;
     for (let s = 0; s < segs; s++) {
       const ang = (s / segs) * Math.PI * 2;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       pos.push(
-        c[0] + (u[0] * ca + v[0] * sa) * ring.r,
-        c[1] + (u[1] * ca + v[1] * sa) * ring.r,
-        c[2] + (u[2] * ca + v[2] * sa) * ring.r
+        c[0] + u[0] * ca * ring.r + v[0] * sa * rv,
+        c[1] + u[1] * ca * ring.r + v[1] * sa * rv,
+        c[2] + u[2] * ca * ring.r + v[2] * sa * rv
       );
     }
   }
@@ -144,10 +158,14 @@ function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10, refAxis = null) {
       idx.push(p0, p1, p3, p0, p3, p2);
     }
   }
+  const domeA = Math.min(len * 0.07, rA * 0.22);
+  const domeB = Math.min(len * 0.08, rB * (isDistal ? 0.20 : 0.22));
+  const tipA = add3(a, scale3(t, -domeA));
+  const tipB = add3(b, scale3(t, domeB));
   const capA = pos.length / 3;
-  pos.push(...a);
+  pos.push(tipA[0], tipA[1], tipA[2]);
   const capB = pos.length / 3;
-  pos.push(...b);
+  pos.push(tipB[0], tipB[1], tipB[2]);
   const lastBase = base + (rings.length - 1) * segs;
   for (let s = 0; s < segs; s++) {
     const sn = (s + 1) % segs;
@@ -516,12 +534,13 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       for (let ci = 0; ci < fcoSkel.carpals.length; ci++) {
         const cp = fcoSkel.carpals[ci];
         const cr = fcoSkel.carpalRadii?.[ci] || [0.42, 0.42, 0.34];
-        appendEllipsoid(bonePos, boneIdx, cp, wf.x, wf.y, wf.z, cr[0], cr[1], cr[2], 3, 5);
+        appendEllipsoid(bonePos, boneIdx, cp, wf.x, wf.y, wf.z, cr[0], cr[1], cr[2], 4, 6);
       }
       for (const f of fcoSkel.fingers) {
         for (let k = 0; k < f.joints.length - 1; k++) {
           const r = f.radii[Math.min(k, f.radii.length - 1)];
-          appendBoneSegment(bonePos, boneIdx, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 6, wf.z);
+          const isDistal = k === f.joints.length - 2;
+          appendBoneSegment(bonePos, boneIdx, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 8, wf.z, isDistal);
         }
       }
     } else {
@@ -530,13 +549,14 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         const cx = wf.origin[0] + wf.x[0] * (cb.pos[0] * sideSign) + wf.y[0] * cb.pos[1] + wf.z[0] * cb.pos[2];
         const cy = wf.origin[1] + wf.x[1] * (cb.pos[0] * sideSign) + wf.y[1] * cb.pos[1] + wf.z[1] * cb.pos[2];
         const cz = wf.origin[2] + wf.x[2] * (cb.pos[0] * sideSign) + wf.y[2] * cb.pos[1] + wf.z[2] * cb.pos[2];
-        appendEllipsoid(bonePos, boneIdx, [cx, cy, cz], wf.x, wf.y, wf.z, cb.radii[0], cb.radii[1], cb.radii[2], 3, 5);
+        appendEllipsoid(bonePos, boneIdx, [cx, cy, cz], wf.x, wf.y, wf.z, cb.radii[0], cb.radii[1], cb.radii[2], 4, 6);
       }
 
       // Metacarpianos y 14 falanges
       for (const f of Object.values(handResult.fingers)) {
-        for (const b of f.bones) {
-          appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6, wf.z);
+        for (let bi = 0; bi < f.bones.length; bi++) {
+          const b = f.bones[bi];
+          appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6, wf.z, bi === f.bones.length - 1);
         }
       }
     }
@@ -601,7 +621,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
     const wPos = [];
     const wIdx = [];
-    appendSphere(wPos, wIdx, wf.origin, hasLayers ? 0.62 : 0.92, 6, 9);
+    appendSphere(wPos, wIdx, wf.origin, hasLayers ? 0.44 : 0.88, 6, 9);
     items.push({
       id: "joint_wrist",
       pickId: "joint_wrist",
@@ -680,16 +700,16 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     if (fcoSkel) {
       for (const f of fcoSkel.fingers) {
         for (let k = 0; k < f.joints.length - 1; k++) {
-          const rad = k === 0 ? 0.34 : k === 1 ? 0.36 : 0.28;
-          appendSphere(jPos, jIdx, f.joints[k], rad, 4, 6);
+          const rad = k === 0 ? 0.30 : k === 1 ? 0.33 : 0.25;
+          appendSphere(jPos, jIdx, f.joints[k], rad, 5, 7);
         }
       }
     } else {
       for (const f of Object.values(handResult.fingers)) {
         for (const j of f.joints) {
           if (j.name === "TIP") continue;
-          const rad = j.name === "CMC" ? 0.42 : j.name === "MCP" ? 0.44 : 0.34;
-          appendSphere(jPos, jIdx, j.pos, rad, 4, 5);
+          const rad = j.name === "CMC" ? 0.40 : j.name === "MCP" ? 0.42 : 0.32;
+          appendSphere(jPos, jIdx, j.pos, rad, 4, 6);
         }
       }
     }
@@ -722,8 +742,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         : Object.values(handResult.fingers).map((f) => ({ joints: f.joints.map((j) => j.pos), radii: f.radii.map((r) => r * 0.62) }));
       for (const fc of listCart) {
         for (let k = 1; k < fc.joints.length - 1; k++) {
-          const rC = (fc.radii[Math.min(k, fc.radii.length - 1)] || 0.30) * 1.04;
-          appendSphere(cPos, cIdx, fc.joints[k], rC, 3, 5);
+          const rC = (fc.radii[Math.min(k, fc.radii.length - 1)] || 0.30) * 1.01;
+          appendSphere(cPos, cIdx, fc.joints[k], rC, 4, 6);
         }
       }
       if (cIdx.length > 0) {
@@ -989,7 +1009,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         const rFlat = Math.max(fcoMesh.cuffFlatRatio || 0.82, 0.80);
         const rProx = 3.24 * fSkinScale;
         const rMid = 3.42 * fSkinScale;
-        const appendCappedLoft = (pA, pB, ringDefs, segs = 18, flatAxis = fd.z, flatRatio = rFlat) => {
+        const appendCappedLoft = (pA, pB, ringDefs, segs = 18, flatAxis = fd.z, flatRatio = rFlat, capDistal = true) => {
           const dVec = sub3(pB, pA);
           const len = Math.hypot(dVec[0], dVec[1], dVec[2]);
           if (len < 1e-4) return;
@@ -1026,15 +1046,21 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           const tipA = add3(pA, scale3(dVec, ringDefs[0].frac - 0.015));
           const capA = armPos.length / 3;
           armPos.push(tipA[0], tipA[1], tipA[2]);
-          const capB = armPos.length / 3;
-          armPos.push(pB[0], pB[1], pB[2]);
-          const lastBase = base + (ringDefs.length - 1) * segs;
           for (let s = 0; s < segs; s++) {
             const sn = (s + 1) % segs;
             armIdx.push(capA, base + sn, base + s);
-            armIdx.push(capB, lastBase + s, lastBase + sn);
+          }
+          if (capDistal) {
+            const capB = armPos.length / 3;
+            armPos.push(pB[0], pB[1], pB[2]);
+            const lastBase = base + (ringDefs.length - 1) * segs;
+            for (let s = 0; s < segs; s++) {
+              const sn = (s + 1) % segs;
+              armIdx.push(capB, lastBase + s, lastBase + sn);
+            }
           }
         };
+        // M-PRO-29: sin disco interno distal en el puño (capDistal=false) para eliminar burbuja translúcida en muñeca
         appendCappedLoft(midProx, cuffTarget, [
           { frac: -0.09, r: rProx * 0.42 },
           { frac: -0.05, r: rProx * 0.76 },
@@ -1043,7 +1069,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           { frac: 0.30, r: rMid },
           { frac: 0.72, r: rMid * 0.58 + rWrist * 0.42 },
           { frac: 1.0, r: rWrist },
-        ]);
+        ], 18, fd.z, rFlat, false);
         if (showUpperArm) {
           const rSh = 3.80 * fSkinScale;
           appendCappedLoft(hum.a, hum.b, [

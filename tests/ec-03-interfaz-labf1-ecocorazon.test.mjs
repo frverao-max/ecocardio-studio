@@ -193,9 +193,9 @@ test("EC-03 c: wiring src/main.js, persistencia, telemetría dedup y anti-caché
   const bridge = fs.readFileSync(path.resolve("objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs"), "utf8");
   const kin = fs.readFileSync(path.resolve("objetos/mano-biomecanica/cinematica-mano.mjs"), "utf8");
 
-  assert.match(html, /\.\/styles\.css\?v=20261221ec\d+/, "index.html debe cargar styles.css ec*");
-  assert.match(html, /\.\/src\/main\.js\?v=20261221ec\d+/, "index.html debe cargar src/main.js ec*");
-  assert.ok(mainJs.includes("eco-corazon-hand-bridge.mjs?v=20261221ec03"), "main.js debe cargar bridge ec03");
+  assert.match(html, /\.\/styles\.css\?v=20261221(?:ec\d+|mpro\d+)/, "index.html debe cargar styles.css actualizado");
+  assert.match(html, /\.\/src\/main\.js\?v=20261221(?:ec\d+|mpro\d+)/, "index.html debe cargar src/main.js actualizado");
+  assert.match(mainJs, /eco-corazon-hand-bridge\.mjs\?v=20261221(?:ec\d+|mpro\d+)/, "main.js debe cargar bridge actualizado");
   assert.ok(bridge.includes("./cinematica-mano.mjs?v=20261221ec03"), "bridge debe cargar cinematica ec03");
   assert.ok(bridge.includes("./fco-hand-skin.mjs?v=20261221ec03"), "bridge debe cargar fco-hand-skin ec03");
   assert.ok(kin.includes("./fco-hand-skin.mjs?v=20261221ec03"), "cinematica-mano debe cargar fco-hand-skin ec03");

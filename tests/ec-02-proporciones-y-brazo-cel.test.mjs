@@ -121,7 +121,7 @@ test("EC-02 c: wiring de proporciones calibradas, material piel right_hand, skin
   const mainJs = fs.readFileSync(path.resolve("src/main.js"), "utf8");
   const builders = fs.readFileSync(path.resolve("src/mesh-builders.js"), "utf8");
 
-  assert.match(html, /\.\/src\/main\.js\?v=20261221ec\d+/, "index.html debe cargar main.js ec*");
+  assert.match(html, /\.\/src\/main\.js\?v=20261221(?:ec\d+|mpro\d+)/, "index.html debe cargar main.js actualizado");
   assert.ok(builders.includes("./right-arm-anatomy.js?v=20261221ec02"), "mesh-builders.js debe cargar right-arm-anatomy.js?v=20261221ec02");
   assert.ok(mainJs.includes("anatomicalProbeHandScale"), "main.js debe definir anatomicalProbeHandScale");
   assert.ok(mainJs.includes('state.activeLab === "orientation" ? 0.72'), "3. Brazo debe escalar sonda/mano a 0.72");

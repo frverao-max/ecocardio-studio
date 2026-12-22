@@ -193,8 +193,8 @@ test("EC-04 d: wiring src/main.js, persistencia y anti-caché ?v=20261221ec04", 
   const html = fs.readFileSync(path.resolve("index.html"), "utf8");
   const mainJs = fs.readFileSync(path.resolve("src/main.js"), "utf8");
 
-  assert.match(html, /\.\/styles\.css\?v=20261221ec\d+/);
-  assert.match(html, /\.\/src\/main\.js\?v=20261221ec\d+/);
+  assert.match(html, /\.\/styles\.css\?v=20261221(?:ec\d+|mpro\d+)/);
+  assert.match(html, /\.\/src\/main\.js\?v=20261221(?:ec\d+|mpro\d+)/);
   for (const s of [
     "motor-procedural-ecocorazon.mjs?v=20261221ec04",
     "cardiopulmonary-kinematics.js?v=20261221ec04",

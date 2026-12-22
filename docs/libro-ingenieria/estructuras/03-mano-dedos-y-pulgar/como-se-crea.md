@@ -86,3 +86,23 @@ Los huesos se construyen como cilindros anatómicos con epífisis (`appendBoneSe
 
 ## 7. Cómo reutilizar y calibrar
 Las funciones de `piezas-anatomicas-netter.mjs` funcionan sobre **cualquier** esqueleto que exponga listas de articulaciones `[CMC, MCP, PIP, DIP, TIP]`, permitiendo reutilizar ligamentos, tendones y poleas en otras manos o animaciones.
+
+---
+
+## 7. Refinamiento Anatómico Macro (`M-PRO-29`, 2026-12-22)
+
+Tras auditar una vista macro palmar/oblicua de los dedos flexionados, se eliminaron 6 artefactos geométricos clave respetando los presupuestos F2/Netter (`skeleton = 3,814 <= 5,200`, `Netter = 4,682 <= 14,000`, `músculos = 2,330 <= 4,500`):
+
+1. **Tendones flexores y extensores continuos por transporte paralelo (`piezas-anatomicas-netter.mjs`):**
+   - Antes: `appendPolylineCord` llamaba a `appendCord` por segmento, creando cilindros abiertos desconectados que sobresalían como "pajillas cortadas" al flexionar `PIP/DIP`.
+   - Ahora: un único **tubo continuo con transporte paralelo** del marco `(u, v)` a lo largo de las tangentes bisectrices `t_i = norm3(t_in + t_out)` y cúpulas cerradas ahusadas solo en el inicio y la inserción distal.
+   - En cada articulación interna se calcula la **normal bisectriz palmar** `zBis = norm3(z_{k-1} + z_k)` para que los flexores abracen la placa volar sin despegarse y el FDP/FPL termine exactamente en `lerp3(DIP, TIP, 0.28)` sin atravesar la yema.
+2. **Poleas anulares fibrosas biseladas (`A1/A2/A3/A4` y `A1` pulgar) y retináculos lenticulares:**
+   - `appendAnnularPulley` pasa de 6–7 lados rectangulares a **`10` segmentos × `6` anillos biselados** con ajuste ceñido (`thick = 0.036 cm`, `zShift = 0.055 cm`), y `appendContinuousArchRibbon` usa un perfil lenticular biselado de **`6` vértices**.
+3. **Falanges con epífisis bicondilares y tuberosidad ungueal redondeada (`mano-mesh-builder.mjs`):**
+   - `appendBoneSegment` incorpora **7 anillos** con estrechamiento diafisario y cúpulas redondeadas en ambos extremos (y perfil distal estilizado en las falanges distales `isDistal = true`), `joint_wrist` compacto (`0.44 cm`) y manguito distal de antebrazo abierto (`capDistal = false`) para eliminar la burbuja/disco translúcido sobre el túnel carpiano.
+4. **Músculos cohesivos y aponeurosis palmar en abanico curvo (`musculos-mano-netter.mjs`):**
+   - `appendMuscleBelly` sube a `6` anillos × `8` segmentos con curvatura orgánica (`archLift`) y espesores refinados para tenar, aductor del pulgar en abanico plano, hipotenar e interóseos contenidos.
+   - `appendCurvedAponeurosisFan` reemplaza la cuña plana y la barra transversal flotante por una **lámina fascial subdividida `4×4`** anclada al margen distal del retináculo flexor con 4 haces pretendinosos al ras y fascículos transversos interdigitales siguiendo el arco palmar.
+
+**Verificación:** `tests/m-pro-29-mejora-anatomica-macro.test.mjs` (`271/271` unitarias + `10/10` mecánicas en verde), captura macro palmar `docs/capturas/M-PRO-29-mejora-anatomica-macro.png` y `0` errores de consola/WebGL en Lab F1 y Eco Corazón (`?v=20261221mpro29`).

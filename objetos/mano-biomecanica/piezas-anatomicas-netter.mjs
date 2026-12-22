@@ -188,10 +188,11 @@ function appendRibbonBox(pos, idx, a, b, widthDir, halfWidth, halfThick) {
   idx.push(base + 4, base + 5, base + 6, base + 4, base + 6, base + 7);
 }
 
-/** Banda/cinta fibrosa sólida continua en arco (comparte anillos consecutivos, cero grietas). */
+/** Banda/cinta fibrosa sólida continua en arco con sección biselada suave (6 vértices, cero aristas cuadradas). */
 function appendContinuousArchRibbon(pos, idx, pts, widthDir, halfWidth, halfThick) {
   if (!Array.isArray(pts) || pts.length < 2) return;
   const base = pos.length / 3;
+  const ringSegs = 6;
   for (let i = 0; i < pts.length; i++) {
     const pPrev = pts[Math.max(0, i - 1)];
     const pNext = pts[Math.min(pts.length - 1, i + 1)];
@@ -203,62 +204,184 @@ function appendContinuousArchRibbon(pos, idx, pts, widthDir, halfWidth, halfThic
     const w = pLen > 1e-4 ? scale3(proj, 1 / pLen) : norm3(cross3(t, Math.abs(t[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0]));
     const n = norm3(cross3(t, w));
     const c = pts[i];
-    const ring = [
-      add3(add3(c, scale3(w, halfWidth)), scale3(n, halfThick)),
-      add3(add3(c, scale3(w, -halfWidth)), scale3(n, halfThick)),
-      add3(add3(c, scale3(w, -halfWidth)), scale3(n, -halfThick)),
-      add3(add3(c, scale3(w, halfWidth)), scale3(n, -halfThick)),
+    const edgeTaper = i === 0 || i === pts.length - 1 ? 0.82 : 1.0;
+    const hw = halfWidth * edgeTaper;
+    const ht = halfThick;
+    // Perfil lenticular biselado en 6 puntos: bordes proximal/distal finos, centro suave
+    const profile = [
+      [hw, 0.0],
+      [hw * 0.52, ht],
+      [-hw * 0.52, ht],
+      [-hw, 0.0],
+      [-hw * 0.52, -ht],
+      [hw * 0.52, -ht],
     ];
-    for (const p of ring) pos.push(p[0], p[1], p[2]);
+    for (const [pw, pn] of profile) {
+      const p = add3(add3(c, scale3(w, pw)), scale3(n, pn));
+      pos.push(p[0], p[1], p[2]);
+    }
   }
   for (let i = 0; i < pts.length - 1; i++) {
-    const r0 = base + i * 4;
-    const r1 = r0 + 4;
-    for (let s = 0; s < 4; s++) {
-      const sn = (s + 1) % 4;
+    const r0 = base + i * ringSegs;
+    const r1 = r0 + ringSegs;
+    for (let s = 0; s < ringSegs; s++) {
+      const sn = (s + 1) % ringSegs;
       idx.push(r0 + s, r0 + sn, r1 + sn, r0 + s, r1 + sn, r1 + s);
     }
   }
   // Tapas solo en los 2 extremos del arco
-  idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
-  const last = base + (pts.length - 1) * 4;
-  idx.push(last, last + 1, last + 2, last, last + 2, last + 3);
-}
-
-/** Polilínea continua de tubos finos conectados con referencia de sección estable. */
-function appendPolylineCord(pos, idx, pts, radii, segs = 5, refAxis = null) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const rA = Array.isArray(radii) ? radii[Math.min(i, radii.length - 1)] : radii;
-    const rB = Array.isArray(radii) ? radii[Math.min(i + 1, radii.length - 1)] : radii;
-    appendCord(pos, idx, pts[i], pts[i + 1], rA, rB, segs, refAxis);
+  const capA = pos.length / 3;
+  pos.push(pts[0][0], pts[0][1], pts[0][2]);
+  const capB = pos.length / 3;
+  const pLast = pts[pts.length - 1];
+  pos.push(pLast[0], pLast[1], pLast[2]);
+  const lastBase = base + (pts.length - 1) * ringSegs;
+  for (let s = 0; s < ringSegs; s++) {
+    const sn = (s + 1) % ringSegs;
+    idx.push(capA, base + sn, base + s);
+    idx.push(capB, lastBase + s, lastBase + sn);
   }
 }
 
-/** Manguito/polea anular fibrosa cerrada que abraza una falange + tendón flexor palmar. */
-function appendAnnularPulley(pos, idx, center, axisDir, palmarDir, rx, rz, halfLen, segs = 8) {
+/**
+ * Tubo continuo de sección suave por transporte paralelo a lo largo de una polilínea (M-PRO-29).
+ * Comparte anillos entre segmentos (CERO tubos cortados ni "pajillas" salientes en articulaciones
+ * flexionadas) y remata ambos extremos con tapas redondeadas ahusadas.
+ */
+function appendPolylineCord(pos, idx, pts, radii, segs = 7, refAxis = null) {
+  if (!Array.isArray(pts) || pts.length < 2) return;
+  // Filtrar puntos duplicados casi coincidentes para tangentes limpias
+  const cleanPts = [];
+  const cleanRad = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const r = Array.isArray(radii) ? radii[Math.min(i, radii.length - 1)] : radii;
+    if (cleanPts.length === 0) {
+      cleanPts.push(p);
+      cleanRad.push(r);
+    } else {
+      const prev = cleanPts[cleanPts.length - 1];
+      const d = Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
+      if (d > 1e-3) {
+        cleanPts.push(p);
+        cleanRad.push(r);
+      }
+    }
+  }
+  const nPts = cleanPts.length;
+  if (nPts < 2) return;
+
+  // Tangentes suavizadas (bisectriz en puntos internos → pliegue limpio sin abultamiento ni cortes)
+  const tangents = new Array(nPts);
+  for (let i = 0; i < nPts; i++) {
+    if (i === 0) {
+      tangents[i] = norm3(sub3(cleanPts[1], cleanPts[0]));
+    } else if (i === nPts - 1) {
+      tangents[i] = norm3(sub3(cleanPts[nPts - 1], cleanPts[nPts - 2]));
+    } else {
+      const tIn = norm3(sub3(cleanPts[i], cleanPts[i - 1]));
+      const tOut = norm3(sub3(cleanPts[i + 1], cleanPts[i]));
+      const sum = add3(tIn, tOut);
+      const sLen = Math.hypot(sum[0], sum[1], sum[2]);
+      tangents[i] = sLen > 1e-3 ? scale3(sum, 1 / sLen) : tOut;
+    }
+  }
+
+  // Marco inicial + transporte paralelo entre anillos consecutivos (evita torsión en flexión > 90°)
+  const t0 = tangents[0];
+  let u = null;
+  if (refAxis) {
+    const rProj = sub3(refAxis, scale3(t0, dot3(refAxis, t0)));
+    const rLen = Math.hypot(rProj[0], rProj[1], rProj[2]);
+    if (rLen > 1e-3) u = norm3(cross3(t0, scale3(rProj, 1 / rLen)));
+  }
+  if (!u) {
+    const ref = Math.abs(t0[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+    u = norm3(cross3(t0, ref));
+  }
+
+  const base = pos.length / 3;
+  for (let i = 0; i < nPts; i++) {
+    const ti = tangents[i];
+    if (i > 0) {
+      const uProj = sub3(u, scale3(ti, dot3(u, ti)));
+      const uLen = Math.hypot(uProj[0], uProj[1], uProj[2]);
+      if (uLen > 1e-3) {
+        u = scale3(uProj, 1 / uLen);
+      } else {
+        const alt = Math.abs(ti[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+        u = norm3(cross3(ti, alt));
+      }
+    }
+    const v = norm3(cross3(u, ti));
+    const c = cleanPts[i];
+    // Extremos ligeramente ahusados para transición orgánica de inserción tendinosa
+    const endScale = i === 0 ? 0.72 : i === nPts - 1 ? 0.62 : 1.0;
+    const rU = cleanRad[i] * endScale;
+    const rV = rU * 0.86;
+    for (let s = 0; s < segs; s++) {
+      const ang = (s / segs) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      pos.push(
+        c[0] + u[0] * ca * rU + v[0] * sa * rV,
+        c[1] + u[1] * ca * rU + v[1] * sa * rV,
+        c[2] + u[2] * ca * rU + v[2] * sa * rV
+      );
+    }
+  }
+
+  for (let i = 0; i < nPts - 1; i++) {
+    const r0 = base + i * segs;
+    const r1 = r0 + segs;
+    for (let s = 0; s < segs; s++) {
+      const sn = (s + 1) % segs;
+      idx.push(r0 + s, r0 + sn, r1 + sn, r0 + s, r1 + sn, r1 + s);
+    }
+  }
+
+  // Cúpulas cerradas suaves solo en los dos extremos (cero tubos huecos abiertos)
+  const tipA = add3(cleanPts[0], scale3(tangents[0], -cleanRad[0] * 0.65));
+  const tipB = add3(cleanPts[nPts - 1], scale3(tangents[nPts - 1], cleanRad[nPts - 1] * 0.55));
+  const capA = pos.length / 3;
+  pos.push(tipA[0], tipA[1], tipA[2]);
+  const capB = pos.length / 3;
+  pos.push(tipB[0], tipB[1], tipB[2]);
+  const lastBase = base + (nPts - 1) * segs;
+  for (let s = 0; s < segs; s++) {
+    const sn = (s + 1) % segs;
+    idx.push(capA, base + sn, base + s);
+    idx.push(capB, lastBase + s, lastBase + sn);
+  }
+}
+
+/** Polea anular fibrosa biselada y ceñida (M-PRO-29: 10 lados, bordes redondeados, cero holgura poligonal). */
+function appendAnnularPulley(pos, idx, center, axisDir, palmarDir, rx, rz, halfLen, segs = 10) {
   const t = norm3(axisDir);
   const pProj = sub3(palmarDir, scale3(t, dot3(palmarDir, t)));
   const pLen = Math.hypot(pProj[0], pProj[1], pProj[2]);
   const zAx = pLen > 1e-4 ? scale3(pProj, 1 / pLen) : norm3(cross3(t, Math.abs(t[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0]));
   const xAx = norm3(cross3(t, zAx));
-  const thick = 0.06;
+  const thick = 0.036;
+  const zShift = 0.055;
 
   const base = pos.length / 3;
-  // 4 anillos: inner-A, outer-A, outer-B, inner-B
+  // 6 anillos con bisel suave en los labios proximal y distal (aspecto de banda fibrosa orgánica)
   const configs = [
-    { off: -halfLen, dx: 0, dz: 0 },
-    { off: -halfLen, dx: thick, dz: thick },
-    { off: halfLen, dx: thick, dz: thick },
-    { off: halfLen, dx: 0, dz: 0 },
+    { off: -halfLen, dx: 0.0, dz: 0.0 },
+    { off: -halfLen * 0.84, dx: thick, dz: thick },
+    { off: 0.0, dx: thick * 1.12, dz: thick * 1.12 },
+    { off: halfLen * 0.84, dx: thick, dz: thick },
+    { off: halfLen, dx: 0.0, dz: 0.0 },
+    { off: 0.0, dx: -0.004, dz: -0.004 },
   ];
+  const nRings = configs.length;
   for (const cfg of configs) {
     const c = add3(center, scale3(t, cfg.off));
     for (let s = 0; s < segs; s++) {
       const ang = (s / segs) * Math.PI * 2;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      // Ligeramente desplazado hacia palmar (+zAx) para abrazar también el tendón flexor
-      const zShift = 0.10;
       const p = add3(
         add3(c, scale3(xAx, ca * (rx + cfg.dx))),
         scale3(zAx, sa * (rz + cfg.dz) + zShift)
@@ -266,8 +389,8 @@ function appendAnnularPulley(pos, idx, center, axisDir, palmarDir, rx, rz, halfL
       pos.push(p[0], p[1], p[2]);
     }
   }
-  for (let r = 0; r < 4; r++) {
-    const rn = (r + 1) % 4;
+  for (let r = 0; r < nRings; r++) {
+    const rn = (r + 1) % nRings;
     for (let s = 0; s < segs; s++) {
       const sn = (s + 1) % segs;
       const p0 = base + r * segs + s;
@@ -740,97 +863,131 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       const f = fingers[fk];
       if (!f || f.joints.length < 4) continue;
       const isThumb = fk === "thumb";
+      const nSegs = f.joints.length - 1;
 
-      // --- 1. TENDÓN FLEXOR (antebrazo distal -> interior túnel carpiano -> falange distal) ---
-      const slotX = fingerPalmSlots[fk] * sideSign;
-      const flexPts = [];
-      if (showArm) {
-        flexPts.push(frameToWorld(fd, slotX * 1.45, -5.8, 0.56));
-        flexPts.push(frameToWorld(fd, slotX * 1.15, -1.6, 0.54));
+      // Precalcular marcos locales de todos los segmentos para obtener bisectrices suaves en cada articulación flexionada
+      const segFrames = [];
+      for (let k = 0; k < nSegs; k++) {
+        segFrames.push(makeSegmentFrame(f.joints[k], f.joints[k + 1], wf.z, refRad));
       }
-      // Interior del túnel carpiano (SIEMPRE debajo del retináculo flexor: z ≈ 0.54 cm < z_ret ≈ 0.86..1.16 cm)
-      flexPts.push(frameToWorld(wf, slotX, 0.30, 0.52));
-      flexPts.push(frameToWorld(wf, slotX, 1.35, 0.54));
+      const jointBisectorZ = (jIdx) => {
+        if (jIdx <= 0) return segFrames[0].z;
+        if (jIdx >= nSegs) return segFrames[nSegs - 1].z;
+        const zSum = add3(segFrames[jIdx - 1].z, segFrames[jIdx].z);
+        const zLen = Math.hypot(zSum[0], zSum[1], zSum[2]);
+        return zLen > 1e-3 ? scale3(zSum, 1 / zLen) : segFrames[jIdx].z;
+      };
 
-      // Recorrido palmar sobre metacarpiano y falanges hasta base de falange distal
-      const offBase = fcoSkel ? 0.24 : 0.36;
-      for (let k = 0; k < f.joints.length - 1; k++) {
+      // --- 1. TENDÓN FLEXOR (antebrazo distal -> interior túnel carpiano -> falange distal, M-PRO-29 continuo) ---
+      const slotX = fingerPalmSlots[fk] * sideSign;
+      const baseFlexR = (isThumb ? 0.105 : 0.092) * tendonRelief;
+      const flexPts = [];
+      const flexRads = [];
+      if (showArm) {
+        flexPts.push(frameToWorld(fd, slotX * 1.28, -5.2, 0.50));
+        flexRads.push(baseFlexR * 1.05);
+        flexPts.push(frameToWorld(fd, slotX * 1.06, -1.8, 0.52));
+        flexRads.push(baseFlexR * 1.02);
+      }
+      // Interior del túnel carpiano (SIEMPRE debajo del retináculo flexor: z ≈ 0.52..0.54 cm < z_ret ≈ 0.86..1.16 cm)
+      flexPts.push(frameToWorld(wf, slotX, 0.30, 0.52));
+      flexRads.push(baseFlexR);
+      flexPts.push(frameToWorld(wf, slotX, 1.35, 0.54));
+      flexRads.push(baseFlexR);
+
+      // Recorrido palmar abrazando cada articulación con bisectriz (cero salientes en flexión)
+      const offBase = fcoSkel ? 0.23 : 0.34;
+      for (let k = 0; k < nSegs; k++) {
         const a = f.joints[k];
         const b = f.joints[k + 1];
-        const fr = makeSegmentFrame(a, b, wf.z, refRad);
+        const fr = segFrames[k];
         const r = f.radii[Math.min(k, f.radii.length - 1)] || 0.30;
-        const pOff = k === 0 ? offBase : r + 0.09;
+        const zNextBis = jointBisectorZ(k + 1);
+        const pOff = k === 0 ? offBase : r + 0.068;
         if (k === 0) {
-          flexPts.push(add3(lerp3(a, b, 0.35), scale3(fr.z, pOff)));
-          flexPts.push(add3(b, scale3(fr.z, r + 0.10)));
-        } else if (k === f.joints.length - 2) {
-          // Inserción FDP/FPL en base de la falange distal
-          flexPts.push(add3(lerp3(a, b, 0.38), scale3(fr.z, r + 0.08)));
+          flexPts.push(add3(lerp3(a, b, 0.38), scale3(fr.z, pOff)));
+          flexRads.push(baseFlexR);
+          flexPts.push(add3(b, scale3(zNextBis, r + 0.072)));
+          flexRads.push(baseFlexR * 0.96);
+        } else if (k === nSegs - 1) {
+          // Inserción FDP/FPL en la base palmar de la falange distal (nunca atraviesa la yema)
+          flexPts.push(add3(lerp3(a, b, 0.28), scale3(fr.z, r + 0.048)));
+          flexRads.push(baseFlexR * 0.72);
         } else {
-          flexPts.push(add3(lerp3(a, b, 0.50), scale3(fr.z, r + 0.10)));
-          flexPts.push(add3(b, scale3(fr.z, r + 0.08)));
+          flexPts.push(add3(lerp3(a, b, 0.48), scale3(fr.z, r + 0.068)));
+          flexRads.push(baseFlexR * (k === 1 ? 0.92 : 0.84));
+          flexPts.push(add3(b, scale3(zNextBis, r + 0.056)));
+          flexRads.push(baseFlexR * (k === 1 ? 0.86 : 0.78));
         }
 
-        // --- 2. POLEAS ANULARES FIBROSAS (A1/A2/A3/A4 en D2–D5 y A1 en pulgar, Lám. 448) ---
+        // --- 2. POLEAS ANULARES FIBROSAS CEÑIDAS (A1/A2/A3/A4 en D2–D5 y A1 en pulgar, Lám. 448 · M-PRO-29) ---
         if (!isThumb && k === 0) {
-          // Polea A1 sobre cabeza metacarpiana / cuello MCP
-          appendAnnularPulley(pPos, pIdx, add3(b, scale3(fr.y, -0.18 * scaleTag)), fr.y, fr.z, r + 0.04, r + 0.11, 0.18 * scaleTag, 6);
+          appendAnnularPulley(pPos, pIdx, add3(b, scale3(fr.y, -0.16 * scaleTag)), fr.y, fr.z, r + 0.022, r + 0.076, 0.16 * scaleTag, 10);
         } else if (!isThumb && (k === 1 || k === 2)) {
-          const frac = k === 1 ? 0.45 : 0.50;
-          const hLen = k === 1 ? 0.38 * scaleTag : 0.24 * scaleTag;
-          appendAnnularPulley(pPos, pIdx, lerp3(a, b, frac), fr.y, fr.z, r + 0.04, r + 0.12, hLen, 7);
+          const frac = k === 1 ? 0.45 : 0.48;
+          const hLen = k === 1 ? 0.35 * scaleTag : 0.21 * scaleTag;
+          appendAnnularPulley(pPos, pIdx, lerp3(a, b, frac), fr.y, fr.z, r + 0.020, r + 0.078, hLen, 10);
           if (k === 1) {
-            // Polea A3 sobre articulación IFP
-            appendAnnularPulley(pPos, pIdx, b, fr.y, fr.z, r + 0.02, r + 0.09, 0.14 * scaleTag, 6);
+            // Polea A3 suave sobre la articulación IFP alineada con la bisectriz
+            appendAnnularPulley(pPos, pIdx, b, fr.y, zNextBis, r + 0.014, r + 0.064, 0.12 * scaleTag, 10);
           }
         } else if (isThumb && k === 1) {
-          appendAnnularPulley(pPos, pIdx, lerp3(a, b, 0.35), fr.y, fr.z, r + 0.04, r + 0.12, 0.28 * scaleTag, 7);
+          appendAnnularPulley(pPos, pIdx, lerp3(a, b, 0.36), fr.y, fr.z, r + 0.022, r + 0.078, 0.24 * scaleTag, 10);
         }
       }
-      appendPolylineCord(fPos, fIdx, flexPts, (isThumb ? 0.115 : 0.10) * tendonRelief, 5, wf.z);
+      appendPolylineCord(fPos, fIdx, flexPts, flexRads, 7, wf.z);
 
-      // --- 3. TENDÓN EXTENSOR (antebrazo dorsal -> bajo retináculo extensor -> capuchón -> distal) ---
+      // --- 3. TENDÓN EXTENSOR (antebrazo dorsal -> bajo retináculo extensor -> capuchón -> distal, M-PRO-29 continuo) ---
       const eSlotX = fingerDorsSlots[fk] * sideSign;
+      const baseExtR = (isThumb ? 0.084 : 0.074) * tendonRelief;
       const extPts = [];
+      const extRads = [];
       if (showArm) {
-        extPts.push(frameToWorld(fd, eSlotX * 1.45, -5.6, -0.50));
-        extPts.push(frameToWorld(fd, eSlotX * 1.15, -0.45, -0.50));
+        extPts.push(frameToWorld(fd, eSlotX * 1.28, -5.0, -0.48));
+        extRads.push(baseExtR * 1.05);
+        extPts.push(frameToWorld(fd, eSlotX * 1.08, -0.45, -0.48));
+        extRads.push(baseExtR);
       }
-      for (let k = 0; k < f.joints.length - 1; k++) {
+      for (let k = 0; k < nSegs; k++) {
         const a = f.joints[k];
         const b = f.joints[k + 1];
-        const fr = makeSegmentFrame(a, b, wf.z, refRad);
+        const fr = segFrames[k];
+        const zNextBis = jointBisectorZ(k + 1);
         const r = f.radii[Math.min(k, f.radii.length - 1)] || 0.30;
-        const dOff = isThumb && k === 0 ? 0.06 : k === 0 ? (fcoSkel ? 0.16 : 0.28) : r + 0.032;
+        const dOff = isThumb && k === 0 ? 0.06 : k === 0 ? (fcoSkel ? 0.14 : 0.26) : r + 0.024;
         if (k === 0) {
           extPts.push(add3(a, scale3(fr.z, -dOff)));
-          extPts.push(add3(b, scale3(fr.z, -(r + 0.032))));
-          // Capuchón / expansión dorsal del extensor + bandas sagitales ceñidas (Lám. 452 · M-PRO-28)
+          extRads.push(baseExtR);
+          extPts.push(add3(b, scale3(zNextBis, -(r + 0.024))));
+          extRads.push(baseExtR * 0.94);
+          // Capuchón / expansión dorsal del extensor + bandas sagitales ceñidas (Lám. 452 · M-PRO-29)
           if (!isThumb) {
-            const hoodC = add3(b, scale3(fr.z, -(r + 0.032)));
-            const hoodW = (r + 0.055) * Math.max(0.82, Math.min(1.22, tendonRelief));
-            appendRibbonBox(ePos, eIdx, add3(hoodC, scale3(fr.y, -0.26)), add3(hoodC, scale3(fr.y, 0.26)), fr.x, hoodW, 0.030);
-            // Bandas sagitales radial y cubital abrazando la cápsula MCP
-            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, hoodW)), add3(b, scale3(fr.z, r * 0.42)), 0.044, 0.040, 4, fr.z);
-            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, -hoodW)), add3(b, scale3(fr.z, r * 0.42)), 0.044, 0.040, 4, fr.z);
+            const hoodC = add3(b, scale3(zNextBis, -(r + 0.022)));
+            const hoodW = (r + 0.045) * Math.max(0.82, Math.min(1.18, tendonRelief));
+            appendRibbonBox(ePos, eIdx, add3(hoodC, scale3(fr.y, -0.22)), add3(hoodC, scale3(fr.y, 0.22)), fr.x, hoodW, 0.024);
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, hoodW * 0.92)), add3(b, scale3(fr.z, r * 0.36)), 0.036, 0.032, 5, fr.z);
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, -hoodW * 0.92)), add3(b, scale3(fr.z, r * 0.36)), 0.036, 0.032, 5, fr.z);
           }
-        } else if (k === f.joints.length - 2) {
-          extPts.push(add3(lerp3(a, b, 0.35), scale3(fr.z, -(r + 0.025))));
+        } else if (k === nSegs - 1) {
+          extPts.push(add3(lerp3(a, b, 0.26), scale3(fr.z, -(r + 0.018))));
+          extRads.push(baseExtR * 0.66);
         } else {
-          extPts.push(add3(lerp3(a, b, 0.50), scale3(fr.z, -(r + 0.036))));
-          extPts.push(add3(b, scale3(fr.z, -(r + 0.030))));
+          extPts.push(add3(lerp3(a, b, 0.48), scale3(fr.z, -(r + 0.026))));
+          extRads.push(baseExtR * (k === 1 ? 0.88 : 0.78));
+          extPts.push(add3(b, scale3(zNextBis, -(r + 0.022))));
+          extRads.push(baseExtR * (k === 1 ? 0.82 : 0.72));
         }
       }
-      appendPolylineCord(ePos, eIdx, extPts, (isThumb ? 0.092 : 0.082) * tendonRelief, 5, wf.z);
+      appendPolylineCord(ePos, eIdx, extPts, extRads, 6, wf.z);
     }
 
     // Tendón APL (abductor largo del pulgar): estiloides radial → base 1.er metacarpiano (Lám. 457)
     if (fingers.thumb && fingers.thumb.joints.length >= 2) {
       const aplPts = [];
-      if (showArm) aplPts.push(frameToWorld(fd, sideSign * 1.30, -3.8, 0.10));
-      aplPts.push(frameToWorld(fd, sideSign * 1.38, 0.25, 0.14));
-      aplPts.push(add3(fingers.thumb.joints[0], scale3(wf.x, sideSign * 0.12)));
-      appendPolylineCord(ePos, eIdx, aplPts, 0.095, 4, wf.z);
+      if (showArm) aplPts.push(frameToWorld(fd, sideSign * 1.24, -3.6, 0.10));
+      aplPts.push(frameToWorld(fd, sideSign * 1.34, 0.25, 0.14));
+      aplPts.push(add3(fingers.thumb.joints[0], scale3(wf.x, sideSign * 0.10)));
+      appendPolylineCord(ePos, eIdx, aplPts, 0.085, 6, wf.z);
     }
 
     if (fIdx.length > 0) {

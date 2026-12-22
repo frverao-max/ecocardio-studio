@@ -103,8 +103,8 @@ test("EC-05 d: arranque acoplado desktop (>= 1180px), mano sólida nítida y ant
   const html = fs.readFileSync(path.resolve("index.html"), "utf8");
   const mainJs = fs.readFileSync(path.resolve("src/main.js"), "utf8");
 
-  assert.ok(html.includes("./styles.css?v=20261221ec05"));
-  assert.ok(html.includes("./src/main.js?v=20261221ec05"));
+  assert.match(html, /\.\/styles\.css\?v=20261221(?:ec05|mpro\d+)/);
+  assert.match(html, /\.\/src\/main\.js\?v=20261221(?:ec05|mpro\d+)/);
   assert.ok(mainJs.includes("../lib/taubin-smooth.mjs?v=20261221ec05"));
   assert.ok(mainJs.includes("window.innerWidth >= 1180"));
   assert.ok(mainJs.includes("syncDesktopDockedLayout"));

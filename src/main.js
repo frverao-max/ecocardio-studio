@@ -64,7 +64,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221ec03";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro29";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
