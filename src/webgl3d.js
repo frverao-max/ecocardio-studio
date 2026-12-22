@@ -112,6 +112,10 @@ uniform vec4 uBeamParams;     // x=halfWidthTop, y=spreadSlope, z=depthCm, w=cut
 uniform float uBeamSliceGlow; // 1.0 for anatomy when beam is active, 0.0 for probe/beam/gizmos
 uniform float uClipSide;      // 0.0=off, +1.0 or -1.0=peel camera-facing half along beam plane
 uniform float uSkinEdgeFade;  // 1.0=thorax patch chest fade, 0.0=hand skin clean uniform shell
+uniform float uColorSaturation; // EC-04: 0.55..1.45 global chroma control (1.0 = exact basal)
+uniform float uCelSoftness;     // EC-04: 0.0..1.0 band transition softness (0.28 = exact basal)
+uniform float uSssBoost;        // EC-04: 0.0..1.8 subsurface translucency multiplier
+uniform float uColorTemp;       // EC-04: -0.25..+0.25 cool/warm lighting shift
 
 out vec4 outColor;
 
@@ -343,9 +347,10 @@ void main() {
     float fill = max(dot(N, L2), 0.0) * 0.18 * fillBoost;
     float tone = clamp(wrap + fill, 0.0, 1.0);
 
-    float b1 = smoothstep(0.26, 0.35, tone);
-    float b2 = smoothstep(0.54, 0.63, tone);
-    float b3 = smoothstep(0.82, 0.91, tone);
+    float hw = mix(0.012, 0.14, clamp(uCelSoftness, 0.0, 1.0));
+    float b1 = smoothstep(0.305 - hw, 0.305 + hw, tone);
+    float b2 = smoothstep(0.585 - hw, 0.585 + hw, tone);
+    float b3 = smoothstep(0.865 - hw, 0.865 + hw, tone);
 
     vec3 deepShadow = base * vec3(0.47, 0.55, 0.62) + vec3(0.025, 0.038, 0.048);
     vec3 midShadow  = base * vec3(0.77, 0.80, 0.82);
@@ -355,7 +360,7 @@ void main() {
     lit = mix(deepShadow, midShadow, b1);
     lit = mix(lit, midLit, b2);
     lit = mix(lit, keyLit, b3);
-    lit += sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.72;
+    lit += sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.72 * uSssBoost;
 
     vec3 H1 = normalize(L1 + V);
     float specRaw = pow(max(dot(N, H1), 0.0), max(14.0, effShininess * 0.9));
@@ -375,9 +380,10 @@ void main() {
     float fill = max(dot(N, L2), 0.0) * 0.16 * fillBoost;
     float tone = clamp(wrap + fill, 0.0, 1.0);
 
-    float b1 = smoothstep(0.27, 0.34, tone);
-    float b2 = smoothstep(0.55, 0.62, tone);
-    float b3 = smoothstep(0.83, 0.90, tone);
+    float hw = mix(0.012, 0.14, clamp(uCelSoftness, 0.0, 1.0));
+    float b1 = smoothstep(0.305 - hw, 0.305 + hw, tone);
+    float b2 = smoothstep(0.585 - hw, 0.585 + hw, tone);
+    float b3 = smoothstep(0.865 - hw, 0.865 + hw, tone);
 
     vec3 deepShadow = (uStyleMode == 0)
       ? base * vec3(0.43, 0.38, 0.54) + vec3(0.03, 0.02, 0.05)
@@ -395,7 +401,7 @@ void main() {
     lit = mix(deepShadow, midShadow, b1);
     lit = mix(lit, midLit, b2);
     lit = mix(lit, keyLit, b3);
-    lit += sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.65;
+    lit += sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.65 * uSssBoost;
 
     vec3 H1 = normalize(L1 + V);
     float specRaw = pow(max(dot(N, H1), 0.0), max(12.0, effShininess * 0.85));
@@ -420,7 +426,7 @@ void main() {
 
     vec3 shadowTint = base * vec3(0.34, 0.31, 0.36);
     vec3 warmKey = base * vec3(1.05, 1.01, 0.95) * (wrap1 * 0.68 + diff2 + diff3);
-    lit = shadowTint + warmKey + sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.8 + vec3(1.0, 0.97, 0.93) * spec + base * fresnel * 0.22;
+    lit = shadowTint + warmKey + sssTint * clamp(1.0 - abs(ndotl1), 0.0, 1.0) * sssAmt * 0.8 * uSssBoost + vec3(1.0, 0.97, 0.93) * spec + base * fresnel * 0.22;
   }
 
   // Subtle atmospheric depth separation so posterior ribs/vessels softly recede behind anterior structures
@@ -449,6 +455,13 @@ void main() {
         lit = mix(lit, cutCol * 0.85, 0.22);
       }
     }
+  }
+
+  // EC-04: Zero-CPU GPU procedural grading (saturation + color temperature, exact no-op at defaults)
+  if (uEmissive < 0.35) {
+    float luma = dot(lit, vec3(0.2126, 0.7152, 0.0722));
+    lit = mix(vec3(luma), lit, uColorSaturation);
+    lit *= vec3(1.0 + uColorTemp * 0.26, 1.0 + uColorTemp * 0.04, 1.0 - uColorTemp * 0.26);
   }
 
   outColor = vec4(clamp(lit, 0.0, 1.0), alpha);
@@ -694,6 +707,10 @@ export class Viewport3D {
       uBeamSliceGlow: gl.getUniformLocation(this.program, "uBeamSliceGlow"),
       uClipSide: gl.getUniformLocation(this.program, "uClipSide"),
       uSkinEdgeFade: gl.getUniformLocation(this.program, "uSkinEdgeFade"),
+      uColorSaturation: gl.getUniformLocation(this.program, "uColorSaturation"),
+      uCelSoftness: gl.getUniformLocation(this.program, "uCelSoftness"),
+      uSssBoost: gl.getUniformLocation(this.program, "uSssBoost"),
+      uColorTemp: gl.getUniformLocation(this.program, "uColorTemp"),
     };
 
     this.outlineProgram = linkProgram(gl, OUTLINE_VERT_SRC, OUTLINE_FRAG_SRC);
@@ -1301,6 +1318,10 @@ export class Viewport3D {
     inkWidthScale = 0.95,
     detailStrength = 0.80,
     lightPreset = "anatomical",
+    colorSaturation = 1.0,
+    celSoftness = 0.28,
+    sssBoost = 1.0,
+    colorTemp = 0.0,
     fastOutlineMode = false,
     clearColor = null,
     maxDpr = null,
@@ -1399,6 +1420,10 @@ export class Viewport3D {
       gl.uniform1i(this.loc.uStyleMode, style.mode);
       gl.uniform3f(this.loc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
       gl.uniform1f(this.loc.uDetailStrength, detailStrength);
+      gl.uniform1f(this.loc.uColorSaturation, colorSaturation);
+      gl.uniform1f(this.loc.uCelSoftness, celSoftness);
+      gl.uniform1f(this.loc.uSssBoost, sssBoost);
+      gl.uniform1f(this.loc.uColorTemp, colorTemp);
       const lightIdx = lightPreset === "dramatic" ? 1 : lightPreset === "soft" ? 2 : 0;
       gl.uniform1i(this.loc.uLightPreset, lightIdx);
       gl.uniform3f(this.loc.uFogColor, style.clear[0], style.clear[1], style.clear[2]);

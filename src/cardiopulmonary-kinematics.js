@@ -324,24 +324,35 @@ export function updateCardiopulmonaryHeart(
   const dLvRvY = rvCenter[1] - lvY;
   const dLvRvZ = rvCenter[2] - lvZ;
 
+  // EC-04: Optional procedural cardiac & pulmonary parameters (all defaults = 1.0, exact basal behavior)
+  const cProc = (visibilityFlags && visibilityFlags.cardiacProc) || null;
+  const hSize = cProc && Number.isFinite(cProc.heartSizeScale) ? clamp(cProc.heartSizeScale, 0.80, 1.30) : 1.0;
+  const cScale = cProc && Number.isFinite(cProc.contractilityScale) ? clamp(cProc.contractilityScale, 0.35, 1.60) : 1.0;
+  const lvWall = cProc && Number.isFinite(cProc.lvWallScale) ? clamp(cProc.lvWallScale, 0.82, 1.35) : 1.0;
+  const vMob = cProc && Number.isFinite(cProc.valveMobilityScale) ? clamp(cProc.valveMobilityScale, 0.30, 1.30) : 1.0;
+  const pExp = cProc && Number.isFinite(cProc.pulmExpansionScale) ? clamp(cProc.pulmExpansionScale, 0.60, 1.60) : 1.0;
+  const doHSize = Math.abs(hSize - 1.0) > 1e-4;
+  const bcX = kinData.baseCenter[0], bcY = kinData.baseCenter[1], bcZ = kinData.baseCenter[2];
+
   // EC-01: Combine physiological LV volume-derived strain with Wiggers contractility
   const lvVolStrain = Number.isFinite(kin.vLvMl) ? clamp((120 - kin.vLvMl) / 75, 0, 1.15) : kin.ventSystole;
-  const sys = clamp(kin.ventSystole * 0.45 + lvVolStrain * 0.55, 0, 1.15);
-  const desc = kin.annularDescent;
+  const baseSys = clamp(kin.ventSystole * 0.45 + lvVolStrain * 0.55, 0, 1.15);
+  const sys = clamp(baseSys * cScale, 0, 1.45);
+  const desc = clamp(kin.annularDescent * (0.45 + 0.55 * cScale), 0, 1.50);
   const kick = kin.atrialKick;
   const res = kin.atrialReservoir;
-  const aoPulse = clamp((kin.pAoMmHg - 80) / 42, 0, 1.15);
-  const insp = respEnabled ? respState.insp01 : 0;
+  const aoPulse = clamp(clamp((kin.pAoMmHg - 80) / 42, 0, 1.15) * cScale, 0, 1.45);
+  const insp = (respEnabled ? respState.insp01 : 0) * pExp;
   const respHeartY = respEnabled ? respState.heartDescentCm : 0;
 
   // 4-valve antiphase openings driven directly by physiological `kin.valves` (E-wave + A-wave bimodal AV, systolic semilunars + P2 split)
   const kv = kin.valves;
-  const mvOpen = kv && Number.isFinite(kv.mitralOpen) ? clamp(kv.mitralOpen, 0, 1) : clamp(1.0 - sys * 2.15 + kick * 0.45, 0, 1);
-  const tvOpen = kv && Number.isFinite(kv.tricuspidOpen) ? clamp(kv.tricuspidOpen, 0, 1) : mvOpen;
-  const aoOpen = kv && Number.isFinite(kv.aorticOpen) ? clamp(kv.aorticOpen, 0, 1) : clamp((sys - 0.10) * 1.48, 0, 1);
-  const puOpen = kv && Number.isFinite(kv.pulmonaryOpen)
+  const mvOpen = clamp((kv && Number.isFinite(kv.mitralOpen) ? clamp(kv.mitralOpen, 0, 1) : clamp(1.0 - baseSys * 2.15 + kick * 0.45, 0, 1)) * vMob, 0, 1.15);
+  const tvOpen = clamp((kv && Number.isFinite(kv.tricuspidOpen) ? clamp(kv.tricuspidOpen, 0, 1) : mvOpen) * vMob, 0, 1.15);
+  const aoOpen = clamp((kv && Number.isFinite(kv.aorticOpen) ? clamp(kv.aorticOpen, 0, 1) : clamp((baseSys - 0.10) * 1.48, 0, 1)) * vMob, 0, 1.15);
+  const puOpen = clamp((kv && Number.isFinite(kv.pulmonaryOpen)
     ? clamp(kv.pulmonaryOpen, 0, 1)
-    : clamp((sys - 0.08 + (respEnabled ? respState.pulmonarySplitDelay * 0.5 : 0)) * 1.45, 0, 1);
+    : clamp((baseSys - 0.08 + (respEnabled ? respState.pulmonarySplitDelay * 0.5 : 0)) * 1.45, 0, 1)) * vMob, 0, 1.15);
 
   const mapseNow = 1.24 * desc;
   const tapseNow = 1.62 * desc;
@@ -391,7 +402,7 @@ export function updateCardiopulmonaryHeart(
         const bx = cx + ax * proj;
         const by = cy + ay * proj;
         const bz = cz + az * proj;
-        const radialScale = 1 - radAmp * wRadArr[i];
+        const radialScale = (id === "lv" || id === "septum" ? lvWall : 1.0) - radAmp * wRadArr[i];
         let rx = (px - bx) * radialScale;
         let ry = (py - by) * radialScale;
         let rz = (pz - bz) * radialScale;
@@ -442,7 +453,7 @@ export function updateCardiopulmonaryHeart(
         const bx = cx + ax * proj;
         const by = cy + ay * proj;
         const bz = cz + az * proj;
-        const radialScale = 1 - radAmp * wRadArr[i];
+        const radialScale = (id === "lv" || id === "septum" ? lvWall : 1.0) - radAmp * wRadArr[i];
         let rx = (px - bx) * radialScale;
         let ry = (py - by) * radialScale;
         let rz = (pz - bz) * radialScale;
@@ -614,6 +625,19 @@ export function updateCardiopulmonaryHeart(
       continue;
     }
 
+    if (doHSize) {
+      minX = Infinity; minY = Infinity; minZ = Infinity;
+      maxX = -Infinity; maxY = -Infinity; maxZ = -Infinity;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = bcX + (out[k] - bcX) * hSize;
+        const oy = bcY + (out[k + 1] - bcY) * hSize;
+        const oz = bcZ + (out[k + 2] - bcZ) * hSize;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    }
     s.mesh.positions = out;
     writeBounds(s.mesh, minX, minY, minZ, maxX, maxY, maxZ);
     s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
@@ -735,6 +759,8 @@ export function updateCardiopulmonaryHeart(
     rootGapMm: 0.0,
     coronaryDriftMm: 0.0,
     passed: true,
+    heartSizeScale: +hSize.toFixed(2),
+    lvefEstPct: Math.round(clamp(60 * (0.28 + 0.72 * cScale) - Math.max(0, hSize - 1) * 18, 22, 78)),
     isSystole: (kin.phase ?? 0) < (kin.boundaries?.endSystoleEnd ?? 0.38),
     valveStates: {
       mitral: +mvOpen.toFixed(3),
@@ -752,20 +778,24 @@ export function updateCardiopulmonaryHeart(
  * Sternum anterior-superior lift, Costal Cartilage smooth torsion interpolation).
  * EC-01: 128-step quantization for silky smooth ribcage motion + `respAmp` scaling.
  */
-export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled, respAmp = 1.0) {
+export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled, respAmp = 1.0, thoraxProc = null) {
   const amp = clamp(Number.isFinite(respAmp) ? respAmp : 1.0, 0.5, 1.6);
+  const tVol = thoraxProc && Number.isFinite(thoraxProc.thoraxVolumeScale) ? clamp(thoraxProc.thoraxVolumeScale, 0.85, 1.25) : 1.0;
+  const pExp = thoraxProc && Number.isFinite(thoraxProc.pulmExpansionScale) ? clamp(thoraxProc.pulmExpansionScale, 0.60, 1.60) : 1.0;
   const rawInsp = respEnabled ? respState.insp01 : 0;
-  const insp = rawInsp * (respState?.ampApplied ? 1.0 : amp);
+  const insp = rawInsp * (respState?.ampApplied ? 1.0 : amp) * pExp;
   const qInsp = insp < 0.001 ? 0 : Math.round(insp * 128) / 128;
+  const qVol = Math.round(tVol * 100) / 100;
+  const cacheKey = `${qInsp}|${qVol}`;
 
   for (let si = 0; si < thoraxSurfaceList.length; si++) {
     const s = thoraxSurfaceList[si];
     if (!s.restPositions) continue;
     if (s.id !== "ribs" && s.id !== "sternum" && s.id !== "costal_cartilage") continue;
-    if (s._lastThoraxResp === qInsp) continue;
-    s._lastThoraxResp = qInsp;
+    if (s._lastThoraxResp === cacheKey) continue;
+    s._lastThoraxResp = cacheKey;
 
-    if (qInsp === 0) {
+    if (qInsp === 0 && Math.abs(qVol - 1.0) < 0.004) {
       if (s._wasRespDeformed) {
         s.mesh.positions.set(s.restPositions);
         s.mesh.bounds = computeBounds(s.mesh.positions);
@@ -779,6 +809,7 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
     const out = s.mesh.positions;
     const n = (rest.length / 3) | 0;
     const zPivot = -8.5;
+    const doVol = Math.abs(qVol - 1.0) >= 0.004;
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
@@ -789,9 +820,9 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
         const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
         const lowerRaw = (4.0 - py) / 14.0;
         const lowerW = lowerRaw < 0 ? 0 : lowerRaw > 1 ? 1 : lowerRaw;
-        const ox = px;
+        const ox = doVol ? px * qVol : px;
         const oy = py + dyS;
-        const oz = pz + dzBase * (0.65 + 0.35 * lowerW);
+        const oz = (doVol ? zPivot + (pz - zPivot) * qVol : pz) + dzBase * (0.65 + 0.35 * lowerW);
         out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
         if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
         if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
@@ -810,9 +841,9 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
         const absX = px < 0 ? -px : px;
         const latMag = absX < 12.0 ? absX / 12.0 : 1.0;
         const latSign = px < 0 ? -1 : px > 0 ? 1 : 0;
-        const ox = px + latSign * latMag * (0.45 + 0.55 * lowerW) * kLat * antW;
+        const ox = (doVol ? px * qVol : px) + latSign * latMag * (0.45 + 0.55 * lowerW) * kLat * antW;
         const oy = py + kY * antW;
-        const oz = pz + kZ * antW * (0.65 + 0.35 * lowerW);
+        const oz = (doVol ? zPivot + (pz - zPivot) * qVol : pz) + kZ * antW * (0.65 + 0.35 * lowerW);
         out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
         if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
         if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
@@ -834,9 +865,9 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
         const ribRaw = (absX - 1.5) / 8.5;
         const ribW = ribRaw < 0 ? 0 : ribRaw > 1 ? 1 : ribRaw;
         const blend = 1 - ribW + ribW * antW;
-        const ox = px + latSign * latMag * ribW * (0.45 + 0.55 * lowerW) * kLat * antW;
+        const ox = (doVol ? px * qVol : px) + latSign * latMag * ribW * (0.45 + 0.55 * lowerW) * kLat * antW;
         const oy = py + kY * blend;
-        const oz = pz + kZ * (0.65 + 0.35 * lowerW) * blend;
+        const oz = (doVol ? zPivot + (pz - zPivot) * qVol : pz) + kZ * (0.65 + 0.35 * lowerW) * blend;
         out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
         if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
         if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;

@@ -22,14 +22,14 @@ import {
   buildProbeModel,
   transformLocalToWorldMesh,
   applyCompressionAndPulse,
-} from "./mesh-builders.js?v=20261221ec03";
+} from "./mesh-builders.js?v=20261221ec04";
 import {
   initCardiopulmonaryKinematics,
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261221ec01";
-import { Viewport3D } from "./webgl3d.js?v=20261221ec01";
+} from "./cardiopulmonary-kinematics.js?v=20261221ec04";
+import { Viewport3D } from "./webgl3d.js?v=20261221ec04";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
@@ -41,7 +41,15 @@ import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=2026122
 import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261221tab01";
 import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220k";
 import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
-import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261220k";
+import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261221ec04";
+import {
+  ECO_PATIENT_PRESETS,
+  DEFAULT_ECO_TISSUE_COLORS,
+  createDefaultEcoProceduralParams,
+  generateProceduralPatient,
+  evaluateEcoClinicalSummary,
+  deriveEcoTissueColors,
+} from "../lib/motor-procedural-ecocorazon.mjs?v=20261221ec04";
 import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
 import {
   createEcoCorazonHandBridge,
@@ -78,6 +86,7 @@ const state = {
   handSkinShininess: 22,
   handSkinOutline: true,
   handColorCoupling: true,
+  ecoProcedural: createDefaultEcoProceduralParams(),
   cycleSpeed: 1.0,
   respAmp: 1.0,
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
@@ -794,9 +803,10 @@ function getBaseProbePose() {
   // Right Arm volar transverse short-axis pose (supination) or isolated Probe-Only pose:
   const yNow = state.moves.slideY;
   const xNow = state.moves.slideX;
+  const armAdipCm = state.surfaceType === "neck" ? (Number(state.ecoProcedural?.armAdiposeMm) || 0) / 10 : 0;
   const surfaceZ =
     state.surfaceType === "neck"
-      ? rightArmVolarSurfaceZ(yNow, xNow) + 0.08
+      ? rightArmVolarSurfaceZ(yNow, xNow) + 0.08 + armAdipCm
       : 5.62;
   return createPose([0.0, 0.0, surfaceZ], [0.0, 0.0, 0.0], [-1, 0, 0]);
 }
@@ -1016,6 +1026,7 @@ async function loadNihHeartAtlas() {
 
 function updateNihHeartKinematics(kin, respState, skip3D = false) {
   if (!nihKinematicsData || !nihHeartStructures.length) return;
+  const ep = state.ecoProcedural || createDefaultEcoProceduralParams();
   updateCardiopulmonaryHeart(
     nihHeartStructures,
     extraHeartStructures,
@@ -1031,10 +1042,11 @@ function updateNihHeartKinematics(kin, respState, skip3D = false) {
       showNetterExtras: state.showNetterExtras,
       hideInternalValves: !state.sliceCut3D && !state.showSliceContours3D,
       skip3DOnly: skip3D,
+      cardiacProc: ep,
     }
   );
   if (!skip3D && state.surfaceType === "thorax" && surfaceSets.thorax) {
-    applyThoraxRespiration(surfaceSets.thorax, respState, state.playResp, state.respAmp);
+    applyThoraxRespiration(surfaceSets.thorax, respState, state.playResp, state.respAmp, ep);
   }
 }
 
@@ -1116,6 +1128,14 @@ function loadUserPrefs() {
     if (typeof p.handSkinOutline === "boolean") state.handSkinOutline = p.handSkinOutline;
     if (typeof p.handColorCoupling === "boolean") state.handColorCoupling = p.handColorCoupling;
     if (typeof p.sidebarPinned === "boolean") state.sidebarPinned = p.sidebarPinned;
+    if (p.ecoProcedural && typeof p.ecoProcedural === "object") {
+      const baseEp = createDefaultEcoProceduralParams();
+      state.ecoProcedural = {
+        ...baseEp,
+        ...p.ecoProcedural,
+        tissueColors: { ...DEFAULT_ECO_TISSUE_COLORS, ...(p.ecoProcedural.tissueColors || {}) },
+      };
+    }
     if ([0.25, 0.5, 1, 1.0].includes(p.cycleSpeed)) state.cycleSpeed = p.cycleSpeed;
     if (typeof p.respAmp === "number") state.respAmp = Math.max(0.5, Math.min(1.6, p.respAmp));
     if (typeof p.respRate === "number") state.respRate = Math.max(8, Math.min(28, p.respRate));
@@ -1168,6 +1188,7 @@ function flushUserPrefs() {
       handSkinOutline: state.handSkinOutline,
       handColorCoupling: state.handColorCoupling,
       sidebarPinned: state.sidebarPinned,
+      ecoProcedural: state.ecoProcedural,
       cycleSpeed: state.cycleSpeed,
       respAmp: state.respAmp,
       respRate: state.respRate,
@@ -3677,6 +3698,168 @@ function syncHandStudioUi() {
     $("val-ec-side-brightness").textContent = `${Math.round(state.sceneBrightnessPct)}%`;
   }
   if ($("chk-ec-color-coupling")) $("chk-ec-color-coupling").checked = state.handColorCoupling !== false;
+  syncEcoProceduralUi();
+}
+
+// =============================================================================
+// EC-04 · GLOBAL PROCEDURAL ENGINE UI (PATIENT, HEART, THORAX, ARM, SURFACES, GPU)
+// =============================================================================
+const ECO_PROC_SLIDERS = [
+  ["sl-eco-contractility", "val-eco-contractility", "contractilityScale", 100, "%"],
+  ["sl-eco-heart-size", "val-eco-heart-size", "heartSizeScale", 100, "%"],
+  ["sl-eco-lv-wall", "val-eco-lv-wall", "lvWallScale", 100, "%"],
+  ["sl-eco-valve-mob", "val-eco-valve-mob", "valveMobilityScale", 100, "%"],
+  ["sl-eco-pulm-exp", "val-eco-pulm-exp", "pulmExpansionScale", 100, "%"],
+  ["sl-eco-thorax-vol", "val-eco-thorax-vol", "thoraxVolumeScale", 100, "%"],
+  ["sl-eco-vein-cal", "val-eco-vein-cal", "veinCaliberScale", 100, "%"],
+  ["sl-eco-vein-comp", "val-eco-vein-comp", "veinCompressGain", 100, "%"],
+  ["sl-eco-art-cal", "val-eco-art-cal", "arteryCaliberScale", 100, "%"],
+  ["sl-eco-art-pulse", "val-eco-art-pulse", "arteryPulseGain", 100, "%"],
+  ["sl-eco-arm-adipose", "val-eco-arm-adipose", "armAdiposeMm", 1, " mm"],
+  ["sl-eco-nerve-cal", "val-eco-nerve-cal", "nerveCaliberScale", 100, "%"],
+  ["sl-eco-surf-relief", "val-eco-surf-relief", "surfReliefAmp", 100, "%"],
+  ["sl-eco-surf-curv", "val-eco-surf-curv", "surfCurvatureScale", 100, "%"],
+  ["sl-eco-surf-stiff", "val-eco-surf-stiff", "surfStiffness", 100, "%"],
+  ["sl-eco-gpu-sat", "val-eco-gpu-sat", "colorSaturationPct", 1, "%"],
+  ["sl-eco-gpu-cel", "val-eco-gpu-cel", "celSoftnessPct", 1, "%"],
+  ["sl-eco-gpu-sss", "val-eco-gpu-sss", "sssBoostPct", 1, "%"],
+  ["sl-eco-gpu-temp", "val-eco-gpu-temp", "colorTemp", 1, ""],
+];
+
+let lastSandboxProcSig = "";
+function applySandboxProceduralIfNeeded() {
+  const ep = state.ecoProcedural || createDefaultEcoProceduralParams();
+  const sig = `${(ep.surfReliefAmp || 1).toFixed(2)}|${(ep.surfCurvatureScale || 1).toFixed(2)}|${(ep.surfStiffness || 1).toFixed(2)}`;
+  if (sig === lastSandboxProcSig) return;
+  lastSandboxProcSig = sig;
+  const pObj = {
+    reliefAmp: ep.surfReliefAmp ?? 1.0,
+    curvatureScale: ep.surfCurvatureScale ?? 1.0,
+    stiffness: ep.surfStiffness ?? 1.0,
+  };
+  for (const kind of ["flat", "wavy", "cylinder", "dome"]) {
+    const sf = sandboxFields[kind];
+    if (sf && sf.setProceduralParams(pObj)) {
+      surfaceSets[kind] = sf.buildSurfaceStructures();
+    }
+  }
+  lastDeformSig = "";
+}
+
+function applyEcoPatientProfile(profileObj) {
+  const prev = state.ecoProcedural || createDefaultEcoProceduralParams();
+  state.ecoProcedural = {
+    ...prev,
+    ...profileObj,
+    presetId: profileObj.presetId || profileObj.id || "custom",
+    tissueColors: prev.tissueColors || { ...DEFAULT_ECO_TISSUE_COLORS },
+  };
+  if (Number.isFinite(profileObj.bpm)) state.bpm = profileObj.bpm;
+  if (Number.isFinite(profileObj.respRate)) state.respRate = profileObj.respRate;
+  if (prev.syncHandWithPatient && profileObj.handPresetId && PROCEDURAL_PRESETS[profileObj.handPresetId]) {
+    state.handProcedural = { ...PROCEDURAL_PRESETS[profileObj.handPresetId], presetId: profileObj.handPresetId };
+  }
+  applySandboxProceduralIfNeeded();
+  saveUserPrefs();
+  syncUiFromState();
+}
+
+function syncEcoProceduralUi() {
+  const ep = state.ecoProcedural || createDefaultEcoProceduralParams();
+  const activeId = ep.presetId || ep.id || "normal";
+  if ($("lbl-eco-patient-preset")) {
+    $("lbl-eco-patient-preset").textContent = ep.label || (ECO_PATIENT_PRESETS[activeId]?.label ?? "Estándar");
+  }
+  for (const btn of document.querySelectorAll("[data-eco-patient]")) {
+    btn.classList.toggle("is-active", btn.dataset.ecoPatient === activeId);
+  }
+  if ($("chk-eco-sync-hand")) $("chk-eco-sync-hand").checked = Boolean(ep.syncHandWithPatient);
+
+  const summary = evaluateEcoClinicalSummary(ep, state.bpm, state.respRate);
+  if ($("lbl-eco-patient-telemetry")) $("lbl-eco-patient-telemetry").textContent = summary.shortSummary;
+
+  for (const [slId, valId, key, mult, unit] of ECO_PROC_SLIDERS) {
+    const raw = Number(ep[key] ?? (key === "armAdiposeMm" || key === "colorTemp" ? 0 : 1));
+    const el = $(slId);
+    const valEl = $(valId);
+    if (key === "armAdiposeMm") {
+      if (el) el.value = String(raw);
+      if (valEl) valEl.textContent = `${raw > 0 ? "+" : ""}${raw.toFixed(1)}${unit}`;
+    } else {
+      const disp = Math.round(raw * mult);
+      if (el) el.value = String(disp);
+      if (valEl) valEl.textContent = `${disp > 0 && key === "colorTemp" ? "+" : ""}${disp}${unit}`;
+    }
+  }
+
+  if ($("chk-eco-custom-tissues")) $("chk-eco-custom-tissues").checked = Boolean(ep.customTissuesEnabled);
+  if ($("chk-eco-tissue-coupling")) $("chk-eco-tissue-coupling").checked = ep.tissueColorCoupling !== false;
+  const wrap = $("eco-tissue-colors-wrap");
+  if (wrap) wrap.style.display = ep.customTissuesEnabled ? "flex" : "none";
+  const tc = ep.tissueColors || DEFAULT_ECO_TISSUE_COLORS;
+  if ($("col-eco-myo")) $("col-eco-myo").value = tc.myocardium;
+  if ($("col-eco-ves")) $("col-eco-ves").value = tc.vessels;
+  if ($("col-eco-bone")) $("col-eco-bone").value = tc.bones;
+  if ($("col-eco-skin")) $("col-eco-skin").value = tc.thoraxSkin;
+}
+
+for (const btn of document.querySelectorAll("[data-eco-patient]")) {
+  btn.addEventListener("click", () => {
+    const preset = ECO_PATIENT_PRESETS[btn.dataset.ecoPatient];
+    if (preset) applyEcoPatientProfile(preset);
+  });
+}
+let ecoPatientSeed = 23;
+$("btn-eco-patient-random")?.addEventListener("click", () => {
+  ecoPatientSeed = ((ecoPatientSeed * 41 + 17) % 9999) + 1;
+  applyEcoPatientProfile(generateProceduralPatient(ecoPatientSeed));
+});
+$("btn-eco-patient-reset")?.addEventListener("click", () => {
+  applyEcoPatientProfile(ECO_PATIENT_PRESETS.normal);
+});
+$("chk-eco-sync-hand")?.addEventListener("change", (e) => {
+  state.ecoProcedural = { ...(state.ecoProcedural || createDefaultEcoProceduralParams()), syncHandWithPatient: Boolean(e.target.checked) };
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const [slId, , key, mult] of ECO_PROC_SLIDERS) {
+  $(slId)?.addEventListener("input", (e) => {
+    const nextVal = key === "armAdiposeMm" ? Number(e.target.value) : Number(e.target.value) / mult;
+    state.ecoProcedural = {
+      ...(state.ecoProcedural || createDefaultEcoProceduralParams()),
+      [key]: nextVal,
+      ...(key.startsWith("color") || key === "celSoftnessPct" || key === "sssBoostPct" ? {} : { presetId: "custom", label: "Personalizado" }),
+    };
+    if (key.startsWith("surf")) applySandboxProceduralIfNeeded();
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("chk-eco-custom-tissues")?.addEventListener("change", (e) => {
+  state.ecoProcedural = { ...(state.ecoProcedural || createDefaultEcoProceduralParams()), customTissuesEnabled: Boolean(e.target.checked) };
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("chk-eco-tissue-coupling")?.addEventListener("change", (e) => {
+  state.ecoProcedural = { ...(state.ecoProcedural || createDefaultEcoProceduralParams()), tissueColorCoupling: Boolean(e.target.checked) };
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const [colId, tcKey] of [
+  ["col-eco-myo", "myocardium"],
+  ["col-eco-ves", "vessels"],
+  ["col-eco-bone", "bones"],
+  ["col-eco-skin", "thoraxSkin"],
+]) {
+  $(colId)?.addEventListener("input", (e) => {
+    const prev = state.ecoProcedural || createDefaultEcoProceduralParams();
+    state.ecoProcedural = {
+      ...prev,
+      tissueColors: { ...(prev.tissueColors || DEFAULT_ECO_TISSUE_COLORS), [tcKey]: e.target.value },
+    };
+    saveUserPrefs();
+    syncUiFromState();
+  });
 }
 
 $("sel-ec-operator-profile")?.addEventListener("change", (e) => {
@@ -4669,9 +4852,11 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   const hasSurfTf = hasRigidTransform(state.surfaceTransform);
   const hasStructTf = hasRigidTransform(state.structTransform);
 
+  const epNow = state.ecoProcedural || createDefaultEcoProceduralParams();
+  const armProcSig = `${(epNow.veinCaliberScale || 1).toFixed(2)},${(epNow.arteryCaliberScale || 1).toFixed(2)},${(epNow.arteryPulseGain || 1).toFixed(2)},${(epNow.veinCompressGain || 1).toFixed(2)},${(epNow.nerveCaliberScale || 1).toFixed(2)},${(epNow.armAdiposeMm || 0).toFixed(1)}`;
   const deformSig =
     `${state.surfaceType}|${state.anatomyPack}|${state.tourniquet ? 1 : 0}|${comp01.toFixed(3)}|` +
-    `${state.anatomyPack === "vessels" ? arterialPulse.toFixed(2) : "0"}|` +
+    `${state.anatomyPack === "vessels" ? arterialPulse.toFixed(2) : "0"}|${armProcSig}|` +
     `${localPose.origin[0].toFixed(2)},${localPose.origin[1].toFixed(2)},${localPose.origin[2].toFixed(2)}|` +
     `${localPose.beamDir[0].toFixed(3)},${localPose.beamDir[1].toFixed(3)},${localPose.beamDir[2].toFixed(3)}|` +
     `${localPose.markDir[0].toFixed(3)},${localPose.markDir[1].toFixed(3)},${localPose.markDir[2].toFixed(3)}|` +
@@ -4709,7 +4894,17 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
       ...activeSurface.filter((s) => !s.thoraxPhysicsManaged),
       ...(state.anatomyPack === "vessels" ? vesselStructures : []),
     ];
-    applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse, { tourniquet: state.tourniquet });
+    applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse, {
+      tourniquet: state.tourniquet,
+      armProc: {
+        veinCaliberScale: epNow.veinCaliberScale ?? 1.0,
+        arteryCaliberScale: epNow.arteryCaliberScale ?? 1.0,
+        arteryPulseGain: epNow.arteryPulseGain ?? 1.0,
+        veinCompressGain: epNow.veinCompressGain ?? 1.0,
+        nerveCaliberScale: epNow.nerveCaliberScale ?? 1.0,
+        armAdiposeCm: (epNow.armAdiposeMm ?? 0.0) / 10,
+      },
+    });
     lastDeformSig = deformSig;
   }
 
@@ -5224,7 +5419,29 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   // (2D Ultrasound Monitor isolated in monitor-ecografia-real/monitor-aislado.html)
   const sliceContour2D = null;
 
-  // Apply global scene brightness gain (65–115 %) cleanly without dimming emissive markers
+  // Apply optional coupled tissue colors (EC-04) + global scene brightness gain (65–115 %)
+  const ecoTissuePalette = epNow.customTissuesEnabled
+    ? deriveEcoTissueColors(epNow.tissueColors, { coupling: epNow.tissueColorCoupling !== false })
+    : null;
+  if (ecoTissuePalette) {
+    for (let di = 0; di < drawList.length; di++) {
+      const it = drawList[di];
+      if (!it.isAnatomy || (it.emissive && it.emissive >= 0.40)) continue;
+      let nextCol = null;
+      const mid = it.materialId;
+      const pid = it.pickId || "";
+      if (pid === "skin" || pid === "right_hand") nextCol = state.surfaceType === "thorax" ? ecoTissuePalette.thoraxSkin : ecoTissuePalette.armSkin;
+      else if (pid === "pericardium") nextCol = ecoTissuePalette.pericardium;
+      else if (mid === 1) nextCol = ecoTissuePalette.bones;
+      else if (mid === 2) nextCol = ecoTissuePalette.cartilage;
+      else if (mid === 3) nextCol = ecoTissuePalette.myocardium;
+      else if (mid === 4) nextCol = pid.includes("vein") || pid.includes("ivc") || pid.includes("svc") || pid.includes("_v") ? ecoTissuePalette.vein : ecoTissuePalette.artery;
+      else if (mid === 7) nextCol = ecoTissuePalette.liver;
+      else if (mid === 8) nextCol = ecoTissuePalette.lungs;
+      else if (mid === 9) nextCol = ecoTissuePalette.diaphragm;
+      if (nextCol) drawList[di] = { ...it, color3D: nextCol };
+    }
+  }
   const briGain = clampNum((state.sceneBrightnessPct ?? 94) / 100, 0.65, 1.15);
   if (Math.abs(briGain - 1.0) > 0.005) {
     for (let di = 0; di < drawList.length; di++) {
@@ -5261,6 +5478,10 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     inkWidthScale: state.inkWidthScale,
     detailStrength: state.detailStrength,
     lightPreset: state.lightPreset,
+    colorSaturation: clampNum((epNow.colorSaturationPct ?? 100) / 100, 0.55, 1.45),
+    celSoftness: clampNum((epNow.celSoftnessPct ?? 28) / 100, 0, 1),
+    sssBoost: clampNum((epNow.sssBoostPct ?? 100) / 100, 0, 1.8),
+    colorTemp: clampNum((epNow.colorTemp ?? 0) / 100, -0.25, 0.25),
   };
   const pins = { showSpotsNow, worldSpots, activeSpot, notchWorldCenter };
   cachedMainScene = { renderArgs, pins };
@@ -5495,7 +5716,9 @@ function computeGeometrySignature() {
   const bp = currentHeartBasePose.origin;
   const hl = state.handLayers || DEFAULT_ECO_HAND_LAYERS;
   const hpp = state.handProcedural || createDefaultProceduralParams();
-  const handExtraSig = `${state.handOperatorProfile},${state.handSkinShininess},${state.handSkinOutline ? 1 : 0},${state.handColorCoupling ? 1 : 0},${hl.bones ? 1 : 0}${hl.joints ? 1 : 0}${hl.ligaments ? 1 : 0}${hl.tendons ? 1 : 0}${hl.muscles ? 1 : 0}${hl.hypodermis ? 1 : 0}${hl.dermis ? 1 : 0}${hl.skin ? 1 : 0},${hpp.presetId || hpp.id}:${hpp.muscleScale}:${hpp.boneCaliber}:${hpp.tendonRelief}:${hpp.forearmScale}:${hpp.skinPaddingScale}:${hpp.skinRelief}:${hpp.hypodermisScale}:${hpp.dermisScale}:${hpp.skinWarmth}:${hpp.vascularity}:${hpp.autoAlignSkin ? 1 : 0}${hpp.liveContraction ? 1 : 0}${hpp.padSquish ? 1 : 0}:${hpp.seed || 0}`;
+  const ep = state.ecoProcedural || createDefaultEcoProceduralParams();
+  const ecoProcSig = `${ep.presetId || ep.id}:${ep.heartSizeScale},${ep.contractilityScale},${ep.lvWallScale},${ep.valveMobilityScale},${ep.pulmExpansionScale},${ep.thoraxVolumeScale},${ep.veinCaliberScale},${ep.arteryCaliberScale},${ep.arteryPulseGain},${ep.veinCompressGain},${ep.nerveCaliberScale},${ep.armAdiposeMm},${ep.surfReliefAmp},${ep.surfCurvatureScale},${ep.surfStiffness},${ep.colorSaturationPct},${ep.celSoftnessPct},${ep.sssBoostPct},${ep.colorTemp},${ep.customTissuesEnabled ? 1 : 0},${ep.tissueColorCoupling ? 1 : 0},${ep.tissueColors?.myocardium},${ep.tissueColors?.vessels},${ep.tissueColors?.bones},${ep.tissueColors?.thoraxSkin}`;
+  const handExtraSig = `${ecoProcSig}|${state.handOperatorProfile},${state.handSkinShininess},${state.handSkinOutline ? 1 : 0},${state.handColorCoupling ? 1 : 0},${hl.bones ? 1 : 0}${hl.joints ? 1 : 0}${hl.ligaments ? 1 : 0}${hl.tendons ? 1 : 0}${hl.muscles ? 1 : 0}${hl.hypodermis ? 1 : 0}${hl.dermis ? 1 : 0}${hl.skin ? 1 : 0},${hpp.presetId || hpp.id}:${hpp.muscleScale}:${hpp.boneCaliber}:${hpp.tendonRelief}:${hpp.forearmScale}:${hpp.skinPaddingScale}:${hpp.skinRelief}:${hpp.hypodermisScale}:${hpp.dermisScale}:${hpp.skinWarmth}:${hpp.vascularity}:${hpp.autoAlignSkin ? 1 : 0}${hpp.liveContraction ? 1 : 0}${hpp.padSquish ? 1 : 0}:${hpp.seed || 0}`;
   return (
     `${m.slideX.toFixed(3)},${m.slideY.toFixed(3)},${m.rotate.toFixed(3)},${m.tilt.toFixed(3)},${m.rock.toFixed(3)},${m.compress.toFixed(2)}|` +
     `${bp[0].toFixed(3)},${bp[1].toFixed(3)},${bp[2].toFixed(3)}|` +

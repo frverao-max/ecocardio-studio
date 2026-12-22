@@ -762,6 +762,14 @@ export function buildPericardiumAndLiverStructures() {
 export function applyCompressionAndPulse(structures, pose, compression01, pulse01, options = {}) {
   const c = Math.max(0, Math.min(1, compression01));
   const tourniquet = Boolean(options?.tourniquet);
+  // EC-04: Optional procedural vascular/nerve/subcutaneous parameters (defaults = exact basal)
+  const ap = options?.armProc || null;
+  const veinCal = ap && Number.isFinite(ap.veinCaliberScale) ? Math.max(0.50, Math.min(1.65, ap.veinCaliberScale)) : 1.0;
+  const artCal = ap && Number.isFinite(ap.arteryCaliberScale) ? Math.max(0.70, Math.min(1.45, ap.arteryCaliberScale)) : 1.0;
+  const artPulseGain = ap && Number.isFinite(ap.arteryPulseGain) ? Math.max(0.30, Math.min(2.0, ap.arteryPulseGain)) : 1.0;
+  const veinCompGain = ap && Number.isFinite(ap.veinCompressGain) ? Math.max(0.40, Math.min(1.60, ap.veinCompressGain)) : 1.0;
+  const nerveCal = ap && Number.isFinite(ap.nerveCaliberScale) ? Math.max(0.75, Math.min(1.45, ap.nerveCaliberScale)) : 1.0;
+  const adiposeCm = ap && Number.isFinite(ap.armAdiposeCm) ? Math.max(-0.35, Math.min(0.85, ap.armAdiposeCm)) : 0.0;
   const [ox, oy, oz] = pose.origin;
   const [bx, by, bz] = pose.beamDir;
 
@@ -773,7 +781,7 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
     if (s.compressibleVein) {
       const isSuperficial = s.group === "superficial_veins";
       // Realistic venous collapse & tourniquet engorgement along true curved vessel centerline!
-      if (c < 0.004 && !tourniquet) {
+      if (c < 0.004 && !tourniquet && Math.abs(veinCal - 1.0) < 0.004) {
         if (s._wasDeformed) {
           out.set(rest);
           s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
@@ -787,15 +795,15 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
 
       // Venous tourniquet (PMC11586153): dilates superficial veins +24% width / +34% AP (rounder & turgid)
       // and raises venous pressure (~45 mmHg) so they resist light probe pressure before collapsing!
-      const dilX = tourniquet ? (isSuperficial ? 1.24 : 1.10) : 1.0;
-      const dilZ = tourniquet ? (isSuperficial ? 1.34 : 1.14) : 1.0;
+      const dilX = (tourniquet ? (isSuperficial ? 1.24 : 1.10) : 1.0) * veinCal;
+      const dilZ = (tourniquet ? (isSuperficial ? 1.34 : 1.14) : 1.0) * veinCal;
       // Differential compressibility:
       // - Superficial veins without tourniquet: ultra-low pressure (~8 mmHg) -> flatten under light pressure (15-35%) & coapt by ~55%!
       // - Superficial veins WITH tourniquet: firmer resistance -> coapt by ~80%!
       // - Deep venae comitantes: cushioned under deep fascia -> coapt by ~78% (or ~88% with tourniquet).
-      const collapseRate = isSuperficial
+      const collapseRate = (isSuperficial
         ? (tourniquet ? 1.15 : 1.68)
-        : (tourniquet ? 1.02 : 1.20);
+        : (tourniquet ? 1.02 : 1.20)) * veinCompGain;
 
       const rc = s.mesh.ringCenters;
       for (let i = 0; i < rest.length; i += 3) {
@@ -844,7 +852,7 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
       // pulsation at moderate probe pressure (25–60%, approaching diastolic BP · PMC11586153)!
       const rc = s.mesh.ringCenters;
       const pulseBoost = 1 + 0.45 * Math.exp(-Math.pow((c - 0.42) / 0.24, 2));
-      const pulseScale = 1 + 0.11 * pulse01 * pulseBoost;
+      const pulseScale = artCal * (1 + 0.11 * artPulseGain * pulse01 * pulseBoost);
       const tinySquish = 1 - 0.07 * c * c;
       const pushDown = c * 0.20;
       for (let i = 0; i < rest.length; i += 3) {
@@ -864,15 +872,40 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
       s.mesh.bounds = computeBounds(out);
       s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
       s.mesh._normalsDirty = true;
+    } else if (s.group === "nerves" && s.mesh.ringCenters) {
+      if (Math.abs(nerveCal - 1.0) < 0.004) {
+        if (s._wasNerveScaled) {
+          out.set(rest);
+          s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
+          s.mesh.bounds = computeBounds(out);
+          s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+          s.mesh._normalsDirty = true;
+          s._wasNerveScaled = false;
+        }
+      } else {
+        const rc = s.mesh.ringCenters;
+        for (let i = 0; i < rest.length; i += 3) {
+          out[i] = rc[i] + (rest[i] - rc[i]) * nerveCal;
+          out[i + 1] = rc[i + 1] + (rest[i + 1] - rc[i + 1]) * nerveCal;
+          out[i + 2] = rc[i + 2] + (rest[i + 2] - rc[i + 2]) * nerveCal;
+        }
+        s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
+        s.mesh.bounds = computeBounds(out);
+        s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
+        s.mesh._normalsDirty = true;
+        s._wasNerveScaled = true;
+      }
     } else if (s.compressible) {
       // Smooth Gaussian indentation on volar skin (max 5.8 mm) -> deep fascia (3.6 mm) -> muscles (2.4 mm)
       // Synchronized with probe slideDepthCm so superficial veins flatten cleanly inside the subcutis!
+      const isOuterSkin = s.layer === "surface" && s.id === "skin";
+      const skinAdip = isOuterSkin ? adiposeCm : 0;
       const maxIndent =
         s.layer === "surface" && s.id !== "fascia" ? 0.58
         : s.id === "fascia" ? 0.36
         : 0.24;
       const indentCm = c * maxIndent;
-      if (indentCm < 0.002) {
+      if (indentCm < 0.002 && Math.abs(skinAdip) < 0.004) {
         if (s._wasIndented) {
           out.set(rest);
           s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
@@ -891,7 +924,7 @@ export function applyCompressionAndPulse(structures, pose, compression01, pulse0
           const w = Math.exp(-perpSq / 8.5);
           out[i] = rest[i] + bx * indentCm * w;
           out[i + 1] = rest[i + 1] + by * indentCm * w;
-          out[i + 2] = rest[i + 2] + bz * indentCm * w;
+          out[i + 2] = rest[i + 2] + bz * indentCm * w + skinAdip;
         }
         s.mesh.normals = computeVertexNormals(out, s.mesh.indices);
         s.mesh.bounds = computeBounds(out);

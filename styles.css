@@ -2547,6 +2547,35 @@ html[data-theme="hyrule"] .ec-ergo-badge.risk {
   color: var(--text);
 }
 
+.ec-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.ec-color-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.ec-color-chip input[type="color"] {
+  width: 22px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
 /* Panel izquierdo fijado limpio sin oscurecer el 3D */
 .workspace.is-sidebar-pinned:not(.is-sidebar-hidden) .sidebar-backdrop {
   display: none !important;

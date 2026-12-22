@@ -143,9 +143,25 @@ export class ParametricSurfaceField {
   constructor(kind = "flat") {
     this.kind = SANDBOX_SURFACE_CATALOG[kind] ? kind : "flat";
     this.spec = SANDBOX_SURFACE_CATALOG[this.kind];
+    this.proc = { reliefAmp: 1.0, curvatureScale: 1.0, stiffness: 1.0 };
     this._fpGaps = new Float32Array(9);
     this._fpTrans = new Float32Array(9);
     this._fpBone = new Float32Array(9);
+  }
+
+  /** Actualiza parámetros procedurales de relieve, curvatura y rigidez tisular. */
+  setProceduralParams({ reliefAmp = 1.0, curvatureScale = 1.0, stiffness = 1.0 } = {}) {
+    const nextR = clamp(Number.isFinite(reliefAmp) ? reliefAmp : 1.0, 0.35, 1.9);
+    const nextC = clamp(Number.isFinite(curvatureScale) ? curvatureScale : 1.0, 0.55, 1.7);
+    const nextS = clamp(Number.isFinite(stiffness) ? stiffness : 1.0, 0.45, 2.0);
+    const changed =
+      Math.abs(nextR - this.proc.reliefAmp) > 0.004 ||
+      Math.abs(nextC - this.proc.curvatureScale) > 0.004 ||
+      Math.abs(nextS - this.proc.stiffness) > 0.004;
+    this.proc.reliefAmp = nextR;
+    this.proc.curvatureScale = nextC;
+    this.proc.stiffness = nextS;
+    return changed;
   }
 
   /**
@@ -155,27 +171,30 @@ export class ParametricSurfaceField {
    *  - dome:      u = x, v = y on spherical cap z = z0 + sqrt(R^2 - u^2 - v^2)
    */
   _surfacePoint(u, v) {
+    const rAmp = this.proc?.reliefAmp ?? 1.0;
+    const cScale = this.proc?.curvatureScale ?? 1.0;
     if (this.kind === "flat") {
-      return [u, v, 5.6];
+      const microWave = Math.abs(rAmp - 1.0) > 0.05 ? (rAmp - 1.0) * 0.28 * Math.sin(u * 0.65) : 0;
+      return [u, v, 5.6 + microWave];
     }
     if (this.kind === "wavy") {
       const gL = Math.exp(-Math.pow((u + 2.9) / 1.38, 2));
       const gR = Math.exp(-Math.pow((u - 2.9) / 1.38, 2));
       const baseCurve = -0.011 * u * u - 0.005 * v * v;
-      const z = 5.45 + baseCurve + 0.88 * (gL + gR);
+      const z = 5.45 + baseCurve + 0.88 * rAmp * (gL + gR);
       return [u, v, z];
     }
     if (this.kind === "cylinder") {
-      const R = 5.4;
-      const cz = 0.2;
+      const R = clamp(5.4 / cScale, 3.2, 9.5);
+      const cz = 5.6 - R;
       const th = clamp(u / R, -1.34, 1.34);
       return [Math.sin(th) * R, v, cz + Math.cos(th) * R];
     }
     // dome
-    const R = 11.2;
-    const cz = -5.4;
+    const R = clamp(11.2 / cScale, 7.2, 18.0);
+    const cz = 5.8 - R;
     const r2 = u * u + v * v;
-    const maxR = 7.4;
+    const maxR = Math.min(7.4, R * 0.90);
     const scale = r2 > maxR * maxR ? maxR / Math.sqrt(r2) : 1;
     const x = u * scale;
     const y = v * scale;
@@ -184,6 +203,8 @@ export class ParametricSurfaceField {
   }
 
   classifyTissueAt(u, v) {
+    const stiff = this.proc?.stiffness ?? 1.0;
+    const invStiff = 1 / Math.max(0.45, stiff);
     if (this.kind === "wavy") {
       const dRidge = Math.min(Math.abs(u + 2.9), Math.abs(u - 2.9));
       const boneCov = Math.exp(-Math.pow(dRidge / 0.82, 2));
@@ -194,7 +215,7 @@ export class ParametricSurfaceField {
           boneCoverage: boneCov,
           boneBlocked: true,
           boneClearanceCm: 0.36,
-          maxCompressCm: 0.20,
+          maxCompressCm: 0.20 * invStiff,
           acousticWindowQuality01: 0.22,
           shortTag: u < 0 ? "Cresta Izq. (Rígida)" : "Cresta Der. (Rígida)",
         };
@@ -206,7 +227,7 @@ export class ParametricSurfaceField {
         boneCoverage: boneCov * 0.4,
         boneBlocked: false,
         boneClearanceCm: 1.6,
-        maxCompressCm: 0.85,
+        maxCompressCm: 0.85 * invStiff,
         acousticWindowQuality01: inValley ? 0.96 : 0.84,
         shortTag: inValley ? "Surco Central (Ventana)" : "Flanco Blando",
       };
@@ -219,7 +240,7 @@ export class ParametricSurfaceField {
         boneCoverage: 0,
         boneBlocked: false,
         boneClearanceCm: 2.2,
-        maxCompressCm: 0.72,
+        maxCompressCm: 0.72 * invStiff,
         acousticWindowQuality01: 0.92,
         shortTag: `Cilindro (arco ${u >= 0 ? "+" : ""}${u.toFixed(1)} cm)`,
       };
@@ -232,7 +253,7 @@ export class ParametricSurfaceField {
         boneCoverage: 0,
         boneBlocked: false,
         boneClearanceCm: 2.2,
-        maxCompressCm: 0.74,
+        maxCompressCm: 0.74 * invStiff,
         acousticWindowQuality01: 0.92,
         shortTag: `Cúpula (r = ${r.toFixed(1)} cm)`,
       };
@@ -243,7 +264,7 @@ export class ParametricSurfaceField {
       boneCoverage: 0,
       boneBlocked: false,
       boneClearanceCm: 2.5,
-      maxCompressCm: 0.78,
+      maxCompressCm: 0.78 * invStiff,
       acousticWindowQuality01: 0.98,
       shortTag: `Plano (${u.toFixed(1)}, ${v.toFixed(1)} cm)`,
     };

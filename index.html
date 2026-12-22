@@ -6,7 +6,7 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261221ec03" />
+  <link rel="stylesheet" href="./styles.css?v=20261221ec04" />
   <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261221tab06" />
   <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220k" />
 </head>
@@ -266,6 +266,7 @@
       <button type="button" class="rail-btn" data-rail-target="scene" title="Escena · Ventanas · Banco de Superficies"><span>🧭</span><small>Escena</small></button>
       <button type="button" class="rail-btn" data-rail-target="card-layer-3" title="Transductor & Movimientos (Q/W/E/R/T)"><span>🎛</span><small>Sonda</small></button>
       <button type="button" class="rail-btn" data-rail-target="ec-hand-studio" title="Mano Biomecánica, Capas 1–6c, Procedural y Ergonomía"><span>✋</span><small>Mano</small></button>
+      <button type="button" class="rail-btn" data-rail-target="ec-patient-procedural" title="Motor Procedural de Paciente, Corazón, Brazo y Superficies"><span>🧬</span><small>Proc.</small></button>
       <button type="button" class="rail-btn" data-rail-target="card-layer-1" title="Capa 1 · Superficie y Relieves"><span>◫</span><small>Piel</small></button>
       <button type="button" class="rail-btn" data-rail-target="card-layer-2" title="Capa 2 · Anatomía Profunda y Física Viva"><span>🫀</span><small>Órganos</small></button>
       <button type="button" class="rail-btn" data-rail-target="acc-ec-graphics" title="Gráfica, Paletas y Acoplamiento Cromático"><span>🎨</span><small>Visual</small></button>
@@ -779,7 +780,170 @@
               <label for="chk-ec-color-coupling">Acoplar colores piel ↔ anatomía</label>
               <input id="chk-ec-color-coupling" type="checkbox" checked />
             </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-gpu-sat">Saturación cromática (GPU)</label>
+              <span class="val" id="val-eco-gpu-sat">100%</span>
+              <input id="sl-eco-gpu-sat" type="range" min="55" max="145" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-gpu-cel">Suavizado bandas Cel (GPU)</label>
+              <span class="val" id="val-eco-gpu-cel">28%</span>
+              <input id="sl-eco-gpu-cel" type="range" min="0" max="100" step="1" value="28" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-gpu-sss">Translucidez orgánica SSS</label>
+              <span class="val" id="val-eco-gpu-sss">100%</span>
+              <input id="sl-eco-gpu-sss" type="range" min="0" max="180" step="5" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-gpu-temp">Temperatura de luz</label>
+              <span class="val" id="val-eco-gpu-temp">0</span>
+              <input id="sl-eco-gpu-temp" type="range" min="-25" max="25" step="1" value="0" />
+            </div>
+            <div class="ec-toggle-row">
+              <label for="chk-eco-custom-tissues">Personalizar colores de tejidos</label>
+              <input id="chk-eco-custom-tissues" type="checkbox" />
+            </div>
+            <div id="eco-tissue-colors-wrap" style="display:none;flex-direction:column;gap:5px;">
+              <div class="ec-color-grid">
+                <label class="ec-color-chip"><span>Miocardio</span><input id="col-eco-myo" type="color" value="#9b3135" /></label>
+                <label class="ec-color-chip"><span>Vasos</span><input id="col-eco-ves" type="color" value="#b8363c" /></label>
+                <label class="ec-color-chip"><span>Hueso</span><input id="col-eco-bone" type="color" value="#d6c8ad" /></label>
+                <label class="ec-color-chip"><span>Piel</span><input id="col-eco-skin" type="color" value="#c69274" /></label>
+              </div>
+              <div class="ec-toggle-row">
+                <label for="chk-eco-tissue-coupling">Acoplar tejidos derivados</label>
+                <input id="chk-eco-tissue-coupling" type="checkbox" checked />
+              </div>
+            </div>
             <button id="btn-ec-open-customize" type="button" class="btn-sm" style="width:100%;font-weight:700;">✦ Abrir Estudio Visual Completo</button>
+          </div>
+        </details>
+      </section>
+
+      <!-- EC-04 · MOTOR PROCEDURAL GLOBAL (PACIENTE, CORAZÓN, TÓRAX, BRAZO Y SUPERFICIES) -->
+      <section id="ec-patient-procedural" class="panel-card ec-hand-studio-card" aria-label="Motor Procedural de Paciente y Escena">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="layer-dot l2"></span>Motor Procedural · Paciente</h2>
+          <span style="font-size:10px;color:var(--teal);font-weight:700;">0 Allocs</span>
+        </div>
+
+        <details id="acc-eco-patient" class="ec-acc" open>
+          <summary>
+            <span class="ec-acc-title">Paciente Clínico Procedural</span>
+            <span class="ec-acc-meta" id="lbl-eco-patient-preset">Estándar</span>
+          </summary>
+          <div class="ec-acc-body">
+            <div class="ec-pill-grid" role="group" aria-label="Perfiles clínicos de paciente">
+              <button type="button" class="is-active" data-eco-patient="normal">Estándar</button>
+              <button type="button" data-eco-patient="atleta">Atleta</button>
+              <button type="button" data-eco-patient="hipertension">HTA · HVI</button>
+              <button type="button" data-eco-patient="insuficiencia">Insuf. Card.</button>
+              <button type="button" data-eco-patient="acceso_dificil">Acceso Difícil</button>
+              <button type="button" data-eco-patient="epoc_anciano">EPOC</button>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-eco-patient-random" type="button" class="btn-sm" style="flex:1;font-weight:700;">🎲 Paciente Aleatorio</button>
+              <button id="btn-eco-patient-reset" type="button" class="btn-sm">↺ Basal</button>
+            </div>
+            <div class="ec-toggle-row">
+              <label for="chk-eco-sync-hand">Sincronizar mano con paciente</label>
+              <input id="chk-eco-sync-hand" type="checkbox" />
+            </div>
+            <div id="lbl-eco-patient-telemetry" class="ec-telemetry-line">FEVI 60% · FC 72 · FR 14 · Venas Fácil · #0</div>
+          </div>
+        </details>
+
+        <details id="acc-eco-cardiac" class="ec-acc">
+          <summary>
+            <span class="ec-acc-title">Corazón y Tórax Procedural</span>
+            <span class="ec-acc-meta">4. Tórax</span>
+          </summary>
+          <div class="ec-acc-body">
+            <div class="ec-slider-row">
+              <label for="sl-eco-contractility">Contractilidad / FEVI</label>
+              <span class="val" id="val-eco-contractility">100%</span>
+              <input id="sl-eco-contractility" type="range" min="40" max="155" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-heart-size">Tamaño cardíaco</label>
+              <span class="val" id="val-eco-heart-size">100%</span>
+              <input id="sl-eco-heart-size" type="range" min="82" max="124" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-lv-wall">Espesor pared VI (HVI)</label>
+              <span class="val" id="val-eco-lv-wall">100%</span>
+              <input id="sl-eco-lv-wall" type="range" min="85" max="130" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-valve-mob">Movilidad valvular</label>
+              <span class="val" id="val-eco-valve-mob">100%</span>
+              <input id="sl-eco-valve-mob" type="range" min="35" max="125" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-pulm-exp">Expansión pulmonar</label>
+              <span class="val" id="val-eco-pulm-exp">100%</span>
+              <input id="sl-eco-pulm-exp" type="range" min="65" max="150" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-thorax-vol">Volumen / pared torácica</label>
+              <span class="val" id="val-eco-thorax-vol">100%</span>
+              <input id="sl-eco-thorax-vol" type="range" min="88" max="118" step="1" value="100" />
+            </div>
+          </div>
+        </details>
+
+        <details id="acc-eco-arm-surf" class="ec-acc">
+          <summary>
+            <span class="ec-acc-title">Brazo Vascular y Superficies</span>
+            <span class="ec-acc-meta">2–3</span>
+          </summary>
+          <div class="ec-acc-body">
+            <div class="ec-slider-row">
+              <label for="sl-eco-vein-cal">Calibre venoso</label>
+              <span class="val" id="val-eco-vein-cal">100%</span>
+              <input id="sl-eco-vein-cal" type="range" min="55" max="155" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-vein-comp">Colapso venoso</label>
+              <span class="val" id="val-eco-vein-comp">100%</span>
+              <input id="sl-eco-vein-comp" type="range" min="45" max="150" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-art-cal">Calibre arterial</label>
+              <span class="val" id="val-eco-art-cal">100%</span>
+              <input id="sl-eco-art-cal" type="range" min="75" max="135" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-art-pulse">Pulso arterial</label>
+              <span class="val" id="val-eco-art-pulse">100%</span>
+              <input id="sl-eco-art-pulse" type="range" min="40" max="180" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-arm-adipose">Subcutáneo brazo (mm)</label>
+              <span class="val" id="val-eco-arm-adipose">0.0 mm</span>
+              <input id="sl-eco-arm-adipose" type="range" min="-3" max="8" step="0.2" value="0" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-nerve-cal">Calibre nervioso</label>
+              <span class="val" id="val-eco-nerve-cal">100%</span>
+              <input id="sl-eco-nerve-cal" type="range" min="80" max="135" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-surf-relief">Relieve lomas (Superficie)</label>
+              <span class="val" id="val-eco-surf-relief">100%</span>
+              <input id="sl-eco-surf-relief" type="range" min="40" max="180" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-surf-curv">Curvatura cilindro/cúpula</label>
+              <span class="val" id="val-eco-surf-curv">100%</span>
+              <input id="sl-eco-surf-curv" type="range" min="60" max="160" step="1" value="100" />
+            </div>
+            <div class="ec-slider-row">
+              <label for="sl-eco-surf-stiff">Rigidez tisular</label>
+              <span class="val" id="val-eco-surf-stiff">100%</span>
+              <input id="sl-eco-surf-stiff" type="range" min="50" max="180" step="1" value="100" />
+            </div>
           </div>
         </details>
       </section>
@@ -1204,6 +1368,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261221ec03"></script>
+  <script type="module" src="./src/main.js?v=20261221ec04"></script>
 </body>
 </html>

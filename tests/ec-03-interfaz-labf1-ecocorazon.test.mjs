@@ -193,8 +193,8 @@ test("EC-03 c: wiring src/main.js, persistencia, telemetría dedup y anti-caché
   const bridge = fs.readFileSync(path.resolve("objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs"), "utf8");
   const kin = fs.readFileSync(path.resolve("objetos/mano-biomecanica/cinematica-mano.mjs"), "utf8");
 
-  assert.ok(html.includes("./styles.css?v=20261221ec03"), "index.html debe cargar styles.css?v=20261221ec03");
-  assert.ok(html.includes("./src/main.js?v=20261221ec03"), "index.html debe cargar src/main.js?v=20261221ec03");
+  assert.match(html, /\.\/styles\.css\?v=20261221ec\d+/, "index.html debe cargar styles.css ec*");
+  assert.match(html, /\.\/src\/main\.js\?v=20261221ec\d+/, "index.html debe cargar src/main.js ec*");
   assert.ok(mainJs.includes("eco-corazon-hand-bridge.mjs?v=20261221ec03"), "main.js debe cargar bridge ec03");
   assert.ok(bridge.includes("./cinematica-mano.mjs?v=20261221ec03"), "bridge debe cargar cinematica ec03");
   assert.ok(bridge.includes("./fco-hand-skin.mjs?v=20261221ec03"), "bridge debe cargar fco-hand-skin ec03");
