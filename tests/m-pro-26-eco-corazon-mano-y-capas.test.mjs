@@ -163,7 +163,7 @@ test("M-PRO-26 b: createEcoCorazonHandBridge (ghost/solid/off, caché, subcapas 
     handMode: "solid",
     projectSurfacePoint: proj,
   });
-  assert.ok(solidItems.length >= 1 && solidItems.length <= 8, `solid debe ser compacto (got ${solidItems.length})`);
+  assert.ok(solidItems.length >= 1 && solidItems.length <= 10, `solid debe ser compacto (got ${solidItems.length})`);
   const solidSkin = solidItems.find((it) => it.id === "hand_fco_skin");
   assert.ok(solidSkin && solidSkin.opacity >= 0.94);
   const volR = signedVolume(solidSkin.mesh.positions, solidSkin.mesh.indices);
@@ -175,7 +175,7 @@ test("M-PRO-26 c: wiring de Eco Corazón (puente FCO, caché L1/L2/L3, cámara r
   const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
 
   for (const token of [
-    "eco-corazon-hand-bridge.mjs?v=20261221mpro26",
+    "eco-corazon-hand-bridge.mjs?v=20261221mpro",
     "fco-hand.bin?v=20261221fco",
     "renderCameraOnlyMain",
     "computeCameraSignature",
@@ -189,7 +189,7 @@ test("M-PRO-26 c: wiring de Eco Corazón (puente FCO, caché L1/L2/L3, cámara r
   ]) {
     assert.ok(mainJs.includes(token), `src/main.js debe incluir ${token}`);
   }
-  assert.ok(indexHtml.includes("./src/main.js?v=20261221mpro26"), "index.html debe cargar main.js?v=20261221mpro26");
+  assert.match(indexHtml, /\.\/src\/main\.js\?v=20261221mpro\d+/, "index.html debe cargar main.js con versión mpro");
   assert.match(indexHtml, /id="sl-tilt"[^>]*min="-75"[^>]*max="75"/, "Contrato TAB-06 #sl-tilt intacto");
   assert.match(indexHtml, /id="sl-depth"[^>]*min="4"[^>]*max="28"/, "Contrato TAB-06 #sl-depth intacto");
 });

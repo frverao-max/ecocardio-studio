@@ -29,7 +29,7 @@ import {
   applyThoraxRespiration,
   evaluateRespiration,
 } from "./cardiopulmonary-kinematics.js?v=20261220k";
-import { Viewport3D } from "./webgl3d.js?v=20261221tab06";
+import { Viewport3D } from "./webgl3d.js?v=20261221mpro27";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
@@ -43,7 +43,7 @@ import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.j
 import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
 import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261220k";
 import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
-import { createEcoCorazonHandBridge } from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro26";
+import { createEcoCorazonHandBridge } from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro27";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();

@@ -111,6 +111,7 @@ uniform vec3 uBeamMark;
 uniform vec4 uBeamParams;     // x=halfWidthTop, y=spreadSlope, z=depthCm, w=cutBandHalfThick
 uniform float uBeamSliceGlow; // 1.0 for anatomy when beam is active, 0.0 for probe/beam/gizmos
 uniform float uClipSide;      // 0.0=off, +1.0 or -1.0=peel camera-facing half along beam plane
+uniform float uSkinEdgeFade;  // 1.0=thorax patch chest fade, 0.0=hand skin clean uniform shell
 
 out vec4 outColor;
 
@@ -189,14 +190,14 @@ void main() {
 
   // === MATERIAL-AWARE PROCEDURAL ANATOMICAL MICRO-SURFACE (1-octave fast GPU noise) ===
   if (uMaterialId == 1) {
-    // Cortical Bone (Sternum, Ribs, Humerus/Radius/Ulna): periosteal grain + warm ivory-ochre variation
+    // Cortical Bone (Sternum, Ribs, Humerus/Radius/Ulna, Hand Bones): subtle periosteal grain without world-Z hue drift
     float grain = noise3(vWorldPos * 1.9);
     float flute = sin(vWorldPos.x * 1.4 + vWorldPos.y * 0.7) * 0.5 + 0.5;
-    float boneShade = mix(1.0, 0.90 + grain * 0.16 + flute * 0.04, detail);
+    float boneShade = mix(1.0, 0.94 + grain * 0.08 + flute * 0.025, detail);
     float zDepth = clamp((vWorldPos.z + 7.5) / 16.5, 0.0, 1.0);
-    vec3 warmOchre = base * vec3(0.84, 0.77, 0.65);
-    base = mix(warmOchre, base * vec3(1.04, 1.02, 0.97), mix(0.55, 0.25 + zDepth * 0.75, detail)) * boneShade;
-    specMul = 0.65;
+    vec3 warmOchre = base * vec3(0.92, 0.87, 0.79);
+    base = mix(warmOchre, base * vec3(1.02, 1.01, 0.98), mix(0.75, 0.65 + zDepth * 0.35, detail * 0.45)) * boneShade;
+    specMul = 0.62;
     effShininess = max(effShininess, 26.0);
   } else if (uMaterialId == 2) {
     // Hyaline Costal Cartilage: pearlescent cool-teal glassiness + smooth translucent rim
@@ -208,15 +209,15 @@ void main() {
     sssTint = vec3(0.38, 0.78, 0.84);
     sssAmt = 0.22 * detail;
   } else if (uMaterialId == 3) {
-    // Myocardium & Skeletal Muscle: helical myofibril striations + hemoglobin subsurface wrap
+    // Myocardium & Skeletal Muscle: subtle myofibril grain without swimming world-space stripes
     float fiberB = noise3(vWorldPos * vec3(1.6, 3.2, 1.6));
     float fiberA = sin(vWorldPos.y * 6.8 + vWorldPos.x * 3.4 + fiberB * 2.4);
-    float striation = 0.91 + (fiberA * 0.055 + fiberB * 0.095);
+    float striation = 0.95 + (fiberA * 0.025 + fiberB * 0.045);
     base *= mix(1.0, striation, detail);
-    specMul = 1.25;
-    effShininess = max(effShininess, 40.0);
+    specMul = 1.15;
+    effShininess = max(effShininess, 36.0);
     sssTint = vec3(0.76, 0.14, 0.16);
-    sssAmt = 0.24 * detail;
+    sssAmt = 0.18 * detail;
   } else if (uMaterialId == 4) {
     // Great Vessels & Coronaries: smooth elastic arterial/venous satin wall
     float vGrain = noise3(vWorldPos * 2.4);
@@ -232,27 +233,39 @@ void main() {
     specMul = 1.75;
     effShininess = max(effShininess, 68.0);
   } else if (uMaterialId == 6) {
-    // Skin & Fibrous Pericardium: Sculpted anatomical relief shell (rib ridges, intercostal grooves,
-    // sternum/Louis angle, costal arch, clavicles & live probe indentation) with soft organic borders
-    float reliefShade = clamp(N.y * 0.34 + N.x * 0.14, -0.28, 0.28);
-    float microSkin = noise3(vWorldPos * 2.2) * 0.04;
-    base *= mix(1.0, 0.96 + reliefShade * 0.22 + microSkin, detail);
-    float yFade = 1.0 - smoothstep(10.6, 12.75, abs(vWorldPos.y));
-    float latFade = 1.0 - smoothstep(13.0, 15.4, abs(vWorldPos.x + 0.65));
-    float edgeFade = clamp(yFade * latFade, 0.0, 1.0);
-    if (alpha < 0.72) {
-      float reliefRim = clamp(abs(N.y) * 0.50 + pow(1.0 - ndotv, 1.38), 0.0, 1.2);
-      float glassMod = mix(0.54, 1.56, clamp(reliefRim, 0.0, 1.0));
-      alpha = clamp(alpha * glassMod * mix(1.0, edgeFade, 0.85), 0.0, 0.86);
+    if (uSkinEdgeFade > 0.5) {
+      // Thorax Skin & Fibrous Pericardium: Sculpted anatomical relief shell with soft outer chest border fade
+      float reliefShade = clamp(N.y * 0.34 + N.x * 0.14, -0.28, 0.28);
+      float microSkin = noise3(vWorldPos * 2.2) * 0.04;
+      base *= mix(1.0, 0.96 + reliefShade * 0.22 + microSkin, detail);
+      float yFade = 1.0 - smoothstep(10.6, 12.75, abs(vWorldPos.y));
+      float latFade = 1.0 - smoothstep(13.0, 15.4, abs(vWorldPos.x + 0.65));
+      float edgeFade = clamp(yFade * latFade, 0.0, 1.0);
+      if (alpha < 0.72) {
+        float reliefRim = clamp(abs(N.y) * 0.50 + pow(1.0 - ndotv, 1.38), 0.0, 1.2);
+        float glassMod = mix(0.54, 1.56, clamp(reliefRim, 0.0, 1.0));
+        alpha = clamp(alpha * glassMod * mix(1.0, edgeFade, 0.85), 0.0, 0.86);
+      } else {
+        alpha = clamp(alpha * mix(1.0, edgeFade, 0.92), 0.0, 0.98);
+      }
+      base += vec3(0.09, 0.07, 0.05) * fresnel * detail;
+      sssTint = vec3(0.84, 0.50, 0.38);
+      sssAmt = 0.14 * detail;
+      specMul = 1.05;
+      effShininess = 36.0;
     } else {
-      // High-opacity / Sculpted Relief mode: stay rich & opaque across chest while feathering the outer cut boundary cleanly
-      alpha = clamp(alpha * mix(1.0, edgeFade, 0.92), 0.0, 0.98);
+      // Hand Skin Layer (Epidermis / Dermis / Hypodermis): color-stable, no chest edge-fade, no N.y alpha jumping
+      float microSkin = noise3(vWorldPos * 3.0) * 0.015;
+      base *= mix(1.0, 0.992 + microSkin, detail);
+      if (alpha < 0.88) {
+        alpha = clamp(alpha * mix(0.90, 1.12, fresnel), 0.05, 0.92);
+      }
+      base += vec3(0.06, 0.04, 0.03) * fresnel * detail;
+      sssTint = vec3(0.86, 0.50, 0.36);
+      sssAmt = 0.16 * detail;
+      specMul = 0.72;
+      effShininess = max(8.0, uShininess);
     }
-    base += vec3(0.09, 0.07, 0.05) * fresnel * detail;
-    sssTint = vec3(0.84, 0.50, 0.38);
-    sssAmt = 0.14 * detail;
-    specMul = 1.05;
-    effShininess = 36.0;
   } else if (uMaterialId == 7) {
     // Liver (Glisson's capsule): moist mahogany specular + lobular micro-variation
     float lobule = noise3(vWorldPos * 2.4);
@@ -650,6 +663,7 @@ export class Viewport3D {
       uBeamParams: gl.getUniformLocation(this.program, "uBeamParams"),
       uBeamSliceGlow: gl.getUniformLocation(this.program, "uBeamSliceGlow"),
       uClipSide: gl.getUniformLocation(this.program, "uClipSide"),
+      uSkinEdgeFade: gl.getUniformLocation(this.program, "uSkinEdgeFade"),
     };
 
     this.outlineProgram = linkProgram(gl, OUTLINE_VERT_SRC, OUTLINE_FRAG_SRC);
@@ -1362,6 +1376,7 @@ export class Viewport3D {
       gl.uniform3f(this.loc.uBeamNormal, bNorm[0], bNorm[1], bNorm[2]);
       gl.uniform3f(this.loc.uBeamDir, bDir[0], bDir[1], bDir[2]);
       gl.uniform3f(this.loc.uBeamMark, bMark[0], bMark[1], bMark[2]);
+      gl.uniform1f(this.loc.uSkinEdgeFade, 0.0);
       const bandHalfThick = sliceCut3D ? 0.22 : 0.14;
       gl.uniform4f(
         this.loc.uBeamParams,
@@ -1442,6 +1457,8 @@ export class Viewport3D {
     gl.depthMask(false);
 
     transparentInner.sort((a, b) => {
+      const ordDiff = (a.transparentOrder ?? 0) - (b.transparentOrder ?? 0);
+      if (ordDiff !== 0) return ordDiff;
       const ca = a.mesh.bounds?.center || [0, 0, 0];
       const cb = b.mesh.bounds?.center || [0, 0, 0];
       const da = Math.hypot(ca[0] - eye[0], ca[1] - eye[1], ca[2] - eye[2]);
@@ -1451,13 +1468,22 @@ export class Viewport3D {
 
     for (const item of transparentInner) {
       const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
-      const inkS = useInk && !item.noOutline && item.opacity >= 0.68 ? 0.55 : 0.0;
+      const inkS = useInk && !item.noOutline && item.opacity >= 0.30
+        ? (item.opacity >= 0.68 ? 0.55 : 0.42)
+        : 0.0;
       const allowGlow = hasBeam && item.isAnatomy && (!useVectorContours || sliceCut3D) ? 1.0 : 0.0;
       const itemClip = item.isAnatomy ? activeClipSide : 0.0;
+      if (item.cullBackFaces) {
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+      } else {
+        gl.disable(gl.CULL_FACE);
+      }
       gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
       gl.uniform1f(this.loc.uClipSide, itemClip);
       this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS, item.materialId || 0);
     }
+    gl.disable(gl.CULL_FACE);
 
     // 5. Luminous Ultrasound Beam Fan + Depth Ticks + Centerline Axis
     //    Drawn BEFORE outer skin so it naturally stays inside the chest and NEVER creates cyan triangular
@@ -1496,6 +1522,7 @@ export class Viewport3D {
     if (transparentSkin.length > 0) {
       gl.uniform1f(this.loc.uBeamSliceGlow, 0.0);
       gl.uniform1f(this.loc.uClipSide, 0.0);
+      gl.uniform1f(this.loc.uSkinEdgeFade, 1.0);
       for (const item of transparentSkin) {
         const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
         if (item.cullBackFaces) {
@@ -1507,6 +1534,7 @@ export class Viewport3D {
         gl.depthMask(false);
         this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, 0.0, item.materialId || 6);
       }
+      gl.uniform1f(this.loc.uSkinEdgeFade, 0.0);
       gl.disable(gl.CULL_FACE);
     }
 

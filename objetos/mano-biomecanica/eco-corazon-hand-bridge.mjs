@@ -10,16 +10,16 @@
  *   - Fallback procedural limpio si `fco-hand.bin` todavía está descargando.
  */
 
-import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261221mpro26";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261221mpro26";
+import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261221mpro27";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261221mpro27";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "./fco-hand-skin.mjs?v=20261221mpro26";
+} from "./fco-hand-skin.mjs?v=20261221mpro27";
 import {
   createDefaultProceduralParams,
   evaluateProceduralDynamics,
-} from "./motor-procedural.mjs?v=20261221mpro26";
+} from "./motor-procedural.mjs?v=20261221mpro27";
 
 const TERRACOTA_CEL_RGB = Object.freeze([0.71, 0.50, 0.38]); // #b57f61
 
@@ -29,8 +29,8 @@ const GHOST_LAYERS = Object.freeze({
   ligaments: true,
   tendons: true,
   muscles: true,
-  hypodermis: true,
-  dermis: true,
+  hypodermis: false,
+  dermis: false,
   skin: true,
   skinTranslucent: true,
 });
@@ -174,6 +174,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
           useFcoRig: useFco,
           fastInteractive: Boolean(isInteracting && lastWarmJoints && useFco),
           warmStartJoints: lastWarmJoints,
+          preferInitialContinuity: Boolean(lastWarmJoints),
         }
       );
       lastWarmJoints = handResult.joints;
@@ -198,7 +199,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         probeType,
         surfaceField,
         procedural: procDyn,
-        deferSubLayers: Boolean(isInteracting),
+        deferSubLayers: false,
       });
 
       const tagged = rawItems.map((it) => ({

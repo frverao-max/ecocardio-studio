@@ -461,6 +461,7 @@ export function solveFingerIKToTarget({
   refineOnly = false,
   evalChainOverride = null,
   pinkyBias = null,
+  preferInitialContinuity = false,
 }) {
   const tipRadius = seg.radii[3];
   const angles = { ...initialAngles };
@@ -782,10 +783,10 @@ export function solveFingerIKToTarget({
                     ]
                   : [{ mcpFlex: 24, mcpAbd: 4, pipFlex: 32 }])
             : [{ ...angles }];
-    let globalBestCost = Infinity;
+    let globalBestScore = Infinity;
     let globalBestAngles = { ...angles };
-    for (const seed of seeds) {
-      const cand = { ...seed };
+    for (let sIdx = 0; sIdx < seeds.length; sIdx++) {
+      const cand = { ...seeds[sIdx] };
       let bestCost = costFn(cand);
       for (const stepDeg of stepSchedule) {
         for (let it = 0; it < 2; it++) {
@@ -806,8 +807,12 @@ export function solveFingerIKToTarget({
           }
         }
       }
-      if (bestCost < globalBestCost) {
-        globalBestCost = bestCost;
+      // M-PRO-27: histéresis de continuidad para la semilla inicial (warm-start)
+      const cmpScore = preferInitialContinuity && sIdx === 0 && Number.isFinite(bestCost) && bestCost < 120
+        ? bestCost - 0.14
+        : bestCost;
+      if (cmpScore < globalBestScore) {
+        globalBestScore = cmpScore;
         globalBestAngles = cand;
       }
     }

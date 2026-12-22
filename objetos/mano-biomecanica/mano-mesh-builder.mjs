@@ -25,9 +25,9 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro26";
-import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro20";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro26";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro27";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro27";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro27";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -94,14 +94,22 @@ function appendEllipsoid(pos, idx, center, axX, axY, axZ, rx, ry, rz, lat = 8, l
   }
 }
 
-/** Cilindro anatómico con epífisis sutiles entre punto A y punto B (huesos). */
-function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10) {
+/** Cilindro anatómico con epífisis sutiles entre punto A y punto B (huesos), con eje de referencia estable. */
+function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10, refAxis = null) {
   const dir = sub3(b, a);
   const len = Math.hypot(dir[0], dir[1], dir[2]);
   if (len < 1e-4) return;
   const t = scale3(dir, 1 / len);
-  const up = Math.abs(t[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
-  const u = norm3(cross3(t, up));
+  let u = null;
+  if (refAxis) {
+    const rProj = sub3(refAxis, scale3(t, refAxis[0] * t[0] + refAxis[1] * t[1] + refAxis[2] * t[2]));
+    const rLen = Math.hypot(rProj[0], rProj[1], rProj[2]);
+    if (rLen > 1e-3) u = norm3(cross3(t, scale3(rProj, 1 / rLen)));
+  }
+  if (!u) {
+    const up = Math.abs(t[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+    u = norm3(cross3(t, up));
+  }
   const v = norm3(cross3(u, t));
 
   const rings = [
@@ -449,7 +457,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         procedural: proc,
       })
     : null;
-  const fcoSkel = useFcoMesh && (showBones || showJoints || showLigaments || showTendons || showMuscles) && (hasAnySkinLayer || !showSkin)
+  const fcoSkel = useFcoMesh && (showBones || showJoints || showLigaments || showTendons || showMuscles || showSkin)
     ? computeFcoInternalSkeleton(handResult, {
         handedness: opts.handedness || handResult.handedness || "right",
         probePose: opts.probePose || null,
@@ -470,11 +478,11 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     if (showArm) {
       if (showUpperArm) {
         const hum = handResult.armBones.humerus;
-        appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 8);
+        appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 8, fd.z);
       }
 
       const uln = handResult.armBones.ulna;
-      appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 7);
+      appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 7, fd.z);
       // Olécranon (relieve posterior proximal del cúbito) y cabeza/estiloides cubital distal
       const ulnDir = norm3(sub3(uln.b, uln.a));
       const olecranonPos = add3(sub3(uln.a, scale3(ulnDir, 0.52)), scale3(fd.z, -0.38));
@@ -488,13 +496,13 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       const radDir = norm3(sub3(rad.b, rad.a));
       const radNeck = sub3(rad.b, scale3(radDir, 2.3));
       appendEllipsoid(radiusPos, radiusIdx, rad.a, fd.x, radDir, fd.z, 0.82, 0.42, 0.82, 4, 7);
-      appendBoneSegment(radiusPos, radiusIdx, rad.a, radNeck, 0.54, 0.62, 7);
+      appendBoneSegment(radiusPos, radiusIdx, rad.a, radNeck, 0.54, 0.62, 7, fd.z);
       if (rc) {
         // Epífisis distal sólida continua (sin horquilla Y) con inclinación radial 22.8° y tilt volar 13.5°
         const sideSign = handResult.handedness === "left" ? -1 : 1;
         appendFlaredDistalRadius(radiusPos, radiusIdx, radNeck, fd, sideSign, rc);
       } else {
-        appendBoneSegment(radiusPos, radiusIdx, radNeck, rad.b, 0.62, 0.88, 7);
+        appendBoneSegment(radiusPos, radiusIdx, radNeck, rad.b, 0.62, 0.88, 7, fd.z);
         const radStyloid = add3(rad.b, scale3(radDir, 0.42));
         appendSphere(radiusPos, radiusIdx, radStyloid, 0.34, 3, 5);
       }
@@ -510,7 +518,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       for (const f of fcoSkel.fingers) {
         for (let k = 0; k < f.joints.length - 1; k++) {
           const r = f.radii[Math.min(k, f.radii.length - 1)];
-          appendBoneSegment(bonePos, boneIdx, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 6);
+          appendBoneSegment(bonePos, boneIdx, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 6, wf.z);
         }
       }
     } else {
@@ -525,7 +533,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       // Metacarpianos y 14 falanges
       for (const f of Object.values(handResult.fingers)) {
         for (const b of f.bones) {
-          appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6);
+          appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6, wf.z);
         }
       }
     }
@@ -843,6 +851,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: hypoCol,
           materialId: 6,
           opacity: hOp,
+          cullBackFaces: true,
+          transparentOrder: 10,
           noOutline: !isOuter,
           visible: true,
           shininess: 18,
@@ -860,6 +870,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: dermisCol,
           materialId: 6,
           opacity: dOp,
+          cullBackFaces: true,
+          transparentOrder: 20,
           noOutline: !isOuter,
           visible: true,
           shininess: 22,
@@ -876,11 +888,89 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
           materialId: 6,
           opacity: baseOpacity,
+          cullBackFaces: true,
+          transparentOrder: 30,
           noOutline: !useSkinOutline,
           visible: true,
           shininess: skinShininessOverride !== null ? skinShininessOverride : (isTranslucent ? 20 : 24),
           priority: isTranslucent ? 1.5 : 4.1,
         });
+
+        // M-PRO-27: Uñas dorsales anatómicas (D1–D5) asentadas al ras sobre la piel real de fco-hand.bin
+        if (fcoSkel && Array.isArray(fcoSkel.fingers) && fcoMesh.positions && fcoMesh.positions.length > 0) {
+          const nailPos = [];
+          const nailIdx = [];
+          const fPos = fcoMesh.positions;
+          const fNorm = fcoMesh.normals;
+          const sideSign = handResult.handedness === "left" ? -1 : 1;
+          const nailSpecs = fcoSkel.fingers.map((f) => {
+            const dip = f.joints[f.joints.length - 2];
+            const tip = f.joints[f.joints.length - 1];
+            const dir = sub3(tip, dip);
+            const len = Math.hypot(dir[0], dir[1], dir[2]);
+            const yAx = len > 1e-4 ? scale3(dir, 1 / len) : wf.y;
+            const rBone = f.radii[f.radii.length - 1] || 0.24;
+            const mid = add3(dip, scale3(dir, 0.56));
+            let dRef;
+            if (f.id === "thumb") {
+              const rawD = add3(scale3(wf.x, sideSign * 0.72), scale3(wf.z, -0.69));
+              dRef = norm3(sub3(rawD, scale3(yAx, rawD[0] * yAx[0] + rawD[1] * yAx[1] + rawD[2] * yAx[2])));
+            } else {
+              // Para marco diestro wf, cross3(yAx, wf.x) apunta SIEMPRE al dorso incluso con flexión > 90°
+              const cD = cross3(yAx, wf.x);
+              dRef = Math.hypot(cD[0], cD[1], cD[2]) > 0.12 ? norm3(cD) : norm3(scale3(wf.z, -1));
+            }
+            const xAx = norm3(cross3(yAx, dRef));
+            const zAx = norm3(cross3(xAx, yAx));
+            return { id: f.id, mid, yAx, xAx, zAx, len, rBone, maxD: -Infinity };
+          });
+          // Un solo barrido rápido sobre fcoMesh.positions + normales para clavar cada uña al lecho ungueal real
+          for (let i = 0; i < fPos.length; i += 6) {
+            const px = fPos[i];
+            const py = fPos[i + 1];
+            const pz = fPos[i + 2];
+            for (let fi = 0; fi < nailSpecs.length; fi++) {
+              const ns = nailSpecs[fi];
+              const dx = px - ns.mid[0];
+              const dy = py - ns.mid[1];
+              const dz = pz - ns.mid[2];
+              if (Math.abs(dx) > 0.95 || Math.abs(dy) > 0.95 || Math.abs(dz) > 0.95) continue;
+              const along = dx * ns.yAx[0] + dy * ns.yAx[1] + dz * ns.yAx[2];
+              if (Math.abs(along) > 0.20) continue;
+              const lat = Math.abs(dx * ns.xAx[0] + dy * ns.xAx[1] + dz * ns.xAx[2]);
+              if (lat > ns.rBone * 0.62) continue;
+              if (fNorm) {
+                const nDot = fNorm[i] * ns.zAx[0] + fNorm[i + 1] * ns.zAx[1] + fNorm[i + 2] * ns.zAx[2];
+                if (nDot <= 0.30) continue;
+              }
+              const dors = dx * ns.zAx[0] + dy * ns.zAx[1] + dz * ns.zAx[2];
+              if (dors > ns.maxD && dors < 0.90) ns.maxD = dors;
+            }
+          }
+          for (const ns of nailSpecs) {
+            const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD - 0.018 : ns.rBone * 1.02;
+            const nailCenter = add3(ns.mid, scale3(ns.zAx, dorsOff));
+            const nWid = ns.id === "thumb" ? 0.28 : ns.id === "pinky" ? 0.17 : 0.21;
+            const nLen = Math.min(0.36, Math.max(0.20, ns.len * 0.24));
+            appendEllipsoid(nailPos, nailIdx, nailCenter, ns.xAx, ns.yAx, ns.zAx, nWid, nLen, 0.030, 3, 6);
+          }
+          if (nailIdx.length > 0) {
+            items.push({
+              id: "hand_fco_nails",
+              pickId: "hand_fco_nails",
+              label: "Uñas dorsales (lámina ungueal D1–D5)",
+              mesh: finalizeMesh(nailPos, nailIdx),
+              color3D: palette.nail,
+              opacity: isTranslucent ? Math.min(0.88, baseOpacity + 0.28) : 0.98,
+              cullBackFaces: true,
+              transparentOrder: 32,
+              noOutline: true,
+              visible: true,
+              shininess: 58,
+              priority: isTranslucent ? 1.7 : 4.3,
+            });
+          }
+        }
       }
 
       // Antebrazo conectado concéntricamente al centro real del puño FCO (sin brazo/hombro si showUpperArm === false)
@@ -906,6 +996,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: showSkin ? (isTranslucent ? palette.skinHybrid : palette.skinOrganic) : (showDermis ? dermisCol : hypoCol),
           materialId: 6,
           opacity: baseOpacity,
+          cullBackFaces: true,
+          transparentOrder: 30,
           noOutline: skinOutlineOpt !== null ? !skinOutlineOpt : isTranslucent,
           visible: true,
           shininess: skinShininessOverride !== null ? skinShininessOverride : (isTranslucent ? 20 : 24),
@@ -1007,6 +1099,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: hypoCol,
           materialId: 6,
           opacity: isOuter ? 0.88 : 0.34,
+          cullBackFaces: true,
+          transparentOrder: 10,
           noOutline: !isOuter,
           visible: true,
           shininess: 18,
@@ -1029,6 +1123,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: dermisCol,
           materialId: 6,
           opacity: isOuter ? 0.86 : 0.30,
+          cullBackFaces: true,
+          transparentOrder: 20,
           noOutline: !isOuter,
           visible: true,
           shininess: 22,
@@ -1044,6 +1140,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
           materialId: 6,
           opacity: skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : palette.organicOpacity),
+          cullBackFaces: true,
+          transparentOrder: 30,
           noOutline: isTranslucent,
           visible: true,
           shininess: isTranslucent ? 16 : 24,
@@ -1059,6 +1157,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           mesh: finalizeMesh(nailPos, nailIdx),
           color3D: palette.nail,
           opacity: 0.98,
+          cullBackFaces: true,
+          transparentOrder: 32,
           noOutline: true,
           visible: true,
           shininess: 58,
@@ -1072,6 +1172,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           mesh: finalizeMesh(nailPos, nailIdx),
           color3D: palette.nail,
           opacity: 0.55,
+          cullBackFaces: true,
+          transparentOrder: 32,
           noOutline: true,
           visible: true,
           shininess: 46,
@@ -1094,6 +1196,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       color3D: palette.anchor,
       emissive: theme === "paper" ? 0.28 : 0.52,
       opacity: 0.86,
+      transparentOrder: 40,
       noOutline: true,
       visible: true,
       priority: 4.8,
@@ -1112,6 +1215,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: palette.contactOk,
           emissive: theme === "paper" ? 0.24 : 0.48,
           opacity: 0.90,
+          transparentOrder: 42,
           noOutline: true,
           visible: true,
           priority: 4.9,

@@ -111,14 +111,22 @@ function appendEllipsoid(pos, idx, center, axX, axY, axZ, rx, ry, rz, lat = 3, l
   }
 }
 
-/** Tubo fino (tendón o ligamento cordonal) entre dos puntos. */
-function appendCord(pos, idx, a, b, rA, rB = rA, segs = 5) {
+/** Tubo fino (tendón o ligamento cordonal) entre dos puntos, con eje de referencia estable. */
+function appendCord(pos, idx, a, b, rA, rB = rA, segs = 5, refAxis = null) {
   const dir = sub3(b, a);
   const len = Math.hypot(dir[0], dir[1], dir[2]);
   if (len < 1e-4) return;
   const t = scale3(dir, 1 / len);
-  const ref = Math.abs(t[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
-  const u = norm3(cross3(t, ref));
+  let u = null;
+  if (refAxis) {
+    const rProj = sub3(refAxis, scale3(t, dot3(refAxis, t)));
+    const rLen = Math.hypot(rProj[0], rProj[1], rProj[2]);
+    if (rLen > 1e-3) u = norm3(cross3(t, scale3(rProj, 1 / rLen)));
+  }
+  if (!u) {
+    const ref = Math.abs(t[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0];
+    u = norm3(cross3(t, ref));
+  }
   const v = norm3(cross3(u, t));
 
   const base = pos.length / 3;
@@ -180,12 +188,12 @@ function appendRibbonBox(pos, idx, a, b, widthDir, halfWidth, halfThick) {
   idx.push(base + 4, base + 5, base + 6, base + 4, base + 6, base + 7);
 }
 
-/** Polilínea continua de tubos finos conectados. */
-function appendPolylineCord(pos, idx, pts, radii, segs = 5) {
+/** Polilínea continua de tubos finos conectados con referencia de sección estable. */
+function appendPolylineCord(pos, idx, pts, radii, segs = 5, refAxis = null) {
   for (let i = 0; i < pts.length - 1; i++) {
     const rA = Array.isArray(radii) ? radii[Math.min(i, radii.length - 1)] : radii;
     const rB = Array.isArray(radii) ? radii[Math.min(i + 1, radii.length - 1)] : radii;
-    appendCord(pos, idx, pts[i], pts[i + 1], rA, rB, segs);
+    appendCord(pos, idx, pts[i], pts[i + 1], rA, rB, segs, refAxis);
   }
 }
 
@@ -472,7 +480,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
     // Cuerda oblicua proximal (cúbito proximal → radio bajo tuberosidad)
     const cordU = add3(lerp3(ulnBone.a, ulnBone.b, 0.08), scale3(fd.z, 0.28));
     const cordR = add3(lerp3(radBone.a, radBone.b, 0.19), scale3(fd.z, 0.22));
-    appendCord(pos, idx, cordU, cordR, 0.11, 0.10, 5);
+    appendCord(pos, idx, cordU, cordR, 0.11, 0.10, 5, fd.z);
 
     items.push({
       id: "netter_forearm_ligaments",
@@ -553,27 +561,27 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
     const sigNotchDors = frameToWorld(fd, -sideSign * 0.24, -0.18, -0.44);
 
     // Radiocarpiano palmar (radiocapitada + radioescafosemilunar)
-    appendCord(wPos, wIdx, radPalmEdge, add3(capPos, scale3(wf.z, 0.44)), 0.14, 0.13, 5);
-    appendCord(wPos, wIdx, radPalmMid, add3(lunPos, scale3(wf.z, 0.40)), 0.13, 0.12, 5);
-    appendCord(wPos, wIdx, radPalmEdge, add3(scaphPos, scale3(wf.z, 0.36)), 0.12, 0.11, 5);
+    appendCord(wPos, wIdx, radPalmEdge, add3(capPos, scale3(wf.z, 0.44)), 0.14, 0.13, 5, wf.z);
+    appendCord(wPos, wIdx, radPalmMid, add3(lunPos, scale3(wf.z, 0.40)), 0.13, 0.12, 5, wf.z);
+    appendCord(wPos, wIdx, radPalmEdge, add3(scaphPos, scale3(wf.z, 0.36)), 0.12, 0.11, 5, wf.z);
     // Cubitocarpiano palmar
-    appendCord(wPos, wIdx, ulnPalm, add3(lunPos, scale3(wf.z, 0.38)), 0.12, 0.11, 5);
-    appendCord(wPos, wIdx, ulnPalm, add3(triqPos, scale3(wf.z, 0.36)), 0.12, 0.11, 5);
+    appendCord(wPos, wIdx, ulnPalm, add3(lunPos, scale3(wf.z, 0.38)), 0.12, 0.11, 5, wf.z);
+    appendCord(wPos, wIdx, ulnPalm, add3(triqPos, scale3(wf.z, 0.36)), 0.12, 0.11, 5, wf.z);
     // Radiocarpiano dorsal
-    appendCord(wPos, wIdx, radDorsEdge, add3(lunPos, scale3(wf.z, -0.42)), 0.13, 0.12, 5);
-    appendCord(wPos, wIdx, radDorsEdge, add3(triqPos, scale3(wf.z, -0.38)), 0.12, 0.11, 5);
+    appendCord(wPos, wIdx, radDorsEdge, add3(lunPos, scale3(wf.z, -0.42)), 0.13, 0.12, 5, wf.z);
+    appendCord(wPos, wIdx, radDorsEdge, add3(triqPos, scale3(wf.z, -0.38)), 0.12, 0.11, 5, wf.z);
     // Colaterales radial y cubital
-    appendCord(wPos, wIdx, radStyl, add3(scaphPos, scale3(wf.x, sideSign * 0.46)), 0.14, 0.12, 5);
-    appendCord(wPos, wIdx, ulnStyl, add3(triqPos, scale3(wf.x, -sideSign * 0.38)), 0.13, 0.11, 5);
-    appendCord(wPos, wIdx, ulnStyl, pisPos, 0.10, 0.10, 5);
+    appendCord(wPos, wIdx, radStyl, add3(scaphPos, scale3(wf.x, sideSign * 0.46)), 0.14, 0.12, 5, wf.z);
+    appendCord(wPos, wIdx, ulnStyl, add3(triqPos, scale3(wf.x, -sideSign * 0.38)), 0.13, 0.11, 5, wf.z);
+    appendCord(wPos, wIdx, ulnStyl, pisPos, 0.10, 0.10, 5, wf.z);
     // DRUJ palmar y dorsal
-    appendCord(wPos, wIdx, sigNotchPalm, ulnPalm, 0.11, 0.11, 5);
-    appendCord(wPos, wIdx, sigNotchDors, ulnDors, 0.11, 0.11, 5);
+    appendCord(wPos, wIdx, sigNotchPalm, ulnPalm, 0.11, 0.11, 5, wf.z);
+    appendCord(wPos, wIdx, sigNotchDors, ulnDors, 0.11, 0.11, 5, wf.z);
     // Ligamentos intercarpianos palmares/dorsales (escafolunar, lunopiramidal, escafotrapecio, capitohamato)
-    appendCord(wPos, wIdx, scaphPos, lunPos, 0.085, 0.085, 4);
-    appendCord(wPos, wIdx, lunPos, triqPos, 0.085, 0.085, 4);
-    appendCord(wPos, wIdx, scaphPos, trapPos, 0.080, 0.080, 4);
-    appendCord(wPos, wIdx, capPos, hamPos, 0.090, 0.090, 4);
+    appendCord(wPos, wIdx, scaphPos, lunPos, 0.085, 0.085, 4, wf.z);
+    appendCord(wPos, wIdx, lunPos, triqPos, 0.085, 0.085, 4, wf.z);
+    appendCord(wPos, wIdx, scaphPos, trapPos, 0.080, 0.080, 4, wf.z);
+    appendCord(wPos, wIdx, capPos, hamPos, 0.090, 0.090, 4, wf.z);
 
     items.push({
       id: "netter_wrist_ligaments",
@@ -620,8 +628,8 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
     for (const pair of cmcPairs) {
       const f = fingers[pair.fk];
       if (!f || f.joints.length < 2) continue;
-      appendCord(hPos, hIdx, add3(pair.carp, scale3(wf.z, 0.24 * scaleTag)), add3(f.joints[0], scale3(wf.z, 0.22 * scaleTag)), 0.085, 0.080, 4);
-      appendCord(hPos, hIdx, add3(pair.carp, scale3(wf.z, -0.22 * scaleTag)), add3(f.joints[0], scale3(wf.z, -0.20 * scaleTag)), 0.075, 0.072, 4);
+      appendCord(hPos, hIdx, add3(pair.carp, scale3(wf.z, 0.24 * scaleTag)), add3(f.joints[0], scale3(wf.z, 0.22 * scaleTag)), 0.085, 0.080, 4, wf.z);
+      appendCord(hPos, hIdx, add3(pair.carp, scale3(wf.z, -0.22 * scaleTag)), add3(f.joints[0], scale3(wf.z, -0.20 * scaleTag)), 0.075, 0.072, 4, wf.z);
     }
 
     // Placas palmares redondeadas (fibrocartílago volar liso, sin esquinas salientes) y colaterales en MCP/PIP/DIP
@@ -650,7 +658,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
           for (const latSign of [-1, 1]) {
             const cA = add3(pJoint, add3(scale3(frP.y, -0.26), scale3(frP.x, latSign * (rJ + 0.04))));
             const cB = add3(pJoint, add3(scale3(frD.y, 0.22), add3(scale3(frD.x, latSign * (rJ + 0.03)), scale3(frD.z, rJ * 0.32))));
-            appendCord(hPos, hIdx, cA, cB, 0.064, 0.058, 4);
+            appendCord(hPos, hIdx, cA, cB, 0.064, 0.058, 4, frP.z);
           }
         }
       }
@@ -739,7 +747,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
           appendAnnularPulley(pPos, pIdx, lerp3(a, b, 0.35), fr.y, fr.z, r + 0.04, r + 0.12, 0.28 * scaleTag, 7);
         }
       }
-      appendPolylineCord(fPos, fIdx, flexPts, isThumb ? 0.12 : 0.105, 5);
+      appendPolylineCord(fPos, fIdx, flexPts, isThumb ? 0.12 : 0.105, 5, wf.z);
 
       // --- 3. TENDÓN EXTENSOR (antebrazo dorsal -> bajo retináculo extensor -> capuchón -> distal) ---
       const eSlotX = fingerDorsSlots[fk] * sideSign;
@@ -762,8 +770,8 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
             const hoodC = add3(b, scale3(fr.z, -(r + 0.08)));
             appendRibbonBox(ePos, eIdx, add3(hoodC, scale3(fr.y, -0.32)), add3(hoodC, scale3(fr.y, 0.34)), fr.x, r + 0.14, 0.045);
             // Bandas sagitales radial y cubital abrazando la cápsula MCP
-            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, r + 0.14)), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4);
-            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, -(r + 0.14))), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4);
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, r + 0.14)), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4, fr.z);
+            appendCord(ePos, eIdx, add3(hoodC, scale3(fr.x, -(r + 0.14))), add3(b, scale3(fr.z, r * 0.42)), 0.052, 0.048, 4, fr.z);
           }
         } else if (k === f.joints.length - 2) {
           extPts.push(add3(lerp3(a, b, 0.35), scale3(fr.z, -(r + 0.04))));
@@ -772,7 +780,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
           extPts.push(add3(b, scale3(fr.z, -(r + 0.05))));
         }
       }
-      appendPolylineCord(ePos, eIdx, extPts, isThumb ? 0.10 : 0.09, 5);
+      appendPolylineCord(ePos, eIdx, extPts, isThumb ? 0.10 : 0.09, 5, wf.z);
     }
 
     // Tendón APL (abductor largo del pulgar): estiloides radial → base 1.er metacarpiano (Lám. 457)
@@ -781,7 +789,7 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       if (showArm) aplPts.push(frameToWorld(fd, sideSign * 1.38, -3.8, 0.10));
       aplPts.push(frameToWorld(fd, sideSign * 1.62, 0.25, 0.14));
       aplPts.push(add3(fingers.thumb.joints[0], scale3(wf.x, sideSign * 0.26)));
-      appendPolylineCord(ePos, eIdx, aplPts, 0.095, 4);
+      appendPolylineCord(ePos, eIdx, aplPts, 0.095, 4, wf.z);
     }
 
     if (fIdx.length > 0) {

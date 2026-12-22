@@ -31,7 +31,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro26";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro27";
 import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro10";
 
 /** Catálogo declarativo de todos los músculos de la mano/antebrazo modelados en M-PRO-20. */
@@ -148,7 +148,13 @@ function appendMuscleBelly(pos, idx, a, b, rWid, rThick, flatAxis, clearFn, ring
   const t = scale3(dir, 1 / len);
   const fProj = sub3(flatAxis, scale3(t, dot3(flatAxis, t)));
   const fLen = Math.hypot(fProj[0], fProj[1], fProj[2]);
-  const nAx = fLen > 1e-4 ? scale3(fProj, 1 / fLen) : norm3(cross3(t, Math.abs(t[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0]));
+  let nAx;
+  if (fLen > 1e-4) {
+    nAx = scale3(fProj, 1 / fLen);
+  } else {
+    const alt = Math.abs(t[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0];
+    nAx = norm3(cross3(t, alt));
+  }
   const wAx = norm3(cross3(t, nAx));
 
   const base = pos.length / 3;
@@ -321,11 +327,12 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
   const hypoB = proc ? proc.hypothenarBulge : 1.0;
   const interB = proc ? proc.interosseiBulge : 1.0;
   const armB = proc ? proc.forearmBulge : 1.0;
-  const tint = proc ? proc.effortTint || 0 : 0;
+  // M-PRO-27: limitar el tinte dinámico por esfuerzo para evitar cambios cromáticos al mover la mano
+  const eTint = Math.min(0.035, (proc?.effortTint || 0) * 0.25);
   const tintRgb = (rgb) => [
-    Math.min(1, rgb[0] + tint * 0.55),
-    Math.max(0, rgb[1] - tint * 0.14),
-    Math.max(0, rgb[2] - tint * 0.10),
+    Math.min(1, rgb[0] + eTint * 0.55),
+    Math.max(0, rgb[1] - eTint * 0.14),
+    Math.max(0, rgb[2] - eTint * 0.10),
   ];
 
   const th = fingers.thumb;

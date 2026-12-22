@@ -9,7 +9,7 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261221mpro12";
+import { Viewport3D } from "../src/webgl3d.js?v=20261221mpro27";
 import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221f";
 import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221f";
 import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221f";
@@ -42,18 +42,18 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro26";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro26";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro27";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro27";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro26";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro27";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro26";
+} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro27";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
   DEFAULT_PALETTE_ID,
@@ -66,7 +66,7 @@ import {
   applyKeyboardMechanicStep,
   quatFromYawPitch,
   orbitQuaternion,
-} from "./paletas-y-atajos.mjs?v=20261221mpro26";
+} from "./paletas-y-atajos.mjs?v=20261221mpro27";
 import { AxisGizmo } from "../src/axis-gizmo.js?v=20261221tab05";
 import {
   computeTwoFingerGesture,
@@ -163,7 +163,7 @@ const labState = {
   surfaceRespPct: 0,
   paletteId: savedPal?.paletteId && LAB_PALETTES[savedPal.paletteId] ? savedPal.paletteId : DEFAULT_PALETTE_ID,
   colorOverrides: savedPal?.colorOverrides && typeof savedPal.colorOverrides === "object" ? savedPal.colorOverrides : {},
-  skinOpacityPct: Number.isFinite(savedPal?.skinOpacityPct) ? savedPal.skinOpacityPct : 46,
+  skinOpacityPct: Number.isFinite(savedPal?.skinOpacityPct) ? savedPal.skinOpacityPct : 52,
   skinShininess: Number.isFinite(savedPal?.skinShininess) ? savedPal.skinShininess : 20,
   skinOutline: typeof savedPal?.skinOutline === "boolean" ? savedPal.skinOutline : true,
   sceneBrightnessPct: Number.isFinite(savedPal?.sceneBrightnessPct) ? savedPal.sceneBrightnessPct : 94,
@@ -189,8 +189,8 @@ const labState = {
     tendons: true,
     muscles: true,
     softTissues: true,
-    hypodermis: true,
-    dermis: true,
+    hypodermis: false,
+    dermis: false,
     skin: true,
     skinTranslucent: true,
   },
@@ -837,6 +837,7 @@ function renderFrame(dtMs = 0, opts = null) {
       color3D: surfCol,
       opacity: isRibs ? 0.68 : isWavy || isCylinder || isDome || isDeformable || isThorax ? 0.78 : 0.80,
       isOuterSkin: false,
+      transparentOrder: -10,
       visible: true,
       shininess: 18,
       priority: 1.0,
@@ -966,10 +967,12 @@ function renderFrame(dtMs = 0, opts = null) {
         useFcoRig: Boolean(labState.useFcoMesh && fcoHandSkin),
         fastInteractive: isInteractiveDrag && Boolean(lastWarmHandJoints),
         warmStartJoints: lastWarmHandJoints,
+        preferInitialContinuity: Boolean(lastWarmHandJoints),
       }
     );
     lastWarmHandJoints = handResult.joints;
     procDyn = evaluateProceduralDynamics(handResult, displayPacket, labState.procedural);
+    const deferSubLayers = false;
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
@@ -987,7 +990,7 @@ function renderFrame(dtMs = 0, opts = null) {
         probeType: labState.tx.probeType,
         surfaceField: activeSurface,
         procedural: procDyn,
-        deferSubLayers: isInteractiveDrag,
+        deferSubLayers,
       })
     );
   }
@@ -1142,6 +1145,10 @@ function applyPaletteToUi() {
   const skVal = $("val-skin-opacity");
   if (skEl) skEl.value = String(labState.skinOpacityPct);
   if (skVal) skVal.textContent = `${labState.skinOpacityPct}%`;
+  const skIntEl = $("sl-hand-skin-layer-int");
+  const skIntVal = $("val-hand-skin-layer-int");
+  if (skIntEl) skIntEl.value = String(labState.skinOpacityPct);
+  if (skIntVal) skIntVal.textContent = `${labState.skinOpacityPct}%`;
   const shEl = $("sl-skin-shininess");
   const shVal = $("val-skin-shininess");
   if (shEl) shEl.value = String(labState.skinShininess);
@@ -1372,13 +1379,26 @@ function buildPaletteAndShortcutMenus() {
     }
   }
 
-  $("sl-skin-opacity")?.addEventListener("input", (e) => {
-    labState.skinOpacityPct = Number(e.target.value);
-    const v = $("val-skin-opacity");
-    if (v) v.textContent = `${labState.skinOpacityPct}%`;
+  const syncSkinOpacity = (pct) => {
+    labState.skinOpacityPct = Math.max(10, Math.min(100, Number(pct) || 52));
+    const skEl = $("sl-skin-opacity");
+    const skVal = $("val-skin-opacity");
+    if (skEl) skEl.value = String(labState.skinOpacityPct);
+    if (skVal) skVal.textContent = `${labState.skinOpacityPct}%`;
+    const skIntEl = $("sl-hand-skin-layer-int");
+    const skIntVal = $("val-hand-skin-layer-int");
+    if (skIntEl) skIntEl.value = String(labState.skinOpacityPct);
+    if (skIntVal) skIntVal.textContent = `${labState.skinOpacityPct}%`;
+    if (labState.skinOpacityPct >= 95 && labState.handLayers.skin) {
+      labState.handLayers.skinTranslucent = false;
+    } else if (labState.handLayers.skin && (labState.handLayers.bones || labState.handLayers.joints || labState.handLayers.ligaments || labState.handLayers.tendons || labState.handLayers.muscles)) {
+      labState.handLayers.skinTranslucent = true;
+    }
     savePalettePrefs();
     scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
-  });
+  };
+  $("sl-skin-opacity")?.addEventListener("input", (e) => syncSkinOpacity(e.target.value));
+  $("sl-hand-skin-layer-int")?.addEventListener("input", (e) => syncSkinOpacity(e.target.value));
 
   $("sl-skin-shininess")?.addEventListener("input", (e) => {
     labState.skinShininess = Number(e.target.value);
@@ -1397,7 +1417,7 @@ function buildPaletteAndShortcutMenus() {
   $("btn-reset-colors")?.addEventListener("click", () => {
     labState.paletteId = DEFAULT_PALETTE_ID;
     labState.colorOverrides = {};
-    labState.skinOpacityPct = 46;
+    labState.skinOpacityPct = 52;
     labState.skinShininess = 20;
     labState.skinOutline = true;
     labState.sceneBrightnessPct = 94;
@@ -1443,8 +1463,8 @@ $("btn-reset").addEventListener("click", () => {
     tendons: true,
     muscles: true,
     softTissues: true,
-    hypodermis: true,
-    dermis: true,
+    hypodermis: false,
+    dermis: false,
     skin: true,
     skinTranslucent: true,
   };
@@ -1622,7 +1642,7 @@ document.querySelectorAll("[data-hand-vis]").forEach((btn) => {
     } else if (labState.handVisualMode === "organic") {
       labState.handLayers = { bones: false, joints: false, ligaments: false, tendons: false, muscles: false, softTissues: false, hypodermis: false, dermis: false, skin: true, skinTranslucent: false };
     } else {
-      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, muscles: true, softTissues: true, hypodermis: true, dermis: true, skin: true, skinTranslucent: true };
+      labState.handLayers = { bones: true, joints: true, ligaments: true, tendons: true, muscles: true, softTissues: true, hypodermis: false, dermis: false, skin: true, skinTranslucent: true };
     }
     syncLayerCheckboxes();
     document.querySelectorAll("[data-hand-vis]").forEach((b) => b.classList.toggle("is-active", b.dataset.handVis === labState.handVisualMode));

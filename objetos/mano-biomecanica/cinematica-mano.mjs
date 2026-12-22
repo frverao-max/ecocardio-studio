@@ -45,8 +45,8 @@ import {
   projectPointToProbeSurface,
   probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro26";
-import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro26";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro27";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro27";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -704,6 +704,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
           ? (candAng) => evalFcoFingerChainWorld(fk, wristFrame, candAng, isRightHand, fcoProfileScale, joints.sorlCoupling !== false)
           : null,
         pinkyBias: tSpec.pinkyBias || null,
+        preferInitialContinuity: Boolean(opts.preferInitialContinuity || (opts.warmStartJoints && useFcoRig)),
       });
       joints[fk] = { ...joints[fk], ...ikRes.angles };
       contacts.push(ikRes);
