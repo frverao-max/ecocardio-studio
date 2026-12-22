@@ -21,7 +21,15 @@ import {
   evaluateProceduralDynamics,
 } from "./motor-procedural.mjs?v=20261221mpro27";
 
-const TERRACOTA_CEL_RGB = Object.freeze([0.71, 0.50, 0.38]); // #b57f61
+export const ECO_HAND_SKIN_TONES = Object.freeze({
+  terracota: Object.freeze({ id: "terracota", label: "Terracota", hex: "#b57f61", rgb: Object.freeze([0.71, 0.50, 0.38]) }),
+  canela: Object.freeze({ id: "canela", label: "Canela", hex: "#a16c4f", rgb: Object.freeze([0.63, 0.42, 0.31]) }),
+  oliva: Object.freeze({ id: "oliva", label: "Oliva", hex: "#9d7d5e", rgb: Object.freeze([0.62, 0.49, 0.37]) }),
+  bronce: Object.freeze({ id: "bronce", label: "Bronce", hex: "#7a4f38", rgb: Object.freeze([0.48, 0.31, 0.22]) }),
+  marfil: Object.freeze({ id: "marfil", label: "Marfil", hex: "#c49a7c", rgb: Object.freeze([0.77, 0.60, 0.49]) }),
+});
+
+const TERRACOTA_CEL_RGB = ECO_HAND_SKIN_TONES.terracota.rgb;
 
 const GHOST_LAYERS = Object.freeze({
   bones: true,
@@ -51,13 +59,29 @@ function q(v, d = 3) {
   return Number.isFinite(v) ? v.toFixed(d) : "0";
 }
 
-function makePoseSig(worldPose, probeType, mv, handedness, handMode, visualStyle, isInteracting, hasFco, rigScale, hasSurfProj) {
+function makePoseSig(
+  worldPose,
+  probeType,
+  mv,
+  handedness,
+  handMode,
+  visualStyle,
+  isInteracting,
+  hasFco,
+  rigScale,
+  hasSurfProj,
+  showForearm,
+  gripId,
+  skinColor,
+  skinOpacity
+) {
   const o = worldPose.origin;
   const b = worldPose.beamDir;
   const m = worldPose.markDir;
   const n = worldPose.planeNormal;
+  const sc = skinColor ? `${q(skinColor[0], 2)},${q(skinColor[1], 2)},${q(skinColor[2], 2)}` : "def";
   return (
-    `${hasFco ? 1 : 0}|${handMode}|${handedness}|${probeType}|${visualStyle}|${isInteracting ? 1 : 0}|${hasSurfProj ? 1 : 0}|${q(rigScale, 2)}|` +
+    `${hasFco ? 1 : 0}|${handMode}|${handedness}|${probeType}|${gripId}|${showForearm ? 1 : 0}|${visualStyle}|${isInteracting ? 1 : 0}|${hasSurfProj ? 1 : 0}|${q(rigScale, 2)}|${sc}|${q(skinOpacity, 2)}|` +
     `${q(o[0], 2)},${q(o[1], 2)},${q(o[2], 2)}|` +
     `${q(b[0], 3)},${q(b[1], 3)},${q(b[2], 3)}|` +
     `${q(m[0], 3)},${q(m[1], 3)},${q(m[2], 3)}|` +
@@ -110,10 +134,13 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       handedness = "right",
       handMode = "ghost",
       projectSurfacePoint = null,
-      visualStyle = "hyrule",
+      visualStyle = "obsidiana",
       isInteracting = false,
       rigScale = 1.0,
       gripId = "pencil",
+      showForearm = false,
+      skinColor = null,
+      skinOpacity = null,
     } = {}) {
       if (handMode === "off" || !worldPose) {
         return [];
@@ -131,6 +158,12 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
 
       const useFco = Boolean(fcoSkin);
       const side = handedness === "left" ? "left" : "right";
+      const isGhost = handMode !== "solid";
+      const effOpacity = Number.isFinite(skinOpacity)
+        ? Math.max(0.15, Math.min(1.0, skinOpacity))
+        : (isGhost ? 0.52 : 0.96);
+      const effSkinRgb = Array.isArray(skinColor) && skinColor.length >= 3 ? skinColor : TERRACOTA_CEL_RGB;
+      const effForearm = Boolean(showForearm);
       const sig = makePoseSig(
         worldPose,
         probeType,
@@ -141,7 +174,11 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         isInteracting,
         useFco,
         rigScale,
-        Boolean(projectSurfacePoint)
+        Boolean(projectSurfacePoint),
+        effForearm,
+        gripId,
+        effSkinRgb,
+        effOpacity
       );
 
       if (sig === lastSig && cachedItems.length > 0) {
@@ -180,17 +217,16 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       lastWarmJoints = handResult.joints;
 
       const procDyn = evaluateProceduralDynamics(handResult, contactPacket, procParams);
-      const isGhost = handMode !== "solid";
       const theme = visualStyle === "paper" ? "paper" : "atlas";
 
       const rawItems = buildHandBiomechanicsDrawItems(handResult, {
         visualMode: isGhost ? "hybrid" : "organic",
         layers: isGhost ? GHOST_LAYERS : SOLID_LAYERS,
-        showArm: false,
+        showArm: effForearm,
         showUpperArm: false,
         theme,
-        colorOverrides: { skin: TERRACOTA_CEL_RGB },
-        skinOpacity: isGhost ? 0.44 : 0.96,
+        colorOverrides: { skin: effSkinRgb },
+        skinOpacity: effOpacity,
         skinOutline: true,
         skinShininess: isGhost ? 20 : 24,
         fcoHandSkin: useFco ? fcoSkin : null,

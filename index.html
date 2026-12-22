@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="hyrule">
+<html lang="es" data-theme="obsidiana">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261221tab06" />
+  <link rel="stylesheet" href="./styles.css?v=20261221ec01" />
   <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261221tab06" />
   <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220k" />
 </head>
@@ -59,156 +59,199 @@
     </div>
 
     <div class="customize-body">
-      <!-- 1. COLOR PALETTES, ACCENT & INK -->
-      <div class="cust-section">
-        <div class="cust-label">1. Estilo Visual 3D &amp; Paleta</div>
-        <div class="palette-grid" role="group" aria-label="Paletas de colores">
-          <button id="pal-atlas" type="button" class="pal-card" data-palette="atlas">
-            <span class="pal-swatches"><i style="background:#182028"></i><i style="background:#26c9b0"></i><i style="background:#e8c796"></i></span>
-            <strong>Atlas HD</strong>
-            <small>Médico Realista</small>
-          </button>
-          <button id="pal-hyrule" type="button" class="pal-card is-active" data-palette="hyrule">
-            <span class="pal-swatches"><i style="background:#e7e3d3"></i><i style="background:#158774"></i><i style="background:#c28d22"></i></span>
-            <strong>Hyrule Día</strong>
-            <small>Zelda BotW / TotK</small>
-          </button>
-          <button id="pal-zonai" type="button" class="pal-card" data-palette="zonai">
-            <span class="pal-swatches"><i style="background:#192523"></i><i style="background:#49d8be"></i><i style="background:#e2b54d"></i></span>
-            <strong>Zonai Noche</strong>
-            <small>Templo Oscuro</small>
-          </button>
-          <button id="pal-paper" type="button" class="pal-card" data-palette="paper">
-            <span class="pal-swatches"><i style="background:#f7f2e8"></i><i style="background:#1e7a67"></i><i style="background:#c96a14"></i></span>
-            <strong>Atlas Papel</strong>
-            <small>Lámina Netter</small>
-          </button>
-          <button id="pal-anime" type="button" class="pal-card" data-palette="anime">
-            <span class="pal-swatches"><i style="background:#1e1c26"></i><i style="background:#62c4a6"></i><i style="background:#f2a93b"></i></span>
-            <strong>Anime Cel</strong>
-            <small>Grafito Estudio</small>
-          </button>
-          <button id="pal-soft" type="button" class="pal-card" data-palette="soft">
-            <span class="pal-swatches"><i style="background:#1e2128"></i><i style="background:#65bba5"></i><i style="background:#e8a445"></i></span>
-            <strong>Studio Soft</strong>
-            <small>Mate Orgánico</small>
-          </button>
-        </div>
+      <!-- 1. COLOR PALETTES, DARK/LIGHT COMFORT, ACCENT & INK -->
+      <details class="cust-accordion" open>
+        <summary class="cust-acc-sum">1. Estilo Visual Cel-Shading &amp; Paletas</summary>
+        <div class="cust-acc-body">
+          <div class="comfort-toggle-row" role="group" aria-label="Modo visual descansado">
+            <button id="btn-ec-comfort-dark" type="button" class="btn-sm is-active" title="Paleta oscura descansada Obsidiana Cel">☾ Oscuro</button>
+            <button id="btn-ec-comfort-light" type="button" class="btn-sm" title="Paleta clara Atlas Papel">☀ Claro</button>
+          </div>
+          <div class="palette-grid" role="group" aria-label="Paletas de colores">
+            <button id="pal-obsidiana" type="button" class="pal-card is-active" data-palette="obsidiana">
+              <span class="pal-swatches"><i style="background:#14171c"></i><i style="background:#38bfa9"></i><i style="background:#d6a44e"></i></span>
+              <strong>Obsidiana Cel</strong>
+              <small>Oscuro Descansado</small>
+            </button>
+            <button id="pal-tinta" type="button" class="pal-card" data-palette="tinta">
+              <span class="pal-swatches"><i style="background:#121419"></i><i style="background:#4ab8a6"></i><i style="background:#d9a054"></i></span>
+              <strong>Tinta Nocturna</strong>
+              <small>Cel Anime Oscuro</small>
+            </button>
+            <button id="pal-sepia" type="button" class="pal-card" data-palette="sepia">
+              <span class="pal-swatches"><i style="background:#1b1714"></i><i style="background:#45a998"></i><i style="background:#d4964a"></i></span>
+              <strong>Sepia Nocturno</strong>
+              <small>Cálido Descansado</small>
+            </button>
+            <button id="pal-zonai" type="button" class="pal-card" data-palette="zonai">
+              <span class="pal-swatches"><i style="background:#192523"></i><i style="background:#49d8be"></i><i style="background:#e2b54d"></i></span>
+              <strong>Zonai Noche</strong>
+              <small>Templo Oscuro</small>
+            </button>
+            <button id="pal-atlas" type="button" class="pal-card" data-palette="atlas">
+              <span class="pal-swatches"><i style="background:#182028"></i><i style="background:#26c9b0"></i><i style="background:#e8c796"></i></span>
+              <strong>Atlas HD</strong>
+              <small>Médico Realista</small>
+            </button>
+            <button id="pal-anime" type="button" class="pal-card" data-palette="anime">
+              <span class="pal-swatches"><i style="background:#1e1c26"></i><i style="background:#62c4a6"></i><i style="background:#f2a93b"></i></span>
+              <strong>Anime Cel</strong>
+              <small>Grafito Estudio</small>
+            </button>
+            <button id="pal-soft" type="button" class="pal-card" data-palette="soft">
+              <span class="pal-swatches"><i style="background:#1e2128"></i><i style="background:#65bba5"></i><i style="background:#e8a445"></i></span>
+              <strong>Studio Soft</strong>
+              <small>Mate Orgánico</small>
+            </button>
+            <button id="pal-hyrule" type="button" class="pal-card" data-palette="hyrule">
+              <span class="pal-swatches"><i style="background:#e7e3d3"></i><i style="background:#158774"></i><i style="background:#c28d22"></i></span>
+              <strong>Hyrule Día</strong>
+              <small>Zelda BotW / TotK</small>
+            </button>
+            <button id="pal-paper" type="button" class="pal-card" data-palette="paper">
+              <span class="pal-swatches"><i style="background:#f7f2e8"></i><i style="background:#1e7a67"></i><i style="background:#c96a14"></i></span>
+              <strong>Atlas Papel</strong>
+              <small>Lámina Netter</small>
+            </button>
+          </div>
 
-        <div class="cust-row">
-          <span class="cust-mini-label">Acento UI</span>
-          <div class="accent-dots" role="group" aria-label="Color de acento">
-            <button id="acc-default" type="button" class="accent-dot is-active" data-accent="default" title="Jade Clínico (tema)" style="--dot:#1ea896"></button>
-            <button id="acc-sapphire" type="button" class="accent-dot" data-accent="sapphire" title="Azul Zafiro" style="--dot:#2f81f7"></button>
-            <button id="acc-amber" type="button" class="accent-dot" data-accent="amber" title="Ámbar Dorado" style="--dot:#d9941e"></button>
-            <button id="acc-coral" type="button" class="accent-dot" data-accent="coral" title="Coral Anatómico" style="--dot:#d95b43"></button>
-            <button id="acc-violet" type="button" class="accent-dot" data-accent="violet" title="Violeta Estudio" style="--dot:#8b5cf6"></button>
+          <div class="cust-row">
+            <span class="cust-mini-label">Acento UI</span>
+            <div class="accent-dots" role="group" aria-label="Color de acento">
+              <button id="acc-default" type="button" class="accent-dot is-active" data-accent="default" title="Jade Clínico (tema)" style="--dot:#1ea896"></button>
+              <button id="acc-sapphire" type="button" class="accent-dot" data-accent="sapphire" title="Azul Zafiro" style="--dot:#2f81f7"></button>
+              <button id="acc-amber" type="button" class="accent-dot" data-accent="amber" title="Ámbar Dorado" style="--dot:#d9941e"></button>
+              <button id="acc-coral" type="button" class="accent-dot" data-accent="coral" title="Coral Anatómico" style="--dot:#d95b43"></button>
+              <button id="acc-violet" type="button" class="accent-dot" data-accent="violet" title="Violeta Estudio" style="--dot:#8b5cf6"></button>
+            </div>
+            <div class="segmented segmented-mini" role="group" aria-label="Densidad UI">
+              <button id="dens-normal" type="button" class="is-active" data-density="normal">Cómoda</button>
+              <button id="dens-compact" type="button" data-density="compact">Compacta</button>
+            </div>
           </div>
-          <div class="segmented segmented-mini" role="group" aria-label="Densidad UI">
-            <button id="dens-normal" type="button" class="is-active" data-density="normal">Cómoda</button>
-            <button id="dens-compact" type="button" data-density="compact">Compacta</button>
-          </div>
-        </div>
 
-        <div class="cust-row">
-          <label class="check-pill">
-            <input id="cust-ink" type="checkbox" checked />
-            <span>Contornos de tinta</span>
-          </label>
-          <div class="cust-inline-slider">
-            <span>Grosor <strong id="val-ink-width">0.85×</strong></span>
-            <input id="sl-ink-width" type="range" min="0.4" max="1.6" step="0.05" value="0.85" />
+          <div class="cust-row">
+            <label class="check-pill">
+              <input id="cust-ink" type="checkbox" checked />
+              <span>Contornos de tinta</span>
+            </label>
+            <div class="cust-inline-slider">
+              <span>Grosor <strong id="val-ink-width">0.85×</strong></span>
+              <input id="sl-ink-width" type="range" min="0.4" max="1.6" step="0.05" value="0.85" />
+            </div>
           </div>
         </div>
-      </div>
+      </details>
 
-      <!-- 2. THORAX & ANATOMICAL 3D GRAPHICS -->
-      <div class="cust-section">
-        <div class="cust-label">2. Gráfica 3D de Tórax &amp; Estructuras</div>
-        <div class="sub-slider">
-          <div class="sub-slider-head"><span>Relieve orgánico (hueso, cartílago, fibras)</span><strong id="val-detail-strength">82%</strong></div>
-          <input id="sl-detail-strength" type="range" min="0" max="100" step="2" value="82" />
-        </div>
-        <div class="cust-row">
-          <div class="sub-slider" style="flex:1;">
-            <div class="sub-slider-head"><span>Opacidad Parrilla Costal (Tórax)</span><strong id="val-thorax-opacity">100%</strong></div>
-            <input id="sl-thorax-opacity" type="range" min="20" max="100" step="5" value="100" />
+      <!-- 2. THORAX, HEART, SKIN & HAND 3D GRAPHICS -->
+      <details class="cust-accordion" open>
+        <summary class="cust-acc-sum">2. Gráfica 3D · Tórax, Corazón y Mano</summary>
+        <div class="cust-acc-body">
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Brillo Escena 3D</span><strong id="val-ec-brightness">94%</strong></div>
+            <input id="sl-ec-brightness" type="range" min="65" max="115" step="1" value="94" />
           </div>
-          <button id="btn-thorax-xray" type="button" class="btn-sm" title="Transparentar costillas y esternón al 35% para ver el corazón completo">Rayos-X</button>
-        </div>
-        <div class="cust-row" style="gap:6px;">
-          <span class="cust-mini-label">Luz 3D</span>
-          <div class="segmented" style="flex:1;" role="group" aria-label="Iluminación 3D">
-            <button id="light-anatomical" type="button" class="is-active" data-light="anatomical">Anatómica</button>
-            <button id="light-dramatic" type="button" data-light="dramatic">Esculpida</button>
-            <button id="light-soft" type="button" data-light="soft">Suave</button>
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Relieve orgánico (hueso, cartílago, fibras)</span><strong id="val-detail-strength">82%</strong></div>
+            <input id="sl-detail-strength" type="range" min="0" max="100" step="2" value="82" />
+          </div>
+          <div class="cust-row">
+            <div class="sub-slider" style="flex:1;">
+              <div class="sub-slider-head"><span>Opacidad Parrilla Costal (Tórax)</span><strong id="val-thorax-opacity">100%</strong></div>
+              <input id="sl-thorax-opacity" type="range" min="20" max="100" step="5" value="100" />
+            </div>
+            <button id="btn-thorax-xray" type="button" class="btn-sm" title="Transparentar costillas y esternón al 35% para ver el corazón completo">Rayos-X</button>
+          </div>
+          <div class="cust-mini-label">Tono Piel Mano (FCO/Netter)</div>
+          <div class="hand-tone-row" role="group" aria-label="Tono de piel de la mano">
+            <button type="button" class="hand-tone-btn is-active" data-hand-tone="terracota"><i style="background:#b57f61"></i>Terracota</button>
+            <button type="button" class="hand-tone-btn" data-hand-tone="canela"><i style="background:#a16c4f"></i>Canela</button>
+            <button type="button" class="hand-tone-btn" data-hand-tone="oliva"><i style="background:#9d7d5e"></i>Oliva</button>
+            <button type="button" class="hand-tone-btn" data-hand-tone="bronce"><i style="background:#7a4f38"></i>Bronce</button>
+            <button type="button" class="hand-tone-btn" data-hand-tone="marfil"><i style="background:#c49a7c"></i>Marfil</button>
+          </div>
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Opacidad Capa de Piel (Mano)</span><strong id="val-hand-skin-opacity">52%</strong></div>
+            <input id="sl-hand-skin-opacity" type="range" min="15" max="100" step="1" value="52" />
+          </div>
+          <div class="cust-row" style="gap:6px;">
+            <span class="cust-mini-label">Luz 3D</span>
+            <div class="segmented" style="flex:1;" role="group" aria-label="Iluminación 3D">
+              <button id="light-anatomical" type="button" data-light="anatomical">Anatómica</button>
+              <button id="light-dramatic" type="button" class="is-active" data-light="dramatic">Esculpida</button>
+              <button id="light-soft" type="button" data-light="soft">Suave</button>
+            </div>
+          </div>
+          <div class="cust-row" style="gap:6px;">
+            <span class="cust-mini-label">Contornos 3D</span>
+            <div class="segmented" style="flex:1;" role="group" aria-label="Color de Contornos de Corte 3D">
+              <button id="contour-col-gold" type="button" class="is-active" data-contour-col="gold">Dorado</button>
+              <button id="contour-col-cyan" type="button" data-contour-col="cyan">Cian</button>
+              <button id="contour-col-tissue" type="button" data-contour-col="tissue">Tejido</button>
+            </div>
+          </div>
+          <div class="cust-row" style="gap:6px;">
+            <span class="cust-mini-label">Visibilidad</span>
+            <div class="segmented" style="flex:1;" role="group" aria-label="Visibilidad de Contornos 3D">
+              <button id="contour-mode-xray" type="button" class="is-active" data-contour-mode="xray">Rayos-X Órgano</button>
+              <button id="contour-mode-surface" type="button" data-contour-mode="surface">Solo Superficie</button>
+            </div>
           </div>
         </div>
-        <div class="cust-row" style="gap:6px;">
-          <span class="cust-mini-label">Contornos 3D</span>
-          <div class="segmented" style="flex:1;" role="group" aria-label="Color de Contornos de Corte 3D">
-            <button id="contour-col-gold" type="button" class="is-active" data-contour-col="gold">Dorado</button>
-            <button id="contour-col-cyan" type="button" data-contour-col="cyan">Cian</button>
-            <button id="contour-col-tissue" type="button" data-contour-col="tissue">Tejido</button>
-          </div>
-        </div>
-        <div class="cust-row" style="gap:6px;">
-          <span class="cust-mini-label">Visibilidad</span>
-          <div class="segmented" style="flex:1;" role="group" aria-label="Visibilidad de Contornos 3D">
-            <button id="contour-mode-xray" type="button" class="is-active" data-contour-mode="xray">Rayos-X Órgano</button>
-            <button id="contour-mode-surface" type="button" data-contour-mode="surface">Solo Superficie</button>
-          </div>
-        </div>
-      </div>
+      </details>
 
       <!-- 3. HOVER TOOLTIPS (AUTO-FADE & NON-INVASIVE MODE) -->
-      <div class="cust-section">
-        <div class="cust-label">3. Ventanas Emergentes (Tooltips)</div>
-        <div class="segmented" role="group" aria-label="Modo de Tooltips">
-          <button id="ttmode-autofade" type="button" class="is-active" data-ttmode="autofade">Auto-desvanecer</button>
-          <button id="ttmode-always" type="button" data-ttmode="always">Permanente</button>
-          <button id="ttmode-off" type="button" data-ttmode="off">Ocultar</button>
-        </div>
-        <div class="cust-row">
-          <div class="sub-slider" style="flex:1;">
-            <div class="sub-slider-head"><span>Permanencia antes de desvanecer</span><strong id="val-tt-hold">2.2 s</strong></div>
-            <input id="sl-tt-hold" type="range" min="0.8" max="6.0" step="0.2" value="2.2" />
+      <details class="cust-accordion">
+        <summary class="cust-acc-sum">3. Ventanas Emergentes (Tooltips)</summary>
+        <div class="cust-acc-body">
+          <div class="segmented" role="group" aria-label="Modo de Tooltips">
+            <button id="ttmode-autofade" type="button" class="is-active" data-ttmode="autofade">Auto-desvanecer</button>
+            <button id="ttmode-always" type="button" data-ttmode="always">Permanente</button>
+            <button id="ttmode-off" type="button" data-ttmode="off">Ocultar</button>
           </div>
+          <div class="cust-row">
+            <div class="sub-slider" style="flex:1;">
+              <div class="sub-slider-head"><span>Permanencia antes de desvanecer</span><strong id="val-tt-hold">2.2 s</strong></div>
+              <input id="sl-tt-hold" type="range" min="0.8" max="6.0" step="0.2" value="2.2" />
+            </div>
+          </div>
+          <label class="check-pill">
+            <input id="cust-tt-quiet-probe" type="checkbox" checked />
+            <span>Silenciar tooltips al manipular el transductor (no estorbar)</span>
+          </label>
         </div>
-        <label class="check-pill">
-          <input id="cust-tt-quiet-probe" type="checkbox" checked />
-          <span>Silenciar tooltips al manipular el transductor (no estorbar)</span>
-        </label>
-      </div>
+      </details>
 
       <!-- 4. BLENDER 3D GIZMOS (ISOLATED VS FREE & SIZE) -->
-      <div class="cust-section">
-        <div class="cust-label">4. Gizmos 3D del Transductor (Estilo Blender)</div>
-        <div class="segmented" role="group" aria-label="Modo de Gizmos 3D">
-          <button id="gizmode-isolated" type="button" class="is-active" data-gizmode="isolated">Aislado (1 aro por eje)</button>
-          <button id="gizmode-free" type="button" data-gizmode="free">Esfera 3 ejes (Free)</button>
-        </div>
-        <div class="dual-sliders">
-          <div class="sub-slider">
-            <div class="sub-slider-head"><span>Tamaño</span><strong id="val-gizmo-scale">78%</strong></div>
-            <input id="sl-gizmo-scale" type="range" min="55" max="130" step="5" value="78" />
+      <details class="cust-accordion">
+        <summary class="cust-acc-sum">4. Gizmos 3D del Transductor (Estilo Blender)</summary>
+        <div class="cust-acc-body">
+          <div class="segmented" role="group" aria-label="Modo de Gizmos 3D">
+            <button id="gizmode-isolated" type="button" class="is-active" data-gizmode="isolated">Aislado (1 aro por eje)</button>
+            <button id="gizmode-free" type="button" data-gizmode="free">Esfera 3 ejes (Free)</button>
           </div>
-          <div class="sub-slider">
-            <div class="sub-slider-head"><span>Opacidad</span><strong id="val-gizmo-opacity">85%</strong></div>
-            <input id="sl-gizmo-opacity" type="range" min="35" max="100" step="5" value="85" />
+          <div class="dual-sliders">
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Tamaño</span><strong id="val-gizmo-scale">78%</strong></div>
+              <input id="sl-gizmo-scale" type="range" min="55" max="130" step="5" value="78" />
+            </div>
+            <div class="sub-slider">
+              <div class="sub-slider-head"><span>Opacidad</span><strong id="val-gizmo-opacity">85%</strong></div>
+              <input id="sl-gizmo-opacity" type="range" min="35" max="100" step="5" value="85" />
+            </div>
+          </div>
+          <div class="cust-row">
+            <label class="check-pill">
+              <input id="cust-show-gizmo" type="checkbox" checked />
+              <span>Mostrar Gizmos 3D</span>
+            </label>
+            <label class="check-pill">
+              <input id="cust-show-spots" type="checkbox" checked />
+              <span>Guías de Ventanas 3D</span>
+            </label>
           </div>
         </div>
-        <div class="cust-row">
-          <label class="check-pill">
-            <input id="cust-show-gizmo" type="checkbox" checked />
-            <span>Mostrar Gizmos 3D</span>
-          </label>
-          <label class="check-pill">
-            <input id="cust-show-spots" type="checkbox" checked />
-            <span>Guías de Ventanas 3D</span>
-          </label>
-        </div>
-      </div>
+      </details>
     </div>
 
     <div class="customize-foot">
@@ -394,6 +437,17 @@
             <button id="hand-side-right" type="button" class="is-active" data-hand-side="right">Derecha</button>
           </div>
         </div>
+        <div class="toggle-row" style="gap:6px;align-items:center;" data-tooltip="operator_hand">
+          <label class="check-pill" title="Mostrar u ocultar el antebrazo (radio y cúbito) unido a la mano">
+            <input id="chk-hand-forearm" type="checkbox" />
+            <span>Antebrazo (Radio/Cúbito)</span>
+          </label>
+          <div class="segmented segmented-mini" style="flex:1;" role="group" aria-label="Agarre de la mano">
+            <button type="button" class="is-active" data-ec-grip="pencil">Lápiz</button>
+            <button type="button" data-ec-grip="palmar">Palmar</button>
+            <button type="button" data-ec-grip="pinch">Pinza</button>
+          </div>
+        </div>
 
         <div class="toggle-row">
           <label class="check-pill" data-tooltip="struct_beam">
@@ -553,8 +607,14 @@
         </div>
 
         <div class="sub-slider">
-          <div class="sub-slider-head"><span>Surface Opacity</span><span id="val-surf-opacity">28%</span></div>
-          <input id="sl-surf-opacity" type="range" min="10" max="90" step="2" value="28" />
+          <div class="sub-slider-head"><span>Surface Opacity (Piel)</span><span id="val-surf-opacity">28%</span></div>
+          <input id="sl-surf-opacity" type="range" min="10" max="95" step="2" value="28" />
+        </div>
+        <div class="skin-preset-row" role="group" aria-label="Presets de capa de piel">
+          <button id="skin-preset-translucent" type="button" class="btn-sm is-active">Translúcida</button>
+          <button id="skin-preset-relief" type="button" class="btn-sm">Relieve</button>
+          <button id="skin-preset-solid" type="button" class="btn-sm">Opaca</button>
+          <button id="skin-preset-off" type="button" class="btn-sm">Oculta</button>
         </div>
 
         <div id="surface-move-wrap" class="transform-box" style="display:none;" data-tooltip="layer_transform_deg">
@@ -626,6 +686,16 @@
           <label class="check-pill" data-tooltip="struct_costal_cartilage"><input id="chk-cartilage" type="checkbox" checked /><span>Cartilages</span></label>
           <label class="check-pill" data-tooltip="struct_sternum"><input id="chk-sternum" type="checkbox" checked /><span>Sternum</span></label>
           <label class="check-pill" data-tooltip="struct_skin"><input id="chk-skin" type="checkbox" checked /><span>Skin</span></label>
+        </div>
+        <div id="thorax-resp-box" class="dual-sliders" style="display:none;margin-top:4px;">
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Amplitud Resp.</span><span id="val-resp-amp">100%</span></div>
+            <input id="sl-resp-amp" type="range" min="50" max="160" step="5" value="100" />
+          </div>
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Frec. Resp.</span><span id="val-resp-rate">14 rpm</span></div>
+            <input id="sl-resp-rate" type="range" min="8" max="28" step="1" value="14" />
+          </div>
         </div>
       </section>
 
@@ -702,6 +772,20 @@
           <span style="font-size:11px;color:var(--text-muted);">HR <strong id="val-bpm" style="color:var(--text);">72</strong> bpm</span>
           <input id="sl-bpm" type="range" min="45" max="130" step="1" value="72" style="width:92px;" />
         </div>
+        <div id="cardiac-phase-box" class="cardiac-phase-box" style="display:none;">
+          <div class="toggle-row" style="justify-content:space-between;gap:6px;">
+            <span id="lbl-cardiac-phase-sidebar" style="font-size:10.5px;font-weight:600;color:var(--teal-text);">Sístole · CIV</span>
+            <div class="segmented segmented-mini" role="group" aria-label="Velocidad del ciclo cardíaco">
+              <button type="button" data-cycle-speed="0.25">0.25×</button>
+              <button type="button" data-cycle-speed="0.5">0.5×</button>
+              <button type="button" class="is-active" data-cycle-speed="1">1×</button>
+            </div>
+          </div>
+          <div class="sub-slider">
+            <div class="sub-slider-head"><span>Fase Sístole / Diástole</span><span id="val-cardiac-phase">0%</span></div>
+            <input id="sl-cardiac-phase" type="range" min="0" max="100" step="1" value="0" />
+          </div>
+        </div>
       </section>
     </aside>
 
@@ -723,6 +807,7 @@
             <button id="btn-hud-gel" type="button" class="btn-sm is-active" style="display:none;" title="Activar o quitar gel acústico (Z = 1.48 MRayl)">💧 Gel: SÍ</button>
             <button id="btn-hud-hand" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Mostrar mano ergonómica sujetando el transductor (Guía translúcida / Sólida / OFF)">✋ Mano: Guía</button>
             <button id="btn-hud-hand-side" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Cambiar entre brazo izquierdo y brazo derecho del operador">Izq / Der: Der</button>
+            <button id="btn-hud-hand-forearm" type="button" class="btn-sm" data-tooltip="operator_hand" title="Mostrar u ocultar el antebrazo (radio/cúbito)">Antebrazo: No</button>
             <button id="cam-front" type="button" class="btn-sm is-active" data-tooltip="cam_presets">Front</button>
             <button id="cam-oblique" type="button" class="btn-sm" data-tooltip="cam_presets">Oblique</button>
             <button id="cam-side" type="button" class="btn-sm" data-tooltip="cam_presets">Side</button>
@@ -739,6 +824,10 @@
         <div id="thorax-contact-hud" class="thorax-contact-hud" style="display:none" data-tissue="intercostal">
           <span class="thorax-contact-dot" aria-hidden="true"></span>
           <span id="thorax-contact-text">Superficie · Calibrando...</span>
+        </div>
+        <div id="cardiac-phase-hud" class="cardiac-phase-hud" style="display:none" data-phase="systole">
+          <span class="cardiac-phase-dot" aria-hidden="true"></span>
+          <span id="cardiac-phase-hud-text">Sístole · 72 bpm</span>
         </div>
       </div>
 
@@ -910,6 +999,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261221mpro27"></script>
+  <script type="module" src="./src/main.js?v=20261221ec01"></script>
 </body>
 </html>

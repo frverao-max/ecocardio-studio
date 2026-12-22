@@ -180,5 +180,5 @@ test("M-PRO-27 c: Capa de Piel de la Mano (epidermis + 5 uñas dorsales) y wirin
   assert.ok(html.includes("lab-basico.js?v=20261221mpro27"), "laboratorio-basico/index.html debe cargar mpro27");
   assert.ok(js.includes("const deferSubLayers = false;"), "lab-basico.js no debe ocultar subcapas durante el arrastre");
   assert.ok(js.includes("transparentOrder: -10"), "Superficie en laboratorio-basico debe llevar transparentOrder: -10");
-  assert.ok(rootHtml.includes("./src/main.js?v=20261221mpro27"), "index.html raíz debe cargar main.js?v=20261221mpro27");
+  assert.match(rootHtml, /\.\/src\/main\.js\?v=20261221(?:mpro27|ec\d+)/, "index.html raíz debe cargar main.js actualizado (mpro27/ec*)");
 });

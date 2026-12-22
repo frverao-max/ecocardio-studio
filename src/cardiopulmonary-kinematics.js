@@ -39,8 +39,9 @@ function rotateAxisVec(vx, vy, vz, ax, ay, az, angleRad) {
   ];
 }
 
-/** Evaluate 4-phase respiratory cycle (t_resp in [0, 1), I:E = 1:2). */
-export function evaluateRespiration(respPhase) {
+/** Evaluate 4-phase respiratory cycle (t_resp in [0, 1), I:E = 1:2), scaled by `respAmp` (0.5..1.6). */
+export function evaluateRespiration(respPhase, respAmp = 1.0) {
+  const amp = clamp(Number.isFinite(respAmp) ? respAmp : 1.0, 0.5, 1.6);
   const t = ((respPhase % 1) + 1) % 1;
   let insp01 = 0;
   let phaseName = "Pausa CRF";
@@ -54,15 +55,17 @@ export function evaluateRespiration(respPhase) {
     phaseName = "Espiración Pasiva";
     insp01 = 0.5 + 0.5 * Math.cos(Math.PI * ((t - 0.40) / 0.50));
   }
+  const effInsp = insp01 * amp;
   return {
     t,
     phaseName,
-    insp01,
-    diaphragmDescentCm: 1.55 * insp01,
-    heartDescentCm: 0.85 * insp01,
-    ivcCollapse01: 0.38 * insp01,
-    lingulaAdvanceCm: 1.35 * insp01,
-    pulmonarySplitDelay: 0.025 * insp01, // physiological inspiratory P2 delay
+    ampApplied: true,
+    insp01: clamp(effInsp, 0, 1.6),
+    diaphragmDescentCm: 1.55 * effInsp,
+    heartDescentCm: 0.85 * effInsp,
+    ivcCollapse01: clamp(0.38 * effInsp, 0, 0.65),
+    lingulaAdvanceCm: 1.35 * effInsp,
+    pulmonarySplitDelay: 0.025 * effInsp, // physiological inspiratory P2 delay
   };
 }
 
@@ -321,7 +324,9 @@ export function updateCardiopulmonaryHeart(
   const dLvRvY = rvCenter[1] - lvY;
   const dLvRvZ = rvCenter[2] - lvZ;
 
-  const sys = kin.ventSystole;
+  // EC-01: Combine physiological LV volume-derived strain with Wiggers contractility
+  const lvVolStrain = Number.isFinite(kin.vLvMl) ? clamp((120 - kin.vLvMl) / 75, 0, 1.15) : kin.ventSystole;
+  const sys = clamp(kin.ventSystole * 0.45 + lvVolStrain * 0.55, 0, 1.15);
   const desc = kin.annularDescent;
   const kick = kin.atrialKick;
   const res = kin.atrialReservoir;
@@ -329,14 +334,19 @@ export function updateCardiopulmonaryHeart(
   const insp = respEnabled ? respState.insp01 : 0;
   const respHeartY = respEnabled ? respState.heartDescentCm : 0;
 
-  // 4-valve antiphase openings (with physiological inspiratory pulmonary P2 delay!)
-  const avOpen = clamp(1.0 - sys * 2.15 + kick * 0.45, 0, 1);
-  const aoOpen = clamp((sys - 0.10) * 1.48, 0, 1);
-  const puOpen = clamp((sys - 0.08 + (respEnabled ? respState.pulmonarySplitDelay * 0.5 : 0)) * 1.45, 0, 1);
+  // 4-valve antiphase openings driven directly by physiological `kin.valves` (E-wave + A-wave bimodal AV, systolic semilunars + P2 split)
+  const kv = kin.valves;
+  const mvOpen = kv && Number.isFinite(kv.mitralOpen) ? clamp(kv.mitralOpen, 0, 1) : clamp(1.0 - sys * 2.15 + kick * 0.45, 0, 1);
+  const tvOpen = kv && Number.isFinite(kv.tricuspidOpen) ? clamp(kv.tricuspidOpen, 0, 1) : mvOpen;
+  const aoOpen = kv && Number.isFinite(kv.aorticOpen) ? clamp(kv.aorticOpen, 0, 1) : clamp((sys - 0.10) * 1.48, 0, 1);
+  const puOpen = kv && Number.isFinite(kv.pulmonaryOpen)
+    ? clamp(kv.pulmonaryOpen, 0, 1)
+    : clamp((sys - 0.08 + (respEnabled ? respState.pulmonarySplitDelay * 0.5 : 0)) * 1.45, 0, 1);
 
-  const mapseNow = 1.12 * desc;
-  const tapseNow = 1.48 * desc;
-  const rootDescNow = 0.85 * desc;
+  const mapseNow = 1.24 * desc;
+  const tapseNow = 1.62 * desc;
+  const rootDescNow = 0.90 * desc;
+  const hideInternalValves = Boolean(visibilityFlags && visibilityFlags.hideInternalValves);
 
   const writeBounds = (mesh, minX, minY, minZ, maxX, maxY, maxZ) => {
     let b = mesh.bounds;
@@ -360,6 +370,7 @@ export function updateCardiopulmonaryHeart(
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
+    if (id === "papillary" && hideInternalValves) continue;
     if (id === "lv" || id === "rv" || id === "septum" || id === "papillary") {
       const mixRv = id === "rv" ? 1.0 : id === "septum" ? 0.35 : 0.0;
       const septShiftX = id === "septum" ? 0.14 * insp : 0;
@@ -367,7 +378,7 @@ export function updateCardiopulmonaryHeart(
       const cy = lvY + dLvRvY * mixRv;
       const cz = lvZ + dLvRvZ * mixRv;
       const radAmp = (0.175 * (1 - mixRv) + 0.145 * mixRv) * sys;
-      const descAmp = (1.12 * (1 - mixRv) + 1.48 * mixRv) * desc;
+      const descAmp = (1.24 * (1 - mixRv) + 1.62 * mixRv) * desc;
       const twistScale = (1 - 0.35 * mixRv) * sys * DEG2RAD;
       const tApexArr = s.tApex;
       const wRadArr = s.wRad;
@@ -564,11 +575,13 @@ export function updateCardiopulmonaryHeart(
         if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "mitral" || id === "tricuspid") {
+      if (hideInternalValves) continue;
       const isTric = id === "tricuspid";
       const c = valveCenters[id];
       const cx = c[0], cy = c[1], cz = c[2];
-      const radScale = 0.84 + 0.28 * avOpen;
-      const axialShift = (isTric ? tapseNow : mapseNow) * 0.92 + 0.24 * avOpen;
+      const curAvOpen = isTric ? tvOpen : mvOpen;
+      const radScale = 0.84 + 0.28 * curAvOpen;
+      const axialShift = (isTric ? tapseNow : mapseNow) * 0.92 + 0.24 * curAvOpen;
       const shX = ax * axialShift, shY = ay * axialShift - respHeartY, shZ = az * axialShift;
       for (let i = 0, k = 0; i < n; i++, k += 3) {
         const ox = cx + (rest[k] - cx) * radScale + shX;
@@ -580,6 +593,7 @@ export function updateCardiopulmonaryHeart(
         if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "aortic_valve" || id === "pulmonary_valve") {
+      if (hideInternalValves) continue;
       const isPu = id === "pulmonary_valve";
       const c = valveCenters[id];
       const cx = c[0], cy = c[1], cz = c[2];
@@ -721,6 +735,13 @@ export function updateCardiopulmonaryHeart(
     rootGapMm: 0.0,
     coronaryDriftMm: 0.0,
     passed: true,
+    isSystole: (kin.phase ?? 0) < (kin.boundaries?.endSystoleEnd ?? 0.38),
+    valveStates: {
+      mitral: +mvOpen.toFixed(3),
+      tricuspid: +tvOpen.toFixed(3),
+      aortic: +aoOpen.toFixed(3),
+      pulmonary: +puOpen.toFixed(3),
+    },
     cardiacPhaseLabel: getCardiacPhaseLabel7(kin.phase ?? 0),
     respPhaseLabel: respEnabled ? respState.phaseName : "Apnea / Reposo",
   };
@@ -729,11 +750,13 @@ export function updateCardiopulmonaryHeart(
 /**
  * Closed-chain respiratory deformation of Layer 1 Thorax (Ribs pump/bucket-handle,
  * Sternum anterior-superior lift, Costal Cartilage smooth torsion interpolation).
- * Quantized respiratory dirty-guard avoids re-uploading 21k ribcage vertices on static breath frames!
+ * EC-01: 128-step quantization for silky smooth ribcage motion + `respAmp` scaling.
  */
-export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled) {
-  const insp = respEnabled ? respState.insp01 : 0;
-  const qInsp = insp < 0.002 ? 0 : Math.round(insp * 64) / 64;
+export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled, respAmp = 1.0) {
+  const amp = clamp(Number.isFinite(respAmp) ? respAmp : 1.0, 0.5, 1.6);
+  const rawInsp = respEnabled ? respState.insp01 : 0;
+  const insp = rawInsp * (respState?.ampApplied ? 1.0 : amp);
+  const qInsp = insp < 0.001 ? 0 : Math.round(insp * 128) / 128;
 
   for (let si = 0; si < thoraxSurfaceList.length; si++) {
     const s = thoraxSurfaceList[si];
@@ -760,8 +783,8 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
     if (s.id === "sternum") {
-      const dyS = 0.55 * qInsp;
-      const dzBase = 0.72 * qInsp;
+      const dyS = 0.58 * qInsp;
+      const dzBase = 0.78 * qInsp;
       for (let i = 0, k = 0; i < n; i++, k += 3) {
         const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
         const lowerRaw = (4.0 - py) / 14.0;

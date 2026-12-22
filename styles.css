@@ -160,6 +160,96 @@ html[data-theme="soft"] {
   --shadow-float: 0 22px 50px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(226, 222, 214, 0.16);
 }
 
+html[data-theme="obsidiana"] {
+  color-scheme: dark;
+  --bg: #101318;
+  --surface: #161a21;
+  --surface-card: rgba(24, 29, 36, 0.90);
+  --surface-elev: #1e242e;
+  --surface-hover: #28303d;
+  --surface-inset: rgba(13, 16, 21, 0.72);
+  --hud-bg: rgba(18, 22, 28, 0.92);
+  --border: rgba(186, 198, 214, 0.14);
+  --border-strong: rgba(214, 174, 96, 0.38);
+  --text: #eceae4;
+  --text-muted: #a2aab4;
+  --text-dim: #6f7884;
+  --teal: #38bfa9;
+  --teal-text: #cff7f0;
+  --teal-soft: rgba(56, 191, 169, 0.15);
+  --teal-border: rgba(56, 191, 169, 0.50);
+  --amber: #d6a44e;
+  --amber-text: #fae8c2;
+  --amber-soft: rgba(214, 164, 78, 0.16);
+  --amber-border: rgba(214, 164, 78, 0.54);
+  --coral: #d46d58;
+  --danger: #d96452;
+  --stage-bg: radial-gradient(circle at 46% 34%, #1b2028 0%, #111419 78%);
+  --kbd-bg: rgba(14, 17, 22, 0.92);
+  --kbd-active-text: #0f1318;
+  --shadow-float: 0 22px 54px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(186, 198, 214, 0.16);
+}
+
+html[data-theme="tinta"] {
+  color-scheme: dark;
+  --bg: #0e1016;
+  --surface: #141720;
+  --surface-card: rgba(22, 26, 36, 0.90);
+  --surface-elev: #1d2230;
+  --surface-hover: #262d3f;
+  --surface-inset: rgba(11, 13, 19, 0.74);
+  --hud-bg: rgba(16, 19, 27, 0.92);
+  --border: rgba(176, 190, 218, 0.14);
+  --border-strong: rgba(202, 162, 102, 0.36);
+  --text: #eeece8;
+  --text-muted: #9da6b8;
+  --text-dim: #697387;
+  --teal: #4ab8a6;
+  --teal-text: #d6f5ef;
+  --teal-soft: rgba(74, 184, 166, 0.15);
+  --teal-border: rgba(74, 184, 166, 0.50);
+  --amber: #d9a054;
+  --amber-text: #fbe7c8;
+  --amber-soft: rgba(217, 160, 84, 0.16);
+  --amber-border: rgba(217, 160, 84, 0.52);
+  --coral: #d46a5c;
+  --danger: #dc6456;
+  --stage-bg: radial-gradient(circle at 44% 36%, #181c26 0%, #0f1118 78%);
+  --kbd-bg: rgba(13, 15, 22, 0.92);
+  --kbd-active-text: #0e1016;
+  --shadow-float: 0 22px 54px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(176, 190, 218, 0.16);
+}
+
+html[data-theme="sepia"] {
+  color-scheme: dark;
+  --bg: #15120f;
+  --surface: #1d1814;
+  --surface-card: rgba(33, 28, 23, 0.90);
+  --surface-elev: #2a231c;
+  --surface-hover: #362d24;
+  --surface-inset: rgba(18, 15, 12, 0.72);
+  --hud-bg: rgba(26, 21, 17, 0.92);
+  --border: rgba(214, 192, 162, 0.15);
+  --border-strong: rgba(212, 156, 86, 0.42);
+  --text: #f0e6d8;
+  --text-muted: #b0a08d;
+  --text-dim: #7d6f5e;
+  --teal: #45a998;
+  --teal-text: #d7f2ec;
+  --teal-soft: rgba(69, 169, 152, 0.15);
+  --teal-border: rgba(69, 169, 152, 0.50);
+  --amber: #d4964a;
+  --amber-text: #fae4c3;
+  --amber-soft: rgba(212, 150, 74, 0.16);
+  --amber-border: rgba(212, 150, 74, 0.54);
+  --coral: #cf6b52;
+  --danger: #d4624c;
+  --stage-bg: radial-gradient(circle at 46% 34%, #241e19 0%, #15120f 78%);
+  --kbd-bg: rgba(19, 16, 13, 0.92);
+  --kbd-active-text: #15120f;
+  --shadow-float: 0 22px 54px rgba(0, 0, 0, 0.70), 0 0 0 1px rgba(214, 192, 162, 0.16);
+}
+
 html[data-theme="atlas"] {
   color-scheme: dark;
   --bg: #0f141b;
@@ -188,6 +278,124 @@ html[data-theme="atlas"] {
   --kbd-bg: rgba(16, 23, 32, 0.92);
   --kbd-active-text: #0c141a;
   --shadow-float: 0 24px 56px rgba(4, 9, 16, 0.72), 0 0 0 1px rgba(176, 204, 232, 0.18);
+}
+
+/* EC-01: Collapsible customize accordions, comfort toggle, hand tones, skin presets & cardiac phase HUD */
+details.cust-accordion {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+details.cust-accordion > summary.cust-acc-sum {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 11px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--teal-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  user-select: none;
+}
+details.cust-accordion > summary.cust-acc-sum::-webkit-details-marker { display: none; }
+details.cust-accordion > summary.cust-acc-sum::after {
+  content: "▾";
+  font-size: 12px;
+  color: var(--text-muted);
+  transition: transform 0.16s ease;
+}
+details.cust-accordion:not([open]) > summary.cust-acc-sum::after {
+  transform: rotate(-90deg);
+}
+details.cust-accordion > .cust-acc-body {
+  padding: 2px 11px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.comfort-toggle-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.comfort-toggle-row button { flex: 1; }
+.hand-tone-row, .skin-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.hand-tone-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-card);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.hand-tone-btn i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  display: inline-block;
+}
+.hand-tone-btn.is-active {
+  border-color: var(--teal-border);
+  background: var(--teal-soft);
+  color: var(--teal-text);
+  font-weight: 600;
+}
+.cardiac-phase-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  border: 1px solid var(--border-strong);
+  font-size: 11px;
+  color: var(--text);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+.cardiac-phase-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teal);
+  transition: background 0.12s ease;
+}
+.cardiac-phase-hud[data-phase="systole"] .cardiac-phase-dot { background: #e06253; }
+.cardiac-phase-hud[data-phase="diastole"] .cardiac-phase-dot { background: #38bfa9; }
+.cardiac-phase-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+}
+.panel-card .panel-head::after {
+  content: "▾";
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-left: 6px;
+  transition: transform 0.15s ease;
+}
+.panel-card.is-folded .panel-head::after {
+  transform: rotate(-90deg);
 }
 
 /* Live UI Accent Color Overrides (applied from Personalizar) */

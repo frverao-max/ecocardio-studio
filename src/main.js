@@ -28,8 +28,8 @@ import {
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261220k";
-import { Viewport3D } from "./webgl3d.js?v=20261221mpro27";
+} from "./cardiopulmonary-kinematics.js?v=20261221ec01";
+import { Viewport3D } from "./webgl3d.js?v=20261221ec01";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
@@ -43,7 +43,10 @@ import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.j
 import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
 import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261220k";
 import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
-import { createEcoCorazonHandBridge } from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro27";
+import {
+  createEcoCorazonHandBridge,
+  ECO_HAND_SKIN_TONES,
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221ec01";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -61,6 +64,12 @@ const state = {
   sidebarPinned: false,
   handMode: "ghost", // off | ghost | solid
   handSide: "right", // right | left
+  handShowForearm: false,
+  handGrip: "pencil", // pencil | palmar | pinch
+  handSkinToneId: "terracota",
+  handSkinOpacityPct: 52,
+  cycleSpeed: 1.0,
+  respAmp: 1.0,
   activeWindowId: "plax", // plax | psax_ao | psax_mv | psax_pm | a4c | a5c | subx_4c | subx_ivc
   thoraxExploreMode: false, // Free-gliding thorax window-discovery exercise
   thoraxReliefView: false,  // Sculpted body-relief emphasis mode on skin layer
@@ -68,15 +77,16 @@ const state = {
   forearmLevel: "mid", // arm | cubital | mid | wrist
   isolatedLayer: "all", // all | l1 | l2 | l3
 
-  // Visual Style & Personalization (Atlas HD + Hyrule + 4 more palettes, saved in localStorage)
-  visualStyle: "hyrule", // atlas | hyrule | zonai | paper | anime | soft
+  // Visual Style & Personalization (9 palettes, restful dark Obsidiana Cel default, saved in localStorage)
+  visualStyle: "obsidiana", // obsidiana | tinta | sepia | zonai | atlas | anime | soft | hyrule | paper
+  sceneBrightnessPct: 94, // 65..115
   accentColor: "default", // default | sapphire | amber | coral | violet
   uiDensity: "normal", // normal | compact
   showInk: true,
   inkWidthScale: 0.85,
   detailStrength: 0.82, // 0..1 procedural bone/cartilage/myocardium/diaphragm detail
   thoraxOpacity: 1.0, // 0.2..1.0 ribcage/sternum/cartilage opacity (X-ray mode <= 0.40)
-  lightPreset: "anatomical", // anatomical | dramatic | soft
+  lightPreset: "dramatic", // anatomical | dramatic | soft
   sliceContourColor: "gold", // gold | cyan | tissue
   sliceContourMode: "xray", // xray (visible inside heart, occluded by anterior ribs) | surface
   tooltipMode: "off", // autofade | always | off (bottom 1-line inspector stays always active!)
@@ -200,26 +210,26 @@ const state = {
   hoveredId: null,
 };
 
-// Organic Anime / Medical Illustration pigment palette for NIH HRA v1.3 18-piece heart
+// Refined anatomical pigment palette for NIH HRA v1.3 18-piece heart (optimized for dark Cel-Shading)
 const ORGANIC_HEART_PALETTE = {
-  lv: [0.85, 0.33, 0.34],
-  rv: [0.76, 0.36, 0.42],
-  la: [0.88, 0.44, 0.46],
-  ra: [0.64, 0.37, 0.50],
-  septum: [0.79, 0.31, 0.34],
-  papillary: [0.72, 0.27, 0.31],
-  aorta: [0.92, 0.31, 0.28],
-  desc_aorta: [0.86, 0.29, 0.28],
-  pulmonary: [0.43, 0.56, 0.84],
-  pulmonary_veins: [0.88, 0.41, 0.44],
-  svc: [0.31, 0.54, 0.86],
-  ivc: [0.28, 0.51, 0.82],
-  coronaries: [0.95, 0.38, 0.32],
-  cardiac_veins: [0.33, 0.58, 0.88],
-  mitral: [0.95, 0.89, 0.76],
-  aortic_valve: [0.96, 0.90, 0.77],
-  tricuspid: [0.93, 0.87, 0.75],
-  pulmonary_valve: [0.92, 0.88, 0.78],
+  lv: [0.80, 0.25, 0.28],
+  rv: [0.72, 0.34, 0.40],
+  la: [0.84, 0.40, 0.42],
+  ra: [0.58, 0.35, 0.49],
+  septum: [0.72, 0.24, 0.27],
+  papillary: [0.66, 0.22, 0.26],
+  aorta: [0.88, 0.26, 0.23],
+  desc_aorta: [0.82, 0.25, 0.24],
+  pulmonary: [0.36, 0.52, 0.82],
+  pulmonary_veins: [0.84, 0.38, 0.42],
+  svc: [0.28, 0.50, 0.84],
+  ivc: [0.25, 0.47, 0.80],
+  coronaries: [0.94, 0.34, 0.26],
+  cardiac_veins: [0.31, 0.56, 0.88],
+  mitral: [0.95, 0.90, 0.78],
+  aortic_valve: [0.96, 0.91, 0.80],
+  tricuspid: [0.93, 0.87, 0.76],
+  pulmonary_valve: [0.92, 0.88, 0.79],
 };
 
 // =============================================================================
@@ -794,7 +804,7 @@ function getActiveProbePose() {
     return solved.pose;
   }
   if (state.anatomyPack === "heart" || state.surfaceType === "thorax") {
-    const respState = evaluateRespiration(state.respPhase);
+    const respState = evaluateRespiration(state.respPhase, state.respAmp);
     const insp01 = state.playResp ? respState.insp01 : 0;
     const solved = thoraxSurfaceField.solveProbeOnThorax(
       base,
@@ -1009,27 +1019,37 @@ function updateNihHeartKinematics(kin, respState, skip3D = false) {
       showPericardium: state.showPericardium,
       showDiaphragm: state.showDiaphragm,
       showNetterExtras: state.showNetterExtras,
+      hideInternalValves: !state.sliceCut3D && !state.showSliceContours3D,
       skip3DOnly: skip3D,
     }
   );
   if (!skip3D && state.surfaceType === "thorax" && surfaceSets.thorax) {
-    applyThoraxRespiration(surfaceSets.thorax, respState, state.playResp);
+    applyThoraxRespiration(surfaceSets.thorax, respState, state.playResp, state.respAmp);
   }
 }
 
 // =============================================================================
-// USER PREFERENCES PERSISTENCE (localStorage)
+// USER PREFERENCES PERSISTENCE (localStorage · v2 dark Cel-Shading default + debounce)
 // =============================================================================
-const PREFS_STORAGE_KEY = "ecocorazon_prefs_v1";
+const PREFS_STORAGE_KEY = "ecocorazon_prefs_v2";
+const EC_VALID_STYLES = ["obsidiana", "tinta", "sepia", "zonai", "atlas", "anime", "soft", "hyrule", "paper"];
 const DEFAULT_PREFS = {
-  visualStyle: "hyrule",
+  visualStyle: "obsidiana",
+  sceneBrightnessPct: 94,
+  handShowForearm: false,
+  handGrip: "pencil",
+  handSkinToneId: "terracota",
+  handSkinOpacityPct: 52,
+  cycleSpeed: 1.0,
+  respAmp: 1.0,
+  respRate: 14,
   accentColor: "default",
   uiDensity: "normal",
   showInk: true,
   inkWidthScale: 0.85,
   detailStrength: 0.82,
   thoraxOpacity: 1.0,
-  lightPreset: "anatomical",
+  lightPreset: "dramatic",
   showSliceContours3D: true,
   sliceContourColor: "gold",
   sliceContourMode: "xray",
@@ -1049,12 +1069,21 @@ const DEFAULT_PREFS = {
   touchPadLayout: "bottom",
 };
 
+let savePrefsTimer = 0;
 function loadUserPrefs() {
   try {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return;
     const p = JSON.parse(raw);
-    if (["atlas", "hyrule", "zonai", "paper", "anime", "soft"].includes(p.visualStyle)) state.visualStyle = p.visualStyle;
+    if (EC_VALID_STYLES.includes(p.visualStyle)) state.visualStyle = p.visualStyle;
+    if (typeof p.sceneBrightnessPct === "number") state.sceneBrightnessPct = Math.max(65, Math.min(115, p.sceneBrightnessPct));
+    if (typeof p.handShowForearm === "boolean") state.handShowForearm = p.handShowForearm;
+    if (["pencil", "palmar", "pinch"].includes(p.handGrip)) state.handGrip = p.handGrip;
+    if (p.handSkinToneId && ECO_HAND_SKIN_TONES[p.handSkinToneId]) state.handSkinToneId = p.handSkinToneId;
+    if (typeof p.handSkinOpacityPct === "number") state.handSkinOpacityPct = Math.max(15, Math.min(100, p.handSkinOpacityPct));
+    if ([0.25, 0.5, 1, 1.0].includes(p.cycleSpeed)) state.cycleSpeed = p.cycleSpeed;
+    if (typeof p.respAmp === "number") state.respAmp = Math.max(0.5, Math.min(1.6, p.respAmp));
+    if (typeof p.respRate === "number") state.respRate = Math.max(8, Math.min(28, p.respRate));
     if (["default", "sapphire", "amber", "coral", "violet"].includes(p.accentColor)) state.accentColor = p.accentColor;
     if (["normal", "compact"].includes(p.uiDensity)) state.uiDensity = p.uiDensity;
     if (typeof p.showInk === "boolean") state.showInk = p.showInk;
@@ -1084,10 +1113,22 @@ function loadUserPrefs() {
   }
 }
 
-function saveUserPrefs() {
+function flushUserPrefs() {
+  if (savePrefsTimer) {
+    clearTimeout(savePrefsTimer);
+    savePrefsTimer = 0;
+  }
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({
       visualStyle: state.visualStyle,
+      sceneBrightnessPct: state.sceneBrightnessPct,
+      handShowForearm: state.handShowForearm,
+      handGrip: state.handGrip,
+      handSkinToneId: state.handSkinToneId,
+      handSkinOpacityPct: state.handSkinOpacityPct,
+      cycleSpeed: state.cycleSpeed,
+      respAmp: state.respAmp,
+      respRate: state.respRate,
       accentColor: state.accentColor,
       uiDensity: state.uiDensity,
       showInk: state.showInk,
@@ -1117,6 +1158,12 @@ function saveUserPrefs() {
     // ignore storage errors
   }
 }
+
+function saveUserPrefs() {
+  if (savePrefsTimer) clearTimeout(savePrefsTimer);
+  savePrefsTimer = setTimeout(flushUserPrefs, 250);
+}
+window.addEventListener("pagehide", flushUserPrefs);
 
 // =============================================================================
 // EDUCATIONAL HOVER TOOLTIP ENGINE (SMART SLOW AUTO-FADE + QUIET PROBE MODE)
@@ -1516,7 +1563,7 @@ function raycastThoraxSurfaceAtCss(cssX, cssY) {
   if (isSandbox) {
     return sandboxFields[state.sandboxSurface].raycastFromCamera(origin, dir);
   }
-  const respState = evaluateRespiration(state.respPhase);
+  const respState = evaluateRespiration(state.respPhase, state.respAmp);
   const insp01 = state.playResp ? respState.insp01 : 0;
   return thoraxSurfaceField.raycastChestFromCamera(origin, dir, insp01);
 }
@@ -1554,7 +1601,7 @@ function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null)
       state.targetMoves.slideY = clampNum(opts.sandboxDirectHit.v, yMin, yMax);
     } else if (isThorax && opts && opts.thoraxDirectHit) {
       // 1:1 Direct Pointer-to-Thorax Surface Gliding along sculpted anatomical reliefs!
-      const respState = evaluateRespiration(state.respPhase);
+      const respState = evaluateRespiration(state.respPhase, state.respAmp);
       const insp01 = state.playResp ? respState.insp01 : 0;
       const delta = thoraxSurfaceField.computeSlideForSurfaceTarget(
         getBaseProbePose(),
@@ -2855,6 +2902,20 @@ function syncUiFromState() {
   $("sl-ink-width").disabled = !state.showInk || state.visualStyle === "soft";
   $("val-ink-width").textContent = `${state.inkWidthScale.toFixed(2)}×`;
 
+  const isDarkTheme = !["hyrule", "paper"].includes(state.visualStyle);
+  $("btn-ec-comfort-dark")?.classList.toggle("is-active", isDarkTheme);
+  $("btn-ec-comfort-light")?.classList.toggle("is-active", !isDarkTheme);
+  if ($("sl-ec-brightness")) {
+    $("sl-ec-brightness").value = String(state.sceneBrightnessPct);
+    $("val-ec-brightness").textContent = `${Math.round(state.sceneBrightnessPct)}%`;
+  }
+  for (const btn of document.querySelectorAll("[data-hand-tone]")) {
+    btn.classList.toggle("is-active", btn.dataset.handTone === state.handSkinToneId);
+  }
+  if ($("sl-hand-skin-opacity")) {
+    $("sl-hand-skin-opacity").value = String(state.handSkinOpacityPct);
+    $("val-hand-skin-opacity").textContent = `${Math.round(state.handSkinOpacityPct)}%`;
+  }
   if ($("sl-detail-strength")) {
     $("sl-detail-strength").value = Math.round(state.detailStrength * 100);
     $("val-detail-strength").textContent = `${Math.round(state.detailStrength * 100)}%`;
@@ -2942,6 +3003,16 @@ function syncUiFromState() {
     hudHandSideBtn.style.display = state.handMode === "off" ? "none" : "inline-flex";
     hudHandSideBtn.classList.toggle("is-active", state.handSide === "left");
     hudHandSideBtn.textContent = state.handSide === "left" ? "Brazo: Izq" : "Brazo: Der";
+  }
+  const hudHandForearmBtn = $("btn-hud-hand-forearm");
+  if (hudHandForearmBtn) {
+    hudHandForearmBtn.style.display = state.handMode === "off" ? "none" : "inline-flex";
+    hudHandForearmBtn.classList.toggle("is-active", Boolean(state.handShowForearm));
+    hudHandForearmBtn.textContent = state.handShowForearm ? "Antebrazo: Sí" : "Antebrazo: No";
+  }
+  if ($("chk-hand-forearm")) $("chk-hand-forearm").checked = Boolean(state.handShowForearm);
+  for (const btn of document.querySelectorAll("[data-ec-grip]")) {
+    btn.classList.toggle("is-active", btn.dataset.ecGrip === state.handGrip);
   }
   setActiveButtons(["hand-mode-off", "hand-mode-ghost", "hand-mode-solid"], `hand-mode-${state.handMode}`);
   setActiveButtons(["hand-side-right", "hand-side-left"], `hand-side-${state.handSide}`);
@@ -3112,6 +3183,19 @@ function syncUiFromState() {
   }
   $("surface-move-wrap").style.display = state.surfaceLocked ? "none" : "flex";
   $("thorax-toggles").style.display = state.surfaceType === "thorax" ? "flex" : "none";
+  if ($("thorax-resp-box")) $("thorax-resp-box").style.display = state.surfaceType === "thorax" ? "grid" : "none";
+  if ($("sl-resp-amp")) {
+    $("sl-resp-amp").value = String(Math.round(state.respAmp * 100));
+    $("val-resp-amp").textContent = `${Math.round(state.respAmp * 100)}%`;
+  }
+  if ($("sl-resp-rate")) {
+    $("sl-resp-rate").value = String(Math.round(state.respRate));
+    $("val-resp-rate").textContent = `${Math.round(state.respRate)} rpm`;
+  }
+  $("skin-preset-translucent")?.classList.toggle("is-active", state.showSkin && Math.abs(state.surfaceOpacity - 0.28) <= 0.08);
+  $("skin-preset-relief")?.classList.toggle("is-active", state.showSkin && state.surfaceOpacity > 0.45 && state.surfaceOpacity < 0.78);
+  $("skin-preset-solid")?.classList.toggle("is-active", state.showSkin && state.surfaceOpacity >= 0.78);
+  $("skin-preset-off")?.classList.toggle("is-active", !state.showSkin);
   $("sl-surf-opacity").value = Math.round(state.surfaceOpacity * 100);
   $("val-surf-opacity").textContent = `${Math.round(state.surfaceOpacity * 100)}%`;
   $("sl-surf-rx").value = Math.round(state.surfaceTransform.rx);
@@ -3148,6 +3232,14 @@ function syncUiFromState() {
   $("val-struct-y").textContent = `${state.structTransform.ty.toFixed(1)} cm`;
   $("vessels-toggles").style.display = state.anatomyPack === "vessels" ? "flex" : "none";
   $("heart-toggles").style.display = state.anatomyPack === "heart" ? "flex" : "none";
+  if ($("cardiac-phase-box")) $("cardiac-phase-box").style.display = state.anatomyPack === "heart" ? "flex" : "none";
+  for (const btn of document.querySelectorAll("[data-cycle-speed]")) {
+    btn.classList.toggle("is-active", Math.abs(Number(btn.dataset.cycleSpeed) - state.cycleSpeed) < 0.01);
+  }
+  if ($("sl-cardiac-phase")) {
+    $("sl-cardiac-phase").value = String(Math.round(state.cyclePhase * 100));
+    $("val-cardiac-phase").textContent = `${Math.round(state.cyclePhase * 100)}%`;
+  }
   $("chk-nerves").checked = state.showNerves;
   if ($("chk-muscles")) $("chk-muscles").checked = state.showMuscles;
   $("chk-netter-extras").checked = state.showNetterExtras;
@@ -3327,6 +3419,24 @@ $("btn-hud-hand-side")?.addEventListener("click", () => {
   state.handSide = state.handSide === "left" ? "right" : "left";
   syncUiFromState();
 });
+$("btn-hud-hand-forearm")?.addEventListener("click", () => {
+  hideTooltip(true);
+  state.handShowForearm = !state.handShowForearm;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("chk-hand-forearm")?.addEventListener("change", (e) => {
+  state.handShowForearm = Boolean(e.target.checked);
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-ec-grip]")) {
+  btn.addEventListener("click", () => {
+    state.handGrip = btn.dataset.ecGrip;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
 for (const btn of document.querySelectorAll("[data-hand-mode]")) {
   btn.addEventListener("click", () => {
     state.handMode = btn.dataset.handMode;
@@ -3700,6 +3810,74 @@ for (const btn of document.querySelectorAll(".pal-card")) {
     syncUiFromState();
   });
 }
+$("btn-ec-comfort-dark")?.addEventListener("click", () => {
+  state.visualStyle = "obsidiana";
+  state.lightPreset = "dramatic";
+  state.sceneBrightnessPct = 94;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("btn-ec-comfort-light")?.addEventListener("click", () => {
+  state.visualStyle = "paper";
+  state.lightPreset = "anatomical";
+  state.sceneBrightnessPct = 100;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("sl-ec-brightness")?.addEventListener("input", (e) => {
+  state.sceneBrightnessPct = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-hand-tone]")) {
+  btn.addEventListener("click", () => {
+    state.handSkinToneId = btn.dataset.handTone;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("sl-hand-skin-opacity")?.addEventListener("input", (e) => {
+  state.handSkinOpacityPct = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("skin-preset-translucent")?.addEventListener("click", () => {
+  state.showSkin = true; state.thoraxReliefView = false; state.surfaceOpacity = 0.28; syncUiFromState();
+});
+$("skin-preset-relief")?.addEventListener("click", () => {
+  state.showSkin = true; state.thoraxReliefView = true; state.surfaceOpacity = 0.62; syncUiFromState();
+});
+$("skin-preset-solid")?.addEventListener("click", () => {
+  state.showSkin = true; state.thoraxReliefView = true; state.surfaceOpacity = 0.92; syncUiFromState();
+});
+$("skin-preset-off")?.addEventListener("click", () => {
+  state.showSkin = false; syncUiFromState();
+});
+$("sl-resp-amp")?.addEventListener("input", (e) => {
+  state.respAmp = Number(e.target.value) / 100;
+  saveUserPrefs();
+  syncUiFromState();
+});
+$("sl-resp-rate")?.addEventListener("input", (e) => {
+  state.respRate = Number(e.target.value);
+  saveUserPrefs();
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-cycle-speed]")) {
+  btn.addEventListener("click", () => {
+    state.cycleSpeed = Number(btn.dataset.cycleSpeed) || 1.0;
+    saveUserPrefs();
+    syncUiFromState();
+  });
+}
+$("sl-cardiac-phase")?.addEventListener("input", (e) => {
+  state.playPulse = false;
+  state.cyclePhase = Number(e.target.value) / 100;
+  lastSceneSig = "";
+  lastGeomSig = "";
+  syncUiFromState();
+  renderOnce(true, true, false);
+});
 for (const btn of document.querySelectorAll(".accent-dot")) {
   btn.addEventListener("click", () => {
     state.accentColor = btn.dataset.accent;
@@ -4172,7 +4350,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   const localPose = getActiveProbePose();
   const probeSpec = PROBE_SPECS[state.probeType];
   const kin = evaluateCardiacCycle(state.cyclePhase, state.bpm);
-  const respState = evaluateRespiration(state.respPhase);
+  const respState = evaluateRespiration(state.respPhase, state.respAmp);
   const arterialPulse = Math.max(0, Math.min(1, (kin.pAoMmHg - 80) / 42));
   const comp01 = state.moves.compress / 100;
 
@@ -4546,7 +4724,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         pickId: `probe_${state.probeType}`,
         tooltipKey: `probe_${state.probeType}`,
         mesh: bodyW,
-        color3D: [0.33, 0.31, 0.39],
+        color3D: [0.39, 0.40, 0.46],
         opacity: 1.0,
         visible: true,
         shininess: 44,
@@ -4656,6 +4834,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
             : { point: pt, normal: n, signedDistanceCm: lPt[2] - zSurf };
         };
       }
+      const toneObj = ECO_HAND_SKIN_TONES[state.handSkinToneId] || ECO_HAND_SKIN_TONES.terracota;
       const handItems = ecoHandBridge.buildDrawItems({
         worldPose,
         probeType: state.probeType,
@@ -4666,6 +4845,10 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         visualStyle: state.visualStyle,
         isInteracting: isUserInteracting,
         rigScale,
+        gripId: state.handGrip,
+        showForearm: state.handShowForearm,
+        skinColor: toneObj.rgb,
+        skinOpacity: state.handMode === "solid" ? 0.96 : state.handSkinOpacityPct / 100,
       });
       lastHandWasFast = Boolean(isUserInteracting && handItems.length > 0);
       drawList.push(...handItems);
@@ -4714,6 +4897,23 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   // 3D Slice Contours rendered directly by Viewport3D from native `sliceContourSources`
   // (2D Ultrasound Monitor isolated in monitor-ecografia-real/monitor-aislado.html)
   const sliceContour2D = null;
+
+  // Apply global scene brightness gain (65–115 %) cleanly without dimming emissive markers
+  const briGain = clampNum((state.sceneBrightnessPct ?? 94) / 100, 0.65, 1.15);
+  if (Math.abs(briGain - 1.0) > 0.005) {
+    for (let di = 0; di < drawList.length; di++) {
+      const it = drawList[di];
+      if (!it.color3D || (it.emissive && it.emissive >= 0.40)) continue;
+      drawList[di] = {
+        ...it,
+        color3D: [
+          Math.min(1, it.color3D[0] * briGain),
+          Math.min(1, it.color3D[1] * briGain),
+          Math.min(1, it.color3D[2] * briGain),
+        ],
+      };
+    }
+  }
 
   const renderArgs = {
     drawList,
@@ -4858,6 +5058,35 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
       compassEl.textContent = compassText;
     }
   }
+
+  // Live 7-phase Systole / Diastole cardiac HUD pill (deduped via lastCardiacHudKey)
+  const cHud = $("cardiac-phase-hud");
+  if (cHud) {
+    if (state.anatomyPack === "heart" && nihKinematicsData?.lastAudit) {
+      const aud = nihKinematicsData.lastAudit;
+      const phType = aud.isSystole ? "systole" : "diastole";
+      const lbl = aud.cardiacPhaseLabel || "";
+      const key = `${phType}|${lbl}|${state.bpm}|${Math.round(state.cyclePhase * 100)}`;
+      if (key !== lastCardiacHudKey) {
+        lastCardiacHudKey = key;
+        cHud.style.display = "inline-flex";
+        cHud.dataset.phase = phType;
+        const tEl = $("cardiac-phase-hud-text");
+        if (tEl) tEl.textContent = `${aud.isSystole ? "Sístole" : "Diástole"} · ${lbl.replace(/^\d+\.\s*/, "")} · ${state.bpm} bpm`;
+        const sEl = $("lbl-cardiac-phase-sidebar");
+        if (sEl) sEl.textContent = `${aud.isSystole ? "Sístole" : "Diástole"} · ${lbl.replace(/^\d+\.\s*/, "")}`;
+        const phSl = $("sl-cardiac-phase");
+        if (phSl && !isUserInteracting) {
+          phSl.value = String(Math.round(state.cyclePhase * 100));
+          const phV = $("val-cardiac-phase");
+          if (phV) phV.textContent = `${Math.round(state.cyclePhase * 100)}%`;
+        }
+      }
+    } else if (lastCardiacHudKey !== "none") {
+      lastCardiacHudKey = "none";
+      cHud.style.display = "none";
+    }
+  }
 }
 
 function lerpAngleDeg(cur, tgt, alpha) {
@@ -4871,6 +5100,7 @@ function lerpAngleDeg(cur, tgt, alpha) {
 }
 
 let lastSceneSig = "";
+let lastCardiacHudKey = "";
 let lastPulseRenderTs = 0;
 let last3dPulseTs = 0;
 let lastSpectralFastTs = 0;
@@ -4892,11 +5122,11 @@ function computeGeometrySignature() {
     `${bp[0].toFixed(3)},${bp[1].toFixed(3)},${bp[2].toFixed(3)}|` +
     `${st.rx},${st.ry},${st.rz},${st.tx.toFixed(2)},${st.ty.toFixed(2)},${st.tz.toFixed(2)},${st.scale}|` +
     `${lt.rx},${lt.ry},${lt.rz},${lt.tx.toFixed(2)},${lt.ty.toFixed(2)}|` +
-    `${state.visualStyle},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
+    `${state.visualStyle},${state.sceneBrightnessPct},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.sandboxSurface},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.useGel ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
-    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp}|` +
-    `${state.showProbe},${state.handMode},${state.handSide},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}`
+    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${state.respAmp.toFixed(2)}|` +
+    `${state.showProbe},${state.handMode},${state.handSide},${state.handShowForearm ? 1 : 0},${state.handGrip},${state.handSkinToneId},${state.handSkinOpacityPct},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}`
   );
 }
 
@@ -5050,8 +5280,8 @@ function tick(now) {
   const isHeart = state.anatomyPack === "heart";
   const isSoft = viewport3d.isSoftwareGpu;
   const min3dPulseMs = isSoft
-    ? (isHeart ? 240 : 160)
-    : Math.max(isHeart ? 55 : 42, Math.min(160, emaGpuFrameMs * 1.8));
+    ? (isHeart ? 180 : 140)
+    : Math.max(isHeart ? 28 : 24, Math.min(120, emaGpuFrameMs * 1.45));
 
   const wants3dPulse = canPulse && (now - last3dPulseTs >= min3dPulseMs);
   const advancePhase = () => {
@@ -5059,7 +5289,7 @@ function tick(now) {
     const pulseDt = Math.min(0.25, Math.max(0, (now - prevTs) / 1000));
     lastPhaseAdvanceTs = now;
     if (pulseDt > 0) {
-      state.cyclePhase = (state.cyclePhase + pulseDt * (state.bpm / 60)) % 1;
+      state.cyclePhase = (state.cyclePhase + pulseDt * (state.bpm / 60) * (state.cycleSpeed || 1.0)) % 1;
       if (state.playResp) {
         state.respPhase = (state.respPhase + pulseDt * (state.respRate / 60)) % 1;
       }

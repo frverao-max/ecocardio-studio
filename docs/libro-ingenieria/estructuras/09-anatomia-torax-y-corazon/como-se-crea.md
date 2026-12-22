@@ -24,6 +24,10 @@ Las mallas decodificadas se renderizan sobre `Viewport3D` (`src/webgl3d.js`) apl
 
 ## 6. Errores históricos corregidos y aprendizajes
 - **Antes (`F3-A03`):** la transformación brazo↔tronco asumía vector simple en vez de matriz `4×4` *column-major*. **Fix:** soporte matricial completo en `coordenadas-comunes.mjs`.
+- **Integración sistólico-diastólica y respiratoria `EC-01` (`?v=20261221ec01`, `src/cardiopulmonary-kinematics.js`):**
+  - **Respiración escalable sin doble multiplicación:** `evaluateRespiration(respPhase, respAmp = 1.0)` devuelve la marca `ampApplied: true` para que `applyThoraxRespiration(..., respAmp)` no vuelva a escalar `insp01`. La cuantización costal sube de `64` a **`128` pasos** para elevar suavemente la parrilla costal, con traslación/tilt esternal **`dyS = 0.58·qInsp`**, **`dzBase = 0.78·qInsp`**.
+  - **Corazón y las 4 válvulas en antifase fisiológica:** excursión longitudinal actualizada a **`MAPSE = 1.24`**, **`TAPSE = 1.62`** y descenso de raíz **`0.90`** con deformación volumétrica `lvVolStrain`; la apertura valvular lee directamente **`kin.valves.{mitralOpen, tricuspidOpen, aorticOpen, pulmonaryOpen}`** de `lib/cardiac-cycle.mjs` (en vez de una curva genérica), garantizando cierre AV durante sístole y apertura en llenado rápido (onda E).
+  - **Optimización CPU y lectura clínica en vivo:** `hideInternalValves` salta en CPU el cálculo de músculos papilares y las 4 válvulas cuando no están visibles; `kinData.lastAudit` expone `isSystole` y `valveStates`, reflejados en la píldora deduplicada **`#cardiac-phase-hud`** y el control de velocidad **`cycleSpeed` (`0.25× / 0.5× / 1×`)**. Probado en [ec-01-ecocorazon-integracion-definitiva.test.mjs](file:///c:/Users/frver/Desktop/Proyectos_Antigravity_Gemini/eco-corazon/ecocardio-studio/tests/ec-01-ecocorazon-integracion-definitiva.test.mjs).
 
 ## 7. Cómo reutilizar
 Todo módulo nuevo que coloque sondas, agujas o cortes sobre el paciente debe expresar sus poses en **SCC-EC** para alinearse automáticamente con corazón, pulmones, costillas, hígado y VCI.

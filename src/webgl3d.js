@@ -567,6 +567,36 @@ function rayHitsTriangle(ro, rd, ax, ay, az, bx, by, bz, cx, cy, cz) {
 }
 
 const STYLE_CONFIG = {
+  obsidiana: {
+    mode: 3,
+    clear: [0.078, 0.090, 0.112, 1.0],      // #14171c restful dark slate Cel-Shading
+    ink: [0.032, 0.038, 0.048],
+    outlineWidth: 0.074,
+    beamFan: [0.16, 0.86, 0.78, 0.30],
+    beamNotch: [1.0, 0.74, 0.20, 0.98],
+    beamFar: [0.22, 0.90, 0.82, 0.84],
+    beamTick: [0.80, 0.99, 0.96, 0.72],
+  },
+  tinta: {
+    mode: 0,
+    clear: [0.072, 0.078, 0.098, 1.0],      // #121419 crisp nocturnal Anime Cel ink
+    ink: [0.025, 0.028, 0.042],
+    outlineWidth: 0.086,
+    beamFan: [0.16, 0.86, 0.78, 0.30],
+    beamNotch: [1.0, 0.74, 0.20, 0.98],
+    beamFar: [0.22, 0.90, 0.82, 0.84],
+    beamTick: [0.80, 0.99, 0.96, 0.72],
+  },
+  sepia: {
+    mode: 3,
+    clear: [0.105, 0.090, 0.078, 1.0],      // #1b1714 warm nocturnal Cel-Shading
+    ink: [0.045, 0.036, 0.028],
+    outlineWidth: 0.072,
+    beamFan: [0.20, 0.82, 0.72, 0.30],
+    beamNotch: [0.98, 0.70, 0.24, 0.98],
+    beamFar: [0.24, 0.86, 0.76, 0.82],
+    beamTick: [0.90, 0.96, 0.90, 0.70],
+  },
   atlas: {
     mode: 4,
     clear: [0.095, 0.118, 0.148, 1.0],      // Deep surgical medical-atlas slate blue
