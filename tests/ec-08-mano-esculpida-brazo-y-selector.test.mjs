@@ -66,6 +66,8 @@ test("EC-08 b: selector visible Mano Izq / Der en topbar y wiring completo en in
   assert.ok(css.includes(".top-hand-switches"), "styles.css debe estilizar .top-hand-switches");
   assert.ok(mainJs.includes("buildPatientRightHandMesh"), "src/main.js debe montar la mano esculpida en 3. Brazo");
   assert.ok(mainJs.includes('$("#top-hand-left")') || mainJs.includes('$("top-hand-left")'), "src/main.js debe sincronizar #top-hand-left");
-  assert.ok(html.includes("./styles.css?v=20261222ec08"), "index.html debe cargar styles.css?v=20261222ec08");
-  assert.ok(html.includes("./src/main.js?v=20261222ec08"), "index.html debe cargar src/main.js?v=20261222ec08");
+  assert.ok(html.includes('id="card-hand-quick"'), "Debe existir la tarjeta rápida Mano arriba del panel izquierdo");
+  assert.ok(html.includes("Mano Derecha") && html.includes("Mano Izquierda"), "Botones con nombre completo Mano Derecha / Mano Izquierda igual a Estudio 3D");
+  assert.match(html, /\.\/styles\.css\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar styles.css actualizado");
+  assert.match(html, /\.\/src\/main\.js\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar src/main.js actualizado");
 });

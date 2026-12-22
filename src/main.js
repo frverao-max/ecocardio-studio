@@ -3662,10 +3662,10 @@ function syncHandStudioUi() {
   for (const btn of document.querySelectorAll('#ec-hand-studio [data-hand-mode]')) {
     btn.classList.toggle("is-active", btn.dataset.handMode === state.handMode);
   }
-  for (const btn of document.querySelectorAll('#ec-hand-studio [data-hand-side]')) {
+  for (const btn of document.querySelectorAll('[data-hand-side]')) {
     btn.classList.toggle("is-active", btn.dataset.handSide === state.handSide);
   }
-  for (const btn of document.querySelectorAll('#ec-hand-studio [data-ec-grip]')) {
+  for (const btn of document.querySelectorAll('[data-ec-grip]')) {
     btn.classList.toggle("is-active", btn.dataset.ecGrip === state.handGrip);
   }
   if ($("sel-ec-operator-profile")) $("sel-ec-operator-profile").value = state.handOperatorProfile;
