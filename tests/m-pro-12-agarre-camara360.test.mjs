@@ -14,7 +14,8 @@ import assert from "node:assert/strict";
 
 import { solveHandCoupledToTransducer } from "../objetos/mano-biomecanica/cinematica-mano.mjs";
 import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs";
-import { computeFcoInternalSkeleton } from "../objetos/mano-biomecanica/fco-hand-skin.mjs";
+import fs from "node:fs";
+import { computeFcoInternalSkeleton, parseFcoHandBinary, createFcoHandSkinInstance } from "../objetos/mano-biomecanica/fco-hand-skin.mjs";
 import {
   probeHousingSignedDistance,
   worldToProbeLocal,
@@ -301,6 +302,57 @@ test("M-PRO-16) Agarre nativo sobre fco-hand.bin (computeFcoInternalSkeleton): o
         assert.ok(pkSkin <= 0.80, `FCO ${probeType}/pencil/pinky debe descansar sobre piel (${pkSkin.toFixed(3)} cm)`);
         assert.ok(pkSd <= 3.5, `FCO ${probeType}/pencil/pinky lejos de huella (${pkSd.toFixed(3)} cm)`);
       }
+    }
+  }
+});
+
+test("M-PRO-17) Tríada D1–D3 ergonómica, anular sin hundimiento, meñique natural y piel real fco-hand.bin sin penetración", () => {
+  const plane0 = new FlatPlaneSurfaceLevel0();
+  const binPath = new URL("../objetos/mano-biomecanica/assets/fco-hand.bin", import.meta.url);
+  const rawBuf = fs.readFileSync(binPath);
+  const parsed = parseFcoHandBinary(rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength));
+  const skin = createFcoHandSkinInstance(parsed);
+
+  for (const probeType of ["linear", "phased", "curvilinear"]) {
+    const cp = solveTransducerOnSurface(
+      plane0,
+      createTransducerState({ probeType, compressPct: 12 }),
+      PROBE_SPECS[probeType]
+    );
+    const h = solveHandCoupledToTransducer(cp, "pencil", plane0, { probeType, useFcoRig: true });
+    const sk = computeFcoInternalSkeleton(h, { handedness: "right" });
+
+    // 1. Holgura ósea ≥ 0.22 cm en los dedos activos (yema carnosa fuera de la carcasa)
+    let minActiveB = Infinity;
+    let worst = "";
+    for (const fi of [0, 1, 2, 3]) {
+      const f = sk.fingers[fi];
+      for (let i = 0; i < f.joints.length; i++) {
+        const d = probeHousingSignedDistance(probeType, worldToProbeLocal(f.joints[i], cp.pose));
+        if (d < minActiveB) { minActiveB = d; worst = `${f.id}.j${i}`; }
+      }
+    }
+    assert.ok(minActiveB >= 0.22, `M-PRO-17 ${probeType}/pencil: hueso ${worst} muy pegado (${minActiveB.toFixed(3)} cm < 0.22)`);
+
+    // 2. Sin hiperextensión MCP en índice, medio ni anular; anular fuera del faldón inferior y sin splay extremo
+    for (const fk of ["index", "middle", "ring"]) {
+      assert.ok(h.fingers[fk].angles.mcpFlex >= -1, `M-PRO-17 ${probeType}/pencil/${fk} hiperextensión MCP (${h.fingers[fk].angles.mcpFlex}°)`);
+    }
+    const ringTipZ = worldToProbeLocal(sk.fingers[3].joints.at(-1), cp.pose)[2];
+    assert.ok(ringTipZ <= -1.25, `M-PRO-17 ${probeType}/pencil/ring muy bajo (z=${ringTipZ.toFixed(2)} cm)`);
+    assert.ok(Math.abs(h.fingers.ring.angles.mcpAbd) <= 13, `M-PRO-17 ${probeType}/pencil/ring splay extremo (${h.fingers.ring.angles.mcpAbd}°)`);
+
+    // 3. Piel real fco-hand.bin sin push-out en Lineal + Lápiz: ≤ 5 vértices penetrando la sonda (antes eran 207)
+    if (probeType === "linear") {
+      const mesh = skin.updatePose(h, { handedness: "right" });
+      let negVerts = 0;
+      let minSkinSd = Infinity;
+      for (let i = 0; i < mesh.positions.length / 3; i++) {
+        const sd = probeHousingSignedDistance(probeType, worldToProbeLocal([mesh.positions[i * 3], mesh.positions[i * 3 + 1], mesh.positions[i * 3 + 2]], cp.pose));
+        if (sd < minSkinSd) minSkinSd = sd;
+        if (sd < 0) negVerts++;
+      }
+      assert.ok(negVerts <= 5, `M-PRO-17 linear/pencil piel real fco-hand.bin con ${negVerts} vértices dentro de la sonda (minSd=${minSkinSd.toFixed(3)})`);
     }
   }
 });
