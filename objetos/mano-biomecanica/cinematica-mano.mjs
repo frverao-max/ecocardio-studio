@@ -42,8 +42,10 @@ import {
   computeGripTargets,
   solveFingerIKToTarget,
   probeHousingSignedDistance,
+  projectPointToProbeSurface,
+  probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro13";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro14";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -592,9 +594,13 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     middle: { ...baseGripJoints.middle, pipFlex: midPipClamped },
   });
 
-  // 2. Anclar el marco del carpo/muñeca con la pose calibrada 6-DoF en lazo cerrado (M-PRO-12):
-  //    Entra desde -markDir, -planeNormal para que la palma (+Z_w) mire directamente hacia la carcasa
-  //    (palmFacingDot >= 0.64) con 0 penetraciones en palma, metacarpianos y falanges.
+  // 2. Anclar el marco del carpo/muñeca con la pose calibrada 6-DoF en lazo cerrado (M-PRO-14):
+  //    Marco anatómico corregido para mano derecha (s = +1):
+  //      +X_w = -beamDir      (eje radial/pulgar apunta hacia arriba/cintura alta de la sonda)
+  //      +Y_w = +planeNormal  (eje distal cruza desde la cara del pulgar -planeNormal hacia D2–D4 +planeNormal)
+  //      +Z_w = +markDir      (palma mira directamente hacia el borde estrecho -markDir / cuerpo de la sonda,
+  //                            palmFacingDot = 0.97–1.00, 0 penetraciones en palma, metacarpianos y falanges)
+  //    Espejado exacto para mano izquierda (s = -1).
   const probeType = opts.probeType || contactPacket.probeType || contactPacket.probeSpec?.id || "linear";
   const gripTargets = computeGripTargets(probeType, grip.id, handedness);
   const wp = gripTargets.wristPose;
@@ -607,14 +613,11 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     scale3(pose.beamDir, wp.wz + compDrop)
   );
 
-  // Marco base antes de rotaciones locales calibradas:
-  //   Para mano derecha (s = +1): +X = -beamDir, +Y = +markDir -> +Z (palmar) = +planeNormal (mirando sonda)
-  //   Para mano izquierda (s = -1): +X = -beamDir, +Y = -markDir -> +Z (palmar) = -planeNormal (mirando sonda)
   let wristFrame = makeFrame(
     wristOrigin,
     scale3(pose.beamDir, -1),
-    scale3(pose.markDir, s),
-    scale3(pose.planeNormal, s)
+    scale3(pose.planeNormal, s),
+    scale3(pose.markDir, s)
   );
   wristFrame = rotateFrameLocal(wristFrame, "x", wp.rx * s);
   wristFrame = rotateFrameLocal(wristFrame, "y", wp.ry * s);
@@ -624,7 +627,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
 
   // 2b. IK de los 5 dedos sobre la carcasa real de la sonda + anclaje cutáneo (meñique/anular en lápiz)
   const enableGripIK = opts.enableGripIK !== false;
-  const runFingerIKPass = () => {
+  const runFingerIKPass = (refineOnly = false) => {
     const contacts = [];
     const palmarArchDeg = clamp(joints.palmarArch ?? 6, 0, 25);
     for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
@@ -653,13 +656,14 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
         probeType,
         probePose: pose,
         surfaceField,
+        refineOnly,
       });
       joints[fk] = { ...joints[fk], ...ikRes.angles };
       contacts.push(ikRes);
     }
     return contacts;
   };
-  let gripContacts = enableGripIK ? runFingerIKPass() : [];
+  let gripContacts = enableGripIK ? runFingerIKPass(false) : [];
 
   // Elevación rígida iterativa anti-penetración (cero estiramiento de falanges sobre cualquier superficie)
   let handParts = buildHandFromWristFrame(
@@ -672,44 +676,50 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
   );
   if (surfaceField) {
     const minClearCm = 0.36;
-    let totalLift = 0;
-    for (let pass = 0; pass < 4; pass++) {
-      const checkPts = [
-        wristFrame.origin,
-        handParts.palmCenter,
-        handParts.thenarCenter,
-        handParts.hypothenarCenter,
-        ...Object.values(handParts.fingers).flatMap((f) => f.joints.map((jt) => jt.pos)),
-      ];
-      let minDist = Infinity;
-      let liftNormal = scale3(pose.beamDir, -1);
-      for (const pt of checkPts) {
-        const proj = surfaceField.projectPoint(pt);
-        if (proj.signedDistanceCm < minDist) {
-          minDist = proj.signedDistanceCm;
-          const nLen = Math.hypot(proj.normal[0], proj.normal[1], proj.normal[2]);
-          if (nLen > 1e-4) liftNormal = scale3(proj.normal, 1 / nLen);
+    const liftAboveSurface = (maxPasses = 4) => {
+      let accumulated = 0;
+      for (let pass = 0; pass < maxPasses; pass++) {
+        const checkPts = [
+          wristFrame.origin,
+          handParts.palmCenter,
+          handParts.thenarCenter,
+          handParts.hypothenarCenter,
+          ...Object.values(handParts.fingers).flatMap((f) => f.joints.map((jt) => jt.pos)),
+        ];
+        let minDist = Infinity;
+        let liftNormal = scale3(pose.beamDir, -1);
+        for (const pt of checkPts) {
+          const proj = surfaceField.projectPoint(pt);
+          if (proj.signedDistanceCm < minDist) {
+            minDist = proj.signedDistanceCm;
+            const nLen = Math.hypot(proj.normal[0], proj.normal[1], proj.normal[2]);
+            if (nLen > 1e-4) liftNormal = scale3(proj.normal, 1 / nLen);
+          }
         }
+        if (minDist >= minClearCm) break;
+        const lift = minClearCm - minDist + 0.04;
+        accumulated += lift;
+        wristFrame = {
+          ...wristFrame,
+          origin: add3(wristFrame.origin, scale3(liftNormal, lift)),
+        };
+        handParts = buildHandFromWristFrame(
+          wristFrame,
+          joints,
+          s,
+          surfaceField,
+          grip.usesPinkyAnchor,
+          S
+        );
       }
-      if (minDist >= minClearCm) break;
-      const lift = minClearCm - minDist + 0.04;
-      totalLift += lift;
-      wristFrame = {
-        ...wristFrame,
-        origin: add3(wristFrame.origin, scale3(liftNormal, lift)),
-      };
-      handParts = buildHandFromWristFrame(
-        wristFrame,
-        joints,
-        s,
-        surfaceField,
-        grip.usesPinkyAnchor,
-        S
-      );
-    }
-    // Si se elevó la muñeca para no tocar la piel, re-resolver el IK de dedos para 0 penetración en sonda
+      return accumulated;
+    };
+
+    const totalLift = liftAboveSurface(4);
+    // Si se elevó la muñeca para no tocar la piel, afinar el IK de dedos sin saltos grandes
+    // y aplicar un pase final de elevación rígida para garantizar 0 penetraciones cutáneas.
     if (enableGripIK && totalLift > 0.02) {
-      gripContacts = runFingerIKPass();
+      gripContacts = runFingerIKPass(true);
       handParts = buildHandFromWristFrame(
         wristFrame,
         joints,
@@ -718,8 +728,9 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
         grip.usesPinkyAnchor,
         S
       );
+      liftAboveSurface(3);
     }
-    // Actualizar distancias cutáneas y de carcasa post-elevación para que gripContacts refleje la pose real final
+    // Actualizar distancias cutáneas, de carcasa y contacto real post-elevación
     for (const c of gripContacts) {
       const f = handParts.fingers[c.fingerId];
       const tipPos = f?.joints?.[f.joints.length - 1]?.pos;
@@ -730,6 +741,18 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
           probeType,
           worldToProbeLocal(tipPos, pose)
         ).toFixed(3);
+        if (c.role === "probe") {
+          const pProj = projectPointToProbeSurface(probeType, worldToProbeLocal(tipPos, pose));
+          c.surfacePoint = probeLocalToWorld(pProj.localPoint, pose);
+          const ln = pProj.localNormal;
+          c.normalWorld = norm3([
+            pose.markDir[0] * ln[0] + pose.planeNormal[0] * ln[1],
+            pose.markDir[1] * ln[0] + pose.planeNormal[1] * ln[1],
+            pose.markDir[2] * ln[0] + pose.planeNormal[2] * ln[1],
+          ]);
+          const tipR = S.fingers[c.fingerId]?.radii?.[3] ?? 0.35;
+          c.touching = c.housingSignedDistCm >= -0.15 && c.housingSignedDistCm <= tipR + 0.55;
+        }
       }
     }
   }

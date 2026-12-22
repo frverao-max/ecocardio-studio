@@ -42,7 +42,7 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro13";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro14";
 import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro12";
 import {
   parseFcoHandBinary,

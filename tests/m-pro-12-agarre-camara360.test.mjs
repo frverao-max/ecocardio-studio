@@ -94,13 +94,13 @@ test("M-PRO-12 b) Palma mirando hacia la sonda, agarre clínico 4 dedos (D1–D4
     const h = solveHandCoupledToTransducer(cp, "pencil", plane0, { probeType });
     const toProbe = norm3(sub3(probeLocalToWorld([0, 0, -3.2], cp.pose), h.palmCenter));
     const palmDot = dot3(h.frames.wrist.z, toProbe);
-    assert.ok(palmDot > 0.35, `${probeType}: palma no mira a la sonda (palmDot=${palmDot.toFixed(2)})`);
+    assert.ok(palmDot > 0.85, `${probeType}: palma no mira directamente a la sonda (palmDot=${palmDot.toFixed(2)})`);
 
     for (const fk of ["thumb", "index", "middle", "ring"]) {
       const c = h.gripContacts.find((x) => x.fingerId === fk);
       assert.equal(c.role, "probe", `${probeType}/pencil/${fk} debe sujetar la sonda`);
       assert.ok(c.touching, `${probeType}/pencil/${fk} debe tocar la carcasa (hSd=${c.housingSignedDistCm})`);
-      assert.ok(c.housingSignedDistCm < 1.2, `${probeType}/pencil/${fk} lejos (${c.housingSignedDistCm} cm)`);
+      assert.ok(c.housingSignedDistCm <= 0.45, `${probeType}/pencil/${fk} lejos (${c.housingSignedDistCm} cm)`);
       assert.ok(c.minChainHousingSdCm >= -0.05, `${probeType}/pencil/${fk} atraviesa carcasa (${c.minChainHousingSdCm})`);
       if (fk !== "thumb") {
         assert.ok(c.angles.pipFlex >= 30, `${probeType}/pencil/${fk} debe ir curvado abrazando la sonda (pip=${c.angles.pipFlex}°)`);
@@ -108,8 +108,22 @@ test("M-PRO-12 b) Palma mirando hacia la sonda, agarre clínico 4 dedos (D1–D4
     }
     const pinky = h.gripContacts.find((x) => x.fingerId === "pinky");
     assert.equal(pinky.role, "skin_anchor");
-    assert.ok(pinky.housingSignedDistCm > 1.0, `${probeType}/pencil/pinky debe quedar fuera de la huella (${pinky.housingSignedDistCm})`);
-    assert.ok(pinky.skinSignedDistCm <= 1.2, `${probeType}/pencil/pinky debe descansar sobre la piel (${pinky.skinSignedDistCm})`);
+    assert.ok(
+      pinky.housingSignedDistCm > 1.0 && pinky.housingSignedDistCm <= 3.6,
+      `${probeType}/pencil/pinky debe apoyar junto a la huella (${pinky.housingSignedDistCm} cm)`
+    );
+    assert.ok(pinky.skinSignedDistCm <= 0.65, `${probeType}/pencil/pinky debe descansar sobre la piel (${pinky.skinSignedDistCm} cm)`);
+
+    const hPalmar = solveHandCoupledToTransducer(cp, "palmar", plane0, { probeType });
+    for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
+      const c = hPalmar.gripContacts.find((x) => x.fingerId === fk);
+      assert.ok(c.touching && c.housingSignedDistCm <= 0.55, `${probeType}/palmar/${fk} debe tocar la carcasa (${c.housingSignedDistCm})`);
+    }
+    const hPinch = solveHandCoupledToTransducer(cp, "pinch", plane0, { probeType });
+    for (const fk of ["thumb", "index", "middle"]) {
+      const c = hPinch.gripContacts.find((x) => x.fingerId === fk);
+      assert.ok(c.touching && c.housingSignedDistCm <= 0.45, `${probeType}/pinch/${fk} debe tocar la carcasa (${c.housingSignedDistCm})`);
+    }
   }
 });
 
