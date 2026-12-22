@@ -298,28 +298,62 @@
         </div>
       </details>
 
-      <!-- COLORES Y PALETAS (2 NIVELES) -->
+      <!-- GRÁFICA, CEL-SHADING Y PALETAS (M-PRO-25) -->
       <details id="panel-colors" class="acc-group">
         <summary>
-          <span class="acc-title">Colores y Paletas</span>
-          <span class="acc-meta" id="lbl-palette-name">Lámina Netter</span>
+          <span class="acc-title">Gráfica, Cel-Shading y Paletas</span>
+          <span class="acc-meta" id="lbl-palette-name">Obsidiana Cel · Oscuro</span>
         </summary>
         <div class="acc-body">
+          <div class="sub-label">Confort visual rápido</div>
+          <div class="pill-row" style="gap:4px;">
+            <button type="button" class="btn is-active" id="btn-comfort-dark">☾ Oscuro</button>
+            <button type="button" class="btn" id="btn-comfort-light">☀ Claro</button>
+          </div>
+
           <div class="sub-label">Estilo de renderizado</div>
           <div class="pill-row" id="render-style-row" style="flex-wrap:wrap;gap:4px;">
             <button type="button" class="btn is-active" data-render-style="hyrule">Cel-Shading</button>
             <button type="button" class="btn" data-render-style="anime">Cel Anime</button>
-            <button type="button" class="btn" data-render-style="paper">Lámina Netter</button>
+            <button type="button" class="btn" data-render-style="studio">Estudio Mate</button>
+            <button type="button" class="btn" data-render-style="paper">Lámina</button>
             <button type="button" class="btn" data-render-style="atlas">Atlas HD</button>
+          </div>
+
+          <div class="sub-label">Iluminación 3D</div>
+          <div class="pill-row" id="light-preset-row" style="flex-wrap:wrap;gap:4px;">
+            <button type="button" class="btn is-active" data-light-preset="dramatic">Dramática</button>
+            <button type="button" class="btn" data-light-preset="anatomical">Anatómica</button>
+            <button type="button" class="btn" data-light-preset="soft">Suave</button>
+          </div>
+
+          <div class="slider-row">
+            <label for="sl-scene-brightness">Brillo de escena</label>
+            <span class="val mono" id="val-scene-brightness">94%</span>
+            <input id="sl-scene-brightness" type="range" min="65" max="115" step="1" value="94" />
           </div>
 
           <div class="sub-label">Nivel 1 · Paletas completas</div>
           <div id="palette-grid" class="palette-grid"></div>
 
+          <div class="sub-label">Acabado de piel (mano)</div>
+          <div class="pill-row" id="skin-tone-row" style="flex-wrap:wrap;gap:4px;"></div>
+
           <div class="slider-row">
-            <label for="sl-skin-opacity">Transparencia piel 3D</label>
-            <span class="val mono" id="val-skin-opacity">38%</span>
-            <input id="sl-skin-opacity" type="range" min="10" max="100" step="2" value="38" />
+            <label for="sl-skin-opacity">Opacidad piel 3D</label>
+            <span class="val mono" id="val-skin-opacity">46%</span>
+            <input id="sl-skin-opacity" type="range" min="10" max="100" step="2" value="46" />
+          </div>
+
+          <div class="slider-row">
+            <label for="sl-skin-shininess">Brillo especular piel</label>
+            <span class="val mono" id="val-skin-shininess">20</span>
+            <input id="sl-skin-shininess" type="range" min="8" max="64" step="2" value="20" />
+          </div>
+
+          <div class="toggle-row">
+            <label for="chk-skin-outline">Contorno tinta Cel en piel</label>
+            <input id="chk-skin-outline" type="checkbox" checked />
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
@@ -452,6 +486,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro24b"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro25"></script>
 </body>
 </html>

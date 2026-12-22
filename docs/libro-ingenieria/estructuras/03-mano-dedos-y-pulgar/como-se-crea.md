@@ -68,5 +68,13 @@ Los huesos se construyen como cilindros anatómicos con epífisis (`appendBoneSe
   - `cupula tilt-30`: `0.58 → 0.44 cm` (`0.0°`) · `ondulada rock+25`: `0.40 cm`, `mcpAbd +15° → +11°`.
   - Flexibilidad real `Δ >= 3°` en las 6 maniobras; en `rock-35`, el desnivel físico `mcpSkin = 2.78 cm` impone descenso monótono (`pipSkin = 2.19 cm ≤ max(1.75, mcpSkin - 0.35)`).
 
+### E. Naturalidad diferenciada `D1–D5` en `Slide`, `Rotate`, `Tilt` y `Rock` (`M-PRO-25`, `?v=20261221mpro25`)
+- **`fTargetOf(baseZ, baseRatio, dzExtra, dAngExtra)`** en `agarre-transductor-ik.mjs` (solo cuando `useFcoRig && !isNeutral`):
+  - **`D1` (pulgar):** micro-roll compensatorio en `Rock` (`-0.045·rockN`).
+  - **`D2` (índice, guía superior):** `dzExtra = +0.08·slideU + 0.24·rockN - 0.16·tiltN`, `dAngExtra = s·(-0.085·rotNorm - 0.055·tiltN + 0.02·slideU)`.
+  - **`D3` (medio, pivote central):** `dzExtra = +0.04·slideU`, `dAngExtra = s·(-0.04·rotNorm - 0.035·tiltN)`.
+  - **`D4` (anular, contrapeso inferior):** `dzExtra = -0.22·rockN - 0.06·slideV + 0.10·tiltN`, `dAngExtra = s·(+0.055·rotNorm - 0.025·tiltN - 0.015·slideU)`.
+- **`pinkyBias` asimétrico (`-Tilt/+Tilt` y `-Rock/+Rock`):** en `-Tilt` y `+Rock` acerca `DIP` para ampliar soporte cutáneo; en `+Tilt` y `-Rock` eleva `PIP` para alcance natural sin flotar ni abducir (`|mcpAbd| ≤ 10°` objetivo). Probado en `tests/m-pro-25-naturalidad-y-grafica.test.mjs`.
+
 ## 7. Cómo reutilizar y calibrar
 Las funciones de `piezas-anatomicas-netter.mjs` funcionan sobre **cualquier** esqueleto que exponga listas de articulaciones `[CMC, MCP, PIP, DIP, TIP]`, permitiendo reutilizar ligamentos, tendones y poleas en otras manos o animaciones.

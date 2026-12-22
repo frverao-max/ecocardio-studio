@@ -42,20 +42,22 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro24";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro24";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro25";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro25";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro24";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro25";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro24";
+} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro25";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
+  DEFAULT_PALETTE_ID,
+  HAND_SKIN_TONES,
   LAB_PALETTES,
   CUSTOMIZABLE_STRUCTURES,
   KEYBOARD_SHORTCUTS,
@@ -64,7 +66,7 @@ import {
   applyKeyboardMechanicStep,
   quatFromYawPitch,
   orbitQuaternion,
-} from "./paletas-y-atajos.mjs?v=20261221mpro12";
+} from "./paletas-y-atajos.mjs?v=20261221mpro25";
 import { AxisGizmo } from "../src/axis-gizmo.js?v=20261221tab05";
 import {
   computeTwoFingerGesture,
@@ -113,7 +115,7 @@ const probeMeshes = {
   curvilinear: buildProbeModel("curvilinear"),
 };
 
-const PALETTE_STORAGE_KEY = "eco-lab-palette-v1";
+const PALETTE_STORAGE_KEY = "eco-lab-palette-v2";
 function loadSavedPalettePrefs() {
   try {
     const raw = localStorage.getItem(PALETTE_STORAGE_KEY);
@@ -136,6 +138,10 @@ function flushPalettePrefs() {
         paletteId: labState.paletteId,
         colorOverrides: labState.colorOverrides,
         skinOpacityPct: labState.skinOpacityPct,
+        skinShininess: labState.skinShininess,
+        skinOutline: labState.skinOutline,
+        sceneBrightnessPct: labState.sceneBrightnessPct,
+        lightPreset: labState.lightPreset,
         renderStyle: labState.renderStyle,
         procedural: labState.procedural,
       })
@@ -155,10 +161,14 @@ const labState = {
   surfaceId: "plano0", // "plano0" | "inclinado" | "ondulada" | "cilindro" | "cupula" | "deformable" | "costillas" | "torax"
   surfaceAngleDeg: 15,
   surfaceRespPct: 0,
-  paletteId: savedPal?.paletteId && LAB_PALETTES[savedPal.paletteId] ? savedPal.paletteId : "netter",
+  paletteId: savedPal?.paletteId && LAB_PALETTES[savedPal.paletteId] ? savedPal.paletteId : DEFAULT_PALETTE_ID,
   colorOverrides: savedPal?.colorOverrides && typeof savedPal.colorOverrides === "object" ? savedPal.colorOverrides : {},
-  skinOpacityPct: Number.isFinite(savedPal?.skinOpacityPct) ? savedPal.skinOpacityPct : 38,
-  renderStyle: ["hyrule", "anime", "paper", "atlas"].includes(savedPal?.renderStyle) ? savedPal.renderStyle : "hyrule",
+  skinOpacityPct: Number.isFinite(savedPal?.skinOpacityPct) ? savedPal.skinOpacityPct : 46,
+  skinShininess: Number.isFinite(savedPal?.skinShininess) ? savedPal.skinShininess : 20,
+  skinOutline: typeof savedPal?.skinOutline === "boolean" ? savedPal.skinOutline : true,
+  sceneBrightnessPct: Number.isFinite(savedPal?.sceneBrightnessPct) ? savedPal.sceneBrightnessPct : 94,
+  lightPreset: ["dramatic", "anatomical", "soft"].includes(savedPal?.lightPreset) ? savedPal.lightPreset : "dramatic",
+  renderStyle: ["hyrule", "anime", "studio", "paper", "atlas"].includes(savedPal?.renderStyle) ? savedPal.renderStyle : "hyrule",
   procedural: savedPal?.procedural && typeof savedPal.procedural === "object"
     ? { ...createDefaultProceduralParams(), ...savedPal.procedural }
     : createDefaultProceduralParams(),
@@ -711,7 +721,7 @@ function renderCameraOnly(maxDprOverride = null) {
     showInk: cachedScene.procDyn.inkWidthScale > 0.02,
     inkWidthScale: cachedScene.effInk,
     detailStrength: cachedScene.procDyn.detailStrength,
-    lightPreset: "anatomical",
+    lightPreset: labState.lightPreset || "dramatic",
     clearColor: cachedScene.pal.clearColor,
     maxDpr: maxDprOverride ?? 2.0,
   });
@@ -808,7 +818,9 @@ function renderFrame(dtMs = 0, opts = null) {
   }
 
   // 1. Superficie activa (Plano 0..Nivel 7)
-  const pal = resolveLabPalette(labState.paletteId, labState.colorOverrides);
+  const pal = resolveLabPalette(labState.paletteId, labState.colorOverrides, {
+    brightnessScale: (labState.sceneBrightnessPct ?? 94) / 100,
+  });
   const surfCol = pal.rgbByStructure.surface;
   const probeBodyCol = pal.rgbByStructure.probeBody;
   if (labState.mode !== "hand") {
@@ -930,6 +942,8 @@ function renderFrame(dtMs = 0, opts = null) {
         theme: labState.theme,
         colorOverrides: pal.rgbByStructure,
         skinOpacity: labState.handLayers.skinTranslucent ? labState.skinOpacityPct / 100 : undefined,
+        skinShininess: labState.skinShininess,
+        skinOutline: labState.skinOutline,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
         procedural: procDyn,
@@ -965,6 +979,8 @@ function renderFrame(dtMs = 0, opts = null) {
         theme: labState.theme,
         colorOverrides: pal.rgbByStructure,
         skinOpacity: labState.handLayers.skinTranslucent ? labState.skinOpacityPct / 100 : undefined,
+        skinShininess: labState.skinShininess,
+        skinOutline: labState.skinOutline,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
         probePose: displayPacket.pose,
@@ -994,7 +1010,7 @@ function renderFrame(dtMs = 0, opts = null) {
     showInk: procDyn.inkWidthScale > 0.02,
     inkWidthScale: effInk,
     detailStrength: procDyn.detailStrength,
-    lightPreset: "anatomical",
+    lightPreset: labState.lightPreset || "dramatic",
     clearColor: pal.clearColor,
     maxDpr: isInteractiveDrag ? 1.35 : 2.0,
   });
@@ -1078,7 +1094,9 @@ function setStatusHint(msg) {
 }
 
 function applyPaletteToUi() {
-  const pal = resolveLabPalette(labState.paletteId, labState.colorOverrides);
+  const pal = resolveLabPalette(labState.paletteId, labState.colorOverrides, {
+    brightnessScale: (labState.sceneBrightnessPct ?? 94) / 100,
+  });
   const root = document.documentElement;
   labState.theme = pal.visualStyle;
   root.setAttribute("data-theme", pal.visualStyle);
@@ -1097,20 +1115,39 @@ function applyPaletteToUi() {
   const lbl = $("lbl-palette-name");
   if (lbl) lbl.textContent = pal.label;
 
+  $("btn-comfort-dark")?.classList.toggle("is-active", !pal.isLight);
+  $("btn-comfort-light")?.classList.toggle("is-active", Boolean(pal.isLight));
   document.querySelectorAll(".palette-chip").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.palette === pal.id);
   });
   document.querySelectorAll("[data-render-style]").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.renderStyle === labState.renderStyle);
   });
+  document.querySelectorAll("[data-light-preset]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.lightPreset === labState.lightPreset);
+  });
+  const curSkinHex = (pal.hexByStructure.skin || "").toLowerCase();
+  document.querySelectorAll("[data-skin-tone]").forEach((b) => {
+    b.classList.toggle("is-active", (b.dataset.skinHex || "").toLowerCase() === curSkinHex);
+  });
   for (const s of CUSTOMIZABLE_STRUCTURES) {
     const inp = $(`col-ov-${s.id}`);
     if (inp) inp.value = pal.hexByStructure[s.id];
   }
+  const brEl = $("sl-scene-brightness");
+  const brVal = $("val-scene-brightness");
+  if (brEl) brEl.value = String(labState.sceneBrightnessPct);
+  if (brVal) brVal.textContent = `${labState.sceneBrightnessPct}%`;
   const skEl = $("sl-skin-opacity");
   const skVal = $("val-skin-opacity");
   if (skEl) skEl.value = String(labState.skinOpacityPct);
   if (skVal) skVal.textContent = `${labState.skinOpacityPct}%`;
+  const shEl = $("sl-skin-shininess");
+  const shVal = $("val-skin-shininess");
+  if (shEl) shEl.value = String(labState.skinShininess);
+  if (shVal) shVal.textContent = String(labState.skinShininess);
+  const soEl = $("chk-skin-outline");
+  if (soEl) soEl.checked = Boolean(labState.skinOutline);
 }
 
 function syncProceduralUi() {
@@ -1198,11 +1235,33 @@ function initProceduralControls() {
 }
 
 function buildPaletteAndShortcutMenus() {
-  // Nivel 0: selector de estilo Cel-Shading / Anime / Lámina / Atlas HD
+  // Confort visual rápido: oscuro descansado vs claro editorial
+  $("btn-comfort-dark")?.addEventListener("click", () => {
+    labState.paletteId = DEFAULT_PALETTE_ID;
+    labState.colorOverrides = {};
+    labState.sceneBrightnessPct = 94;
+    labState.lightPreset = "dramatic";
+    savePalettePrefs();
+    applyPaletteToUi();
+    renderFrame();
+    setStatusHint("Modo oscuro descansado: Obsidiana Cel");
+  });
+  $("btn-comfort-light")?.addEventListener("click", () => {
+    labState.paletteId = "netter";
+    labState.colorOverrides = {};
+    labState.sceneBrightnessPct = 98;
+    labState.lightPreset = "anatomical";
+    savePalettePrefs();
+    applyPaletteToUi();
+    renderFrame();
+    setStatusHint("Modo claro editorial: Lámina Netter");
+  });
+
+  // Nivel 0: selector de los 5 estilos (Cel-Shading / Anime / Estudio Mate / Lámina / Atlas HD)
   document.querySelectorAll("[data-render-style]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.renderStyle;
-      if (!["hyrule", "anime", "paper", "atlas"].includes(next)) return;
+      if (!["hyrule", "anime", "studio", "paper", "atlas"].includes(next)) return;
       labState.renderStyle = next;
       savePalettePrefs();
       applyPaletteToUi();
@@ -1210,11 +1269,36 @@ function buildPaletteAndShortcutMenus() {
     });
   });
 
-  // Nivel 1: 9 paletas editoriales
+  // Iluminación 3D
+  document.querySelectorAll("[data-light-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.lightPreset;
+      if (!["dramatic", "anatomical", "soft"].includes(next)) return;
+      labState.lightPreset = next;
+      savePalettePrefs();
+      applyPaletteToUi();
+      renderFrame();
+      setStatusHint(`Iluminación 3D: ${btn.textContent}`);
+    });
+  });
+
+  $("sl-scene-brightness")?.addEventListener("input", (e) => {
+    labState.sceneBrightnessPct = Number(e.target.value);
+    const v = $("val-scene-brightness");
+    if (v) v.textContent = `${labState.sceneBrightnessPct}%`;
+    savePalettePrefs();
+    scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
+  });
+
+  // Nivel 1: 12 paletas editoriales (oscuras primero para confort ocular)
   const pGrid = $("palette-grid");
   if (pGrid) {
     pGrid.innerHTML = "";
-    for (const p of Object.values(LAB_PALETTES)) {
+    const sortedPals = [
+      ...Object.values(LAB_PALETTES).filter((p) => !p.isLight),
+      ...Object.values(LAB_PALETTES).filter((p) => p.isLight),
+    ];
+    for (const p of sortedPals) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "palette-chip";
@@ -1223,8 +1307,8 @@ function buildPaletteAndShortcutMenus() {
       btn.innerHTML = `
         <div class="palette-swatches">
           <div style="background:${p.colors.canvasBg}"></div>
+          <div style="background:${p.colors.skin}"></div>
           <div style="background:${p.colors.bone}"></div>
-          <div style="background:${p.colors.radius}"></div>
           <div style="background:${p.ui.accent}"></div>
         </div>
         <span>${p.label}</span>
@@ -1238,6 +1322,33 @@ function buildPaletteAndShortcutMenus() {
         setStatusHint(`Paleta activa: ${p.label}`);
       });
       pGrid.appendChild(btn);
+    }
+  }
+
+  // Acabado de piel mano (5 tonos no-pálidos curados para Cel-Shading)
+  const toneRow = $("skin-tone-row");
+  if (toneRow) {
+    toneRow.innerHTML = "";
+    for (const tone of HAND_SKIN_TONES) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.dataset.skinTone = tone.id;
+      b.dataset.skinHex = tone.hex;
+      b.style.display = "inline-flex";
+      b.style.alignItems = "center";
+      b.style.gap = "5px";
+      b.style.padding = "3px 7px";
+      b.style.fontSize = "10.5px";
+      b.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${tone.hex};border:1px solid rgba(0,0,0,0.28);"></span>${tone.label}`;
+      b.addEventListener("click", () => {
+        labState.colorOverrides.skin = tone.hex;
+        savePalettePrefs();
+        applyPaletteToUi();
+        renderFrame();
+        setStatusHint(`Tono de piel: ${tone.label}`);
+      });
+      toneRow.appendChild(b);
     }
   }
 
@@ -1269,13 +1380,33 @@ function buildPaletteAndShortcutMenus() {
     scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
   });
 
+  $("sl-skin-shininess")?.addEventListener("input", (e) => {
+    labState.skinShininess = Number(e.target.value);
+    const v = $("val-skin-shininess");
+    if (v) v.textContent = String(labState.skinShininess);
+    savePalettePrefs();
+    scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
+  });
+
+  $("chk-skin-outline")?.addEventListener("change", (e) => {
+    labState.skinOutline = Boolean(e.target.checked);
+    savePalettePrefs();
+    renderFrame();
+  });
+
   $("btn-reset-colors")?.addEventListener("click", () => {
+    labState.paletteId = DEFAULT_PALETTE_ID;
     labState.colorOverrides = {};
-    labState.skinOpacityPct = 38;
+    labState.skinOpacityPct = 46;
+    labState.skinShininess = 20;
+    labState.skinOutline = true;
+    labState.sceneBrightnessPct = 94;
+    labState.lightPreset = "dramatic";
+    labState.renderStyle = "hyrule";
     savePalettePrefs();
     applyPaletteToUi();
     renderFrame();
-    setStatusHint("Colores restaurados a la paleta base");
+    setStatusHint("Gráfica restaurada a Obsidiana Cel (oscuro)");
   });
 
 initProceduralControls();

@@ -25,9 +25,9 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro24";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro25";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro20";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro24";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro25";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -329,8 +329,8 @@ function getThemePalette(theme = "atlas") {
     ulna: [0.48, 0.66, 0.88],
     radius: [0.24, 0.88, 0.82],
     fingerJoints: [0.95, 0.68, 0.25],
-    skinHybrid: [0.88, 0.78, 0.70],
-    skinOrganic: [0.90, 0.75, 0.64],
+    skinHybrid: [0.76, 0.56, 0.44],
+    skinOrganic: [0.79, 0.58, 0.46],
     nail: [0.96, 0.87, 0.83],
     contactOk: [0.22, 0.94, 0.76],
     hybridOpacity: 0.38,
@@ -411,6 +411,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       }
     : basePalette;
   const skinOpacityOverride = Number.isFinite(opts.skinOpacity) ? opts.skinOpacity : null;
+  const skinShininessOverride = Number.isFinite(opts.skinShininess) ? opts.skinShininess : null;
+  const skinOutlineOpt = typeof opts.skinOutline === "boolean" ? opts.skinOutline : null;
   const items = [];
   const erg = handResult.ergonomics.perJoint;
   const wf = handResult.frames.wrist;
@@ -865,6 +867,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         });
       }
       if (showSkin) {
+        const useSkinOutline = skinOutlineOpt !== null ? skinOutlineOpt : !isTranslucent;
         items.push({
           id: "hand_fco_skin",
           pickId: "hand_fco_skin",
@@ -873,9 +876,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: isTranslucent ? palette.skinHybrid : palette.skinOrganic,
           materialId: 6,
           opacity: baseOpacity,
-          noOutline: isTranslucent,
+          noOutline: !useSkinOutline,
           visible: true,
-          shininess: isTranslucent ? 16 : 26,
+          shininess: skinShininessOverride !== null ? skinShininessOverride : (isTranslucent ? 20 : 24),
           priority: isTranslucent ? 1.5 : 4.1,
         });
       }
@@ -903,9 +906,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           color3D: showSkin ? (isTranslucent ? palette.skinHybrid : palette.skinOrganic) : (showDermis ? dermisCol : hypoCol),
           materialId: 6,
           opacity: baseOpacity,
-          noOutline: isTranslucent,
+          noOutline: skinOutlineOpt !== null ? !skinOutlineOpt : isTranslucent,
           visible: true,
-          shininess: isTranslucent ? 16 : 24,
+          shininess: skinShininessOverride !== null ? skinShininessOverride : (isTranslucent ? 20 : 24),
           priority: isTranslucent ? 1.4 : 4.0,
         });
       }

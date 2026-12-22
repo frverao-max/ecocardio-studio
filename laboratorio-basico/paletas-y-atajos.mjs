@@ -25,8 +25,135 @@ export const CUSTOMIZABLE_STRUCTURES = Object.freeze([
   Object.freeze({ id: "skin", label: "Piel 3D (mano y antebrazo)", group: "Piel" }),
 ]);
 
-/** 9 paletas completas sobrias de estudio / atlas médico (Nivel 1, cero estética neón IA). */
+/** Paleta por defecto descansada (oscuro editorial Cel-Shading · M-PRO-25). */
+export const DEFAULT_PALETTE_ID = "obsidiana_cel";
+
+/** 5 acabados curados de piel no-pálida para mano en Cel-Shading (M-PRO-25). */
+export const HAND_SKIN_TONES = Object.freeze([
+  Object.freeze({ id: "terracota_cel", label: "Terracota Cel", hex: "#b57f61" }),
+  Object.freeze({ id: "calida_natural", label: "Natural Cálida", hex: "#c48e6f" }),
+  Object.freeze({ id: "oliva_clinica", label: "Oliva Clínica", hex: "#a88262" }),
+  Object.freeze({ id: "bronce_mate", label: "Bronce Mate", hex: "#96664a" }),
+  Object.freeze({ id: "ebano_estudio", label: "Oscura Estudio", hex: "#734c38" }),
+]);
+
+/** Aplica ganancia de luminancia global a un color RGB [0..1] (para atenuador anti-deslumbramiento). */
+export function applyToneGain(rgb, gain = 1.0) {
+  if (!Array.isArray(rgb) || rgb.length < 3) return [0.5, 0.5, 0.5];
+  const g = Number.isFinite(gain) ? clamp(gain, 0.55, 1.30) : 1.0;
+  return [clamp(rgb[0] * g, 0, 1), clamp(rgb[1] * g, 0, 1), clamp(rgb[2] * g, 0, 1)];
+}
+
+/** 12 paletas completas sobrias de estudio / atlas médico (Nivel 1, oscuras primero, cero estética neón IA). */
 export const LAB_PALETTES = Object.freeze({
+  obsidiana_cel: Object.freeze({
+    id: "obsidiana_cel",
+    label: "Obsidiana Cel · Oscuro",
+    desc: "Carbón cálido profundo, bajo deslumbramiento y piel terracota Cel-Shading",
+    isLight: false,
+    visualStyle: "atlas",
+    ui: Object.freeze({
+      bgApp: "#16181c",
+      surfacePanel: "#1c1f25",
+      surfaceCard: "#242830",
+      surfaceElev: "#2e333d",
+      borderSubtle: "rgba(226, 218, 206, 0.13)",
+      borderStrong: "rgba(202, 146, 98, 0.54)",
+      textPrimary: "#e8e3da",
+      textSecondary: "#b8b1a5",
+      textMuted: "#868077",
+      accent: "#ca9262",
+      accentSoft: "rgba(202, 146, 98, 0.18)",
+    }),
+    colors: Object.freeze({
+      canvasBg: "#1b1e24",
+      surface: "#584d46",
+      probeBody: "#bcc4cc",
+      bone: "#ded2bc",
+      radius: "#4b9690",
+      ulna: "#6183a8",
+      landmarkBone: "#cbb58e",
+      fingerJoints: "#c98b4e",
+      ligament: "#869ead",
+      tfcc: "#4d9599",
+      flexorTendon: "#c4844f",
+      extensorTendon: "#c9beaa",
+      pulley: "#5a7f9e",
+      skin: "#b57f61",
+    }),
+  }),
+  tinta_nocturna: Object.freeze({
+    id: "tinta_nocturna",
+    label: "Tinta Nocturna",
+    desc: "Pizarra azul profunda de descanso ocular con alto contraste Cel",
+    isLight: false,
+    visualStyle: "atlas",
+    ui: Object.freeze({
+      bgApp: "#12161d",
+      surfacePanel: "#171c25",
+      surfaceCard: "#1e2531",
+      surfaceElev: "#273040",
+      borderSubtle: "rgba(204, 216, 232, 0.13)",
+      borderStrong: "rgba(130, 168, 202, 0.52)",
+      textPrimary: "#e4ebf3",
+      textSecondary: "#aab8c8",
+      textMuted: "#768598",
+      accent: "#82a8ca",
+      accentSoft: "rgba(130, 168, 202, 0.18)",
+    }),
+    colors: Object.freeze({
+      canvasBg: "#171c26",
+      surface: "#4f5561",
+      probeBody: "#b8c3ce",
+      bone: "#e1d7c6",
+      radius: "#529ca3",
+      ulna: "#6a8db8",
+      landmarkBone: "#ccb998",
+      fingerJoints: "#cc8c54",
+      ligament: "#899eb2",
+      tfcc: "#5098a3",
+      flexorTendon: "#c48554",
+      extensorTendon: "#c8bfae",
+      pulley: "#587fa6",
+      skin: "#ba8266",
+    }),
+  }),
+  madera_estudio: Object.freeze({
+    id: "madera_estudio",
+    label: "Sepia Nocturno",
+    desc: "Nogal oscuro cálido con arcilla suave y piel bronce mate",
+    isLight: false,
+    visualStyle: "atlas",
+    ui: Object.freeze({
+      bgApp: "#1c1815",
+      surfacePanel: "#231e1a",
+      surfaceCard: "#2c2520",
+      surfaceElev: "#362e28",
+      borderSubtle: "rgba(230, 214, 196, 0.14)",
+      borderStrong: "rgba(196, 144, 92, 0.52)",
+      textPrimary: "#ebe3d8",
+      textSecondary: "#bfb2a2",
+      textMuted: "#8d8070",
+      accent: "#c4905c",
+      accentSoft: "rgba(196, 144, 92, 0.18)",
+    }),
+    colors: Object.freeze({
+      canvasBg: "#221d19",
+      surface: "#645448",
+      probeBody: "#c4beb7",
+      bone: "#e2d4bc",
+      radius: "#589488",
+      ulna: "#6b829e",
+      landmarkBone: "#cfb68c",
+      fingerJoints: "#cf8f4a",
+      ligament: "#969e98",
+      tfcc: "#58968f",
+      flexorTendon: "#c9854c",
+      extensorTendon: "#ccbea5",
+      pulley: "#657d8f",
+      skin: "#ad7759",
+    }),
+  }),
   netter: Object.freeze({
     id: "netter",
     label: "Lámina Netter",
@@ -372,10 +499,11 @@ export function rgb01ToHex(rgb) {
 }
 
 /**
- * Resuelve la paleta combinando Nivel 1 (`paletteId`) + Nivel 2 (`customOverrides`).
+ * Resuelve la paleta combinando Nivel 1 (`paletteId`) + Nivel 2 (`customOverrides`) + atenuador opcional.
  */
-export function resolveLabPalette(paletteId = "netter", customOverrides = {}) {
-  const base = LAB_PALETTES[paletteId] || LAB_PALETTES.netter;
+export function resolveLabPalette(paletteId = DEFAULT_PALETTE_ID, customOverrides = {}, opts = {}) {
+  const base = LAB_PALETTES[paletteId] || LAB_PALETTES[DEFAULT_PALETTE_ID];
+  const brightnessScale = Number.isFinite(opts?.brightnessScale) ? clamp(opts.brightnessScale, 0.55, 1.30) : 1.0;
   const hexByStructure = {};
   const rgbByStructure = {};
   for (const s of CUSTOMIZABLE_STRUCTURES) {
@@ -383,7 +511,8 @@ export function resolveLabPalette(paletteId = "netter", customOverrides = {}) {
     const validOv = hexToRgb01(ov) ? ov.toLowerCase() : null;
     const hex = validOv || base.colors[s.id];
     hexByStructure[s.id] = hex;
-    rgbByStructure[s.id] = hexToRgb01(hex) || [0.5, 0.5, 0.5];
+    const rawRgb = hexToRgb01(hex) || [0.5, 0.5, 0.5];
+    rgbByStructure[s.id] = brightnessScale === 1.0 ? rawRgb : applyToneGain(rawRgb, brightnessScale);
   }
   const bg = rgbByStructure.canvasBg;
   return {
