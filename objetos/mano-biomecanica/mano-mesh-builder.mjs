@@ -25,9 +25,9 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro21";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro22";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro20";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro21";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro22";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -431,6 +431,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons || showMuscles))
     : visualMode === "hybrid";
 
+  const proc = opts.procedural || null;
   const includeSkeleton = showBones || showJoints;
   const includeOrganic = hasAnySkinLayer;
   const useFcoMesh = Boolean(opts.fcoHandSkin) && opts.useFcoMesh !== false;
@@ -441,6 +442,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         probeType: opts.probeType || handResult.probeType || null,
         surfaceField: opts.surfaceField || null,
         includeSubLayers: showDermis || showHypodermis,
+        procedural: proc,
       })
     : null;
   const fcoSkel = useFcoMesh && (showBones || showJoints || showLigaments || showTendons || showMuscles) && (hasAnySkinLayer || !showSkin)
@@ -813,6 +815,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         probePose: opts.probePose || null,
         probeType: opts.probeType || handResult.probeType || null,
         surfaceField: opts.surfaceField || null,
+        procedural: proc,
       })
     );
   }
@@ -981,12 +984,14 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     }
 
       const procMesh = finalizeMesh(skinPos, skinIdx);
+      const fbHypo = proc ? proc.hypodermisThickCm : 0.16;
+      const fbDerm = proc ? proc.dermisThickCm : 0.08;
       if (showHypodermis) {
         const hPos = new Float32Array(procMesh.positions.length);
         for (let i = 0; i < procMesh.positions.length; i += 3) {
-          hPos[i] = procMesh.positions[i] - procMesh.normals[i] * 0.16;
-          hPos[i + 1] = procMesh.positions[i + 1] - procMesh.normals[i + 1] * 0.16;
-          hPos[i + 2] = procMesh.positions[i + 2] - procMesh.normals[i + 2] * 0.16;
+          hPos[i] = procMesh.positions[i] - procMesh.normals[i] * fbHypo;
+          hPos[i + 1] = procMesh.positions[i + 1] - procMesh.normals[i + 1] * fbHypo;
+          hPos[i + 2] = procMesh.positions[i + 2] - procMesh.normals[i + 2] * fbHypo;
         }
         const isOuter = !showDermis && !showSkin;
         items.push({
@@ -1006,9 +1011,9 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       if (showDermis) {
         const dPos = new Float32Array(procMesh.positions.length);
         for (let i = 0; i < procMesh.positions.length; i += 3) {
-          dPos[i] = procMesh.positions[i] - procMesh.normals[i] * 0.08;
-          dPos[i + 1] = procMesh.positions[i + 1] - procMesh.normals[i + 1] * 0.08;
-          dPos[i + 2] = procMesh.positions[i + 2] - procMesh.normals[i + 2] * 0.08;
+          dPos[i] = procMesh.positions[i] - procMesh.normals[i] * fbDerm;
+          dPos[i + 1] = procMesh.positions[i + 1] - procMesh.normals[i + 1] * fbDerm;
+          dPos[i + 2] = procMesh.positions[i + 2] - procMesh.normals[i + 2] * fbDerm;
         }
         const isOuter = !showSkin;
         items.push({

@@ -253,6 +253,51 @@
         </div>
       </details>
 
+      <!-- MOTOR PROCEDURAL (MODOS 2 Y 3 · M-PRO-22) -->
+      <details id="panel-procedural" class="acc-group" hidden>
+        <summary>
+          <span class="acc-title">Motor Procedural</span>
+          <span class="acc-meta mono" id="lbl-proc-summary">Estándar</span>
+        </summary>
+        <div class="acc-body">
+          <div class="pill-row" style="flex-wrap:wrap;gap:4px;">
+            <button type="button" class="btn is-active" data-proc-preset="estandar">Estándar</button>
+            <button type="button" class="btn" data-proc-preset="delgada">Grácil</button>
+            <button type="button" class="btn" data-proc-preset="atletica">Atlética</button>
+            <button type="button" class="btn" data-proc-preset="edematosa">Edema</button>
+            <button type="button" class="btn" id="btn-proc-random" title="Generar variante reproducible por semilla">🎲 Variar</button>
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-muscle">Masa muscular</label>
+            <span class="val mono" id="val-proc-muscle">100%</span>
+            <input id="sl-proc-muscle" type="range" min="65" max="145" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-hypo">Subcutáneo (adiposo)</label>
+            <span class="val mono" id="val-proc-hypo">100%</span>
+            <input id="sl-proc-hypo" type="range" min="50" max="180" step="2" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-dermis">Dermis (espesor)</label>
+            <span class="val mono" id="val-proc-dermis">100%</span>
+            <input id="sl-proc-dermis" type="range" min="60" max="160" step="2" value="100" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-detail">Micro-textura GPU</label>
+            <span class="val mono" id="val-proc-detail">85%</span>
+            <input id="sl-proc-detail" type="range" min="0" max="100" step="5" value="85" />
+          </div>
+          <div class="slider-row">
+            <label for="sl-proc-ink">Tinta Cel-Shading</label>
+            <span class="val mono" id="val-proc-ink">90%</span>
+            <input id="sl-proc-ink" type="range" min="0" max="160" step="5" value="90" />
+          </div>
+          <div class="toggle-row"><label for="chk-proc-contraction">Contracción muscular viva</label><input id="chk-proc-contraction" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-proc-squish">Pulpejos elásticos</label><input id="chk-proc-squish" type="checkbox" checked /></div>
+          <div id="lbl-proc-telemetry" class="mono" style="font-size:10.5px;color:var(--text-muted);padding-top:2px;">Tenar 0% · Interós. 0% · #0</div>
+        </div>
+      </details>
+
       <!-- COLORES Y PALETAS (2 NIVELES) -->
       <details id="panel-colors" class="acc-group">
         <summary>
@@ -407,6 +452,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro21"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro22"></script>
 </body>
 </html>

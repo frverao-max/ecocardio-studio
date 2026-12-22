@@ -42,12 +42,18 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro21";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro21";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro22";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro22";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro21";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro22";
+import {
+  PROCEDURAL_PRESETS,
+  createDefaultProceduralParams,
+  generateProceduralHandVariant,
+  evaluateProceduralDynamics,
+} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro22";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
   LAB_PALETTES,
@@ -126,6 +132,7 @@ function savePalettePrefs() {
         colorOverrides: labState.colorOverrides,
         skinOpacityPct: labState.skinOpacityPct,
         renderStyle: labState.renderStyle,
+        procedural: labState.procedural,
       })
     );
   } catch (_) {}
@@ -142,6 +149,9 @@ const labState = {
   colorOverrides: savedPal?.colorOverrides && typeof savedPal.colorOverrides === "object" ? savedPal.colorOverrides : {},
   skinOpacityPct: Number.isFinite(savedPal?.skinOpacityPct) ? savedPal.skinOpacityPct : 38,
   renderStyle: ["hyrule", "anime", "paper", "atlas"].includes(savedPal?.renderStyle) ? savedPal.renderStyle : "hyrule",
+  procedural: savedPal?.procedural && typeof savedPal.procedural === "object"
+    ? { ...createDefaultProceduralParams(), ...savedPal.procedural }
+    : createDefaultProceduralParams(),
   theme: "paper", // sincronizado desde palette.visualStyle ("paper" | "atlas")
   showCutPlane: true,
   showPhysicsDebug: true,
@@ -317,6 +327,8 @@ function syncPanels() {
   $("panel-hand-isolated").hidden = m !== "hand";
   $("panel-hand-fingers").hidden = m !== "hand";
   $("panel-ergonomics").hidden = m === "transducer";
+  if ($("panel-procedural")) $("panel-procedural").hidden = m === "transducer";
+  syncProceduralUi();
 
   const isInclined = labState.surfaceId === "inclinado";
   const isWavy = labState.surfaceId === "ondulada";
@@ -816,12 +828,14 @@ function renderFrame(dtMs = 0, opts = null) {
     drawList.push(...buildNotchSurfaceArrowDrawItems(displayPacket));
   }
 
-  // 3. Mano pieza a pieza + Antebrazo (sin brazo/húmero; 4 capas anatómicas aislables)
+  // 3. Mano pieza a pieza + Antebrazo (sin brazo/húmero; 4 capas anatómicas aislables + Motor Procedural M-PRO-22)
+  let procDyn = evaluateProceduralDynamics(null, displayPacket, labState.procedural);
   if (labState.mode === "hand") {
     handResult = solveIsolatedArmHandFK(labState.handJoints, {
       anchorAtWrist: true,
       operatorProfile: labState.operatorProfile,
     });
+    procDyn = evaluateProceduralDynamics(handResult, null, labState.procedural);
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
@@ -833,6 +847,7 @@ function renderFrame(dtMs = 0, opts = null) {
         skinOpacity: labState.handLayers.skinTranslucent ? labState.skinOpacityPct / 100 : undefined,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
+        procedural: procDyn,
       })
     );
   } else if (labState.mode === "integrated" && displayPacket) {
@@ -847,6 +862,7 @@ function renderFrame(dtMs = 0, opts = null) {
         useFcoRig: Boolean(labState.useFcoMesh && fcoHandSkin),
       }
     );
+    procDyn = evaluateProceduralDynamics(handResult, displayPacket, labState.procedural);
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
@@ -861,11 +877,14 @@ function renderFrame(dtMs = 0, opts = null) {
         probePose: displayPacket.pose,
         probeType: labState.tx.probeType,
         surfaceField: activeSurface,
+        procedural: procDyn,
       })
     );
   }
+  updateProceduralTelemetry(procDyn);
 
   lastDisplayPacket = displayPacket;
+  const effInk = procDyn.inkWidthScale * (labState.renderStyle === "anime" ? 1.15 : 1.0);
   viewport.render({
     camera: labState.camera,
     drawList,
@@ -877,9 +896,9 @@ function renderFrame(dtMs = 0, opts = null) {
     sliceCut3D: false,
     showSliceContours3D: false,
     visualStyle: labState.renderStyle || "hyrule",
-    showInk: true,
-    inkWidthScale: labState.renderStyle === "anime" ? 1.05 : 0.90,
-    detailStrength: 0.85,
+    showInk: procDyn.inkWidthScale > 0.02,
+    inkWidthScale: effInk,
+    detailStrength: procDyn.detailStrength,
     lightPreset: "anatomical",
     clearColor: pal.clearColor,
     maxDpr: 2.0,
@@ -999,6 +1018,90 @@ function applyPaletteToUi() {
   if (skVal) skVal.textContent = `${labState.skinOpacityPct}%`;
 }
 
+function syncProceduralUi() {
+  const p = labState.procedural || createDefaultProceduralParams();
+  const lbl = $("lbl-proc-summary");
+  if (lbl) lbl.textContent = p.label || (PROCEDURAL_PRESETS[p.id]?.label ?? "Custom");
+  document.querySelectorAll("[data-proc-preset]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.procPreset === p.id);
+  });
+  const setS = (id, vId, v) => {
+    const el = $(id); const ve = $(vId);
+    if (el) el.value = String(v);
+    if (ve) ve.textContent = `${Math.round(v)}%`;
+  };
+  setS("sl-proc-muscle", "val-proc-muscle", Math.round((p.muscleScale ?? 1) * 100));
+  setS("sl-proc-hypo", "val-proc-hypo", Math.round((p.hypodermisScale ?? 1) * 100));
+  setS("sl-proc-dermis", "val-proc-dermis", Math.round((p.dermisScale ?? 1) * 100));
+  setS("sl-proc-detail", "val-proc-detail", Math.round(p.detailPct ?? 85));
+  setS("sl-proc-ink", "val-proc-ink", Math.round(p.inkPct ?? 90));
+  if ($("chk-proc-contraction")) $("chk-proc-contraction").checked = p.liveContraction !== false;
+  if ($("chk-proc-squish")) $("chk-proc-squish").checked = p.padSquish !== false;
+}
+
+function updateProceduralTelemetry(dyn) {
+  const el = $("lbl-proc-telemetry");
+  if (!el || !dyn) return;
+  const th = Math.round((dyn.activations?.thenar || 0) * 100);
+  const io = Math.round((dyn.activations?.interossei || 0) * 100);
+  el.textContent = `Tenar ${th}% · Interós. ${io}% · #${dyn.seed || 0}`;
+}
+
+function initProceduralControls() {
+  document.querySelectorAll("[data-proc-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = PROCEDURAL_PRESETS[btn.dataset.procPreset];
+      if (!preset) return;
+      labState.procedural = { ...preset };
+      savePalettePrefs();
+      syncProceduralUi();
+      renderFrame();
+      setStatusHint(`Perfil procedural: ${preset.label}`);
+    });
+  });
+
+  $("btn-proc-random")?.addEventListener("click", () => {
+    const nextSeed = ((labState.procedural?.seed || 0) * 37 + 137 + (Date.now() % 89)) % 9999 + 1;
+    labState.procedural = generateProceduralHandVariant(nextSeed);
+    savePalettePrefs();
+    syncProceduralUi();
+    renderFrame();
+    setStatusHint(`Variante procedural: ${labState.procedural.label}`);
+  });
+
+  const bindPctSlider = (id, key, isScale = false) => {
+    $(id)?.addEventListener("input", (e) => {
+      const val = Number(e.target.value);
+      labState.procedural = {
+        ...labState.procedural,
+        id: "custom",
+        label: "Personalizado",
+        [key]: isScale ? Number((val / 100).toFixed(2)) : val,
+      };
+      savePalettePrefs();
+      syncProceduralUi();
+      renderFrame();
+    });
+  };
+  bindPctSlider("sl-proc-muscle", "muscleScale", true);
+  bindPctSlider("sl-proc-hypo", "hypodermisScale", true);
+  bindPctSlider("sl-proc-dermis", "dermisScale", true);
+  bindPctSlider("sl-proc-detail", "detailPct", false);
+  bindPctSlider("sl-proc-ink", "inkPct", false);
+
+  $("chk-proc-contraction")?.addEventListener("change", (e) => {
+    labState.procedural = { ...labState.procedural, liveContraction: e.target.checked };
+    savePalettePrefs();
+    renderFrame();
+  });
+  $("chk-proc-squish")?.addEventListener("change", (e) => {
+    labState.procedural = { ...labState.procedural, padSquish: e.target.checked };
+    savePalettePrefs();
+    renderFrame();
+  });
+  syncProceduralUi();
+}
+
 function buildPaletteAndShortcutMenus() {
   // Nivel 0: selector de estilo Cel-Shading / Anime / Lámina / Atlas HD
   document.querySelectorAll("[data-render-style]").forEach((btn) => {
@@ -1080,6 +1183,8 @@ function buildPaletteAndShortcutMenus() {
     setStatusHint("Colores restaurados a la paleta base");
   });
 
+initProceduralControls();
+
   // Tabla de atajos
   const st = $("shortcut-table");
   if (st) {
@@ -1102,6 +1207,9 @@ $("btn-reset").addEventListener("click", () => {
   labState.showForearmInIntegrated = false;
   if ($("chk-show-forearm-int")) $("chk-show-forearm-int").checked = false;
   labState.handJoints = createNeutralHandJoints();
+  labState.procedural = createDefaultProceduralParams();
+  savePalettePrefs();
+  syncProceduralUi();
   labState.handLayers = {
     bones: true,
     joints: true,

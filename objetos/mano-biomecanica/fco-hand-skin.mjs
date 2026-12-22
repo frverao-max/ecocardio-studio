@@ -217,7 +217,7 @@ function rotAroundPivot(px, py, pz, cx, cy, cz, ax, ay, az, sinA, cosA) {
   _rz = cz + vz * cosA + (ax * vy - ay * vx) * sinA + az * kdot;
 }
 
-function buildPoseSignature(angles, wf, ef, handedness, profileScale, probePose, probeType, surfaceField) {
+function buildPoseSignature(angles, wf, ef, handedness, profileScale, probePose, probeType, surfaceField, procSig = "") {
   const r1 = (v) => Math.round(v * 10);
   const r3 = (v) => Math.round(v * 1000);
   const parts = [
@@ -245,6 +245,7 @@ function buildPoseSignature(angles, wf, ef, handedness, profileScale, probePose,
   if (surfaceField) {
     parts.push(surfaceField.id || "sf");
   }
+  if (procSig) parts.push(procSig);
   for (let i = 0; i < angles.length; i++) parts.push(r1(angles[i]));
   return parts.join("|");
 }
@@ -366,6 +367,11 @@ export function createFcoHandSkinInstance(parsed) {
     ];
 
     const includeSubLayers = Boolean(opts.includeSubLayers);
+    const proc = opts.procedural || null;
+    const baseDermCm = proc ? proc.dermisThickCm : 0.085;
+    const baseHypoCm = proc ? proc.hypodermisThickCm : 0.175;
+    const padSquishAmt = proc ? proc.padSquishAmt || 0 : 0;
+    const procSig = proc ? `${Math.round(baseDermCm * 1000)}_${Math.round(baseHypoCm * 1000)}_${Math.round(padSquishAmt * 100)}` : "";
     const sig = buildPoseSignature(
       [
         tCmcFlex, tCmcAbd, tMcpFlex, tIpFlex,
@@ -377,7 +383,8 @@ export function createFcoHandSkinInstance(parsed) {
       profileScale,
       probePose,
       probeType,
-      surfaceField
+      surfaceField,
+      procSig
     );
     if (sig === lastSig && (!includeSubLayers || lastSubLayersBuilt)) {
       if (includeSubLayers) {
@@ -564,6 +571,17 @@ export function createFcoHandSkinInstance(parsed) {
           ];
           const wp = probeLocalToWorld(pushedLoc, probePose);
           wx = wp[0]; wy = wp[1]; wz = wp[2];
+        } else if (padSquishAmt > 0 && reg >= 0 && reg <= 4 && sd < 0.22) {
+          // M-PRO-22: aplanamiento elástico suave de pulpejos al presionar la carcasa (siempre sd >= 0.04 cm)
+          const projP = projectPointToProbeSurface(probeType, loc);
+          const targetSd = 0.04 + (sd - 0.04) * (1 - 0.35 * padSquishAmt);
+          const sqLoc = [
+            projP.localPoint[0] + projP.localNormal[0] * targetSd,
+            projP.localPoint[1] + projP.localNormal[1] * targetSd,
+            projP.localPoint[2] + projP.localNormal[2] * targetSd,
+          ];
+          const wp = probeLocalToWorld(sqLoc, probePose);
+          wx = wp[0]; wy = wp[1]; wz = wp[2];
         }
       }
       if (useSkinPush) {
@@ -705,8 +723,8 @@ export function createFcoHandSkinInstance(parsed) {
         const rzRest = restPositions[i3 + 2];
         // Acolchado subcutáneo levemente mayor en palma/tenar/hipotenar y pulpejos (cara palmar rzRest > -10 mm)
         const isPalmarPad = (reg === 5 && rzRest > -8) || (reg >= 0 && reg <= 4 && rzRest > 0);
-        const dermOff = 0.085 * profileScale;
-        const hypoOff = (isPalmarPad ? 0.215 : 0.175) * profileScale;
+        const dermOff = baseDermCm * profileScale;
+        const hypoOff = (isPalmarPad ? baseHypoCm * 1.22 : baseHypoCm) * profileScale;
 
         let dx = px - nx * dermOff;
         let dy = py - ny * dermOff;
