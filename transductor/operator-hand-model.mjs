@@ -289,8 +289,8 @@ export function buildOperatorHandDrawItems(worldPose, probeType = "linear", opts
   const rigScale = opts.rigScale || 1.0;
   const moves = opts.moves || {};
   const compress01 = clamp((moves.compress || 0) / 100, 0, 1);
-  const tiltRad = clamp(((moves.tilt || 0) * Math.PI) / 180, -0.55, 0.55);
-  const rockRad = clamp(((moves.rock || 0) * Math.PI) / 180, -0.55, 0.55);
+  const tiltRad = clamp(((moves.tilt || 0) * Math.PI) / 180, -0.85, 0.85);
+  const rockRad = clamp(((moves.rock || 0) * Math.PI) / 180, -0.65, 0.65);
 
   // Housing neck half-widths for each probe type (calibrated to transductor-model.mjs!)
   const gripDims =
@@ -358,9 +358,10 @@ export function buildOperatorHandDrawItems(worldPose, probeType = "linear", opts
       // Lift by fingertip radius (0.36 cm) along outward surface normal so finger rests FLUSH on skin!
       const flushPinkyW = add3(projPinky.point, scale3(projPinky.normal, 0.36 * rigScale));
       const localP = worldToLocalPt(worldPose, flushPinkyW, rigScale);
-      // Clamp reachable envelope so extreme tilts never hyperextend the finger
+      // Clamp reachable envelope symmetrically so both right (s=+1) and left (s=-1) hands anchor cleanly
+      const maxPinkyX = gripDims.footRx + 3.2;
       tipPinkyL = [
-        clamp(localP[0], -s * (gripDims.footRx + 3.2), s * (gripDims.footRx + 3.2)),
+        clamp(localP[0], -maxPinkyX, maxPinkyX),
         clamp(localP[1], -3.6, 1.8),
         clamp(localP[2], -2.6, 1.4),
       ];
@@ -498,7 +499,7 @@ export function buildOperatorHandDrawItems(worldPose, probeType = "linear", opts
       id: "operator_hand",
       pickId: "operator_hand",
       tooltipKey: "operator_hand",
-      label: `Mano del Operador (${handSide === "right" ? "Diestra" : "Zurda"} · Agarre bajo de lápiz)`,
+      label: `Mano del Operador (${handSide === "left" ? "Brazo Izquierdo" : "Brazo Derecho"} · Agarre bajo de lápiz)`,
       mesh: handMesh,
       color3D: isGhost ? [0.88, 0.78, 0.70] : [0.89, 0.73, 0.62],
       opacity: isGhost ? 0.48 : 0.94,
@@ -511,7 +512,7 @@ export function buildOperatorHandDrawItems(worldPose, probeType = "linear", opts
       id: "operator_cuff",
       pickId: "operator_hand",
       tooltipKey: "operator_hand",
-      label: "Muñeca / Manga Clínica (Prono-supinación)",
+      label: `Muñeca / Manga Clínica (${handSide === "left" ? "Izquierda" : "Derecha"})`,
       mesh: cuffMesh,
       color3D: isGhost ? [0.22, 0.62, 0.68] : [0.16, 0.54, 0.60],
       opacity: isGhost ? 0.46 : 0.95,
@@ -539,4 +540,30 @@ export function buildOperatorHandDrawItems(worldPose, probeType = "linear", opts
   }
 
   return items;
+}
+
+/**
+ * Pure anatomical chirality check: computes `(D x R) . P_flex` in right-handed probe-local coordinates.
+ * Positive (> 0) = Right hand; Negative (< 0) = Left hand.
+ */
+export function evaluateOperatorHandChirality(handedness = "left", probeType = "phased") {
+  const s = handedness === "left" ? -1 : 1;
+  const g =
+    probeType === "phased"
+      ? { neckRx: 1.24, neckRy: 0.90, gripZ: -1.85 }
+      : probeType === "curvilinear"
+        ? { neckRx: 1.72, neckRy: 0.88, gripZ: -2.15 }
+        : { neckRx: 1.62, neckRy: 0.80, gripZ: -2.00 };
+  const wrist = [-s * (g.neckRx + 5.15), -2.55, g.gripZ - 3.65];
+  const mcpThumb = [-s * (g.neckRx + 1.05), 0.32, g.gripZ - 1.60];
+  const mcpIndex = [-s * (g.neckRx + 1.05), -0.82, g.gripZ - 1.20];
+  const mcpMiddle = [-s * (g.neckRx + 1.38), -1.52, g.gripZ - 0.82];
+  const mcpPinky = [-s * (g.neckRx + 2.48), -2.62, g.gripZ - 0.22];
+  const tipIndex = [s * (g.neckRx * 0.34), -(g.neckRy + 0.35), g.gripZ + 0.24];
+  const idxIK = solveTwoBoneIK(mcpIndex, tipIndex, 2.45, 2.10, [s * 0.15, -0.70, -0.78]);
+  const midChord = scale3(add3(mcpIndex, tipIndex), 0.5);
+  const pFlex = norm3(sub3(midChord, idxIK.mid));
+  const d = norm3(sub3(mcpMiddle, wrist));
+  const r = norm3(sub3(mcpThumb, mcpPinky));
+  return dot3(cross3(d, r), pFlex);
 }

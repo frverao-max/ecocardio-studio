@@ -29,8 +29,8 @@ import {
   applyThoraxRespiration,
   evaluateRespiration,
 } from "./cardiopulmonary-kinematics.js?v=20261220k";
-import { Viewport3D } from "./webgl3d.js?v=20261220k";
-import { AxisGizmo } from "./axis-gizmo.js?v=20261220k";
+import { Viewport3D } from "./webgl3d.js?v=20261221tab06";
+import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
   buildWindowSpotItems,
@@ -38,12 +38,12 @@ import {
   buildThoraxContactHaloItem,
 } from "./probe-gizmo.js?v=20261220k";
 import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220k";
-import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261220k";
+import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261221tab01";
 import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220k";
 import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
 import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261220k";
 import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
-import { buildOperatorHandDrawItems } from "../transductor/operator-hand-model.mjs?v=20261220k";
+import { buildOperatorHandDrawItems } from "../transductor/operator-hand-model.mjs?v=20261221tab06";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -288,7 +288,7 @@ const WINDOW_GUIDE_META = {
     tip: "Prueba <strong>W · Rotate +90°</strong> (o el botón PSAX) para rotar a Paraesternal Eje Corto.",
     cam: { yaw: 0.42, pitch: 0.16, distance: 37.0, target: [2.2, -1.5, 0.5] },
     chestPullCm: 2.0,
-    depthCm: 17.0,
+    depthCm: 19.0,
     showLiver: false,
   },
   psax_ao: {
@@ -298,7 +298,7 @@ const WINDOW_GUIDE_META = {
     tip: "Usa <strong>E · Tilt</strong> hacia el ápex para barrer de Aórtica → Mitral → Papilares.",
     cam: { yaw: 0.36, pitch: 0.24, distance: 36.5, target: [2.0, -1.0, 0.5] },
     chestPullCm: 1.9,
-    depthCm: 16.5,
+    depthCm: 18.0,
     showLiver: false,
   },
   psax_mv: {
@@ -308,7 +308,7 @@ const WINDOW_GUIDE_META = {
     tip: "Usa <strong>E · Tilt</strong> arriba/abajo para comparar Aórtica, Mitral y Papilares.",
     cam: { yaw: 0.40, pitch: 0.20, distance: 36.5, target: [2.0, -1.2, 0.5] },
     chestPullCm: 2.0,
-    depthCm: 16.5,
+    depthCm: 18.0,
     showLiver: false,
   },
   psax_pm: {
@@ -318,37 +318,37 @@ const WINDOW_GUIDE_META = {
     tip: "Desliza hacia el 5.º EIC lateral (o pulsa <strong>A4C</strong>) para pasar a ventana Apical.",
     cam: { yaw: 0.42, pitch: 0.16, distance: 36.5, target: [2.0, -1.5, 0.5] },
     chestPullCm: 1.7,
-    depthCm: 16.0,
+    depthCm: 18.0,
     showLiver: false,
   },
   a4c: {
     place: "5.º espacio intercostal izq., línea medioclavicular (ápex)",
     notch: "Izquierda del paciente / camilla (3 h)",
     see: "Las 4 cámaras simultáneas (VI y VD arriba; AI y AD abajo) + mitral y tricúspide.",
-    tip: "Desde A4C usa <strong>E · Tilt</strong> anterior (o pulsa <strong>A5C</strong>) para abrir la válvula aórtica.",
+    tip: "Desde A4C usa <strong>E · Tilt</strong> anterior (hasta ±75°) o pulsa <strong>A5C</strong> para abrir válvula y callado aórtico.",
     cam: { yaw: 0.88, pitch: -0.05, distance: 36.0, target: [3.2, -2.2, 0.8] },
     chestPullCm: 1.4,
-    depthCm: 19.5,
+    depthCm: 22.0,
     showLiver: false,
   },
   a5c: {
     place: "Mismo apoyo apical (5.º EIC) con cola del transductor más baja",
     notch: "Izquierda del paciente (3 h)",
-    see: "Las 4 cámaras + TSVI y válvula/raíz aórtica en el centro («5.ª cámara»).",
+    see: "Las 4 cámaras + TSVI y válvula/raíz/callado aórtico en el centro («5.ª cámara»).",
     tip: "Activa <strong>PW</strong> en el monitor ECO 2D y arrastra el Gate <strong>[=]</strong> en vivo por el TSVI (-5 mm de la válvula aórtica).",
     cam: { yaw: 0.92, pitch: -0.10, distance: 36.0, target: [3.2, -2.2, 0.8] },
     chestPullCm: 1.2,
-    depthCm: 21.0,
+    depthCm: 23.0,
     showLiver: false,
   },
   subx_4c: {
     place: "Epigastrio bajo apófisis xifoides, haz hacia hombro izquierdo",
     notch: "Izquierda del paciente (3 h)",
-    see: "Hígado real arriba como ventana acústica → VD, AD, septo interauricular, VI y AI.",
+    see: "Hígado real arriba como ventana acústica → VD, AD, septo interauricular, VI, AI y aorta.",
     tip: "Desde Subx 4C pulsa <strong>W · Rotate −90°</strong> (o <strong>Subx VCI</strong>) para ver la Vena Cava Inferior.",
     cam: { yaw: 0.24, pitch: -0.34, distance: 38.0, target: [0.5, -5.2, 0.8] },
     chestPullCm: 0.6,
-    depthCm: 21.0,
+    depthCm: 25.0,
     showLiver: true,
   },
   subx_ivc: {
@@ -358,7 +358,7 @@ const WINDOW_GUIDE_META = {
     tip: "Usa <strong>E · Tilt</strong> suavemente derecha/izquierda para comparar VCI vs. Aorta abdominal.",
     cam: { yaw: -0.30, pitch: -0.28, distance: 38.0, target: [-1.2, -5.8, 0.8] },
     chestPullCm: 0.5,
-    depthCm: 21.0,
+    depthCm: 24.0,
     showLiver: true,
   },
 };
@@ -651,7 +651,7 @@ function startThoraxFreeExplore(resetDiscovery = true) {
 
   state.moves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
   state.targetMoves = { slideX: 0, slideY: 0, rotate: 0, tilt: 0, rock: 0, compress: 0 };
-  state.depthCm = 17.0;
+  state.depthCm = 22.0;
   state.focusCm = 8.8;
 
   // Put user directly into Slide (Q) mode so dragging anywhere on the thorax glides 1:1!
@@ -1633,9 +1633,9 @@ function applyProbeDelta(mode, rawDx, rawDy, pointerType = "mouse", opts = null)
       const n = lastWorldPose.planeNormal;
       const vis = Math.hypot(dot3(cam.right[0], cam.right[1], cam.right[2], n), dot3(cam.up[0], cam.up[1], cam.up[2], n));
       const dProj = vis > 0.25 ? dot3(wx, wy, wz, n) / Math.max(0.45, vis) : (dy + dx * 0.35);
-      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + dProj * 0.30 * k, -45, 45);
+      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + dProj * 0.30 * k, -75, 75);
     } else {
-      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + (dy * 0.28 + dx * 0.10) * k, -45, 45);
+      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + (dy * 0.28 + dx * 0.10) * k, -75, 75);
     }
   } else if (mode === "rock") {
     if (useScreenAlign) {
@@ -2095,7 +2095,7 @@ function nudgeActiveAxis(dir) {
     if (next < -180) next += 360;
     state.targetMoves.rotate = next;
   } else if (mode === "tilt") {
-    state.targetMoves.tilt = clampNum(state.targetMoves.tilt + dir * 1, -45, 45);
+    state.targetMoves.tilt = clampNum(state.targetMoves.tilt + dir * 1, -75, 75);
   } else if (mode === "rock") {
     state.targetMoves.rock = clampNum(state.targetMoves.rock + dir * 1, -35, 35);
   } else if (mode === "compress") {
@@ -2936,6 +2936,12 @@ function syncUiFromState() {
       : state.handMode === "solid" ? "✋ Mano: Sólida"
       : "✋ Mano: OFF";
   }
+  const hudHandSideBtn = $("btn-hud-hand-side");
+  if (hudHandSideBtn) {
+    hudHandSideBtn.style.display = state.handMode === "off" ? "none" : "inline-flex";
+    hudHandSideBtn.classList.toggle("is-active", state.handSide === "left");
+    hudHandSideBtn.textContent = state.handSide === "left" ? "Brazo: Izq" : "Brazo: Der";
+  }
   setActiveButtons(["hand-mode-off", "hand-mode-ghost", "hand-mode-solid"], `hand-mode-${state.handMode}`);
   setActiveButtons(["hand-side-right", "hand-side-left"], `hand-side-${state.handSide}`);
 
@@ -3067,6 +3073,10 @@ function syncUiFromState() {
   $("val-rock").textContent = `${state.moves.rock.toFixed(1)}°`;
   $("sl-compress").value = state.moves.compress;
   $("val-compress").textContent = `${Math.round(state.moves.compress)}%`;
+  const slDepth = $("sl-depth");
+  const valDepth = $("val-depth");
+  if (slDepth) slDepth.value = String(clampNum(state.depthCm, 4, 28));
+  if (valDepth) valDepth.textContent = `${Number(state.depthCm).toFixed(1)} cm`;
 
   for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
     const locked = state.probeFixed || state.locks[key];
@@ -3221,6 +3231,7 @@ function applyLabPreset(labId) {
     state.anatomyPack = "vessels";
     state.forearmLevel = "mid";
     state.probeType = "linear";
+    state.handSide = "right";
     state.markerSide = "left";
     state.depthCm = 5.5;
     state.focusCm = 2.4;
@@ -3242,11 +3253,12 @@ function applyLabPreset(labId) {
     state.surfaceType = "thorax";
     state.anatomyPack = "heart";
     state.probeType = "phased";
+    state.handSide = "left";
     state.markerSide = "right";
     state.gain = 1.05;
     selectCardiacWindow("plax", false);
     $("lab-status").innerHTML =
-      "<strong>4. Tórax & Corazón (AngioTAC + NIH):</strong> Toca <strong>🧭 Explorar</strong> o <strong>PLAX · PSAX · A4C · A5C · Subx</strong>; practica relieves y <strong>💧 Gel</strong> en 3D.";
+      "<strong>4. Tórax & Corazón (AngioTAC + NIH):</strong> Brazo izquierdo activo · Toca <strong>🧭 Explorar</strong> o <strong>PLAX · PSAX · A4C · A5C · Subx</strong> (Tilt ±75° · Depth hasta 28 cm).";
     return;
   }
   syncUiFromState();
@@ -3301,12 +3313,17 @@ $("top-l3")?.addEventListener("click", () => {
   syncUiFromState();
 });
 
-// Articulated 3D Operator Hand controls (1-tap cycle: Guía -> Sólida -> OFF + Diestra/Zurda)
+// Articulated 3D Operator Hand controls (1-tap cycle: Guía -> Sólida -> OFF + Izquierda/Derecha)
 $("btn-hud-hand")?.addEventListener("click", () => {
   hideTooltip(true);
   const order = ["ghost", "solid", "off"];
   const idx = order.indexOf(state.handMode);
   state.handMode = order[(idx + 1) % order.length];
+  syncUiFromState();
+});
+$("btn-hud-hand-side")?.addEventListener("click", () => {
+  hideTooltip(true);
+  state.handSide = state.handSide === "left" ? "right" : "left";
   syncUiFromState();
 });
 for (const btn of document.querySelectorAll("[data-hand-mode]")) {
@@ -3495,7 +3512,7 @@ for (const btn of document.querySelectorAll(".deg-step-btn")) {
       if (next < -180) next += 360;
       state.targetMoves.rotate = next;
     } else if (axis === "tilt") {
-      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + delta, -45, 45);
+      state.targetMoves.tilt = clampNum(state.targetMoves.tilt + delta, -75, 75);
     } else if (axis === "rock") {
       state.targetMoves.rock = clampNum(state.targetMoves.rock + delta, -35, 35);
     }
@@ -3521,6 +3538,17 @@ bindSlider("sl-rotate", "rotate", "rotate");
 bindSlider("sl-tilt", "tilt", "tilt");
 bindSlider("sl-rock", "rock", "rock");
 bindSlider("sl-compress", "compress", "compress");
+
+// Depth / Penetration slider & +/-1 cm steppers (TAB-06: 4–28 cm to reach ascending aorta & aortic arch)
+const setDepthCm = (nextCm) => {
+  state.depthCm = Number(clampNum(nextCm, 4.0, 28.0).toFixed(1));
+  state.focusCm = Number(clampNum(state.focusCm, 1.5, state.depthCm * 0.85).toFixed(1));
+  state.uiDirty = true;
+  syncUiFromState();
+};
+$("sl-depth")?.addEventListener("input", (e) => setDepthCm(Number(e.target.value)));
+$("btn-depth-minus")?.addEventListener("click", () => setDepthCm(state.depthCm - 1.0));
+$("btn-depth-plus")?.addEventListener("click", () => setDepthCm(state.depthCm + 1.0));
 
 for (const key of ["slide", "rotate", "tilt", "rock", "compress"]) {
   const row = $(`row-${key}`);

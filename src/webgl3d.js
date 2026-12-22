@@ -1304,8 +1304,8 @@ export class Viewport3D {
 
     // Prepare real-time beam plane & optional 3D slice clipping parameters
     const hasBeam = Boolean((showBeam || sliceCut3D || showSliceContours3D) && beamPose && probeSpec);
-    // Cap 3D visual beam length cleanly inside thorax envelope so distal tip never juts out as a floating shard
-    const visualBeamDepthCm = Math.min(depthCm || 6.0, 14.0);
+    // Render true physical beam depth (up to 30 cm) so Apical/Subcostal views reach the ascending aorta & aortic arch
+    const visualBeamDepthCm = Math.max(2.0, Math.min(depthCm || 6.0, 30.0));
     const beam = hasBeam ? this.buildBeamMeshes(beamPose, probeSpec, visualBeamDepthCm) : null;
     const bOrig = beamPose ? beamPose.origin : [0, 0, 0];
     const bNorm = beamPose ? beamPose.planeNormal : [0, 1, 0];
