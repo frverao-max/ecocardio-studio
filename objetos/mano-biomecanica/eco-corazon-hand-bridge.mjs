@@ -10,12 +10,12 @@
  *   - Fallback procedural limpio si `fco-hand.bin` todavía está descargando.
  */
 
-import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261221ec03";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261221mpro29";
+import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222mpro36";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222mpro36";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "./fco-hand-skin.mjs?v=20261221ec03";
+} from "./fco-hand-skin.mjs?v=20261222mpro36";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,

@@ -208,7 +208,9 @@ export function parseFcoHandBinary(input) {
       wJ2[i] = smoothstep(y, 12, 24.8) * mask;
     } else if (r >= 1 && r <= 4) {
       const joints = FCO_FINGER_JOINTS[r];
-      wBase[i] = smoothstep(y, joints[0][1], joints[0][1] + 12);
+      // Transición suave sin grieta desde el corte exacto de fcoRegion (y=13 meñique, y=19 dedos 1..3)
+      const cutY = r === 4 ? 13 : 19;
+      wBase[i] = smoothstep(y, cutY, cutY + 7);
       wJ0[i] = 1.0;
       wJ1[i] = smoothstep(y, joints[1][1] - 4, joints[1][1] + 4);
       wJ2[i] = smoothstep(y, joints[2][1] - 4, joints[2][1] + 4);
@@ -454,7 +456,7 @@ export function createFcoHandSkinInstance(parsed) {
     const fP = handResult.fingers?.pinky?.angles || {};
 
     // Conservadores en agarre de sonda; rango anatómico completo (M-PRO-31) en modo aislado
-    const isIsolated = !probePose;
+    const isIsolated = !probePose && handResult.mode !== "coupled_transducer";
     const tCmcFlex = clamp(fT.cmcFlex ?? 0, -15, 50);
     const tCmcAbd = clamp(fT.cmcAbd ?? 20, 0, 60);
     const tMcpFlex = clamp(fT.mcpFlex ?? 0, -10, 55);
@@ -695,28 +697,21 @@ export function createFcoHandSkinInstance(parsed) {
             py = j1[1] + vy * ca - vz * sa;
             pz = j1[2] + vy * sa + vz * ca;
           }
-          // MCP flexión (alrededor de +X palmar) y abducción (alrededor de +Z)
-          const mAng = fMcpFlexRad[reg];
+          // MCP flexión (alrededor de +X palmar) y abducción (alrededor de +Z: + = radial/-X, - = cubital/+X)
+          // M-PRO-36: mezcla angular por wb (en vez de lerp lineal XYZ) para mantener volumen dorsal sin colapso ni desfase óseo
+          const mAng = fMcpFlexRad[reg] * wb;
           if (Math.abs(mAng) > 1e-5) {
             const sa = Math.sin(mAng); const ca = Math.cos(mAng);
             const vy = py - j0[1]; const vz = pz - j0[2];
             py = j0[1] + vy * ca - vz * sa;
             pz = j0[2] + vy * sa + vz * ca;
           }
-          const abd = isIsolated
-            ? -fMcpAbdRad[reg]
-            : fMcpAbdRad[reg] * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+          const abd = fMcpAbdRad[reg] * wb;
           if (Math.abs(abd) > 1e-5) {
             const sa = Math.sin(abd); const ca = Math.cos(abd);
             const vx = px - j0[0]; const vy = py - j0[1];
             px = j0[0] + vx * ca - vy * sa;
             py = j0[1] + vx * sa + vy * ca;
-          }
-          // Blend suave en la unión metacarpofalángica
-          if (wb < 1) {
-            px = rx + (px - rx) * wb;
-            py = ry + (py - ry) * wb;
-            pz = rz + (pz - rz) * wb;
           }
         }
       }
@@ -1133,7 +1128,7 @@ export function evalFcoFingerChainWorld(fingerId, wf, angles, isRight = true, pr
       const vy = py - j0[1]; const vz = pz - j0[2];
       py = j0[1] + vy * ca - vz * sa; pz = j0[2] + vy * sa + vz * ca;
     }
-    const abd = abdDeg * DEG2RAD * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+    const abd = abdDeg * DEG2RAD;
     if (Math.abs(abd) > 1e-5) {
       const sa = Math.sin(abd); const ca = Math.cos(abd);
       const vx = px - j0[0]; const vy = py - j0[1];
@@ -1180,7 +1175,7 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
   const tCmcFlex = clamp(fT.cmcFlex ?? 0, -15, 50);
   const tCmcAbd = clamp(fT.cmcAbd ?? 20, 0, 60);
   const tMcpFlex = clamp(fT.mcpFlex ?? 0, -10, 55);
-  const isIsolatedThumb = !probePose;
+  const isIsolatedThumb = !probePose && handResult.mode !== "coupled_transducer";
   const tIpFlex = clamp(fT.ipFlex ?? 0, -10, isIsolatedThumb ? 80 : 75);
   const tSpreadZ = clamp((tCmcAbd - 20) * 0.45, -12, 22);
   const tPalmAbdX = clamp((tCmcAbd - 20) * 0.55, -14, 24);
@@ -1195,7 +1190,7 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
   const thFlexRad = [tCmcFlex * DEG2RAD, tMcpFlex * DEG2RAD, tIpFlex * DEG2RAD];
   const thPalmAbdRad = tPalmAbdX * DEG2RAD;
 
-  const isIsolated = !probePose;
+  const isIsolated = !probePose && handResult.mode !== "coupled_transducer";
   const maxMcp = isIsolated ? 95 : 85;
   const maxPip = isIsolated ? 105 : 100;
   const maxDip = isIsolated ? 80 : 78;
@@ -1348,9 +1343,7 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
         const vy = py - j0[1]; const vz = pz - j0[2];
         py = j0[1] + vy * ca - vz * sa; pz = j0[2] + vy * sa + vz * ca;
       }
-      const abd = isIsolated
-        ? -abdDeg * DEG2RAD
-        : abdDeg * DEG2RAD * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+      const abd = abdDeg * DEG2RAD;
       if (Math.abs(abd) > 1e-5) {
         const sa = Math.sin(abd); const ca = Math.cos(abd);
         const vx = px - j0[0]; const vy = py - j0[1];

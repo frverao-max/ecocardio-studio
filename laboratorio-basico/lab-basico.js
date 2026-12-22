@@ -46,17 +46,17 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro27";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro35";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261222mpro36";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro36";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261222mpro35";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261222mpro36";
 import {
   applyHandOpenClose,
   applyFingerAbductionAdduction,
   applyAllFingersFlexExt,
-} from "../objetos/mano-biomecanica/movimientos-globales-mano.mjs?v=20261222mpro35";
+} from "../objetos/mano-biomecanica/movimientos-globales-mano.mjs?v=20261222mpro36";
 import {
   DEFAULT_VFX_STYLE_ID,
   VFX_HIGHLIGHT_STYLES,

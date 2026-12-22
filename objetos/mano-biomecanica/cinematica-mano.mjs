@@ -46,7 +46,7 @@ import {
   probeLocalToWorld,
   worldToProbeLocal,
 } from "./agarre-transductor-ik.mjs?v=20261221ec03";
-import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221ec03";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261222mpro36";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -423,8 +423,9 @@ export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
   const anchorAtWrist = opts.anchorAtWrist !== false;
 
   // 1. Hombro (3 DoF) en origen provisional
-  let shoulderFrame = makeFrame([0, 0, 0], [s, 0, 0], [0, -1, 0], [0, 0, 1]);
-  // +X lateral/radial, +Y a lo largo del húmero hacia el codo, +Z anterior
+  // Marco derecho consistente para ambas extremidades (+X derecha mundo, +Y abajo húmero, +Z anterior/adelante)
+  // así el codo izquierdo flexiona hacia adelante igual que el derecho y la mano izquierda no queda invertida.
+  let shoulderFrame = makeFrame([0, 0, 0], [1, 0, 0], [0, -1, 0], [0, 0, 1]);
   shoulderFrame = rotateFrameLocal(shoulderFrame, "x", joints.shoulderFlexExt);
   shoulderFrame = rotateFrameLocal(shoulderFrame, "z", -s * joints.shoulderAbdAdd);
   shoulderFrame = rotateFrameLocal(shoulderFrame, "y", s * joints.shoulderRot);
@@ -445,10 +446,11 @@ export function solveIsolatedArmHandFK(rawJoints, opts = {}) {
   const ulnaDist = frameToWorld(elbowFrame, [s * uDistX, S.ulna, 0.0]);
 
   // Marco DRUJ centrado en la cabeza cubital distal; gira +s*forearmPronoSup alrededor de +Y:
-  //   0° = neutro (pulgar arriba +Z_elbow), +85° = supinación (palma arriba +Z_elbow, radio paralelo), -85° = pronación (radio cruza por delante)
+  //   0° = neutro (pulgar arriba +Y mundo, palma hacia medial -s*X mundo),
+  //   +85° = supinación (palma arriba +Y mundo, radio paralelo), -85° = pronación (palma abajo, radio cruza por delante)
   let drujFrame = makeFrame(
     ulnaDist,
-    elbowFrame.z,
+    scale3(elbowFrame.z, s),
     elbowFrame.y,
     scale3(elbowFrame.x, -s)
   );

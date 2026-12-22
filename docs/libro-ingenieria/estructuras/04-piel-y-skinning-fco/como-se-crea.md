@@ -54,3 +54,14 @@ Los buffers `positions` y `normals` se reutilizan en memoria (0 asignaciones por
 
 ## 7. Cómo reutilizar y calibrar
 El mismo formato binario (`1024 B` cabecera JSON + `Float32` XYZ + `Uint16` índices) permite cargar futuras mallas anatómicas esculpidas sin Three.js.
+
+
+---
+
+## Actualización `M-PRO-36` (2026-12-22) · Sincronización 1:1 piel ↔ huesos, abducción/aducción y simetría Mano Izquierda
+
+- **Caché unificada (`?v=20261222mpro36`):** todos los importadores de `fco-hand-skin.mjs` (`lab-basico.js`, `mano-mesh-builder.mjs`, `cinematica-mano.mjs`, `eco-corazon-hand-bridge.mjs`) comparten exactamente la misma versión anti-caché, evitando que la piel cargue `M-PRO-31` mientras el esqueleto interno carga una versión previa en caché.
+- **Mezcla angular en MCP (`mAng * wb`, `abd * wb`):** reemplaza la interpolación lineal post-rotación `rx + (px - rx) * wb` en la base del dedo (`cutY..cutY+7 mm`), eliminando el colapso de volumen dorsal al cerrar el puño (`0–100%`) y manteniendo los huesos centrados dentro de la envoltura cutánea.
+- **Signo único de abducción/aducción:** en el espacio local de `fco-hand.bin` (`-X` radial, `+X` cubital), rotar por `+abd` alrededor de `+Z` produce `px' = j0.x - L·sin(abd)`, por lo que `+mcpAbd` mueve hacia radial y `-mcpAbd` hacia cubital tanto en piel, esqueleto interno e IK. Se calibra el perfil de `movimientos-globales-mano.mjs` (`D4: -8.5°/+4.5°`, `D5: -18°/+11.5°`) para abrir un abanico uniforme sin cruces.
+- **Simetría sagital de Mano Izquierda (`solveIsolatedArmHandFK`):** `shoulderFrame` fija `x = [1, 0, 0]` y `drujFrame` usa `x = scale3(elbowFrame.z, s)`, garantizando que ambas extremidades flexionen el codo hacia `-Z`, muestren el pulgar arriba (`+Y`) en neutro `0°`, palma arriba en supinación `+85°` y palma abajo en pronación `-85°`.
+- **Prueba automatizada:** `tests/m-pro-36-piel-abduccion-izquierda.test.mjs` (`4/4` en verde junto a `M-PRO-31..35`, `M-PRO-30`, `M-PRO-12/16..19`, `M-PRO-5` y `M-PRO-3`).

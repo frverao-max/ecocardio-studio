@@ -125,10 +125,10 @@ export function applyFingerAbductionAdduction(joints, abdAddPct) {
 
   // En abducción (+v), D2 va radial (+), D3 permanece eje (~0), D4/D5 van cubital (-).
   // En aducción (-v), D2 va cubital (-), D4/D5 convergen radial (+) hacia D3.
-  const indexAbd  = v >= 0 ? lerp(0, 17, v)  : lerp(0, -6.5, -v);
-  const middleAbd = v >= 0 ? lerp(0, 0.5, v) : 0;
-  const ringAbd   = v >= 0 ? lerp(0, -13, v) : lerp(0, 6.0, -v);
-  const pinkyAbd  = v >= 0 ? lerp(0, -18, v) : lerp(0, 10.5, -v);
+  const indexAbd  = v >= 0 ? lerp(0, 17, v)   : lerp(0, -6.5, -v);
+  const middleAbd = v >= 0 ? lerp(0, 0.5, v)  : 0;
+  const ringAbd   = v >= 0 ? lerp(0, -8.5, v) : lerp(0, 4.5, -v);
+  const pinkyAbd  = v >= 0 ? lerp(0, -18, v)  : lerp(0, 11.5, -v);
 
   out.index.mcpAbd  = round1(clamp(indexAbd,  JOINT_ROM_SPECS.fingerMcpAbd.min, JOINT_ROM_SPECS.fingerMcpAbd.max));
   out.middle.mcpAbd = round1(clamp(middleAbd, JOINT_ROM_SPECS.fingerMcpAbd.min, JOINT_ROM_SPECS.fingerMcpAbd.max));
