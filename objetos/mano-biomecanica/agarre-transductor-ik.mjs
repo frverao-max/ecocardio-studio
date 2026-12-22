@@ -199,7 +199,7 @@ export const CALIBRATED_FCO_WRIST_POSES = Object.freeze({
     pinch: Object.freeze({ wx: -4.90, wy: -8.60, wz: -3.80, rx: 4.00, ry: -7.00, rz: 0.50 }),
   }),
   curvilinear: Object.freeze({
-    pencil: Object.freeze({ wx: -4.70, wy: -8.50, wz: -3.40, rx: 4.50, ry: -8.00, rz: 0.50 }),
+    pencil: Object.freeze({ wx: -4.70, wy: -8.50, wz: -3.80, rx: 4.00, ry: -8.00, rz: 0.50 }),
     palmar: Object.freeze({ wx: -4.90, wy: -8.60, wz: -3.80, rx: 3.00, ry: -5.00, rz: 0.00 }),
     pinch: Object.freeze({ wx: -4.90, wy: -8.60, wz: -3.80, rx: 4.00, ry: -7.00, rz: 0.50 }),
   }),
@@ -209,7 +209,14 @@ export const CALIBRATED_FCO_WRIST_POSES = Object.freeze({
  * Calcula los 5 objetivos de agarre opuestos (pulgar en cara ancha `-planeNormal`,
  * dedos 2–4/5 en cara ancha opuesta `+planeNormal`) adaptados a la carcasa exacta de cada sonda.
  */
-export function computeGripTargets(probeType = "linear", gripId = "pencil", handedness = "right", useFcoRig = false) {
+export function computeGripTargets(
+  probeType = "linear",
+  gripId = "pencil",
+  handedness = "right",
+  useFcoRig = false,
+  maneuvers = null,
+  shaftSlideCm = 0
+) {
   const s = handedness === "left" ? -1 : 1;
   const specMid = sampleProbeHousingProfile(probeType, gripId === "pencil" ? -2.0 : -3.4);
   const widthAdjust = (specMid.rx - 1.5) * 0.52;
@@ -217,16 +224,73 @@ export function computeGripTargets(probeType = "linear", gripId = "pencil", hand
   const probePoses = table[probeType] || table.linear;
   const wristPose = probePoses[gripId] || probePoses.pencil;
 
+  // M-PRO-19: adaptación elástica y flexible del pulgar y dedos en las 6 maniobras (solo FCO)
+  let dThumbZ = 0;
+  let dThumbAngRatio = 0;
+  let dFingerZ = 0;
+  let dFingerAngRatio = 0;
+  let dynamicPivot = null;
+  if (useFcoRig && (maneuvers || shaftSlideCm !== 0)) {
+    const mv = maneuvers || {};
+    const slideU = clamp(mv.slideU || 0, -6, 6);
+    const slideV = clamp(mv.slideV || 0, -6, 6);
+    const rotDeg = clamp(mv.rotateDeg || 0, -180, 180);
+    const rotNorm = Math.sin(rotDeg * DEG2RAD);
+    const tilt = clamp(mv.tiltDeg || 0, -45, 45);
+    const tiltN = tilt / 35;
+    const rock = clamp(mv.rockDeg || 0, -35, 35);
+    const rockN = rock / 25;
+    const compDelta = clamp(((mv.compressPct ?? 12) - 12) / 100, -0.15, 0.90);
+    const zLift = clamp(shaftSlideCm, 0, 1.8);
+
+    const isNeutral =
+      Math.abs(slideU) < 1e-4 &&
+      Math.abs(slideV) < 1e-4 &&
+      Math.abs(rotNorm) < 1e-4 &&
+      Math.abs(tilt) < 1e-4 &&
+      Math.abs(rock) < 1e-4 &&
+      Math.abs(compDelta) < 1e-4 &&
+      Math.abs(zLift) < 1e-4;
+
+    if (!isNeutral) {
+      dThumbZ = -rockN * 0.28 - compDelta * 0.35 + slideU * 0.12 - zLift;
+      dThumbAngRatio = s * (rotNorm * 0.12 + tiltN * 0.08 + slideU * 0.025 + slideV * 0.02 + compDelta * 0.06);
+      dFingerZ = -compDelta * 0.20 - zLift;
+      dFingerAngRatio = -s * (rotNorm * 0.06 + tiltN * 0.04);
+      dynamicPivot = {
+        pivotLocalZ: -3.3,
+        compShaftShift: -compDelta * 0.25,
+        tiltCompDeg: s * (tilt < 0 ? -tilt * 0.65 : -tilt * 0.25) - slideV * 1.1,
+        rockCompDeg: (rock > 0 ? -rock * 0.65 : -rock * 0.25) + s * slideU * 1.1,
+        rotCompDeg: s * (rotNorm * 5.0 + slideU * 0.8),
+      };
+    }
+  }
+
+  const thTarget = (baseZ, baseRatio) =>
+    surfaceTargetAtAngle(
+      probeType,
+      useFcoRig ? clamp(baseZ + dThumbZ, -5.2, -1.8) : baseZ,
+      -s * Math.PI * (useFcoRig ? clamp(baseRatio + dThumbAngRatio, 0.26, 0.66) : baseRatio)
+    );
+  const fTarget = (baseZ, baseRatio) =>
+    surfaceTargetAtAngle(
+      probeType,
+      useFcoRig ? clamp(baseZ + dFingerZ, -5.4, -1.0) : baseZ,
+      s * Math.PI * (useFcoRig ? clamp(baseRatio + dFingerAngRatio, 0.34, 0.58) : baseRatio)
+    );
+
   if (gripId === "palmar") {
     return {
       wristAnchorDeltaX: s * (-widthAdjust * 0.4),
       wristPose,
+      dynamicPivot,
       fingers: {
-        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.5 : -3.9, -s * Math.PI * (useFcoRig ? 0.45 : 0.44)) },
-        index: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -4.3 : -4.5, s * Math.PI * (useFcoRig ? 0.44 : 0.42)) },
-        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.0 : -3.2, s * Math.PI * (useFcoRig ? 0.46 : 0.44)) },
-        ring: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -1.9 : -2.0, s * Math.PI * (useFcoRig ? 0.48 : 0.46)) },
-        pinky: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -1.0 : -1.1, s * Math.PI * (useFcoRig ? 0.50 : 0.48)) },
+        thumb: { role: "probe", ...thTarget(useFcoRig ? -3.5 : -3.9, useFcoRig ? 0.45 : 0.44) },
+        index: { role: "probe", ...fTarget(useFcoRig ? -4.3 : -4.5, useFcoRig ? 0.44 : 0.42) },
+        middle: { role: "probe", ...fTarget(useFcoRig ? -3.0 : -3.2, useFcoRig ? 0.46 : 0.44) },
+        ring: { role: "probe", ...fTarget(useFcoRig ? -1.9 : -2.0, useFcoRig ? 0.48 : 0.46) },
+        pinky: { role: "probe", ...fTarget(useFcoRig ? -1.0 : -1.1, useFcoRig ? 0.50 : 0.48) },
       },
     };
   }
@@ -235,25 +299,27 @@ export function computeGripTargets(probeType = "linear", gripId = "pencil", hand
     return {
       wristAnchorDeltaX: s * (-widthAdjust * 0.5),
       wristPose,
+      dynamicPivot,
       fingers: {
-        thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.8 : -4.2, -s * Math.PI * (useFcoRig ? 0.45 : 0.44)) },
-        index: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -4.2 : -4.5, s * Math.PI * (useFcoRig ? 0.45 : 0.44)) },
-        middle: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.0 : -3.2, s * Math.PI * (useFcoRig ? 0.47 : 0.46)) },
+        thumb: { role: "probe", ...thTarget(useFcoRig ? -3.8 : -4.2, useFcoRig ? 0.45 : 0.44) },
+        index: { role: "probe", ...fTarget(useFcoRig ? -4.2 : -4.5, useFcoRig ? 0.45 : 0.44) },
+        middle: { role: "probe", ...fTarget(useFcoRig ? -3.0 : -3.2, useFcoRig ? 0.47 : 0.46) },
         ring: { role: "tucked", localPoint: null, localNormal: null },
         pinky: { role: "tucked", localPoint: null, localNormal: null },
       },
     };
   }
 
-  // pencil (M-PRO-15/16/17: oposición estricta D1 en -planeNormal, D2–D4 en +planeNormal, D5 entero en piel +planeNormal)
+  // pencil (M-PRO-15/16/17/18/19: oposición estricta D1 en -planeNormal, D2–D4 en +planeNormal, D5 entero en piel +planeNormal)
   return {
     wristAnchorDeltaX: s * (-widthAdjust * 0.45),
     wristPose,
+    dynamicPivot,
     fingers: {
-      thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.3 : -4.0, -s * Math.PI * (useFcoRig ? 0.46 : 0.44)) },
-      index: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -4.1 : -4.5, s * Math.PI * (useFcoRig ? 0.45 : 0.42)) },
-      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.05 : -3.1, s * Math.PI * (useFcoRig ? 0.46 : 0.44)) },
-      ring: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -2.05 : -1.8, s * Math.PI * (useFcoRig ? 0.46 : 0.46)) },
+      thumb: { role: "probe", ...thTarget(useFcoRig ? -3.3 : -4.0, useFcoRig ? 0.46 : 0.44) },
+      index: { role: "probe", ...fTarget(useFcoRig ? -4.1 : -4.5, useFcoRig ? 0.45 : 0.42) },
+      middle: { role: "probe", ...fTarget(useFcoRig ? -3.05 : -3.1, useFcoRig ? 0.46 : 0.44) },
+      ring: { role: "probe", ...fTarget(useFcoRig ? -2.05 : -1.8, useFcoRig ? 0.46 : 0.46) },
       pinky: { role: "skin_anchor", localPoint: null, localNormal: null },
     },
   };

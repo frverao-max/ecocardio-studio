@@ -429,3 +429,66 @@ test("M-PRO-18) Cero tijera en Pinza (ring/pinky en +Y), ligamentos despejados, 
     }
   }
 });
+
+test("M-PRO-19) Pulgar flexible y siempre pegado a la sonda en Slide, Rotate, Tilt, Rock y Compress", () => {
+  const plane0 = new FlatPlaneSurfaceLevel0();
+  const neutralCp = solveTransducerOnSurface(
+    plane0,
+    createTransducerState({ probeType: "linear", compressPct: 12 }),
+    PROBE_SPECS.linear
+  );
+  const neutralH = solveHandCoupledToTransducer(neutralCp, "pencil", plane0, { probeType: "linear", useFcoRig: true });
+  const nTh = neutralH.fingers.thumb.angles;
+
+  const maneuvers = [
+    ["slide+4", { slideU: 4 }, true],
+    ["slide-4", { slideU: -4 }, true],
+    ["slideV+4", { slideV: 4 }, true],
+    ["rot+60", { rotateDeg: 60 }, true],
+    ["rot-60", { rotateDeg: -60 }, true],
+    ["tilt+35", { tiltDeg: 35 }, true],
+    ["tilt-35", { tiltDeg: -35 }, true],
+    ["rock+25", { rockDeg: 25 }, true],
+    ["rock-25", { rockDeg: -25 }, true],
+    ["comp100", { compressPct: 100 }, true],
+  ];
+
+  for (const [label, mv, expectFlex] of maneuvers) {
+    const cp = solveTransducerOnSurface(
+      plane0,
+      createTransducerState({ probeType: "linear", compressPct: 12, ...mv }),
+      PROBE_SPECS.linear
+    );
+    const h = solveHandCoupledToTransducer(cp, "pencil", plane0, { probeType: "linear", useFcoRig: true });
+    const sk = computeFcoInternalSkeleton(h, { handedness: "right" });
+
+    // 1. Pulgar siempre pegado en cara -Y
+    const thTipLoc = worldToProbeLocal(sk.fingers[0].joints.at(-1), cp.pose);
+    const thSd = probeHousingSignedDistance("linear", thTipLoc);
+    assert.ok(thTipLoc[1] <= -0.55, `M-PRO-19 ${label}: pulgar salió de cara -Y (y=${thTipLoc[1].toFixed(2)})`);
+    assert.ok(thSd <= 0.62, `M-PRO-19 ${label}: pulgar se despegó de la sonda (sd=${thSd.toFixed(3)} cm)`);
+
+    // 2. Sin penetraciones óseas ni cutáneas
+    let minB = Infinity;
+    let minS = Infinity;
+    for (const f of sk.fingers) {
+      for (const p of f.joints) {
+        minB = Math.min(minB, probeHousingSignedDistance("linear", worldToProbeLocal(p, cp.pose)));
+        minS = Math.min(minS, plane0.projectPoint(p).signedDistanceCm);
+      }
+    }
+    assert.ok(minB >= -0.05, `M-PRO-19 ${label}: penetración ósea (${minB.toFixed(3)} cm)`);
+    assert.ok(minS >= 0.25, `M-PRO-19 ${label}: penetración cutánea (${minS.toFixed(3)} cm)`);
+
+    // 3. Flexibilidad real del pulgar (NO congelado en 0.0°)
+    if (expectFlex) {
+      const th = h.fingers.thumb.angles;
+      const delta =
+        Math.abs(th.cmcFlex - nTh.cmcFlex) +
+        Math.abs(th.cmcAbd - nTh.cmcAbd) +
+        Math.abs(th.mcpFlex - nTh.mcpFlex) +
+        Math.abs(th.ipFlex - nTh.ipFlex);
+      assert.ok(delta > 3, `M-PRO-19 ${label}: pulgar quedó tieso (Δ=${delta.toFixed(1)}°)`);
+    }
+  }
+});
