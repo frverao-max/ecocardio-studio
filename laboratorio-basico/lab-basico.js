@@ -1644,18 +1644,40 @@ canvas.addEventListener(
   { passive: false }
 );
 
-// Atajos de teclado lógicos (S/R/T/K/C/G/P/N/Q/E/W/U/A/1–5/+/−/F/H/0)
+// Atajos de teclado lógicos conectados al dock Q/W/E/R/T/H/Y + flechas (M-PRO-12b)
+const DOCK_KEY_TO_MODE = Object.freeze({
+  q: "slide",
+  w: "rotate",
+  e: "tilt",
+  r: "rock",
+  t: "compress",
+  h: "pan",
+  y: "orbit",
+});
+const TOUCH_MODE_TO_MECH_KEY = Object.freeze({
+  slide: "s",
+  rotate: "r",
+  tilt: "t",
+  rock: "k",
+  compress: "c",
+});
 let heldMechanicKey = null;
 window.addEventListener("keydown", (e) => {
   const tag = (e.target?.tagName || "").toLowerCase();
   if (tag === "input" || tag === "select" || tag === "textarea") return;
   const k = e.key.toLowerCase();
 
-  if (k === "h") {
+  // Teclas de cámara del dock (H = Pan, Y = Orbit) activas en todos los modos
+  if (k === "h" || k === "y") {
+    setTouchMode(DOCK_KEY_TO_MODE[k]);
+    return;
+  }
+  // Tecla B para ocultar/mostrar el panel lateral sin chocar con H (Pan)
+  if (k === "b") {
     labState.sidebarHidden = !labState.sidebarHidden;
     syncPanels();
     renderFrame();
-    setStatusHint(labState.sidebarHidden ? "Panel oculto (H para mostrar)" : "Panel visible");
+    setStatusHint(labState.sidebarHidden ? "Panel oculto (B para mostrar)" : "Panel visible");
     return;
   }
   if (k === "f") {
@@ -1681,38 +1703,67 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  if (["s", "r", "t", "k", "c", "w", "u", "a"].includes(k)) {
+  // En modos Transductor e Integración, Q/W/E/R/T activan directamente el dock táctil
+  if (labState.mode !== "hand" && ["q", "w", "e", "r", "t"].includes(k)) {
+    const dockMode = DOCK_KEY_TO_MODE[k];
+    setTouchMode(dockMode);
+    setStatusHint(
+      `Activo [${k.toUpperCase()} · ${formatTactileModeValue(labState, dockMode)}]: arrastra en el lienzo o usa ← → ↑ ↓ (Shift = fino, 0 = cero)`
+    );
+    return;
+  }
+
+  // En modo Mano pieza a pieza (o teclas heredadas S/K/C/U/A)
+  if (["s", "k", "c", "u", "a"].includes(k) || (labState.mode === "hand" && k === "w")) {
     heldMechanicKey = k;
     setStatusHint(`Tecla activa [${k.toUpperCase()}] · Usa flechas ← → ↑ ↓ (Shift = fino, 0 = cero)`);
     return;
   }
 
-  if (k === "0" && heldMechanicKey) {
-    const msg = applyKeyboardMechanicStep(labState, heldMechanicKey, 0, 0, { reset: true });
-    if (msg) {
-      syncPanels();
-      syncTouchDockUi();
-      renderFrame();
-      setStatusHint(msg);
+  if (k === "0") {
+    if (heldMechanicKey) {
+      const msg = applyKeyboardMechanicStep(labState, heldMechanicKey, 0, 0, { reset: true });
+      if (msg) {
+        syncPanels();
+        syncTransducerSliders();
+        syncTouchDockUi();
+        renderFrame();
+        setStatusHint(msg);
+      }
+      return;
+    }
+    if (labState.mode !== "hand" && TOUCH_MODE_TO_MECH_KEY[labState.touchMode]) {
+      if (applyTactileMicroStep(labState, labState.touchMode, "zero")) {
+        syncPanels();
+        syncTransducerSliders();
+        syncTouchDockUi();
+        renderFrame();
+        setStatusHint(`Ajuste a cero: ${formatTactileModeValue(labState, labState.touchMode)}`);
+      }
     }
     return;
   }
 
-  if (["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k) && heldMechanicKey) {
-    e.preventDefault();
+  if (["arrowleft", "arrowright", "arrowup", "arrowdown"].includes(k)) {
     const sx = k === "arrowright" ? 1 : k === "arrowleft" ? -1 : 0;
     const sy = k === "arrowup" ? 1 : k === "arrowdown" ? -1 : 0;
-    const msg = applyKeyboardMechanicStep(labState, heldMechanicKey, sx, sy, { fine: e.shiftKey });
-    if (msg) {
-      syncPanels();
-      syncTouchDockUi();
-      renderFrame();
-      setStatusHint(msg);
+    const activeMechKey =
+      heldMechanicKey || (labState.mode !== "hand" ? TOUCH_MODE_TO_MECH_KEY[labState.touchMode] : null);
+    if (activeMechKey) {
+      e.preventDefault();
+      const msg = applyKeyboardMechanicStep(labState, activeMechKey, sx, sy, { fine: e.shiftKey });
+      if (msg) {
+        syncPanels();
+        syncTransducerSliders();
+        syncTouchDockUi();
+        renderFrame();
+        setStatusHint(msg);
+      }
     }
     return;
   }
 
-  if (["q", "e", "g", "p", "1", "2", "3", "4", "5"].includes(k)) {
+  if (["g", "p", "1", "2", "3", "4", "5"].includes(k) || (labState.mode === "hand" && (k === "q" || k === "e"))) {
     const msg = applyKeyboardMechanicStep(labState, k, 0, 0, { fine: e.shiftKey });
     if (msg) {
       syncPanels();

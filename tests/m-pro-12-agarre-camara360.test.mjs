@@ -172,3 +172,13 @@ test("M-PRO-12 d) Cámara orbital libre 360° por cuaterniones (sin tope vertica
   assert.ok(sawUnderside, "La cámara debe poder bajar por debajo del plano (eye.y < 0)");
   assert.ok(sawInvertedUp, "La cámara debe permitir giro libre 360° invertido (up.y < 0)");
 });
+
+test("M-PRO-12b) Teclas físicas Q/W/E/R/T/H/Y conectadas al dock táctil y sin recorte pitch en scrub", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const js = fs.readFileSync(path.resolve("laboratorio-basico/lab-basico.js"), "utf8");
+  assert.ok(js.includes("DOCK_KEY_TO_MODE"), "Falta mapeo DOCK_KEY_TO_MODE para Q/W/E/R/T/H/Y");
+  assert.ok(js.includes("TOUCH_MODE_TO_MECH_KEY"), "Falta mapeo TOUCH_MODE_TO_MECH_KEY para flechas");
+  assert.ok(js.includes("setTouchMode(dockMode)"), "keydown debe llamar setTouchMode(dockMode)");
+  assert.ok(!js.includes("Math.max(-1.42"), "No debe quedar recorte vertical de pitch en lab-basico.js");
+});
