@@ -230,6 +230,7 @@ export function computeGripTargets(
   let dFingerZ = 0;
   let dFingerAngRatio = 0;
   let dynamicPivot = null;
+  let pinkyBias = null;
   if (useFcoRig && (maneuvers || shaftSlideCm !== 0)) {
     const mv = maneuvers || {};
     const slideU = clamp(mv.slideU || 0, -6, 6);
@@ -264,6 +265,14 @@ export function computeGripTargets(
         rockCompDeg: clamp((-rock * 0.26) + s * slideU * 0.9, -11, 11),
         rotCompDeg: clamp(s * (rotNorm * 5.0 + slideU * 0.8), -8, 8),
       };
+      // M-PRO-23: sesgo postural y adhesión cutánea dinámica del meñique (D5) en las 6 maniobras
+      pinkyBias = {
+        wantTipSkin: clamp(0.41 - compDelta * 0.05, 0.38, 0.45),
+        wantDipSkin: clamp(0.56 - compDelta * 0.08 + Math.max(0, -rockN) * 0.12, 0.44, 0.72),
+        prefMcpFlex: clamp(18 + slideV * 1.8 - tiltN * 6 + rockN * 5 + compDelta * 8, 2, 42),
+        prefPipFlex: clamp(24 + rotNorm * 10 - slideU * 2.0 + compDelta * 12 + Math.max(0, tiltN) * 10, 8, 56),
+        prefAbd: clamp(4 + slideU * 1.4 - rotNorm * 4.5 + rockN * 3.5, -10, 10),
+      };
     }
   }
 
@@ -290,7 +299,7 @@ export function computeGripTargets(
         index: { role: "probe", ...fTarget(useFcoRig ? -4.3 : -4.5, useFcoRig ? 0.44 : 0.42) },
         middle: { role: "probe", ...fTarget(useFcoRig ? -3.0 : -3.2, useFcoRig ? 0.46 : 0.44) },
         ring: { role: "probe", ...fTarget(useFcoRig ? -1.9 : -2.0, useFcoRig ? 0.48 : 0.46) },
-        pinky: { role: "probe", ...fTarget(useFcoRig ? -1.0 : -1.1, useFcoRig ? 0.50 : 0.48) },
+        pinky: { role: "probe", ...fTarget(useFcoRig ? -1.0 : -1.1, useFcoRig ? 0.50 : 0.48), pinkyBias },
       },
     };
   }
@@ -305,7 +314,7 @@ export function computeGripTargets(
         index: { role: "probe", ...fTarget(useFcoRig ? -4.2 : -4.5, useFcoRig ? 0.45 : 0.44) },
         middle: { role: "probe", ...fTarget(useFcoRig ? -3.0 : -3.2, useFcoRig ? 0.47 : 0.46) },
         ring: { role: "tucked", localPoint: null, localNormal: null },
-        pinky: { role: "tucked", localPoint: null, localNormal: null },
+        pinky: { role: "tucked", localPoint: null, localNormal: null, pinkyBias },
       },
     };
   }
@@ -320,7 +329,7 @@ export function computeGripTargets(
       index: { role: "probe", ...fTarget(useFcoRig ? -4.1 : -4.5, useFcoRig ? 0.45 : 0.42) },
       middle: { role: "probe", ...fTarget(useFcoRig ? -3.05 : -3.1, useFcoRig ? 0.46 : 0.44) },
       ring: { role: "probe", ...fTarget(useFcoRig ? -2.05 : -1.8, useFcoRig ? 0.46 : 0.46) },
-      pinky: { role: "skin_anchor", localPoint: null, localNormal: null },
+      pinky: { role: "skin_anchor", localPoint: null, localNormal: null, pinkyBias },
     },
   };
 }
@@ -430,6 +439,7 @@ export function solveFingerIKToTarget({
   surfaceField = null,
   refineOnly = false,
   evalChainOverride = null,
+  pinkyBias = null,
 }) {
   const tipRadius = seg.radii[3];
   const angles = { ...initialAngles };
@@ -509,6 +519,11 @@ export function solveFingerIKToTarget({
         cost += dTarget * dTarget * 16;
         if (tipLoc[2] < -5.8) cost += Math.pow(-5.8 - tipLoc[2], 2) * 120;
         if (tipLoc[2] > -1.5) cost += Math.pow(tipLoc[2] + 1.5, 2) * 120;
+      } else if (fingerId === "pinky" && evalChainOverride) {
+        // M-PRO-23: adhesión deslizante del meñique (D5) sobre la carcasa en agarre palmar
+        const tipSd = probeHousingSignedDistance(probeType, tipLoc);
+        cost += Math.pow(tipSd - padOffset, 2) * 160;
+        cost += dTarget * dTarget * 22;
       } else {
         const w = fingerId === "thumb" ? 50 : (evalChainOverride ? 40 : 30);
         cost += dTarget * dTarget * w;
@@ -542,24 +557,40 @@ export function solveFingerIKToTarget({
           // Postura ergonómica natural: sin hiperextensión MCP ni abducción extrema tipo +18°
           if (res.angles.mcpFlex < 6) cost += Math.pow((6 - res.angles.mcpFlex) / 12, 2) * 14;
           if (Math.abs(res.angles.mcpAbd) > 9) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 9) / 8, 2) * 16;
+          if (fingerId === "pinky" && Math.abs(res.angles.mcpAbd) > 11) {
+            cost += Math.pow((Math.abs(res.angles.mcpAbd) - 11) / 4, 2) * 140;
+          }
         }
       }
     } else if (role === "skin_anchor" && surfaceField) {
       // Meñique entero del lado +planeNormal apoyado en piel junto a la huella (sin cruzar bajo la sonda)
       const proj = surfaceField.projectPoint(tip);
-      const want = tipRadius + 0.12;
-      cost += Math.pow(proj.signedDistanceCm - want, 2) * (evalChainOverride ? 60 : 45);
+      const usePinkyDyn = Boolean(evalChainOverride && fingerId === "pinky" && pinkyBias);
+      const want = usePinkyDyn ? pinkyBias.wantTipSkin : (tipRadius + 0.12);
+      cost += Math.pow(proj.signedDistanceCm - want, 2) * (usePinkyDyn ? 110 : (evalChainOverride ? 60 : 45));
       if (evalChainOverride) {
-        // Arco natural descendiendo suavemente hacia la piel (evita efecto gancho hacia arriba)
-        if (res.angles.mcpFlex < 14) cost += Math.pow((14 - res.angles.mcpFlex) / 12, 2) * 15;
-        if (res.angles.mcpFlex > 44) cost += Math.pow((res.angles.mcpFlex - 44) / 12, 2) * 10;
-        if (res.angles.pipFlex < 18) cost += Math.pow((18 - res.angles.pipFlex) / 12, 2) * 12;
-        if (res.angles.pipFlex > 48) cost += Math.pow((res.angles.pipFlex - 48) / 12, 2) * 10;
-        if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 14;
         const pipSkin = surfaceField.projectPoint(pts[2]).signedDistanceCm;
         const dipSkin = surfaceField.projectPoint(pts[3]).signedDistanceCm;
-        // Contacto amplio y natural de falange media + distal del meñique junto a la eminencia hipotenar
-        cost += Math.pow(dipSkin - 0.55, 2) * 35;
+        if (usePinkyDyn) {
+          // M-PRO-23: apoyo dinámico flexible del meñique siguiendo maniobras y curvatura
+          cost += Math.pow(dipSkin - pinkyBias.wantDipSkin, 2) * 55;
+          if (pipSkin > 1.35) cost += Math.pow(pipSkin - 1.35, 2) * 24;
+          cost += Math.pow((res.angles.mcpFlex - pinkyBias.prefMcpFlex) / 14, 2) * 14;
+          cost += Math.pow((res.angles.pipFlex - pinkyBias.prefPipFlex) / 14, 2) * 12;
+          cost += Math.pow((res.angles.mcpAbd - pinkyBias.prefAbd) / 8, 2) * 12;
+          if (Math.abs(res.angles.mcpAbd) > 11) {
+            cost += Math.pow((Math.abs(res.angles.mcpAbd) - 11) / 4, 2) * 180;
+          }
+        } else {
+          // Arco natural descendiendo suavemente hacia la piel (evita efecto gancho hacia arriba)
+          if (res.angles.mcpFlex < 14) cost += Math.pow((14 - res.angles.mcpFlex) / 12, 2) * 15;
+          if (res.angles.mcpFlex > 44) cost += Math.pow((res.angles.mcpFlex - 44) / 12, 2) * 10;
+          if (res.angles.pipFlex < 18) cost += Math.pow((18 - res.angles.pipFlex) / 12, 2) * 12;
+          if (res.angles.pipFlex > 48) cost += Math.pow((res.angles.pipFlex - 48) / 12, 2) * 10;
+          if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 14;
+          // Contacto amplio y natural de falange media + distal del meñique junto a la eminencia hipotenar
+          cost += Math.pow(dipSkin - 0.55, 2) * 35;
+        }
         if (pipSkin < proj.signedDistanceCm - 0.10) {
           cost += Math.pow(proj.signedDistanceCm - 0.10 - pipSkin, 2) * 120;
         }
@@ -571,11 +602,17 @@ export function solveFingerIKToTarget({
         const pipH = probeHousingSignedDistance(probeType, pipLoc);
         const tipY = tipLoc[1] * sideSign;
         const pipY = pipLoc[1] * sideSign;
-        if (hSd < 1.2) cost += Math.pow(1.2 - hSd, 2) * 240;
-        if (pipH < 0.9) cost += Math.pow(0.9 - pipH, 2) * 240;
-        if (hSd > 2.8) cost += Math.pow(hSd - 2.8, 2) * 20;
-        if (tipY < 1.4) cost += Math.pow(1.4 - tipY, 2) * 300;
-        if (pipY < 1.1) cost += Math.pow(1.1 - pipY, 2) * 300;
+        const minHSd = usePinkyDyn ? 0.95 : 1.2;
+        const minPipH = usePinkyDyn ? 0.78 : 0.9;
+        const minTipY = usePinkyDyn ? 0.85 : 1.4;
+        const minPipY = usePinkyDyn ? 0.75 : 1.1;
+        if (hSd < minHSd) cost += Math.pow(minHSd - hSd, 2) * (usePinkyDyn ? 220 : 240);
+        if (pipH < minPipH) cost += Math.pow(minPipH - pipH, 2) * (usePinkyDyn ? 220 : 240);
+        if (hSd > 2.8) cost += Math.pow(hSd - 2.8, 2) * (usePinkyDyn ? 4 : 20);
+        if (tipY < minTipY) cost += Math.pow(minTipY - tipY, 2) * (usePinkyDyn ? 280 : 300);
+        if (pipY < minPipY && (!usePinkyDyn || pipH < 1.35)) {
+          cost += Math.pow(minPipY - pipY, 2) * (usePinkyDyn ? 280 : 300);
+        }
       }
     } else if (role === "tucked" && surfaceField) {
       const proj = surfaceField.projectPoint(tip);
@@ -599,16 +636,34 @@ export function solveFingerIKToTarget({
           if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 16;
         } else {
           // Meñique libre y flexible apoyado suavemente sobre la piel junto a la eminencia hipotenar
+          const pipSkin = surfaceField.projectPoint(pts[2]).signedDistanceCm;
           const dipSkin = surfaceField.projectPoint(pts[3]).signedDistanceCm;
-          cost += Math.pow(proj.signedDistanceCm - 0.45, 2) * 55 + Math.pow(dipSkin - 0.60, 2) * 35;
-          if (tipY < 1.2) cost += Math.pow(1.2 - tipY, 2) * 400;
-          if (pipY < 0.9) cost += Math.pow(0.9 - pipY, 2) * 400;
-          if (hSd < 1.1) cost += Math.pow(1.1 - hSd, 2) * 240;
-          if (res.angles.mcpFlex < 14) cost += Math.pow((14 - res.angles.mcpFlex) / 12, 2) * 15;
-          if (res.angles.mcpFlex > 42) cost += Math.pow((res.angles.mcpFlex - 42) / 12, 2) * 10;
-          if (res.angles.pipFlex < 18) cost += Math.pow((18 - res.angles.pipFlex) / 12, 2) * 12;
-          if (res.angles.pipFlex > 48) cost += Math.pow((res.angles.pipFlex - 48) / 12, 2) * 10;
-          if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 14;
+          const usePinkyDyn = Boolean(fingerId === "pinky" && pinkyBias);
+          if (usePinkyDyn) {
+            const pipH = pipLoc ? probeHousingSignedDistance(probeType, pipLoc) : 2;
+            cost += Math.pow(proj.signedDistanceCm - pinkyBias.wantTipSkin, 2) * 85 + Math.pow(dipSkin - pinkyBias.wantDipSkin, 2) * 45;
+            if (pipSkin > 1.35) cost += Math.pow(pipSkin - 1.35, 2) * 24;
+            if (tipY < 0.85) cost += Math.pow(0.85 - tipY, 2) * 280;
+            if (pipY < 0.75 && pipH < 1.35) cost += Math.pow(0.75 - pipY, 2) * 280;
+            if (hSd < 0.95) cost += Math.pow(0.95 - hSd, 2) * 220;
+            if (pipH < 0.78) cost += Math.pow(0.78 - pipH, 2) * 220;
+            cost += Math.pow((res.angles.mcpFlex - pinkyBias.prefMcpFlex) / 14, 2) * 14;
+            cost += Math.pow((res.angles.pipFlex - pinkyBias.prefPipFlex) / 14, 2) * 12;
+            cost += Math.pow((res.angles.mcpAbd - pinkyBias.prefAbd) / 8, 2) * 12;
+            if (Math.abs(res.angles.mcpAbd) > 11) {
+              cost += Math.pow((Math.abs(res.angles.mcpAbd) - 11) / 4, 2) * 180;
+            }
+          } else {
+            cost += Math.pow(proj.signedDistanceCm - 0.45, 2) * 55 + Math.pow(dipSkin - 0.60, 2) * 35;
+            if (tipY < 1.2) cost += Math.pow(1.2 - tipY, 2) * 400;
+            if (pipY < 0.9) cost += Math.pow(0.9 - pipY, 2) * 400;
+            if (hSd < 1.1) cost += Math.pow(1.1 - hSd, 2) * 240;
+            if (res.angles.mcpFlex < 14) cost += Math.pow((14 - res.angles.mcpFlex) / 12, 2) * 15;
+            if (res.angles.mcpFlex > 42) cost += Math.pow((res.angles.mcpFlex - 42) / 12, 2) * 10;
+            if (res.angles.pipFlex < 18) cost += Math.pow((18 - res.angles.pipFlex) / 12, 2) * 12;
+            if (res.angles.pipFlex > 48) cost += Math.pow((res.angles.pipFlex - 48) / 12, 2) * 10;
+            if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 14;
+          }
         }
       } else {
         if (proj.signedDistanceCm < 0.85) cost += Math.pow(0.85 - proj.signedDistanceCm, 2) * 30;
@@ -655,11 +710,30 @@ export function solveFingerIKToTarget({
             ]
           : [{ ...angles }, { cmcFlex: 48, cmcAbd: 10, mcpFlex: 52, ipFlex: 24 }])
       : !refineOnly && evalChainOverride && role === "probe" && fingerId !== "thumb"
-        ? [{ ...angles }, { mcpFlex: 22, mcpAbd: 0, pipFlex: 50 }]
+        ? (fingerId === "pinky"
+            ? [{ ...angles }, { mcpFlex: 22, mcpAbd: 0, pipFlex: 50 }, { mcpFlex: 26, mcpAbd: 6, pipFlex: 34 }, { mcpFlex: -10, mcpAbd: 6, pipFlex: 62 }]
+            : [{ ...angles }, { mcpFlex: 22, mcpAbd: 0, pipFlex: 50 }])
         : !refineOnly && fingerId === "pinky" && role === "skin_anchor"
-          ? [{ ...angles }, evalChainOverride ? { mcpFlex: 26, mcpAbd: 4, pipFlex: 32 } : { mcpFlex: 22, mcpAbd: -16, pipFlex: 36 }]
+          ? (evalChainOverride && pinkyBias
+              ? [
+                  { ...angles },
+                  { mcpFlex: 16, mcpAbd: 4, pipFlex: 24 },
+                  { mcpFlex: 8, mcpAbd: -6, pipFlex: 16 },
+                  { mcpFlex: 26, mcpAbd: 8, pipFlex: 38 },
+                  { mcpFlex: -10, mcpAbd: 4, pipFlex: 62 },
+                ]
+              : [{ ...angles }, evalChainOverride ? { mcpFlex: 26, mcpAbd: 4, pipFlex: 32 } : { mcpFlex: 22, mcpAbd: -16, pipFlex: 36 }])
           : !refineOnly && evalChainOverride && role === "tucked"
-            ? [fingerId === "ring" ? { mcpFlex: 28, mcpAbd: 0, pipFlex: 52 } : { mcpFlex: 24, mcpAbd: 4, pipFlex: 32 }]
+            ? (fingerId === "ring"
+                ? [{ mcpFlex: 28, mcpAbd: 0, pipFlex: 52 }]
+                : pinkyBias
+                  ? [
+                      { ...angles },
+                      { mcpFlex: 16, mcpAbd: 4, pipFlex: 24 },
+                      { mcpFlex: 8, mcpAbd: -6, pipFlex: 16 },
+                      { mcpFlex: 26, mcpAbd: 8, pipFlex: 38 },
+                    ]
+                  : [{ mcpFlex: 24, mcpAbd: 4, pipFlex: 32 }])
             : [{ ...angles }];
     let globalBestCost = Infinity;
     let globalBestAngles = { ...angles };

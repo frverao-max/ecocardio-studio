@@ -42,18 +42,18 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro22";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro22";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro23";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro23";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro22";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro23";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro22";
+} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro23";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
   LAB_PALETTES,

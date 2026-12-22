@@ -52,5 +52,21 @@ Los huesos se construyen como cilindros anatómicos con epífisis (`appendBoneSe
 - **Antes (`M-PRO-20`):** en `fco-hand-skin.mjs`, `thumb.joints[0]` arrancaba en `FCO_THUMB_CENTERS[0] = [-32.0, -10.0, 22.0] mm`, dejando **`5.01 cm`** de vacío entre Trapecio y 1.er metacarpiano (y el tendón FPL cruzaba el aire); además, en maniobras combinadas extremas (`Tilt -45° + Rock ±35°`), el pulgar se despegaba hasta `1.61 cm`. **Fix (`M-PRO-21`):** `FCO_THUMB_CMC_BASE_MM = [-16.4, -44.8, -1.0]` mm y `FCO_THUMB_MCP_REST_MM = [-33.5, -4.0, 22.0]` mm (1.er MC real `~4.6 cm` pegado al Trapecio, tendón FPL pegado al hueso), radio real del pulgar FCO (`0.38/0.34/0.32/0.28 cm`), pivote de elevación `2.5°` (solo en maniobras activas) y adhesión deslizante sobre la carcasa (`tipSd` peso `260`, `padOffset = 0.34 cm`) → **`162/162` combinaciones** con `touch = true` y `thSd <= 0.68 cm` (`tests/m-pro-21-pulgar-transductor.test.mjs`).
 - **Aprendizaje:** crear un marco local seguro por cada falange garantiza que poleas, placas palmares y ligamentos jamás se inviertan ni se despeguen a `MCP=70°, PIP=80°`.
 
+### D. Optimización integral del meñique (`D5`) en las 6 maniobras (`M-PRO-23`, `?v=20261221mpro23`)
+- **Problema previo:** en `Tilt` negativo (`-35° / -45°`), el meñique flotaba (`0.86–1.37 cm`) porque la pared rígida `pipY >= 1.1` frenaba el descenso incluso lejos de la sonda; en `Tilt +35°/+45°`, `palmar` y `ondulada rock+25`, saturaba `mcpAbd = +15°..+18°`; en `Slide/Rotate/Compress` casi no flexionaba (`Δ = 2°–4°`).
+- **Solución (`objetos/mano-biomecanica/agarre-transductor-ik.mjs` + `cinematica-mano.mjs`):**
+  - **`pinkyBias` dinámico** (solo cuando `useFcoRig && !isNeutral`, dejando intactos los presets neutros de `M-PRO-16/17/18`):
+    - `wantTipSkin = clamp(0.41 - compDelta·0.05, 0.38, 0.45)`, `wantDipSkin = clamp(0.56 - compDelta·0.08 + max(0, -rockN)·0.12, 0.44, 0.72)`.
+    - Guía postural suave hacia `prefMcpFlex`, `prefPipFlex`, `prefAbd` modulada por `slideU`, `slideV`, `rotNorm`, `tiltN`, `rockN` y `compDelta`.
+  - **Compuerta física de `pipY`:** `pipY < 0.75` solo penaliza cuando `pipH < 1.35 cm` (cerca de la carcasa), evitando que la sonda inclinada `-45°` bloquee el apoyo cutáneo.
+  - **Adhesión y ergonomía:** `skin_anchor` (`110×` punta, `55×` `DIP`, correa `hSd > 2.8` suavizada `20 → 4`), `tucked` (`85×` punta, `45×` `DIP`), penalización `|mcpAbd| > 11°` (`180×` / `140×`), semillas multipostura (incl. `{ mcpFlex: -10, mcpAbd: 4, pipFlex: 62 }`) y **adhesión deslizante en `palmar`** (`tipSd` peso `160`, `dTarget` peso `22`).
+- **Resultados verificados (`tests/m-pro-23-menique-movimientos.test.mjs`, `234/234 + 10/10`):**
+  - `tilt-35`: `skinTip 0.86 → 0.39 cm`, `mcpAbd = 0.0°` · `tilt-45`: `1.37 → 0.47 cm`, `mcpAbd = 2.0°`.
+  - `T-35 R-30 C60`: `0.88 → 0.37 cm`, `mcpAbd = -7.0°` · `T-45 R+35 C100`: `1.24 → 0.46 cm`, `mcpAbd = 8.0°`.
+  - `T+35 R+30 C60`: `skinTip 0.90 → 0.67 cm`, `mcpAbd +18.0° → -2.0°`, `minH = 0.24 cm` (0 penetración).
+  - `palmar tilt+35`: `prbSd 0.24 → 0.27 cm`, `mcpAbd +18° → +12°` · `palmar comp100`: `prbSd 0.63 → 0.38 cm`, `mcpAbd = +12°`.
+  - `cupula tilt-30`: `0.58 → 0.44 cm` (`0.0°`) · `ondulada rock+25`: `0.40 cm`, `mcpAbd +15° → +11°`.
+  - Flexibilidad real `Δ >= 3°` en las 6 maniobras; en `rock-35`, el desnivel físico `mcpSkin = 2.78 cm` impone descenso monótono (`pipSkin = 2.19 cm ≤ max(1.75, mcpSkin - 0.35)`).
+
 ## 7. Cómo reutilizar y calibrar
 Las funciones de `piezas-anatomicas-netter.mjs` funcionan sobre **cualquier** esqueleto que exponga listas de articulaciones `[CMC, MCP, PIP, DIP, TIP]`, permitiendo reutilizar ligamentos, tendones y poleas en otras manos o animaciones.
