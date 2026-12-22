@@ -73,6 +73,7 @@ import {
   orbitQuaternion,
 } from "./paletas-y-atajos.mjs?v=20261221mpro28";
 import { AxisGizmo } from "../src/axis-gizmo.js?v=20261221tab05";
+import { buildProbeGizmoItems } from "../src/probe-gizmo.js?v=20261222f1t08";
 import {
   computeTwoFingerGesture,
   createDoubleTapDetector,
@@ -1012,6 +1013,30 @@ function renderFrame(dtMs = 0, opts = null) {
 
     // Flecha ámbar sobre la superficie indicando la dirección del notch (+markDir) · F1-T06
     drawList.push(...buildNotchSurfaceArrowDrawItems(displayPacket));
+
+    // Guía 3D (Gizmo tipo Blender) sobre el transductor para la maniobra activa · F1-T08
+    if (["slide", "rotate", "tilt", "rock", "compress"].includes(labState.touchMode)) {
+      drawList.push(
+        ...buildProbeGizmoItems(
+          displayPacket.pose,
+          labState.touchMode,
+          {
+            slideX: labState.slideSliderA,
+            slideY: labState.slideSliderB,
+            rotate: labState.tx.rotateDeg,
+            tilt: labState.tx.tiltDeg,
+            rock: labState.tx.rockDeg,
+            compress: labState.tx.compressPct,
+          },
+          1.0,
+          {
+            gizmoMode: "isolated",
+            gizmoScale: 0.92,
+            gizmoOpacity: 0.94,
+          }
+        )
+      );
+    }
   }
 
   // 3. Mano pieza a pieza + Antebrazo (sin brazo/húmero; 4 capas anatómicas aislables + Motor Procedural M-PRO-22/28)
@@ -1740,23 +1765,29 @@ document.querySelectorAll("[data-slide-frame]").forEach((btn) => {
   });
 });
 
-// Sliders del Transductor
-const bindTxSlider = (id, valId, fmt, onChange) => {
+// Sliders del Transductor (activan también la guía 3D correspondiente sobre la sonda · F1-T08)
+const bindTxSlider = (id, valId, fmt, onChange, gizmoMode = null) => {
   const el = $(id);
   const vEl = $(valId);
   el.addEventListener("input", () => {
     const n = Number(el.value);
     vEl.textContent = fmt(n);
     onChange(n);
+    if (gizmoMode && labState.touchMode !== gizmoMode) {
+      labState.touchMode = gizmoMode;
+      syncTouchDockUi();
+      const guide = TOUCH_MODE_GUIDES[gizmoMode];
+      if (guide) setStatusHint(guide);
+    }
     scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
   });
 };
-bindTxSlider("sl-slide-u", "val-slide-u", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderA = v));
-bindTxSlider("sl-slide-v", "val-slide-v", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderB = v));
-bindTxSlider("sl-rotate", "val-rotate", (v) => `${v}°`, (v) => (labState.tx.rotateDeg = v));
-bindTxSlider("sl-tilt", "val-tilt", (v) => `${v}°`, (v) => (labState.tx.tiltDeg = v));
-bindTxSlider("sl-rock", "val-rock", (v) => `${v}°`, (v) => (labState.tx.rockDeg = v));
-bindTxSlider("sl-compress", "val-compress", (v) => `${v}%`, (v) => (labState.tx.compressPct = v));
+bindTxSlider("sl-slide-u", "val-slide-u", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderA = v), "slide");
+bindTxSlider("sl-slide-v", "val-slide-v", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderB = v), "slide");
+bindTxSlider("sl-rotate", "val-rotate", (v) => `${v}°`, (v) => (labState.tx.rotateDeg = v), "rotate");
+bindTxSlider("sl-tilt", "val-tilt", (v) => `${v}°`, (v) => (labState.tx.tiltDeg = v), "tilt");
+bindTxSlider("sl-rock", "val-rock", (v) => `${v}°`, (v) => (labState.tx.rockDeg = v), "rock");
+bindTxSlider("sl-compress", "val-compress", (v) => `${v}%`, (v) => (labState.tx.compressPct = v), "compress");
 
 $("chk-gel").addEventListener("change", (e) => {
   labState.tx.useGel = e.target.checked;
@@ -1972,6 +2003,16 @@ function syncTouchDockUi() {
   if (valEl) valEl.textContent = formatTactileModeValue(labState, labState.touchMode);
 }
 
+const TOUCH_MODE_GUIDES = {
+  slide: "SLIDE (Q) · Flechas roja/verde en la sonda: arrastra sobre el 3D para deslizar sobre la superficie (U/V)",
+  rotate: "ROTATE (W) · Aro verde-agua en la sonda: arrastra Izq/Der (o en círculo) para rotar sobre su eje",
+  tilt: "TILT / FAN (E) · Aro rojo en la sonda: arrastra Arriba/Abajo para abanicar (fuera del plano)",
+  rock: "ROCK / HEEL-TOE (R) · Aro azul en la sonda: arrastra Izq/Der para bascular talón-punta (en el plano)",
+  compress: "COMPRESS (T) · Flecha dorada hacia la piel: arrastra Abajo/Arriba para comprimir o soltar",
+  pan: "PAN (H) · Arrastra para mover el encuadre de la cámara 3D",
+  orbit: "ÓRBITA 360° (Y) · Arrastra para girar la cámara alrededor de la escena",
+};
+
 function setTouchMode(nextMode) {
   if (labState.mode === "hand" && !["pan", "orbit"].includes(nextMode)) {
     labState.touchMode = "orbit";
@@ -1979,7 +2020,9 @@ function setTouchMode(nextMode) {
     labState.touchMode = nextMode;
   }
   syncTouchDockUi();
-  setStatusHint(`Modo táctil activo: ${formatTactileModeValue(labState, labState.touchMode)}`);
+  const guide = TOUCH_MODE_GUIDES[labState.touchMode];
+  setStatusHint(guide || `Modo táctil activo: ${formatTactileModeValue(labState, labState.touchMode)}`);
+  renderFrame(0);
 }
 
 $("btn-toggle-touch-dock")?.addEventListener("click", () => {
