@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EcoCorazón Studio · Laboratorio Anatómico 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./lab-basico.css?v=20261221tab05" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261222f1s08" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -50,6 +50,34 @@
             <button type="button" class="btn" data-surface="deformable">Deformable</button>
             <button type="button" class="btn" data-surface="costillas">Costillas</button>
             <button type="button" class="btn" data-surface="torax">Tórax</button>
+          </div>
+          <div class="pill-row" role="group" aria-label="Superficies biomecánicas procedurales" style="margin-top:4px;">
+            <button type="button" class="btn" data-surface="silla" title="Silla de montar (convexa U, cóncava V) · Rock/Tilt">Silla</button>
+            <button type="button" class="btn" data-surface="fosa" title="Fosa cóncava en 2 ejes · Gel y angulación">Fosa</button>
+            <button type="button" class="btn" data-surface="reborde" title="Escalón/Reborde óseo superior + pared blanda · Subcostal">Reborde</button>
+            <button type="button" class="btn" data-surface="cono" title="Cono anatómico de radio variable · Slide/Rotate 90°">Cono</button>
+          </div>
+          <div id="row-surface-procedural" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,rgba(128,128,128,0.28));">
+            <div class="slider-row">
+              <label for="sl-surf-curv-u">Curvatura U (procedural)</label>
+              <span class="val mono" id="val-surf-curv-u">+65%</span>
+              <input id="sl-surf-curv-u" type="range" min="-100" max="100" step="5" value="65" />
+            </div>
+            <div class="slider-row">
+              <label for="sl-surf-curv-v">Curvatura V (procedural)</label>
+              <span class="val mono" id="val-surf-curv-v">-55%</span>
+              <input id="sl-surf-curv-v" type="range" min="-100" max="100" step="5" value="-55" />
+            </div>
+            <div class="slider-row">
+              <label for="sl-surf-bone">Relieve óseo</label>
+              <span class="val mono" id="val-surf-bone">0%</span>
+              <input id="sl-surf-bone" type="range" min="0" max="100" step="5" value="0" />
+            </div>
+            <div class="slider-row">
+              <label for="sl-surf-soft">Deformabilidad blanda</label>
+              <span class="val mono" id="val-surf-soft">45%</span>
+              <input id="sl-surf-soft" type="range" min="0" max="100" step="5" value="45" />
+            </div>
           </div>
           <div id="row-surface-angle" class="slider-row" hidden>
             <label for="sl-surface-angle">Ángulo de inclinación</label>
@@ -134,6 +162,10 @@
           <span class="acc-meta mono" id="lbl-grip-side">Diestra</span>
         </summary>
         <div class="acc-body">
+          <div class="pill-row" role="group" aria-label="Lateralidad de la mano">
+            <button type="button" class="btn is-active" data-handedness="right" title="Operador con mano derecha">Mano Derecha</button>
+            <button type="button" class="btn" data-handedness="left" title="Operador con mano izquierda">Mano Izquierda</button>
+          </div>
           <div class="pill-row">
             <button type="button" class="btn" data-grip="palmar">Palmar</button>
             <button type="button" class="btn is-active" data-grip="pencil">Lápiz</button>
@@ -170,6 +202,10 @@
           <span class="acc-meta mono">Radio · Cúbito</span>
         </summary>
         <div class="acc-body">
+          <div class="pill-row" role="group" aria-label="Lateralidad de la mano">
+            <button type="button" class="btn is-active" data-handedness="right" title="Mano derecha">Mano Derecha</button>
+            <button type="button" class="btn" data-handedness="left" title="Mano izquierda">Mano Izquierda</button>
+          </div>
           <select id="sel-hand-preset" class="lab-select" aria-label="Preset biomecánico">
             <option value="neutral">Postura Neutra Anatómica</option>
             <option value="pronation_check">Pronación (-75° · Cruce Radio/Cúbito)</option>
@@ -534,6 +570,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro29"></script>
+  <script type="module" src="./lab-basico.js?v=20261222f1s08"></script>
 </body>
 </html>

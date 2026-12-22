@@ -19,11 +19,12 @@ Todas extienden `BaseSurfaceField` (`sampleAt`, `projectPoint`, `raycast`, `getN
 - **S05 Piel deformable:** núcleo de soporte compacto $R = 3.0\text{ cm}$ (deformación exacta `0` fuera de `3 cm`), tope óseo y retorno elástico exacto a `z = 0`.
 - **S06 Costillas y EIC:** bandas periódicas de hueso rígido (`boneBlocked = true`, compresión detenida) y ventanas intercostales deformables.
 - **S07 Tórax real:** adaptador no invasivo sobre `thorax-surface-field.mjs` con fase respiratoria `0–100%`.
+- **S08 Motor Procedural Biomecánico (`procedural-superficie.mjs`):** 4 geometrías base paramétricas (**Silla de montar** hiperbólica, **Fosa cóncava** 2 ejes, **Reborde óseo** sigmoideo con arco costal rígido + pared abdominal blanda, **Cono anatómico** de radio variable) + sliders procedurales en vivo (`curvatureU`, `curvatureV`, `boneRidgeStrength`, `softness01`) y deformación elástica reversible de soporte compacto respetando zonas `boneBlocked`.
 
 ## 4. Código, archivos y pruebas
 - `superficies-base/surface-contract.mjs`
-- `superficies-base/plano-nivel0.mjs` .. `torax-real.mjs`
-- **Pruebas:** `f1-s01` .. `f1-s07` y `f1-t03-superficies.test.mjs` (`8/8`).
+- `superficies-base/plano-nivel0.mjs` .. `torax-real.mjs` y `procedural-superficie.mjs`
+- **Pruebas:** `f1-s01` .. `f1-s08`, `f1-t03-superficies.test.mjs` (`8/8`) y `m-pro-30-lateralidad-mano.test.mjs` (`5/5`).
 
 ## 5. Traductor visual
 Cada superficie entrega `buildMesh()` con triángulos y normales; `lab-basico.js` aplica el color personalizable `surface` y dibuja barras costales subsuperficiales semitransparentes en S02/S03/S06.
