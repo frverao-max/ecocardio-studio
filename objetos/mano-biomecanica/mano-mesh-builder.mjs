@@ -25,9 +25,9 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro23";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro24";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro20";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro23";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro24";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -427,6 +427,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const showDermis = hasLayers ? Boolean(opts.layers.dermis) : false;
   const showSkin = hasLayers ? opts.layers.skin !== false : visualMode === "organic" || visualMode === "hybrid";
   const hasAnySkinLayer = showSkin || showDermis || showHypodermis;
+  // M-PRO-24: durante arrastre continuo, diferir dermis/hipodermis internas (nunca si epidermis está oculta)
+  const buildSubLayers = (showDermis || showHypodermis) && !(opts.deferSubLayers && showSkin);
   const skinTranslucent = hasLayers
     ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons || showMuscles))
     : visualMode === "hybrid";
@@ -441,7 +443,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         probePose: opts.probePose || null,
         probeType: opts.probeType || handResult.probeType || null,
         surfaceField: opts.surfaceField || null,
-        includeSubLayers: showDermis || showHypodermis,
+        includeSubLayers: buildSubLayers,
         procedural: proc,
       })
     : null;
@@ -828,7 +830,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     const baseOpacity = skinOpacityOverride !== null ? skinOpacityOverride : (isTranslucent ? palette.hybridOpacity : 0.96);
 
     if (useFcoMesh && fcoMesh) {
-      if (showHypodermis && fcoMesh.hypodermisMesh) {
+      if (buildSubLayers && showHypodermis && fcoMesh.hypodermisMesh) {
         const isOuter = !showDermis && !showSkin;
         const hOp = isOuter ? Math.max(baseOpacity, 0.88) : Math.min(0.46, Math.max(0.24, baseOpacity + 0.14));
         items.push({
@@ -845,7 +847,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           priority: isOuter ? 3.85 : 1.25,
         });
       }
-      if (showDermis && fcoMesh.dermisMesh) {
+      if (buildSubLayers && showDermis && fcoMesh.dermisMesh) {
         const isOuter = !showSkin;
         const dOp = isOuter ? Math.max(baseOpacity, 0.86) : Math.min(0.40, Math.max(0.20, baseOpacity + 0.08));
         items.push({

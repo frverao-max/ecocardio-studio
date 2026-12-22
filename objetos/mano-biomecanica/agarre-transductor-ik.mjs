@@ -469,6 +469,30 @@ export function solveFingerIKToTarget({
   const padOffset = evalChainOverride ? (fingerId === "thumb" ? 0.34 : 0.34) : tipRadius * 0.90;
   const targetWorld = surfWorld && normWorld ? add3(surfWorld, scale3(normWorld, padOffset)) : null;
 
+  const _mid = [0, 0, 0];
+  const _loc = [0, 0, 0];
+  const _pOx = probePose ? probePose.origin[0] : 0;
+  const _pOy = probePose ? probePose.origin[1] : 0;
+  const _pOz = probePose ? probePose.origin[2] : 0;
+  const _pmX = probePose ? probePose.markDir[0] : 0;
+  const _pmY = probePose ? probePose.markDir[1] : 0;
+  const _pmZ = probePose ? probePose.markDir[2] : 0;
+  const _pnX = probePose ? probePose.planeNormal[0] : 0;
+  const _pnY = probePose ? probePose.planeNormal[1] : 0;
+  const _pnZ = probePose ? probePose.planeNormal[2] : 0;
+  const _pbX = probePose ? probePose.beamDir[0] : 0;
+  const _pbY = probePose ? probePose.beamDir[1] : 0;
+  const _pbZ = probePose ? probePose.beamDir[2] : 0;
+  const _inlineHSd = (pt) => {
+    const dx = pt[0] - _pOx;
+    const dy = pt[1] - _pOy;
+    const dz = pt[2] - _pOz;
+    _loc[0] = dx * _pmX + dy * _pmY + dz * _pmZ;
+    _loc[1] = dx * _pnX + dy * _pnY + dz * _pnZ;
+    _loc[2] = dx * _pbX + dy * _pbY + dz * _pbZ;
+    return probeHousingSignedDistance(probeType, _loc);
+  };
+
   const costFn = (candAngles) => {
     const res = evalChain(candAngles);
     const { tip, pts } = res;
@@ -481,7 +505,7 @@ export function solveFingerIKToTarget({
         ? (i === 0 ? 0.38 : i === 1 ? 0.34 : i === 2 ? 0.32 : 0.28)
         : seg.radii[Math.min(i, seg.radii.length - 1)] * 0.88;
       if (probePose) {
-        const hSd = probeHousingSignedDistance(probeType, worldToProbeLocal(pt, probePose));
+        const hSd = _inlineHSd(pt);
         const minAllow = evalChainOverride
           ? (i === pts.length - 1 ? 0.28 : Math.max(0.32, rad))
           : (i === pts.length - 1 ? 0.16 : Math.max(0.28, rad));
@@ -494,14 +518,16 @@ export function solveFingerIKToTarget({
       if (i < pts.length - 1) {
         const nxt = pts[i + 1];
         for (const t of [0.33, 0.67]) {
-          const mid = [pt[0] + (nxt[0] - pt[0]) * t, pt[1] + (nxt[1] - pt[1]) * t, pt[2] + (nxt[2] - pt[2]) * t];
+          _mid[0] = pt[0] + (nxt[0] - pt[0]) * t;
+          _mid[1] = pt[1] + (nxt[1] - pt[1]) * t;
+          _mid[2] = pt[2] + (nxt[2] - pt[2]) * t;
           if (probePose) {
-            const mSd = probeHousingSignedDistance(probeType, worldToProbeLocal(mid, probePose));
+            const mSd = _inlineHSd(_mid);
             const minMid = evalChainOverride ? Math.max(0.30, rad) : Math.max(0.26, rad);
             if (mSd < minMid) cost += Math.pow(minMid - mSd, 2) * (evalChainOverride ? 800 : 500);
           }
           if (surfaceField) {
-            const msSd = surfaceField.projectPoint(mid).signedDistanceCm;
+            const msSd = surfaceField.projectPoint(_mid).signedDistanceCm;
             if (msSd < 0.36) cost += Math.pow(0.36 - msSd, 2) * (evalChainOverride ? 500 : 400);
           }
         }

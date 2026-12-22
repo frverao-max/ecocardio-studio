@@ -13,7 +13,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro23";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro24";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -319,6 +319,10 @@ export function createFcoHandSkinInstance(parsed) {
   const thAxX = new Float64Array(3);
   const thAxY = new Float64Array(3);
   const thAxZ = new Float64Array(3);
+  // M-PRO-24: distancias SDF cacheadas por vértice para omitir re-proyecciones en dermis/hipodermis
+  const epiProbeSd = new Float32Array(points);
+  const epiSkinSd = new Float32Array(points);
+  const locTmp = [0, 0, 0];
 
   function updatePose(handResult, opts = {}) {
     const wf = handResult.frames?.wrist;
@@ -440,6 +444,19 @@ export function createFcoHandSkinInstance(parsed) {
     const useProbePush = Boolean(probePose && probeType);
     const useSkinPush = Boolean(surfaceField);
     const ptTmp = [0, 0, 0];
+    // M-PRO-24: escalares del marco de la sonda pre-extraídos (0 asignaciones en bucle de 29,489 vértices)
+    const pOx = useProbePush ? probePose.origin[0] : 0;
+    const pOy = useProbePush ? probePose.origin[1] : 0;
+    const pOz = useProbePush ? probePose.origin[2] : 0;
+    const pmX = useProbePush ? probePose.markDir[0] : 0;
+    const pmY = useProbePush ? probePose.markDir[1] : 0;
+    const pmZ = useProbePush ? probePose.markDir[2] : 0;
+    const pnX = useProbePush ? probePose.planeNormal[0] : 0;
+    const pnY = useProbePush ? probePose.planeNormal[1] : 0;
+    const pnZ = useProbePush ? probePose.planeNormal[2] : 0;
+    const pbX = useProbePush ? probePose.beamDir[0] : 0;
+    const pbY = useProbePush ? probePose.beamDir[1] : 0;
+    const pbZ = useProbePush ? probePose.beamDir[2] : 0;
 
     let minX = Infinity; let minY = Infinity; let minZ = Infinity;
     let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
@@ -559,57 +576,68 @@ export function createFcoHandSkinInstance(parsed) {
 
       // Despeje de superficie: cero penetración contra la carcasa de la sonda y la piel
       if (useProbePush) {
-        ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
-        const loc = worldToProbeLocal(ptTmp, probePose);
-        const sd = probeHousingSignedDistance(probeType, loc);
-        if (sd < 0.04) {
-          const projP = projectPointToProbeSurface(probeType, loc);
-          const pushedLoc = [
-            projP.localPoint[0] + projP.localNormal[0] * 0.04,
-            projP.localPoint[1] + projP.localNormal[1] * 0.04,
-            projP.localPoint[2] + projP.localNormal[2] * 0.04,
-          ];
-          const wp = probeLocalToWorld(pushedLoc, probePose);
-          wx = wp[0]; wy = wp[1]; wz = wp[2];
-        } else if (padSquishAmt > 0 && reg >= 0 && reg <= 4 && sd < 0.22) {
-          // M-PRO-22: aplanamiento elástico suave de pulpejos al presionar la carcasa (siempre sd >= 0.04 cm)
-          const projP = projectPointToProbeSurface(probeType, loc);
-          const targetSd = 0.04 + (sd - 0.04) * (1 - 0.35 * padSquishAmt);
-          const sqLoc = [
-            projP.localPoint[0] + projP.localNormal[0] * targetSd,
-            projP.localPoint[1] + projP.localNormal[1] * targetSd,
-            projP.localPoint[2] + projP.localNormal[2] * targetSd,
-          ];
-          const wp = probeLocalToWorld(sqLoc, probePose);
-          wx = wp[0]; wy = wp[1]; wz = wp[2];
+        const dxP = wx - pOx;
+        const dyP = wy - pOy;
+        const dzP = wz - pOz;
+        const lxP = dxP * pmX + dyP * pmY + dzP * pmZ;
+        const lyP = dxP * pnX + dyP * pnY + dzP * pnZ;
+        const lzP = dxP * pbX + dyP * pbY + dzP * pbZ;
+        // M-PRO-24: descarte rápido AABB exacto (max rx=2.58, ry=0.96, z∈[-7.90,-0.32] + margen holgado)
+        if (lxP > 3.2 || lxP < -3.2 || lyP > 1.6 || lyP < -1.6 || lzP < -8.5 || lzP > 0.5) {
+          epiProbeSd[i] = 99;
+        } else {
+          locTmp[0] = lxP; locTmp[1] = lyP; locTmp[2] = lzP;
+          const sd = probeHousingSignedDistance(probeType, locTmp);
+          if (sd < 0.04) {
+            const projP = projectPointToProbeSurface(probeType, locTmp);
+            const pLx = projP.localPoint[0] + projP.localNormal[0] * 0.04;
+            const pLy = projP.localPoint[1] + projP.localNormal[1] * 0.04;
+            const pLz = projP.localPoint[2] + projP.localNormal[2] * 0.04;
+            wx = pOx + pmX * pLx + pnX * pLy + pbX * pLz;
+            wy = pOy + pmY * pLx + pnY * pLy + pbY * pLz;
+            wz = pOz + pmZ * pLx + pnZ * pLy + pbZ * pLz;
+            epiProbeSd[i] = 0.04;
+          } else if (padSquishAmt > 0 && reg >= 0 && reg <= 4 && sd < 0.22) {
+            // M-PRO-22: aplanamiento elástico suave de pulpejos al presionar la carcasa (siempre sd >= 0.04 cm)
+            const projP = projectPointToProbeSurface(probeType, locTmp);
+            const targetSd = 0.04 + (sd - 0.04) * (1 - 0.35 * padSquishAmt);
+            const sLx = projP.localPoint[0] + projP.localNormal[0] * targetSd;
+            const sLy = projP.localPoint[1] + projP.localNormal[1] * targetSd;
+            const sLz = projP.localPoint[2] + projP.localNormal[2] * targetSd;
+            wx = pOx + pmX * sLx + pnX * sLy + pbX * sLz;
+            wy = pOy + pmY * sLx + pnY * sLy + pbY * sLz;
+            wz = pOz + pmZ * sLx + pnZ * sLy + pbZ * sLz;
+            epiProbeSd[i] = targetSd;
+          } else {
+            epiProbeSd[i] = sd;
+          }
         }
       }
       if (useSkinPush) {
         ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
         const projS = surfaceField.projectPoint(ptTmp);
-        if (projS.signedDistanceCm < 0.04) {
-          const push = 0.04 - projS.signedDistanceCm;
+        let sDist = projS.signedDistanceCm;
+        if (sDist < 0.04) {
+          const push = 0.04 - sDist;
           wx += projS.normal[0] * push;
           wy += projS.normal[1] * push;
           wz += projS.normal[2] * push;
+          sDist = 0.04;
+        }
+        epiSkinSd[i] = sDist;
+        // M-PRO-24: reutilizar projS/sDist directamente para anclajes de dedos 4 y 5 (sin 4.ª proyección)
+        if (reg === 3 && sDist < ringBestD) {
+          ringBestD = sDist;
+          ringBestProj = projS;
+        } else if (reg === 4 && sDist < pinkyBestD) {
+          pinkyBestD = sDist;
+          pinkyBestProj = projS;
         }
       }
 
       positions[i3] = wx;
       positions[i3 + 1] = wy;
       positions[i3 + 2] = wz;
-
-      if (useSkinPush && (reg === 3 || reg === 4)) {
-        ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
-        const projA = surfaceField.projectPoint(ptTmp);
-        if (reg === 3 && projA.signedDistanceCm < ringBestD) {
-          ringBestD = projA.signedDistanceCm;
-          ringBestProj = projA;
-        } else if (reg === 4 && projA.signedDistanceCm < pinkyBestD) {
-          pinkyBestD = projA.signedDistanceCm;
-          pinkyBestProj = projA;
-        }
-      }
 
       if (wx < minX) minX = wx; if (wx > maxX) maxX = wx;
       if (wy < minY) minY = wy; if (wy > maxY) maxY = wy;
@@ -709,6 +737,18 @@ export function createFcoHandSkinInstance(parsed) {
       const useProbePushSub = Boolean(probePose && probeType);
       const useSkinPushSub = Boolean(surfaceField);
       const ptSub = [0, 0, 0];
+      const spOx = useProbePushSub ? probePose.origin[0] : 0;
+      const spOy = useProbePushSub ? probePose.origin[1] : 0;
+      const spOz = useProbePushSub ? probePose.origin[2] : 0;
+      const spmX = useProbePushSub ? probePose.markDir[0] : 0;
+      const spmY = useProbePushSub ? probePose.markDir[1] : 0;
+      const spmZ = useProbePushSub ? probePose.markDir[2] : 0;
+      const spnX = useProbePushSub ? probePose.planeNormal[0] : 0;
+      const spnY = useProbePushSub ? probePose.planeNormal[1] : 0;
+      const spnZ = useProbePushSub ? probePose.planeNormal[2] : 0;
+      const spbX = useProbePushSub ? probePose.beamDir[0] : 0;
+      const spbY = useProbePushSub ? probePose.beamDir[1] : 0;
+      const spbZ = useProbePushSub ? probePose.beamDir[2] : 0;
 
       for (let i = 0; i < points; i++) {
         const i3 = i * 3;
@@ -733,31 +773,36 @@ export function createFcoHandSkinInstance(parsed) {
         let hy = py - ny * hypoOff;
         let hz = pz - nz * hypoOff;
 
-        if (useProbePushSub) {
-          ptSub[0] = dx; ptSub[1] = dy; ptSub[2] = dz;
-          const locD = worldToProbeLocal(ptSub, probePose);
-          if (probeHousingSignedDistance(probeType, locD) < 0.04) {
-            const pD = projectPointToProbeSurface(probeType, locD);
-            const wD = probeLocalToWorld([
-              pD.localPoint[0] + pD.localNormal[0] * 0.04,
-              pD.localPoint[1] + pD.localNormal[1] * 0.04,
-              pD.localPoint[2] + pD.localNormal[2] * 0.04,
-            ], probePose);
-            dx = wD[0]; dy = wD[1]; dz = wD[2];
+        // M-PRO-24: solo proyectar subcapas si la epidermis estuvo a < 0.35 cm (imposible penetrar más lejos)
+        if (useProbePushSub && epiProbeSd[i] < 0.35) {
+          let rX = dx - spOx; let rY = dy - spOy; let rZ = dz - spOz;
+          locTmp[0] = rX * spmX + rY * spmY + rZ * spmZ;
+          locTmp[1] = rX * spnX + rY * spnY + rZ * spnZ;
+          locTmp[2] = rX * spbX + rY * spbY + rZ * spbZ;
+          if (probeHousingSignedDistance(probeType, locTmp) < 0.04) {
+            const pD = projectPointToProbeSurface(probeType, locTmp);
+            const pLx = pD.localPoint[0] + pD.localNormal[0] * 0.04;
+            const pLy = pD.localPoint[1] + pD.localNormal[1] * 0.04;
+            const pLz = pD.localPoint[2] + pD.localNormal[2] * 0.04;
+            dx = spOx + spmX * pLx + spnX * pLy + spbX * pLz;
+            dy = spOy + spmY * pLx + spnY * pLy + spbY * pLz;
+            dz = spOz + spmZ * pLx + spnZ * pLy + spbZ * pLz;
           }
-          ptSub[0] = hx; ptSub[1] = hy; ptSub[2] = hz;
-          const locH = worldToProbeLocal(ptSub, probePose);
-          if (probeHousingSignedDistance(probeType, locH) < 0.04) {
-            const pH = projectPointToProbeSurface(probeType, locH);
-            const wH = probeLocalToWorld([
-              pH.localPoint[0] + pH.localNormal[0] * 0.04,
-              pH.localPoint[1] + pH.localNormal[1] * 0.04,
-              pH.localPoint[2] + pH.localNormal[2] * 0.04,
-            ], probePose);
-            hx = wH[0]; hy = wH[1]; hz = wH[2];
+          rX = hx - spOx; rY = hy - spOy; rZ = hz - spOz;
+          locTmp[0] = rX * spmX + rY * spmY + rZ * spmZ;
+          locTmp[1] = rX * spnX + rY * spnY + rZ * spnZ;
+          locTmp[2] = rX * spbX + rY * spbY + rZ * spbZ;
+          if (probeHousingSignedDistance(probeType, locTmp) < 0.04) {
+            const pH = projectPointToProbeSurface(probeType, locTmp);
+            const hLx = pH.localPoint[0] + pH.localNormal[0] * 0.04;
+            const hLy = pH.localPoint[1] + pH.localNormal[1] * 0.04;
+            const hLz = pH.localPoint[2] + pH.localNormal[2] * 0.04;
+            hx = spOx + spmX * hLx + spnX * hLy + spbX * hLz;
+            hy = spOy + spmY * hLx + spnY * hLy + spbY * hLz;
+            hz = spOz + spmZ * hLx + spnZ * hLy + spbZ * hLz;
           }
         }
-        if (useSkinPushSub) {
+        if (useSkinPushSub && epiSkinSd[i] < 0.35) {
           ptSub[0] = dx; ptSub[1] = dy; ptSub[2] = dz;
           const psD = surfaceField.projectPoint(ptSub);
           if (psD.signedDistanceCm < 0.04) {

@@ -45,8 +45,8 @@ import {
   projectPointToProbeSurface,
   probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro23";
-import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro23";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro24";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261221mpro24";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -660,6 +660,15 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
 
   // 2b. IK de los 5 dedos sobre la carcasa real de la sonda + anclaje cutáneo (meñique/anular en lápiz)
   //     Cuando `useFcoRig = true`, resuelve DIRECTAMENTE sobre la cadena real de `fco-hand.bin` (0 mm desfase).
+  //     M-PRO-24: en arrastre interactivo con `warmStartJoints`, refina desde la postura previa ([6,3,1]°).
+  const fastInteractive = Boolean(opts.fastInteractive && opts.warmStartJoints && useFcoRig);
+  if (fastInteractive) {
+    for (const fk of ["thumb", "index", "middle", "ring", "pinky"]) {
+      if (opts.warmStartJoints[fk]) {
+        joints[fk] = { ...joints[fk], ...opts.warmStartJoints[fk] };
+      }
+    }
+  }
   const enableGripIK = opts.enableGripIK !== false;
   const runFingerIKPass = (refineOnly = false) => {
     const contacts = [];
@@ -701,7 +710,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     }
     return contacts;
   };
-  let gripContacts = enableGripIK ? runFingerIKPass(false) : [];
+  let gripContacts = enableGripIK ? runFingerIKPass(fastInteractive) : [];
 
   // Elevación rígida iterativa anti-penetración (cero estiramiento de falanges sobre cualquier superficie)
   let handParts = buildHandFromWristFrame(
@@ -802,7 +811,8 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
       Math.abs((mv.compressPct ?? 12) - 12) > 2;
     if (useFcoRig && hasManeuver) {
       const gripPivot = probeLocalToWorld([0, 0, -3.3], pose);
-      for (let pIt = 0; pIt < 28; pIt++) {
+      const maxPivotIts = fastInteractive ? 14 : 28;
+      for (let pIt = 0; pIt < maxPivotIts; pIt++) {
         const probePts = [
           wristFrame.origin,
           frameToWorld(wristFrame, [0, 5.8 * fcoProfileScale, 0.3 * fcoProfileScale]),
@@ -844,7 +854,7 @@ export function solveHandCoupledToTransducer(contactPacket, gripId = "pencil", s
     if (enableGripIK && (totalLift > 0.02 || didPivotLift)) {
       if (useFcoRig) {
         gripTargets = computeGripTargets(probeType, grip.id, handedness, true, mv, totalLift);
-        gripContacts = runFingerIKPass(false);
+        gripContacts = runFingerIKPass(fastInteractive);
       } else {
         gripContacts = runFingerIKPass(totalLift <= 0.25);
       }

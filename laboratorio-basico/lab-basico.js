@@ -42,18 +42,18 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro23";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro23";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro24";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro24";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro23";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro24";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro23";
+} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro24";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
   LAB_PALETTES,
@@ -123,7 +123,12 @@ function loadSavedPalettePrefs() {
   } catch (_) {}
   return null;
 }
-function savePalettePrefs() {
+let savePalettePrefsTimer = 0;
+function flushPalettePrefs() {
+  if (savePalettePrefsTimer) {
+    clearTimeout(savePalettePrefsTimer);
+    savePalettePrefsTimer = 0;
+  }
   try {
     localStorage.setItem(
       PALETTE_STORAGE_KEY,
@@ -137,6 +142,11 @@ function savePalettePrefs() {
     );
   } catch (_) {}
 }
+function savePalettePrefs() {
+  if (savePalettePrefsTimer) clearTimeout(savePalettePrefsTimer);
+  savePalettePrefsTimer = setTimeout(flushPalettePrefs, 250);
+}
+window.addEventListener("pagehide", flushPalettePrefs);
 
 const savedPal = loadSavedPalettePrefs();
 
@@ -220,7 +230,7 @@ const labAxisGizmo = labAxisGizmoCanvas
         labState.camera.yaw = target.yaw;
         labState.camera.pitch = target.pitch;
         labState.camera.quat = quatFromYawPitch(target.yaw, target.pitch);
-        renderFrame();
+        scheduleRender({ sceneDirty: false, interactiveDrag: false });
         setStatusHint(`Vista Blender · Eje ${target.label}`);
       },
       {
@@ -232,7 +242,7 @@ const labAxisGizmo = labAxisGizmoCanvas
             dy,
             0.008
           );
-          renderFrame();
+          scheduleRender({ sceneDirty: false, interactiveDrag: true });
         },
       }
     )
@@ -672,7 +682,82 @@ function getActiveSurfaceAndMesh() {
   return { surface: surfaceLevel0, mesh: surfaceMesh };
 }
 
+// M-PRO-24: Caché de escena para órbita/pan/zoom < 2 ms + coalescencia rAF + LOD interactivo suave
+let cachedScene = null;
+let lastWarmHandJoints = null;
+let lastWarmKey = "";
+let pendingRafId = 0;
+let pendingSceneDirty = false;
+let pendingDirectInteract = false;
+let pendingInteractiveDrag = false;
+let settleTimerId = 0;
+
+function renderCameraOnly(maxDprOverride = null) {
+  if (!cachedScene) {
+    renderFrame(0);
+    return;
+  }
+  viewport.render({
+    camera: labState.camera,
+    drawList: cachedScene.drawList,
+    beamPose: cachedScene.beamPose,
+    probeSpec: cachedScene.probeSpec,
+    depthCm: cachedScene.probeSpec.defaultDepthCm,
+    showBeam: false,
+    showCenterLine: Boolean(cachedScene.beamPose),
+    sliceCut3D: false,
+    showSliceContours3D: false,
+    visualStyle: labState.renderStyle || "hyrule",
+    showInk: cachedScene.procDyn.inkWidthScale > 0.02,
+    inkWidthScale: cachedScene.effInk,
+    detailStrength: cachedScene.procDyn.detailStrength,
+    lightPreset: "anatomical",
+    clearColor: cachedScene.pal.clearColor,
+    maxDpr: maxDprOverride ?? 2.0,
+  });
+  labAxisGizmo?.render(viewport.lastCamBasis);
+}
+
+function cancelQualitySettle() {
+  if (settleTimerId) {
+    clearTimeout(settleTimerId);
+    settleTimerId = 0;
+  }
+}
+
+function scheduleQualitySettle(sceneDirty) {
+  cancelQualitySettle();
+  settleTimerId = setTimeout(() => {
+    settleTimerId = 0;
+    scheduleRender({ sceneDirty: Boolean(sceneDirty), directInteract: Boolean(sceneDirty), interactiveDrag: false });
+  }, 140);
+}
+
+function scheduleRender({ sceneDirty = true, directInteract = false, interactiveDrag = false } = {}) {
+  pendingSceneDirty = pendingSceneDirty || sceneDirty;
+  pendingDirectInteract = pendingDirectInteract || directInteract;
+  pendingInteractiveDrag = interactiveDrag;
+  if (!interactiveDrag) cancelQualitySettle();
+  if (pendingRafId) return;
+  pendingRafId = requestAnimationFrame(() => {
+    pendingRafId = 0;
+    const dirty = pendingSceneDirty;
+    const di = pendingDirectInteract;
+    const drag = pendingInteractiveDrag;
+    pendingSceneDirty = false;
+    pendingDirectInteract = false;
+    pendingInteractiveDrag = false;
+    if (dirty) {
+      renderFrame(0, { directInteract: di, interactiveDrag: drag });
+    } else {
+      renderCameraOnly(drag ? 1.35 : 2.0);
+    }
+    if (drag) scheduleQualitySettle(dirty);
+  });
+}
+
 function renderFrame(dtMs = 0, opts = null) {
+  const isInteractiveDrag = Boolean(opts?.interactiveDrag);
   const drawList = [];
   let contactPacket = null;
   let displayPacket = null;
@@ -851,6 +936,11 @@ function renderFrame(dtMs = 0, opts = null) {
       })
     );
   } else if (labState.mode === "integrated" && displayPacket) {
+    const warmKey = `${labState.mode}|${labState.surfaceId}|${labState.gripId}|${labState.tx.probeType}|${labState.operatorProfile}`;
+    if (warmKey !== lastWarmKey) {
+      lastWarmHandJoints = null;
+      lastWarmKey = warmKey;
+    }
     handResult = solveHandCoupledToTransducer(
       displayPacket,
       labState.gripId,
@@ -860,8 +950,11 @@ function renderFrame(dtMs = 0, opts = null) {
         probeType: labState.tx.probeType,
         operatorProfile: labState.operatorProfile,
         useFcoRig: Boolean(labState.useFcoMesh && fcoHandSkin),
+        fastInteractive: isInteractiveDrag && Boolean(lastWarmHandJoints),
+        warmStartJoints: lastWarmHandJoints,
       }
     );
+    lastWarmHandJoints = handResult.joints;
     procDyn = evaluateProceduralDynamics(handResult, displayPacket, labState.procedural);
     drawList.push(
       ...buildHandBiomechanicsDrawItems(handResult, {
@@ -878,6 +971,7 @@ function renderFrame(dtMs = 0, opts = null) {
         probeType: labState.tx.probeType,
         surfaceField: activeSurface,
         procedural: procDyn,
+        deferSubLayers: isInteractiveDrag,
       })
     );
   }
@@ -885,6 +979,7 @@ function renderFrame(dtMs = 0, opts = null) {
 
   lastDisplayPacket = displayPacket;
   const effInk = procDyn.inkWidthScale * (labState.renderStyle === "anime" ? 1.15 : 1.0);
+  cachedScene = { drawList, beamPose, probeSpec, procDyn, effInk, pal, displayPacket, handResult };
   viewport.render({
     camera: labState.camera,
     drawList,
@@ -901,7 +996,7 @@ function renderFrame(dtMs = 0, opts = null) {
     detailStrength: procDyn.detailStrength,
     lightPreset: "anatomical",
     clearColor: pal.clearColor,
-    maxDpr: 2.0,
+    maxDpr: isInteractiveDrag ? 1.35 : 2.0,
   });
   labAxisGizmo?.render(viewport.lastCamBasis);
 
@@ -1080,7 +1175,7 @@ function initProceduralControls() {
       };
       savePalettePrefs();
       syncProceduralUi();
-      renderFrame();
+      scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
     });
   };
   bindPctSlider("sl-proc-muscle", "muscleScale", true);
@@ -1159,7 +1254,7 @@ function buildPaletteAndShortcutMenus() {
       inp.addEventListener("input", () => {
         labState.colorOverrides[s.id] = inp.value;
         savePalettePrefs();
-        renderFrame();
+        scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
         setStatusHint(`Color personalizado · ${s.label}: ${inp.value}`);
       });
       list.appendChild(row);
@@ -1171,7 +1266,7 @@ function buildPaletteAndShortcutMenus() {
     const v = $("val-skin-opacity");
     if (v) v.textContent = `${labState.skinOpacityPct}%`;
     savePalettePrefs();
-    renderFrame();
+    scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
   });
 
   $("btn-reset-colors")?.addEventListener("click", () => {
@@ -1315,7 +1410,7 @@ const bindTxSlider = (id, valId, fmt, onChange) => {
     const n = Number(el.value);
     vEl.textContent = fmt(n);
     onChange(n);
-    renderFrame(0, { directInteract: true });
+    scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
   });
 };
 bindTxSlider("sl-slide-u", "val-slide-u", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderA = v));
@@ -1588,7 +1683,7 @@ document.querySelectorAll("#lab-touch-dock [data-touch-mode]").forEach((btn) => 
     if (!scrubbingTouchBtn.moved) return;
     if (mode === "pan") {
       viewport.panCamera(labState.camera, dx, dy);
-      renderFrame();
+      scheduleRender({ sceneDirty: false, interactiveDrag: true });
     } else if (mode === "orbit") {
       lastLabAxisId = null;
       labState.camera.quat = orbitQuaternion(
@@ -1597,7 +1692,7 @@ document.querySelectorAll("#lab-touch-dock [data-touch-mode]").forEach((btn) => 
         dy,
         0.008
       );
-      renderFrame();
+      scheduleRender({ sceneDirty: false, interactiveDrag: true });
     } else if (labState.mode !== "hand") {
       if (
         applyTactileProbeDrag(labState, mode, dx, dy, {
@@ -1609,13 +1704,16 @@ document.querySelectorAll("#lab-touch-dock [data-touch-mode]").forEach((btn) => 
       ) {
         syncTransducerSliders();
         syncTouchDockUi();
-        renderFrame(0, { directInteract: true });
+        scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
       }
     }
   });
   const endScrub = (e) => {
     if (scrubbingTouchBtn && scrubbingTouchBtn.pointerId === e.pointerId) {
+      const wasProbe = mode !== "pan" && mode !== "orbit" && labState.mode !== "hand";
       scrubbingTouchBtn = null;
+      cancelQualitySettle();
+      scheduleRender({ sceneDirty: wasProbe, directInteract: wasProbe, interactiveDrag: false });
     }
   };
   btn.addEventListener("pointerup", endScrub);
@@ -1657,7 +1755,7 @@ function zoomByDelta(deltaY) {
   labState.camera.distance = computeLogZoomDistance(labState.camera.distance, deltaY, 1.5, 120);
   const el = $("lbl-zoom-dist");
   if (el) el.textContent = `${labState.camera.distance.toFixed(1)} cm`;
-  renderFrame();
+  scheduleRender({ sceneDirty: false, interactiveDrag: true });
 }
 
 function focusDefaultView() {
@@ -1669,7 +1767,7 @@ function focusDefaultView() {
     distance: p.distance,
     target: [...p.target],
   };
-  renderFrame();
+  scheduleRender({ sceneDirty: false, interactiveDrag: false });
   setStatusHint("Vista reencuadrada (F)");
 }
 
@@ -1682,7 +1780,7 @@ function focusPickedPieceAt(clientX, clientY) {
     labState.camera.distance = Math.max(2.5, Math.min(18, (hit.mesh.bounds.radius || 3) * 2.6));
     const el = $("lbl-zoom-dist");
     if (el) el.textContent = `${labState.camera.distance.toFixed(1)} cm`;
-    renderFrame();
+    scheduleRender({ sceneDirty: false, interactiveDrag: false });
     setStatusHint(`Enfocado: ${hit.label || hit.pickId || "pieza"}`);
   }
 }
@@ -1762,7 +1860,7 @@ canvas.addEventListener("pointermove", (e) => {
       }
       const el = $("lbl-zoom-dist");
       if (el) el.textContent = `${labState.camera.distance.toFixed(1)} cm`;
-      renderFrame();
+      scheduleRender({ sceneDirty: false, interactiveDrag: true });
     }
     prevTwoFinger = [{ ...pts[0] }, { ...pts[1] }];
     hadTwoFingerGesture = true;
@@ -1779,7 +1877,7 @@ canvas.addEventListener("pointermove", (e) => {
 
   if (dragAction === "pan") {
     viewport.panCamera(labState.camera, dx, dy);
-    renderFrame();
+    scheduleRender({ sceneDirty: false, interactiveDrag: true });
   } else if (dragAction === "probe" && labState.mode !== "hand") {
     const rect = canvas.getBoundingClientRect();
     const pivotCss = lastDisplayPacket?.pose?.origin
@@ -1804,10 +1902,10 @@ canvas.addEventListener("pointermove", (e) => {
     ) {
       syncTransducerSliders();
       syncTouchDockUi();
-      renderFrame(0, { directInteract: true });
+      scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
       return;
     }
-    renderFrame();
+    scheduleRender({ sceneDirty: false, interactiveDrag: true });
   } else {
     lastLabAxisId = null;
     labState.camera.quat = orbitQuaternion(
@@ -1816,7 +1914,7 @@ canvas.addEventListener("pointermove", (e) => {
       dy,
       0.008
     );
-    renderFrame();
+    scheduleRender({ sceneDirty: false, interactiveDrag: true });
   }
 });
 const stopDrag = (e) => {
@@ -1826,6 +1924,8 @@ const stopDrag = (e) => {
     !hadTwoFingerGesture &&
     activePointers.size === 1 &&
     dragMovedPx < 10;
+  const wasDragging = dragging || hadTwoFingerGesture;
+  const wasProbeDrag = dragAction === "probe" && labState.mode !== "hand" && dragMovedPx >= 1;
   if (e && activePointers.has(e.pointerId)) activePointers.delete(e.pointerId);
   if (activePointers.size < 2) prevTwoFinger = null;
   if (activePointers.size === 0) {
@@ -1833,6 +1933,9 @@ const stopDrag = (e) => {
     hadTwoFingerGesture = false;
     if (wasQuickTap && doubleTapDetector.registerTap(e.clientX, e.clientY, performance.now())) {
       focusPickedPieceAt(e.clientX, e.clientY);
+    } else if (wasDragging) {
+      cancelQualitySettle();
+      scheduleRender({ sceneDirty: wasProbeDrag, directInteract: wasProbeDrag, interactiveDrag: false });
     }
   }
 };
@@ -2004,7 +2107,7 @@ window.addEventListener("blur", () => {
   altHeld = false;
   heldMechanicKey = null;
 });
-window.addEventListener("resize", () => renderFrame());
+window.addEventListener("resize", () => scheduleRender({ sceneDirty: false, interactiveDrag: false }));
 
 // Arranque inicial
 buildPaletteAndShortcutMenus();
