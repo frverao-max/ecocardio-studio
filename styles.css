@@ -162,32 +162,32 @@ html[data-theme="soft"] {
 
 html[data-theme="obsidiana"] {
   color-scheme: dark;
-  --bg: #101318;
-  --surface: #161a21;
-  --surface-card: rgba(24, 29, 36, 0.90);
-  --surface-elev: #1e242e;
-  --surface-hover: #28303d;
-  --surface-inset: rgba(13, 16, 21, 0.72);
-  --hud-bg: rgba(18, 22, 28, 0.92);
-  --border: rgba(186, 198, 214, 0.14);
-  --border-strong: rgba(214, 174, 96, 0.38);
+  --bg: #12151a;
+  --surface: #181c22;
+  --surface-card: #1f242c;
+  --surface-elev: #262c36;
+  --surface-hover: #2d3440;
+  --surface-inset: #14181e;
+  --hud-bg: rgba(20, 24, 30, 0.90);
+  --border: rgba(226, 232, 240, 0.11);
+  --border-strong: rgba(214, 140, 94, 0.44);
   --text: #eceae4;
-  --text-muted: #a2aab4;
-  --text-dim: #6f7884;
-  --teal: #38bfa9;
-  --teal-text: #cff7f0;
-  --teal-soft: rgba(56, 191, 169, 0.15);
-  --teal-border: rgba(56, 191, 169, 0.50);
+  --text-muted: #9da6b3;
+  --text-dim: #6e7784;
+  --teal: #d68c5e;
+  --teal-text: #f3d6c0;
+  --teal-soft: rgba(214, 140, 94, 0.16);
+  --teal-border: rgba(214, 140, 94, 0.50);
   --amber: #d6a44e;
   --amber-text: #fae8c2;
   --amber-soft: rgba(214, 164, 78, 0.16);
-  --amber-border: rgba(214, 164, 78, 0.54);
+  --amber-border: rgba(214, 164, 78, 0.52);
   --coral: #d46d58;
   --danger: #d96452;
-  --stage-bg: radial-gradient(circle at 46% 34%, #1b2028 0%, #111419 78%);
-  --kbd-bg: rgba(14, 17, 22, 0.92);
-  --kbd-active-text: #0f1318;
-  --shadow-float: 0 22px 54px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(186, 198, 214, 0.16);
+  --stage-bg: #14171c;
+  --kbd-bg: rgba(16, 19, 24, 0.92);
+  --kbd-active-text: #12151a;
+  --shadow-float: 0 18px 44px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(226, 232, 240, 0.12);
 }
 
 html[data-theme="tinta"] {
@@ -2576,6 +2576,125 @@ html[data-theme="hyrule"] .ec-ergo-badge.risk {
   cursor: pointer;
 }
 
+/* === LAB F1 CLINICAL DRAWER & CLEAN PANEL HEADERS (EC-05) === */
+.ec-clinical-drawer {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 32;
+  max-width: min(520px, calc(100% - 24px));
+  background: var(--hud-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  pointer-events: auto;
+}
+
+.ec-clinical-drawer > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.ec-clinical-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ec-clinical-drawer > summary::before {
+  content: "▸";
+  font-size: 10px;
+  color: var(--teal);
+  transition: transform 0.14s ease;
+}
+
+.ec-clinical-drawer[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.ec-clinical-drawer[open] > summary {
+  border-bottom: 1px solid var(--border);
+}
+
+.ec-clinical-drawer-body {
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ec-clinical-drawer .cam-bar {
+  flex-wrap: wrap;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.ec-clinical-drawer .thorax-contact-hud,
+.ec-clinical-drawer .cardiac-phase-hud,
+.ec-clinical-drawer .gesture-hud {
+  max-width: 100%;
+  white-space: normal;
+  font-size: 10.5px;
+}
+
+.sidebar .panel-head {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.sidebar .panel-title {
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar .head-actions {
+  flex-shrink: 0;
+  gap: 3px;
+}
+
+.sidebar .head-actions .btn-sm {
+  padding: 2px 5px;
+  font-size: 10px;
+}
+
+.sidebar .sidebar-fold-bar {
+  padding: 5px 7px;
+  gap: 4px;
+  font-size: 10.5px;
+}
+
+.sidebar .sidebar-fold-bar button.btn-sm {
+  padding: 2px 5px;
+  font-size: 10px;
+}
+
+.notch-callout-pin {
+  opacity: 0.78;
+  font-size: 9.5px;
+  padding: 2px 6px;
+}
+
+.win-pin {
+  opacity: 0.80;
+  font-size: 9.5px;
+  padding: 2px 7px;
+}
+
 /* Panel izquierdo fijado limpio sin oscurecer el 3D */
 .workspace.is-sidebar-pinned:not(.is-sidebar-hidden) .sidebar-backdrop {
   display: none !important;
@@ -2972,6 +3091,60 @@ html[data-density="compact"] .workspace {
   left: auto;
   right: 12px;
   bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+}
+
+/* === LAB F1 DOCKED DESKTOP LAYOUT (>= 1180px · EC-05, preserves Galaxy Tab <= 1179px) === */
+@media (min-width: 1180px) {
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) {
+    display: grid;
+    grid-template-columns: 306px 1fr;
+  }
+
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) .dock-icon-rail,
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) .sidebar-backdrop,
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) #lab-status {
+    display: none !important;
+  }
+
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) .sidebar {
+    position: relative;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 306px;
+    height: 100%;
+    border-radius: 0;
+    border: 0;
+    border-right: 1px solid var(--border);
+    box-shadow: none;
+    transform: none;
+    opacity: 1;
+    background: var(--surface);
+    padding: 8px;
+  }
+
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) .stage-wrap {
+    position: relative;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) .stage-hud-top {
+    left: 12px;
+    right: 12px;
+    max-width: calc(100% - 24px);
+  }
+
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) .stage-hud-bottom {
+    left: 12px;
+    right: 204px;
+  }
+
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) .touch-dock[data-pad-layout="bottom"] {
+    left: 12px;
+    max-width: calc(100% - 216px);
+  }
 }
 
 /* ============================================================================

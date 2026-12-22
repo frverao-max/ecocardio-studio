@@ -6,7 +6,7 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261221ec04" />
+  <link rel="stylesheet" href="./styles.css?v=20261221ec05" />
   <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261221tab06" />
   <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220k" />
 </head>
@@ -349,7 +349,7 @@
       <!-- INTERACTIVE CARDIAC WINDOWS GUIDE (SHOWN IN LAB 2/3 HEART MODE) -->
       <section id="card-windows" class="panel-card windows-card" style="display:none;">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot notch"></span>Ventanas Cardíacas &amp; Exploración</h2>
+          <h2 class="panel-title"><span class="layer-dot notch"></span>Ventanas Cardíacas</h2>
           <label class="check-pill" title="Mostrar anillos guía de ventanas sobre el tórax 3D">
             <input id="chk-window-spots" type="checkbox" checked />
             <span>Guías 3D</span>
@@ -412,21 +412,21 @@
       <!-- LAYER 3: PROBE & MOVEMENTS (PRIMARY FOCUS OF LEVEL 1) -->
       <section id="card-layer-3" class="panel-card" data-tooltip="layer_probe">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot l3"></span>Layer 3 · Probe</h2>
+          <h2 class="panel-title"><span class="layer-dot l3"></span>Transductor</h2>
           <div class="head-actions">
-            <button id="btn-iso-l3" type="button" class="btn-sm" data-tooltip="isolate_layers">Isolate</button>
-            <button id="btn-fix-probe" type="button" class="btn-sm" data-tooltip="fix_probe">Fix Probe</button>
+            <button id="btn-iso-l3" type="button" class="btn-sm" data-tooltip="isolate_layers">Aislar</button>
+            <button id="btn-fix-probe" type="button" class="btn-sm" data-tooltip="fix_probe">Fijar</button>
             <label class="check-pill" data-tooltip="layer_probe">
               <input id="chk-layer-probe" type="checkbox" checked />
-              <span>Show</span>
+              <span>Ver</span>
             </label>
           </div>
         </div>
 
-        <div class="segmented" role="group" aria-label="Transducer Type">
-          <button id="probe-linear" type="button" class="is-active" data-tooltip="probe_linear">Linear</button>
-          <button id="probe-phased" type="button" data-tooltip="probe_phased">Phased Array</button>
-          <button id="probe-curvilinear" type="button" data-tooltip="probe_curvilinear">Curvilinear</button>
+        <div class="segmented" role="group" aria-label="Tipo de transductor">
+          <button id="probe-linear" type="button" class="is-active" data-tooltip="probe_linear">Lineal</button>
+          <button id="probe-phased" type="button" data-tooltip="probe_phased">Phased</button>
+          <button id="probe-curvilinear" type="button" data-tooltip="probe_curvilinear">Curvilínea</button>
         </div>
 
         <div style="display:flex;gap:6px;align-items:center;" data-tooltip="operator_hand">
@@ -585,8 +585,8 @@
       <!-- LAB F1 INTEGRATED STUDIO: MANO 1–6c, MOTOR PROCEDURAL, ERGONOMÍA WRMSD Y GRÁFICA (EC-03) -->
       <section id="ec-hand-studio" class="panel-card ec-hand-studio-card" aria-label="Estudio Mano Lab F1">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot l3"></span>Estudio Lab F1 · Mano &amp; Visual</h2>
-          <span style="font-size:10px;color:var(--teal);font-weight:700;">Acordeones</span>
+          <h2 class="panel-title"><span class="layer-dot l3"></span>Mano &amp; Visual</h2>
+          <span style="font-size:10px;color:var(--teal);font-weight:700;">Lab F1</span>
         </div>
 
         <!-- 1. CAPAS DE LA MANO BIOMECÁNICA (1–6c) Y PERFIL -->
@@ -824,7 +824,7 @@
       <!-- EC-04 · MOTOR PROCEDURAL GLOBAL (PACIENTE, CORAZÓN, TÓRAX, BRAZO Y SUPERFICIES) -->
       <section id="ec-patient-procedural" class="panel-card ec-hand-studio-card" aria-label="Motor Procedural de Paciente y Escena">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot l2"></span>Motor Procedural · Paciente</h2>
+          <h2 class="panel-title"><span class="layer-dot l2"></span>Paciente Procedural</h2>
           <span style="font-size:10px;color:var(--teal);font-weight:700;">0 Allocs</span>
         </div>
 
@@ -951,21 +951,21 @@
       <!-- LAYER 1: SURFACE -->
       <section id="card-layer-1" class="panel-card" data-tooltip="layer_surface">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot l1"></span>Layer 1 · Surface</h2>
+          <h2 class="panel-title"><span class="layer-dot l1"></span>Superficie y Piel</h2>
           <div class="head-actions">
-            <button id="btn-iso-l1" type="button" class="btn-sm" data-tooltip="isolate_layers">Isolate</button>
-            <button id="btn-lock-surface" type="button" class="btn-sm is-active" data-tooltip="layer_transform_deg">Fixed</button>
+            <button id="btn-iso-l1" type="button" class="btn-sm" data-tooltip="isolate_layers">Aislar</button>
+            <button id="btn-lock-surface" type="button" class="btn-sm is-active" data-tooltip="layer_transform_deg">Fija</button>
             <label class="check-pill">
               <input id="chk-layer-surface" type="checkbox" checked />
-              <span>Show</span>
+              <span>Ver</span>
             </label>
           </div>
         </div>
 
-        <div class="segmented" role="group" aria-label="Surface Preset">
-          <button id="surf-phantom" type="button" class="is-active" data-tooltip="struct_phantom">Flat Phantom</button>
-          <button id="surf-neck" type="button" data-tooltip="struct_skin">Right Arm</button>
-          <button id="surf-thorax" type="button" data-tooltip="struct_ribs">Thorax + Ribs</button>
+        <div class="segmented" role="group" aria-label="Tipo de superficie">
+          <button id="surf-phantom" type="button" class="is-active" data-tooltip="struct_phantom">Plano</button>
+          <button id="surf-neck" type="button" data-tooltip="struct_skin">Brazo Der.</button>
+          <button id="surf-thorax" type="button" data-tooltip="struct_ribs">Tórax + Cost.</button>
         </div>
 
         <div class="toggle-row" data-tooltip="auto_align_surface">
@@ -1071,20 +1071,20 @@
       <!-- LAYER 2: STRUCTURES -->
       <section id="card-layer-2" class="panel-card" data-tooltip="layer_structures">
         <div class="panel-head">
-          <h2 class="panel-title"><span class="layer-dot l2"></span>Layer 2 · Structures</h2>
+          <h2 class="panel-title"><span class="layer-dot l2"></span>Anatomía y Fisiología</h2>
           <div class="head-actions">
-            <button id="btn-iso-l2" type="button" class="btn-sm" data-tooltip="isolate_layers">Isolate</button>
-            <button id="btn-lock-struct" type="button" class="btn-sm is-active" data-tooltip="layer_transform_deg">Fixed</button>
+            <button id="btn-iso-l2" type="button" class="btn-sm" data-tooltip="isolate_layers">Aislar</button>
+            <button id="btn-lock-struct" type="button" class="btn-sm is-active" data-tooltip="layer_transform_deg">Fija</button>
             <label class="check-pill">
               <input id="chk-layer-structures" type="checkbox" checked />
-              <span>Show</span>
+              <span>Ver</span>
             </label>
           </div>
         </div>
 
-        <div class="segmented" role="group" aria-label="Anatomy Pack">
-          <button id="anat-vessels" type="button" class="is-active" data-tooltip="forearm_levels">Right Arm (Netter)</button>
-          <button id="anat-heart" type="button" data-tooltip="struct_lv">Heart + Thorax (Netter)</button>
+        <div class="segmented" role="group" aria-label="Paquete anatómico">
+          <button id="anat-vessels" type="button" class="is-active" data-tooltip="forearm_levels">Brazo (Netter)</button>
+          <button id="anat-heart" type="button" data-tooltip="struct_lv">Corazón + Tórax</button>
         </div>
 
         <div id="struct-move-wrap" class="transform-box" style="display:none;" data-tooltip="layer_transform_deg">
@@ -1137,8 +1137,8 @@
         </div>
 
         <div class="toggle-row">
-          <button id="btn-play-pulse" type="button" class="btn-sm is-active">Pause Pulse</button>
-          <span style="font-size:11px;color:var(--text-muted);">HR <strong id="val-bpm" style="color:var(--text);">72</strong> bpm</span>
+          <button id="btn-play-pulse" type="button" class="btn-sm is-active">Pausar Pulso</button>
+          <span style="font-size:11px;color:var(--text-muted);">FC <strong id="val-bpm" style="color:var(--text);">72</strong> bpm</span>
           <input id="sl-bpm" type="range" min="45" max="130" step="1" value="72" style="width:92px;" />
         </div>
         <div id="cardiac-phase-box" class="cardiac-phase-box" style="display:none;">
@@ -1170,35 +1170,45 @@
             <button id="hud-surf-cylinder" type="button" class="btn-sm" data-sandbox-surf="cylinder">Cilíndrica</button>
             <button id="hud-surf-dome" type="button" class="btn-sm" data-sandbox-surf="dome">Cúpula</button>
           </div>
+        </div>
+      </div>
+
+      <!-- DESPLEGABLE DISCRETO ESTILO LAB F1: LECTURA CLÍNICA Y VISTAS (EC-05) -->
+      <details id="clinical-hud-drawer" class="ec-clinical-drawer">
+        <summary>
+          <span>Lectura Clínica · Vistas</span>
+          <span id="clinical-drawer-summary-meta" class="ec-acc-meta">Listo · 72 bpm</span>
+        </summary>
+        <div class="ec-clinical-drawer-body">
           <div class="cam-bar">
             <button id="btn-hud-explore" type="button" class="btn-sm" style="display:none;" title="Ejercicio de recorrido libre 1:1 sobre el tórax">🧭 Explorar</button>
             <button id="btn-hud-relief" type="button" class="btn-sm" style="display:none;" title="Resaltar relieves anatómicos de la piel">👤 Relieves</button>
             <button id="btn-hud-gel" type="button" class="btn-sm is-active" style="display:none;" title="Activar o quitar gel acústico (Z = 1.48 MRayl)">💧 Gel: SÍ</button>
-            <button id="btn-hud-hand" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Mostrar mano ergonómica sujetando el transductor (Guía translúcida / Sólida / OFF)">✋ Mano: Guía</button>
+            <button id="btn-hud-hand" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Mostrar mano ergonómica sujetando el transductor (Sólida / Guía / OFF)">✋ Mano: Sólida</button>
             <button id="btn-hud-hand-side" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Cambiar entre brazo izquierdo y brazo derecho del operador">Izq / Der: Der</button>
             <button id="btn-hud-hand-forearm" type="button" class="btn-sm" data-tooltip="operator_hand" title="Mostrar u ocultar el antebrazo (radio/cúbito)">Antebrazo: No</button>
-            <button id="cam-front" type="button" class="btn-sm is-active" data-tooltip="cam_presets">Front</button>
-            <button id="cam-oblique" type="button" class="btn-sm" data-tooltip="cam_presets">Oblique</button>
-            <button id="cam-side" type="button" class="btn-sm" data-tooltip="cam_presets">Side</button>
-            <button id="cam-slice" type="button" class="btn-sm" data-tooltip="cam_presets">Align</button>
+            <button id="cam-front" type="button" class="btn-sm is-active" data-tooltip="cam_presets">Frontal</button>
+            <button id="cam-oblique" type="button" class="btn-sm" data-tooltip="cam_presets">Oblicua</button>
+            <button id="cam-side" type="button" class="btn-sm" data-tooltip="cam_presets">Lateral</button>
+            <button id="cam-slice" type="button" class="btn-sm" data-tooltip="cam_presets">Alinear</button>
             <button id="btn-slice-cut-3d" type="button" class="btn-sm" data-tooltip="slice_cut_3d">✂ Corte</button>
             <button id="btn-slice-contours-3d" type="button" class="btn-sm is-amber is-active" data-tooltip="slice_contours_3d">✨ Contornos</button>
             <button id="btn-arm-blender" type="button" class="btn-sm" data-tooltip="blender_arm_free">↻ Libre</button>
           </div>
+          <div id="gesture-hud" class="gesture-hud" style="display:none;">
+            <span id="gesture-hud-key" class="gesture-hud-key">Y</span>
+            <span id="gesture-hud-text">Órbita 360° libre · Arrastra para rotar</span>
+          </div>
+          <div id="thorax-contact-hud" class="thorax-contact-hud" style="display:none" data-tissue="intercostal">
+            <span class="thorax-contact-dot" aria-hidden="true"></span>
+            <span id="thorax-contact-text">Superficie · Calibrando...</span>
+          </div>
+          <div id="cardiac-phase-hud" class="cardiac-phase-hud" style="display:none" data-phase="systole">
+            <span class="cardiac-phase-dot" aria-hidden="true"></span>
+            <span id="cardiac-phase-hud-text">Sístole · 72 bpm</span>
+          </div>
         </div>
-        <div id="gesture-hud" class="gesture-hud" style="display:none;">
-          <span id="gesture-hud-key" class="gesture-hud-key">Y</span>
-          <span id="gesture-hud-text">Orbit 3D · Drag finger/mouse to rotate camera</span>
-        </div>
-        <div id="thorax-contact-hud" class="thorax-contact-hud" style="display:none" data-tissue="intercostal">
-          <span class="thorax-contact-dot" aria-hidden="true"></span>
-          <span id="thorax-contact-text">Superficie · Calibrando...</span>
-        </div>
-        <div id="cardiac-phase-hud" class="cardiac-phase-hud" style="display:none" data-phase="systole">
-          <span class="cardiac-phase-dot" aria-hidden="true"></span>
-          <span id="cardiac-phase-hud-text">Sístole · 72 bpm</span>
-        </div>
-      </div>
+      </details>
 
       <div id="notch-pin" class="notch-callout-pin" data-tooltip="probe_notch">NOTCH (Marker)</div>
       <div id="window-pins-layer" class="window-pins-layer" aria-label="3D Acoustic Window Markers">
@@ -1368,6 +1378,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261221ec04"></script>
+  <script type="module" src="./src/main.js?v=20261221ec05"></script>
 </body>
 </html>

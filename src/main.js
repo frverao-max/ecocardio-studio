@@ -50,6 +50,12 @@ import {
   evaluateEcoClinicalSummary,
   deriveEcoTissueColors,
 } from "../lib/motor-procedural-ecocorazon.mjs?v=20261221ec04";
+import { taubinSmoothMesh } from "../lib/taubin-smooth.mjs?v=20261221ec05";
+import {
+  computeLogZoomDistance,
+  quatFromYawPitch,
+  orbitQuaternion,
+} from "../laboratorio-basico/paletas-y-atajos.mjs?v=20261221mpro28";
 import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
 import {
   createEcoCorazonHandBridge,
@@ -74,7 +80,7 @@ const state = {
   activeLab: "surfaces", // probe | surfaces | orientation | thorax
   sandboxSurface: "wavy", // flat | wavy | cylinder | dome
   sidebarPinned: false,
-  handMode: "ghost", // off | ghost | solid
+  handMode: "solid", // off | ghost | solid (EC-05: crisp solid skin default like Lab F1)
   handSide: "right", // right | left
   handShowForearm: false,
   handGrip: "pencil", // pencil | palmar | pinch
@@ -98,12 +104,12 @@ const state = {
 
   // Visual Style & Personalization (9 palettes, restful dark Obsidiana Cel default, saved in localStorage)
   visualStyle: "obsidiana", // obsidiana | tinta | sepia | zonai | atlas | anime | soft | hyrule | paper
-  sceneBrightnessPct: 94, // 65..115
+  sceneBrightnessPct: 100, // 65..115 (EC-05: native crisp Lab F1 brightness)
   accentColor: "default", // default | sapphire | amber | coral | violet
   uiDensity: "normal", // normal | compact
   showInk: true,
-  inkWidthScale: 0.85,
-  detailStrength: 0.82, // 0..1 procedural bone/cartilage/myocardium/diaphragm detail
+  inkWidthScale: 0.90,
+  detailStrength: 0.85, // 0..1 procedural bone/cartilage/myocardium/diaphragm detail
   thoraxOpacity: 1.0, // 0.2..1.0 ribcage/sternum/cartilage opacity (X-ray mode <= 0.40)
   lightPreset: "dramatic", // anatomical | dramatic | soft
   sliceContourColor: "gold", // gold | cyan | tissue
@@ -882,6 +888,7 @@ async function loadRealThoraxAtlas() {
 
     if (byId.has("sternum")) {
       const m = byId.get("sternum");
+      taubinSmoothMesh(m, { iterations: 4, lambda: 0.50, mu: -0.53 });
       nextThorax.push({
         id: "sternum",
         name: "Esternón (AngioTAC real)",
@@ -901,6 +908,7 @@ async function loadRealThoraxAtlas() {
     }
     if (byId.has("costal_cartilage")) {
       const m = byId.get("costal_cartilage");
+      taubinSmoothMesh(m, { iterations: 4, lambda: 0.50, mu: -0.53 });
       nextThorax.push({
         id: "costal_cartilage",
         name: "Cartílagos costales (AngioTAC real)",
@@ -920,6 +928,7 @@ async function loadRealThoraxAtlas() {
     }
     if (byId.has("ribs")) {
       const m = byId.get("ribs");
+      taubinSmoothMesh(m, { iterations: 4, lambda: 0.50, mu: -0.53 });
       nextThorax.push({
         id: "ribs",
         name: "Parrilla costal 1–9 (AngioTAC real)",
@@ -986,9 +995,13 @@ async function loadNihHeartAtlas() {
     const gzBytes = new Uint8Array(await atlasRes.arrayBuffer());
     const meshes = await decodeAtlasGzip(gzBytes);
 
+    const TAUBIN_HEART_IDS = new Set(["lv", "rv", "la", "ra", "septum", "aorta", "pulmonary", "desc_aorta", "svc", "ivc"]);
     nihHeartStructures = meshes
       .filter((m) => byId.has(m.id))
       .map((m) => {
+        if (TAUBIN_HEART_IDS.has(m.id)) {
+          taubinSmoothMesh(m, { iterations: 2, lambda: 0.42, mu: -0.45 });
+        }
         const meta = byId.get(m.id);
         return {
           id: m.id,
@@ -1056,8 +1069,10 @@ function updateNihHeartKinematics(kin, respState, skip3D = false) {
 const PREFS_STORAGE_KEY = "ecocorazon_prefs_v2";
 const EC_VALID_STYLES = ["obsidiana", "tinta", "sepia", "zonai", "atlas", "anime", "soft", "hyrule", "paper"];
 const DEFAULT_PREFS = {
+  prefsVersion: 5,
   visualStyle: "obsidiana",
-  sceneBrightnessPct: 94,
+  sceneBrightnessPct: 100,
+  handMode: "solid",
   handShowForearm: false,
   handGrip: "pencil",
   handSkinToneId: "terracota",
@@ -1073,8 +1088,8 @@ const DEFAULT_PREFS = {
   accentColor: "default",
   uiDensity: "normal",
   showInk: true,
-  inkWidthScale: 0.85,
-  detailStrength: 0.82,
+  inkWidthScale: 0.90,
+  detailStrength: 0.85,
   thoraxOpacity: 1.0,
   lightPreset: "dramatic",
   showSliceContours3D: true,
@@ -1102,8 +1117,10 @@ function loadUserPrefs() {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return;
     const p = JSON.parse(raw);
+    const isEc05 = Number(p.prefsVersion) >= 5;
     if (EC_VALID_STYLES.includes(p.visualStyle)) state.visualStyle = p.visualStyle;
-    if (typeof p.sceneBrightnessPct === "number") state.sceneBrightnessPct = Math.max(65, Math.min(115, p.sceneBrightnessPct));
+    if (isEc05 && typeof p.sceneBrightnessPct === "number") state.sceneBrightnessPct = Math.max(65, Math.min(115, p.sceneBrightnessPct));
+    if (isEc05 && ["off", "ghost", "solid"].includes(p.handMode)) state.handMode = p.handMode;
     if (typeof p.handShowForearm === "boolean") state.handShowForearm = p.handShowForearm;
     if (["pencil", "palmar", "pinch"].includes(p.handGrip)) state.handGrip = p.handGrip;
     if (p.handSkinToneId && ECO_HAND_SKIN_TONES[p.handSkinToneId]) state.handSkinToneId = p.handSkinToneId;
@@ -1175,8 +1192,10 @@ function flushUserPrefs() {
   }
   try {
     localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({
+      prefsVersion: 5,
       visualStyle: state.visualStyle,
       sceneBrightnessPct: state.sceneBrightnessPct,
+      handMode: state.handMode,
       handShowForearm: state.handShowForearm,
       handGrip: state.handGrip,
       handSkinToneId: state.handSkinToneId,
@@ -1468,6 +1487,23 @@ function shortestAngleRad(from, to) {
   return d;
 }
 
+// EC-05: Free 360° Quaternion Camera & Logarithmic Macro Zoom (1.5–120 cm, matching Lab F1)
+function ensureCameraQuat(cam = state.camera) {
+  if (!Array.isArray(cam.quat) || cam.quat.length !== 4) {
+    cam.quat = quatFromYawPitch(cam.yaw || 0, cam.pitch || 0);
+  }
+  return cam.quat;
+}
+
+function orbitCameraFree360(dx, dy, speed = 0.008) {
+  const q = ensureCameraQuat(state.camera);
+  state.camera.quat = orbitQuaternion(q, dx, dy, speed);
+}
+
+function clearCameraQuat(cam = state.camera) {
+  if (cam && cam.quat) delete cam.quat;
+}
+
 const axisGizmo = new AxisGizmo(
   $("axis-gizmo"),
   (axis, allAxes) => {
@@ -1476,6 +1512,7 @@ const axisGizmo = new AxisGizmo(
       Math.abs(shortestAngleRad(state.camera.yaw, axis.yaw)) < 0.18 &&
       Math.abs(state.camera.pitch - axis.pitch) < 0.18;
     const goal = nearSame && allAxes ? (allAxes.find((a) => a.id === axis.opp) || axis) : axis;
+    clearCameraQuat(state.camera);
     const smoothYaw = state.camera.yaw + shortestAngleRad(state.camera.yaw, goal.yaw);
     targetCamera = {
       yaw: smoothYaw,
@@ -1488,8 +1525,7 @@ const axisGizmo = new AxisGizmo(
     onOrbitDrag: (dx, dy) => {
       stopCamInertia();
       targetCamera = null;
-      state.camera.yaw -= dx * 0.011;
-      state.camera.pitch = clampNum(state.camera.pitch + dy * 0.011, -1.52, 1.52);
+      orbitCameraFree360(dx, dy, 0.011);
     },
   }
 );
@@ -2058,11 +2094,11 @@ $("nav-orbit").addEventListener("click", () => {
 });
 $("nav-zoom-in").addEventListener("click", () => {
   stopCamInertia();
-  state.camera.distance = clampNum(state.camera.distance - 2.4, 8.0, 48.0);
+  state.camera.distance = computeLogZoomDistance(state.camera.distance, -160, 1.5, 120);
 });
 $("nav-zoom-out").addEventListener("click", () => {
   stopCamInertia();
-  state.camera.distance = clampNum(state.camera.distance + 2.4, 8.0, 48.0);
+  state.camera.distance = computeLogZoomDistance(state.camera.distance, 160, 1.5, 120);
 });
 $("nav-center-cam").addEventListener("click", centerCameraView);
 
@@ -2125,9 +2161,7 @@ function bindVirtualKeycaps(selector, isSurfaceDock) {
         if (mode === "pan") viewport3d.panCamera(state.camera, dx, dy);
         else if (mode === "orbit") {
           const [sdx, sdy] = shapeMotionDelta(dx, dy, heldVirtualKey.pointerType);
-          const sens = getOrbitSensitivity();
-          state.camera.yaw -= sdx * sens;
-          state.camera.pitch = clampNum(state.camera.pitch + sdy * sens, -1.48, 1.48);
+          orbitCameraFree360(sdx, sdy, getOrbitSensitivity());
         } else {
           applySurfaceDelta(mode, dx, dy, heldVirtualKey.pointerType);
         }
@@ -2138,9 +2172,7 @@ function bindVirtualKeycaps(selector, isSurfaceDock) {
           viewport3d.panCamera(state.camera, dx, dy);
         } else if (mode === "orbit") {
           const [sdx, sdy] = shapeMotionDelta(dx, dy, heldVirtualKey.pointerType);
-          const sens = getOrbitSensitivity();
-          state.camera.yaw -= sdx * sens;
-          state.camera.pitch = clampNum(state.camera.pitch + sdy * sens, -1.48, 1.48);
+          orbitCameraFree360(sdx, sdy, getOrbitSensitivity());
         } else if (mode === "compress") {
           // Near the bottom bezel of a tablet, dragging UP (-dy) gives 500+ px of open screen to reach 100%!
           const btnRect = btn.getBoundingClientRect();
@@ -2662,7 +2694,7 @@ canvas3d.addEventListener("pointermove", (e) => {
         const targetRatio = pinchZoomUnlocked ? clampNum(prevPinchDist / curDist, 0.86, 1.16) : 1.0;
         smoothPinchRatio = smoothPinchRatio * 0.42 + targetRatio * 0.58;
         if (Math.abs(smoothPinchRatio - 1.0) > 0.0015) {
-          state.camera.distance = clampNum(state.camera.distance * smoothPinchRatio, 8.0, 48.0);
+          state.camera.distance = clampNum(state.camera.distance * smoothPinchRatio, 1.5, 120.0);
         }
         const midDx = curMid.x - prevPinchMid.x;
         const midDy = curMid.y - prevPinchMid.y;
@@ -2694,14 +2726,16 @@ canvas3d.addEventListener("pointermove", (e) => {
       heldVirtualKey.usedWithCanvas = true;
     }
 
-    // Blender Hand / Pan: H / ✋ button, Shift+drag, Right/Middle click, S-Pen side button, OR empty-background drag in Orbit!
+    // EC-05: Right-click (without Shift) = instant 360° free quaternion orbit from ANY mode (matching Lab F1!)
+    // Shift+drag / Middle-click / S-Pen barrel / H Pan = Pan
     const isPenBarrelPan = spenLayer ? spenLayer.isBarrelPanActive(e, dragButton) : false;
+    const isRightOrbit = !directDragAxis && dragButton === 2 && !e.shiftKey && !isPenBarrelPan;
     const wantsPan =
       !directDragAxis &&
+      !isRightOrbit &&
       (e.shiftKey ||
         isPenBarrelPan ||
         dragButton === 1 ||
-        dragButton === 2 ||
         (state.surfaceLocked
           ? state.gestureMode === "pan" || (state.gestureMode === "orbit" && dragStartedOnBackground)
           : state.surfaceEditTool === "pan"));
@@ -2743,17 +2777,14 @@ canvas3d.addEventListener("pointermove", (e) => {
     }
 
     // Single-finger / S-Pen / mouse drag applies direct 3D gizmo/probe grab OR active gestureMode
-    const activeMode = directDragAxis || state.gestureMode;
+    const activeMode = isRightOrbit ? "orbit" : (directDragAxis || state.gestureMode);
     if (activeMode === "orbit" || state.probeFixed || (!state.surfaceLocked && state.surfaceEditTool === "orbit")) {
       const [sdx, sdy] = shapeMotionDelta(dx, dy, e.pointerType);
       const sens = getOrbitSensitivity();
-      const dYaw = -sdx * sens;
-      const dPitch = sdy * sens;
-      state.camera.yaw += dYaw;
-      state.camera.pitch = clampNum(state.camera.pitch + dPitch, -1.48, 1.48);
+      orbitCameraFree360(sdx, sdy, sens);
       const dtSec = dtMs / 1000;
-      dragVelYaw = dragVelYaw * 0.5 + (dYaw / dtSec) * 0.5;
-      dragVelPitch = dragVelPitch * 0.5 + (dPitch / dtSec) * 0.5;
+      dragVelYaw = dragVelYaw * 0.5 + ((sdx * sens) / dtSec) * 0.5;
+      dragVelPitch = dragVelPitch * 0.5 + ((sdy * sens) / dtSec) * 0.5;
       lastDragAction = "orbit";
       lastDragMoveTs = nowTs;
     } else {
@@ -2898,7 +2929,7 @@ canvas3d.addEventListener("pointerleave", () => {
 canvas3d.addEventListener("wheel", (e) => {
   e.preventDefault();
   stopCamInertia();
-  state.camera.distance = clampNum(state.camera.distance + e.deltaY * 0.015, 8.0, 48.0);
+  state.camera.distance = computeLogZoomDistance(state.camera.distance, e.deltaY, 1.5, 120);
 }, { passive: false });
 
 // =============================================================================
@@ -3203,7 +3234,7 @@ function syncUiFromState() {
   $("chk-probe-gizmo").checked = state.showProbeGizmo;
   syncFoldAllButton();
   $("btn-fix-probe").classList.toggle("is-amber", state.probeFixed);
-  $("btn-fix-probe").textContent = state.probeFixed ? "Fixed" : "Fix Probe";
+  $("btn-fix-probe").textContent = state.probeFixed ? "Fija" : "Fijar";
   $("btn-restore-pose").disabled = !state.savedProbePose;
   $("btn-save-pose").classList.toggle("is-active", Boolean(state.savedProbePose));
 
@@ -3321,7 +3352,7 @@ function syncUiFromState() {
   $("chk-diaphragm").checked = state.showDiaphragm;
   $("chk-lungs").checked = state.showLungs;
   if ($("chk-resp")) $("chk-resp").checked = state.playResp;
-  $("btn-play-pulse").textContent = state.playPulse ? "Pause Pulse" : "Play Pulse";
+  $("btn-play-pulse").textContent = state.playPulse ? "Pausar Pulso" : "Reanudar Pulso";
   $("btn-play-pulse").classList.toggle("is-active", state.playPulse);
   $("val-bpm").textContent = state.bpm;
   updateGestureHud();
@@ -4561,24 +4592,28 @@ $("sl-bpm").addEventListener("input", (e) => { state.bpm = Number(e.target.value
 // Camera quick buttons
 $("cam-front").addEventListener("click", () => {
   stopCamInertia();
+  clearCameraQuat(state.camera);
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-front");
   state.camera.yaw = 0.08;
   state.camera.pitch = 0.22;
 });
 $("cam-oblique").addEventListener("click", () => {
   stopCamInertia();
+  clearCameraQuat(state.camera);
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-oblique");
   state.camera.yaw = 0.62;
   state.camera.pitch = 0.34;
 });
 $("cam-side").addEventListener("click", () => {
   stopCamInertia();
+  clearCameraQuat(state.camera);
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-side");
   state.camera.yaw = 1.48;
   state.camera.pitch = 0.14;
 });
 $("cam-slice").addEventListener("click", () => {
   stopCamInertia();
+  clearCameraQuat(state.camera);
   setActiveButtons(["cam-front", "cam-oblique", "cam-side", "cam-slice"], "cam-slice");
   const pose = getActiveProbePose();
   const n = pose.planeNormal;
@@ -5604,6 +5639,12 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     if (compassEl && compassText) {
       compassEl.textContent = compassText;
     }
+    const drawerMeta = $("clinical-drawer-summary-meta");
+    if (drawerMeta) {
+      const shortWin = lastThoraxContact?.landmark?.shortTag || (state.anatomyPack === "heart" ? "Tórax" : state.surfaceType === "neck" ? "Brazo" : "Superficie");
+      const pctC = lastThoraxContact ? ` · ${Math.round(lastThoraxContact.contactRatio01 * 100)}%` : "";
+      drawerMeta.textContent = `${shortWin}${pctC} · ${state.bpm} bpm`;
+    }
   }
 
   // Live Lab F1 Hand Studio telemetry (WRMSD/RULA + Procedural + Clinical Readout, deduped)
@@ -5706,7 +5747,10 @@ let emaGpuFrameMs = 10;
 
 function computeCameraSignature() {
   const c = state.camera;
-  return `${c.yaw.toFixed(4)},${c.pitch.toFixed(4)},${c.distance.toFixed(3)},${c.target[0].toFixed(3)},${c.target[1].toFixed(3)},${c.target[2].toFixed(3)}|${canvas3d.clientWidth}x${canvas3d.clientHeight}`;
+  const qStr = Array.isArray(c.quat) && c.quat.length === 4
+    ? `${c.quat[0].toFixed(4)},${c.quat[1].toFixed(4)},${c.quat[2].toFixed(4)},${c.quat[3].toFixed(4)}`
+    : "e";
+  return `${c.yaw.toFixed(4)},${c.pitch.toFixed(4)},${qStr},${c.distance.toFixed(3)},${c.target[0].toFixed(3)},${c.target[1].toFixed(3)},${c.target[2].toFixed(3)}|${canvas3d.clientWidth}x${canvas3d.clientHeight}`;
 }
 
 function computeGeometrySignature() {
@@ -5794,6 +5838,7 @@ function tick(now) {
   // Smooth camera glide when clicking an Acoustic Window preset
   if (targetCamera) {
     stopCamInertia();
+    clearCameraQuat(state.camera);
     const kCam = isSlowGpu ? 0.55 : 1 - Math.exp(-7.0 * dt);
     state.camera.yaw += (targetCamera.yaw - state.camera.yaw) * kCam;
     state.camera.pitch += (targetCamera.pitch - state.camera.pitch) * kCam;
@@ -5814,8 +5859,7 @@ function tick(now) {
   if (activePointers.size === 0 && !heldVirtualKey && !targetCamera) {
     const decay = Math.exp(-9.5 * dt);
     if (Math.abs(camInertia.yaw) > 0.012 || Math.abs(camInertia.pitch) > 0.012) {
-      state.camera.yaw += camInertia.yaw * dt;
-      state.camera.pitch = clampNum(state.camera.pitch + camInertia.pitch * dt, -1.48, 1.48);
+      orbitCameraFree360(camInertia.yaw * dt, camInertia.pitch * dt, 1.0);
       camInertia.yaw *= decay;
       camInertia.pitch *= decay;
       inertiaActive = true;
@@ -5926,14 +5970,27 @@ function tick(now) {
 }
 
 // =============================================================================
-// BOOT
+// BOOT (EC-05: Docked Lab F1 layout on desktop >= 1180px, Full-Bleed auto-hide on Galaxy Tab <= 1179px)
 // =============================================================================
 loadUserPrefs();
 isBooted = true;
-// Full-Bleed Protagonist 3D: always boot with floating drawer closed (~92% unobstructed 3D viewport)
-setSidebarHidden(true);
+function syncDesktopDockedLayout(autoOpenDesktop = false) {
+  const ws = document.querySelector(".workspace");
+  const isDesktopDock = window.innerWidth >= 1180;
+  ws?.classList.toggle("is-lab-docked", isDesktopDock);
+  if (autoOpenDesktop) {
+    setSidebarHidden(!isDesktopDock);
+  }
+}
+syncDesktopDockedLayout(true);
 let lastWasNarrow = window.innerWidth <= 900;
+let lastWasDesktopDock = window.innerWidth >= 1180;
 window.addEventListener("resize", () => {
+  const isDesktopDock = window.innerWidth >= 1180;
+  if (isDesktopDock !== lastWasDesktopDock) {
+    lastWasDesktopDock = isDesktopDock;
+    syncDesktopDockedLayout(true);
+  }
   const isNarrow = window.innerWidth <= 900;
   if (isNarrow !== lastWasNarrow) {
     lastWasNarrow = isNarrow;
