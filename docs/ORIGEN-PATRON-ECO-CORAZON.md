@@ -1,4 +1,4 @@
-# 📘 Libro de la conversación: Eco Corazón × Claude × Antigravity
+# 📘 Origen del Patrón Eco Corazón: cómo nació el método y se cerró la Fase 1 (sesión con Claude)
 
 > Registro completo del trabajo hecho con Claude para ordenar, analizar y hacer crecer **ecocardio-studio**.
 > Cada capítulo tiene un **resumen visible**. Los detalles están en las secciones desplegables (▶ clic para abrir).
@@ -495,7 +495,7 @@ python3 anatomy-atlas-v2/audit/verify_anatomy_continuity.py
 - `AGENTS.md`: reglas del Patrón y de publicación.
 - `docs/INVENTARIO.md`, `docs/MECANISMOS.md`, `docs/HOJA-DE-RUTA.md`.
 - `docs/LIBRO-PROMPTS.md`: todos los prompts por fase.
-- `docs/LIBRO-CONVERSACION.md`: este libro.
+- `docs/ORIGEN-PATRON-ECO-CORAZON.md`: este libro (origen del método y de la Fase 1).
 - `docs/PENDIENTES.md`, `F2-BASELINE.md`, `F3-COORDENADAS.md`, `F6-FUNCIONES.md` (creados por AG; sin revisar).
 - `laboratorio-basico/BITACORA.md`: bitácora de AG.
 
