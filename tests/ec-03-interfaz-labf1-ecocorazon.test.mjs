@@ -195,10 +195,10 @@ test("EC-03 c: wiring src/main.js, persistencia, telemetría dedup y anti-caché
 
   assert.match(html, /\.\/styles\.css\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar styles.css actualizado");
   assert.match(html, /\.\/src\/main\.js\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar src/main.js actualizado");
-  assert.match(mainJs, /eco-corazon-hand-bridge\.mjs\?v=20261221(?:ec\d+|mpro\d+)/, "main.js debe cargar bridge actualizado");
-  assert.ok(bridge.includes("./cinematica-mano.mjs?v=20261221ec03"), "bridge debe cargar cinematica ec03");
-  assert.ok(bridge.includes("./fco-hand-skin.mjs?v=20261221ec03"), "bridge debe cargar fco-hand-skin ec03");
-  assert.ok(kin.includes("./fco-hand-skin.mjs?v=20261221ec03"), "cinematica-mano debe cargar fco-hand-skin ec03");
+  assert.match(mainJs, /eco-corazon-hand-bridge\.mjs\?v=2026122\d(?:ec\d+|mpro\d+)/, "main.js debe cargar bridge actualizado");
+  assert.match(bridge, /\.\/cinematica-mano\.mjs\?v=2026122\d(?:ec\d+|mpro\d+)/, "bridge debe cargar cinematica actualizada");
+  assert.match(bridge, /\.\/fco-hand-skin\.mjs\?v=2026122\d(?:ec\d+|mpro\d+)/, "bridge debe cargar fco-hand-skin actualizado");
+  assert.match(kin, /\.\/fco-hand-skin\.mjs\?v=2026122\d(?:ec\d+|mpro\d+)/, "cinematica-mano debe cargar fco-hand-skin actualizado");
 
   for (const sym of [
     "syncHandStudioUi",

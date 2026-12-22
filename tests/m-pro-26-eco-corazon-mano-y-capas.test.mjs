@@ -175,7 +175,7 @@ test("M-PRO-26 c: wiring de Eco Corazón (puente FCO, caché L1/L2/L3, cámara r
   const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
 
   for (const token of [
-    "eco-corazon-hand-bridge.mjs?v=20261221",
+    "eco-corazon-hand-bridge.mjs?v=2026122",
     "fco-hand.bin?v=20261221fco",
     "renderCameraOnlyMain",
     "computeCameraSignature",

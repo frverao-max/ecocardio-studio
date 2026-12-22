@@ -68,7 +68,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261221mpro29";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261222ec08";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -3091,7 +3091,7 @@ function syncUiFromState() {
   if (hudHandSideBtn) {
     hudHandSideBtn.style.display = state.handMode === "off" ? "none" : "inline-flex";
     hudHandSideBtn.classList.toggle("is-active", state.handSide === "left");
-    hudHandSideBtn.textContent = state.handSide === "left" ? "Brazo: Izq" : "Brazo: Der";
+    hudHandSideBtn.textContent = state.handSide === "left" ? "Mano: Izq" : "Mano: Der";
   }
   const hudHandForearmBtn = $("btn-hud-hand-forearm");
   if (hudHandForearmBtn) {
@@ -3105,6 +3105,8 @@ function syncUiFromState() {
   }
   setActiveButtons(["hand-mode-off", "hand-mode-ghost", "hand-mode-solid"], `hand-mode-${state.handMode}`);
   setActiveButtons(["hand-side-right", "hand-side-left"], `hand-side-${state.handSide}`);
+  $("top-hand-left")?.classList.toggle("is-active", state.handSide === "left");
+  $("top-hand-right")?.classList.toggle("is-active", state.handSide === "right");
   syncHandStudioUi();
 
   if ($("card-probe-only")) $("card-probe-only").style.display = isProbeMode ? "flex" : "none";
@@ -4853,6 +4855,20 @@ async function loadFcoHandMesh() {
     if (!res.ok) throw new Error(`HTTP ${res.status} al cargar fco-hand.bin`);
     const buf = await res.arrayBuffer();
     ecoHandBridge.loadFcoArrayBuffer(buf);
+
+    // EC-08: Reemplazar la mano distal geométrica de 3. Brazo por la mano anatómica esculpida fco-hand.bin (29.489 vértices)
+    const sculptedPatientHand = ecoHandBridge.buildPatientRightHandMesh();
+    if (sculptedPatientHand && surfaceSets.neck) {
+      const rhEntry = surfaceSets.neck.find((s) => s.id === "right_hand");
+      if (rhEntry) {
+        rhEntry.mesh = sculptedPatientHand;
+        rhEntry.restPositions = new Float32Array(sculptedPatientHand.positions);
+        rhEntry.outlineScale = 0.34;
+        rhEntry.shininess = 22;
+        rhEntry.color3D = [0.76, 0.56, 0.44];
+      }
+    }
+
     lastSceneSig = "";
     lastGeomSig = "";
   } catch (err) {

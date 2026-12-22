@@ -2775,6 +2775,39 @@ html[data-theme="hyrule"] .ec-ergo-badge.risk {
   padding: 2px;
 }
 
+.top-hand-switches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.top-hand-switches .hand-side-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.top-hand-switches .hand-side-pill.is-active {
+  background: var(--teal-soft);
+  border-color: var(--teal-border);
+  color: var(--teal-text);
+}
+
 .layer-pill {
   display: inline-flex;
   align-items: center;

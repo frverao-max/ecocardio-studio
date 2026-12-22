@@ -127,6 +127,7 @@ function makePoseSig(
  * @param {{ parsedFco?: object|null }} [options]
  */
 export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
+  let fcoParsed = parsedFco || null;
   let fcoSkin = parsedFco ? createFcoHandSkinInstance(parsedFco) : null;
   let lastSig = "";
   let cachedItems = [];
@@ -202,11 +203,62 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
     /** Carga `fco-hand.bin` (ArrayBuffer o Uint8Array) y limpia caché para re-render. */
     loadFcoArrayBuffer(buf) {
       const parsed = parseFcoHandBinary(buf);
+      fcoParsed = parsed;
       fcoSkin = createFcoHandSkinInstance(parsed);
       lastSig = "";
       cachedItems = [];
       lastWarmJoints = null;
       return fcoSkin;
+    },
+
+    /**
+     * EC-08: Construye una malla independiente de la mano derecha anatómica esculpida (`fco-hand.bin`,
+     * 29.489 vértices) en supinación relajada, empalmada exactamente a la muñeca de `3. Brazo`
+     * (-X radial/pulgar, +X ulnar/meñique, -Y distal/dedos, +Z anterior/palma).
+     */
+    buildPatientRightHandMesh({
+      wristOrigin = [0.0, -12.55, 3.10],
+      profileScale = 0.98,
+    } = {}) {
+      if (!fcoParsed) return null;
+      const inst = createFcoHandSkinInstance(fcoParsed);
+      const wf = {
+        origin: [wristOrigin[0], wristOrigin[1], wristOrigin[2]],
+        x: [-1, 0, 0], // lx > 0 (Pulgar en mano derecha) -> -X Lateral/Radial
+        y: [0, -1, 0], // ly > 0 (Dedos) -> -Y Distal
+        z: [0, 0, 1],  // lz > 0 (Palma) -> +Z Anterior/Volar (det = +1)
+      };
+      const handResult = {
+        mode: "isolated_hand",
+        handedness: "right",
+        frames: { wrist: wf, forearmDistal: wf },
+        fingers: {
+          thumb: { angles: { cmcFlex: 4, cmcAbd: 16, mcpFlex: 4, ipFlex: 4 } },
+          index: { angles: { mcpFlex: 5, mcpAbd: 3, pipFlex: 8, dipFlex: 4 } },
+          middle: { angles: { mcpFlex: 6, mcpAbd: 0, pipFlex: 9, dipFlex: 5 } },
+          ring: { angles: { mcpFlex: 7, mcpAbd: -2, pipFlex: 10, dipFlex: 5 } },
+          pinky: { angles: { mcpFlex: 8, mcpAbd: -4, pipFlex: 11, dipFlex: 6 } },
+        },
+      };
+      const mesh = inst.updatePose(handResult, {
+        handedness: "right",
+        profileScale,
+        includeSubLayers: false,
+      });
+      if (!mesh || !mesh.positions) return null;
+      return {
+        positions: new Float32Array(mesh.positions),
+        normals: new Float32Array(mesh.normals),
+        indices: new Uint32Array(mesh.indices),
+        bounds: mesh.bounds
+          ? {
+              min: [...mesh.bounds.min],
+              max: [...mesh.bounds.max],
+              center: [...mesh.bounds.center],
+              radius: mesh.bounds.radius,
+            }
+          : null,
+      };
     },
 
     /** Invalida manualmente la caché (p. ej. tras cambiar de escena o superficie). */
