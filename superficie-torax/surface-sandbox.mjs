@@ -109,6 +109,84 @@ export const SANDBOX_SURFACE_CATALOG = {
     startV: 0,
     cam: { yaw: 0.36, pitch: 0.36, distance: 25.5, target: [0, 0, 2.8] },
   },
+  inclined: {
+    id: "inclined",
+    label: "Inclinado (15°)",
+    shortLabel: "Inclinado",
+    desc: "Plano inclinado 15° · Entrena alineación automática con normal inclinada y compensación de ángulo de incidencia.",
+    uMin: -8.6,
+    uMax: 8.6,
+    vMin: -7.4,
+    vMax: 7.4,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.38, pitch: 0.36, distance: 25.0, target: [0, 0, 3.8] },
+  },
+  ribs: {
+    id: "ribs",
+    label: "Costillas (Intercostal)",
+    shortLabel: "Costillas",
+    desc: "Pared torácica con 4 costillas rígidas y espacios intercostales blandos · Ideal para ventanas acústicas y sombra posterior.",
+    uMin: -8.4,
+    uMax: 8.4,
+    vMin: -7.4,
+    vMax: 7.4,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.36, pitch: 0.38, distance: 25.2, target: [0, 0, 4.0] },
+  },
+  saddle: {
+    id: "saddle",
+    label: "Silla (Procedural)",
+    shortLabel: "Silla",
+    desc: "Silla de montar hiperbólica (convexa en U, cóncava en V) · Exige combinar Rock + Tilt para mantener acoplamiento.",
+    uMin: -7.8,
+    uMax: 7.8,
+    vMin: -7.0,
+    vMax: 7.0,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.40, pitch: 0.36, distance: 25.2, target: [0, 0, 3.6] },
+  },
+  fossa: {
+    id: "fossa",
+    label: "Fosa (Cóncava)",
+    shortLabel: "Fosa",
+    desc: "Fosa cóncava en ambos ejes (tipo fosa supraclavicular/axilar) · Pone a prueba el puenteo con Gel y angulación en depresión.",
+    uMin: -7.6,
+    uMax: 7.6,
+    vMin: -7.0,
+    vMax: 7.0,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.36, pitch: 0.40, distance: 25.0, target: [0, 0, 3.6] },
+  },
+  ridge: {
+    id: "ridge",
+    label: "Reborde (Subcostal)",
+    shortLabel: "Reborde",
+    desc: "Escalón/reborde costal óseo superior + pared abdominal blanda inferior · Simula abordaje subcostal con angulación cefálica.",
+    uMin: -8.2,
+    uMax: 8.2,
+    vMin: -7.2,
+    vMax: 7.2,
+    startU: 0,
+    startV: -1.4,
+    cam: { yaw: 0.40, pitch: 0.36, distance: 25.2, target: [0, 0, 3.8] },
+  },
+  cone: {
+    id: "cone",
+    label: "Cono (Anatómico)",
+    shortLabel: "Cono",
+    desc: "Superficie cónica de radio variable (tipo antebrazo distal/cuello) · Entrena Slide + Rotate 90° con radio cambiante.",
+    uMin: -7.2,
+    uMax: 7.2,
+    vMin: -7.6,
+    vMax: 7.6,
+    startU: 0,
+    startV: 0,
+    cam: { yaw: 0.42, pitch: 0.32, distance: 25.5, target: [0, 0, 2.4] },
+  },
 };
 
 function buildCylinderMesh(xCenter, yHalf, zCenter, rx, rz, segs = 24) {
@@ -190,6 +268,40 @@ export class ParametricSurfaceField {
       const th = clamp(u / R, -1.34, 1.34);
       return [Math.sin(th) * R, v, cz + Math.cos(th) * R];
     }
+    if (this.kind === "inclined") {
+      const slope = Math.tan((15 * Math.PI) / 180) * cScale;
+      return [u, v, 5.4 + u * slope];
+    }
+    if (this.kind === "ribs") {
+      const ribYs = [-4.5, -1.5, 1.5, 4.5];
+      let ridge = 0;
+      for (const ry of ribYs) {
+        ridge += Math.exp(-Math.pow((v - ry) / 0.62, 2));
+      }
+      const baseCurve = -0.012 * u * u - 0.004 * v * v;
+      return [u, v, 5.35 + baseCurve + 0.56 * rAmp * ridge];
+    }
+    if (this.kind === "saddle") {
+      const z = 5.45 + (-0.036 * u * u + 0.032 * v * v) * cScale;
+      return [u, v, z];
+    }
+    if (this.kind === "fossa") {
+      const r2 = u * u + v * v;
+      const z = 5.85 - 1.35 * cScale * Math.exp(-r2 / 14.5);
+      return [u, v, z];
+    }
+    if (this.kind === "ridge") {
+      const step = 0.5 * (1 + Math.tanh((v - 0.6) / 1.05));
+      const ribCrest = Math.exp(-Math.pow((v - 1.6) / 0.85, 2));
+      const z = 4.95 + 1.15 * rAmp * step + 0.42 * rAmp * ribCrest - 0.008 * u * u;
+      return [u, v, z];
+    }
+    if (this.kind === "cone") {
+      const R = clamp((5.8 - 0.24 * v) / cScale, 2.6, 9.0);
+      const cz = 5.6 - R;
+      const th = clamp(u / R, -1.28, 1.28);
+      return [Math.sin(th) * R, v, cz + Math.cos(th) * R];
+    }
     // dome
     const R = clamp(11.2 / cScale, 7.2, 18.0);
     const cz = 5.8 - R;
@@ -243,6 +355,59 @@ export class ParametricSurfaceField {
         maxCompressCm: 0.72 * invStiff,
         acousticWindowQuality01: 0.92,
         shortTag: `Cilindro (arco ${u >= 0 ? "+" : ""}${u.toFixed(1)} cm)`,
+      };
+    }
+    if (this.kind === "ribs") {
+      const ribYs = [-4.5, -1.5, 1.5, 4.5];
+      let dMin = 99;
+      for (const ry of ribYs) dMin = Math.min(dMin, Math.abs(v - ry));
+      const boneCov = Math.exp(-Math.pow(dMin / 0.54, 2));
+      if (boneCov > 0.55) {
+        return {
+          type: "rib",
+          label: "Arco costal rígido",
+          boneCoverage: boneCov,
+          boneBlocked: true,
+          boneClearanceCm: 0.34,
+          maxCompressCm: 0.18 * invStiff,
+          acousticWindowQuality01: 0.20,
+          shortTag: "Costilla (Tope óseo)",
+        };
+      }
+      return {
+        type: "intercostal",
+        label: "Espacio intercostal blando",
+        boneCoverage: boneCov * 0.35,
+        boneBlocked: false,
+        boneClearanceCm: 1.8,
+        maxCompressCm: 0.82 * invStiff,
+        acousticWindowQuality01: 0.96,
+        shortTag: "Espacio Intercostal",
+      };
+    }
+    if (this.kind === "ridge") {
+      const boneCov = Math.exp(-Math.pow((v - 1.6) / 0.85, 2));
+      if (v > 0.9 && boneCov > 0.52) {
+        return {
+          type: "rib",
+          label: "Reborde costal óseo",
+          boneCoverage: boneCov,
+          boneBlocked: true,
+          boneClearanceCm: 0.36,
+          maxCompressCm: 0.22 * invStiff,
+          acousticWindowQuality01: 0.24,
+          shortTag: "Reborde Costal",
+        };
+      }
+      return {
+        type: "intercostal",
+        label: v <= 0.6 ? "Pared subcostal blanda" : "Tejido superior",
+        boneCoverage: boneCov * 0.3,
+        boneBlocked: false,
+        boneClearanceCm: 2.0,
+        maxCompressCm: 0.90 * invStiff,
+        acousticWindowQuality01: v <= 0.6 ? 0.96 : 0.78,
+        shortTag: v <= 0.6 ? "Ventana Subcostal" : "Plano Superior",
       };
     }
     if (this.kind === "dome") {
@@ -504,11 +669,11 @@ export class ParametricSurfaceField {
     };
   }
 
-  /** Build crisp 3D surface shell + optional subsurface rigid ridges for Layer 1 & Layer 2. */
+  /** Build crisp high-resolution volumetric 3D surface block (top + bottom + closed side walls) matching Estudio 3D. */
   buildSurfaceStructures() {
-    const nu = 44;
-    const nv = 34;
-    const thick = this.kind === "flat" ? 2.4 : 0.85;
+    const nu = 64;
+    const nv = 48;
+    const thick = this.kind === "flat" || this.kind === "inclined" ? 2.2 : 1.55;
     const positions = [];
     const indices = [];
 
@@ -526,6 +691,7 @@ export class ParametricSurfaceField {
 
     const stride = nu + 1;
     const layerVerts = (nu + 1) * (nv + 1);
+    // Cara superior (piel/fantoma)
     for (let j = 0; j < nv; j++) {
       for (let i = 0; i < nu; i++) {
         const a = j * stride + i;
@@ -535,7 +701,7 @@ export class ParametricSurfaceField {
         indices.push(a, b, d, a, d, c);
       }
     }
-    const outerIndexCount = indices.length;
+    // Cara inferior (volumen sólido)
     for (let j = 0; j < nv; j++) {
       for (let i = 0; i < nu; i++) {
         const a = j * stride + i + layerVerts;
@@ -545,38 +711,73 @@ export class ParametricSurfaceField {
         indices.push(a, d, b, a, c, d);
       }
     }
+    // 4 paredes laterales cerradas (bloque anatómico sólido igual a Estudio 3D)
+    // Borde frontal (j = 0) y trasero (j = nv)
+    for (let i = 0; i < nu; i++) {
+      const t0 = i;
+      const t1 = i + 1;
+      const b0 = t0 + layerVerts;
+      const b1 = t1 + layerVerts;
+      indices.push(t0, b0, b1, t0, b1, t1);
+
+      const tf0 = nv * stride + i;
+      const tf1 = tf0 + 1;
+      const bf0 = tf0 + layerVerts;
+      const bf1 = tf1 + layerVerts;
+      indices.push(tf0, tf1, bf1, tf0, bf1, bf0);
+    }
+    // Borde izquierdo (i = 0) y derecho (i = nu)
+    for (let j = 0; j < nv; j++) {
+      const tl0 = j * stride;
+      const tl1 = (j + 1) * stride;
+      const bl0 = tl0 + layerVerts;
+      const bl1 = tl1 + layerVerts;
+      indices.push(tl0, tl1, bl1, tl0, bl1, bl0);
+
+      const tr0 = j * stride + nu;
+      const tr1 = (j + 1) * stride + nu;
+      const br0 = tr0 + layerVerts;
+      const br1 = tr1 + layerVerts;
+      indices.push(tr0, br0, br1, tr0, br1, tr1);
+    }
 
     const posArr = new Float32Array(positions);
     const idxArr = new Uint32Array(indices);
     const skinMesh = {
       positions: posArr,
       indices: idxArr,
-      renderIndexCount: outerIndexCount,
       normals: computeVertexNormals(posArr, idxArr),
       bounds: computeBounds(posArr),
     };
 
     const colorByKind = {
-      flat: [0.58, 0.78, 0.80],
+      flat: [0.68, 0.78, 0.78],
+      inclined: [0.72, 0.79, 0.75],
       wavy: [0.85, 0.74, 0.65],
       cylinder: [0.84, 0.72, 0.64],
       dome: [0.76, 0.78, 0.86],
+      ribs: [0.84, 0.73, 0.64],
+      saddle: [0.78, 0.76, 0.84],
+      fossa: [0.74, 0.80, 0.82],
+      ridge: [0.83, 0.74, 0.66],
+      cone: [0.83, 0.73, 0.65],
     };
 
     const out = [
       {
         id: "skin",
+        isSandboxSurface: true,
         name: `Superficie ${this.spec.label}`,
         shortLabel: this.spec.shortLabel,
         layer: "surface",
         color3D: colorByKind[this.kind] || [0.78, 0.74, 0.68],
-        opacity3D: 0.72,
+        opacity3D: this.kind === "ribs" ? 0.68 : 0.80,
         echogenicity: 0.42,
         acousticImpedance: 0.42,
         acousticShadow: false,
         compressible: true,
-        outlineScale: 0.45,
-        shininess: 32,
+        outlineScale: 0.50,
+        shininess: 20,
         restPositions: new Float32Array(posArr),
         mesh: skinMesh,
       },
@@ -585,7 +786,7 @@ export class ParametricSurfaceField {
     // Add subsurface rigid acoustic ribs beneath the two ridges in `wavy` mode!
     if (this.kind === "wavy") {
       for (const side of [-1, 1]) {
-        const ribMesh = buildCylinderMesh(side * 2.9, 6.8, 4.65, 0.72, 0.42, 20);
+        const ribMesh = buildCylinderMesh(side * 2.9, 6.8, 4.65, 0.72, 0.42, 24);
         out.push({
           id: side < 0 ? "sandbox_rib_l" : "sandbox_rib_r",
           name: side < 0 ? "Cresta Ósea Simulada (Izq.)" : "Cresta Ósea Simulada (Der.)",
@@ -604,12 +805,103 @@ export class ParametricSurfaceField {
           mesh: ribMesh,
         });
       }
-    } else if (this.kind === "cylinder") {
-      // Central bone shaft inside cylinder to give anatomical reference depth
-      const shaft = buildCylinderMesh(0, 8.0, 0.2, 1.35, 1.35, 22);
+    } else if (this.kind === "ribs") {
+      const ribYs = [-4.5, -1.5, 1.5, 4.5];
+      ribYs.forEach((ry, idxRib) => {
+        // Horizontal rib bars along X at y = ry
+        const pos = [];
+        const idx = [];
+        const segs = 22;
+        const xHalf = 7.6;
+        const rx = 0.44;
+        const rz = 0.36;
+        const zCenter = 4.68;
+        for (let ix = 0; ix <= 1; ix++) {
+          const x = ix === 0 ? -xHalf : xHalf;
+          for (let i = 0; i <= segs; i++) {
+            const a = (i / segs) * Math.PI * 2;
+            pos.push(x, ry + Math.cos(a) * rx, zCenter + Math.sin(a) * rz);
+          }
+        }
+        const st = segs + 1;
+        for (let i = 0; i < segs; i++) {
+          idx.push(i, i + 1, st + i, i + 1, st + i + 1, st + i);
+        }
+        const pArr = new Float32Array(pos);
+        const iArr = new Uint32Array(idx);
+        const ribMesh = {
+          positions: pArr,
+          indices: iArr,
+          normals: computeVertexNormals(pArr, iArr),
+          bounds: computeBounds(pArr),
+        };
+        out.push({
+          id: `sandbox_rib_${idxRib}`,
+          name: `Arco Costal ${idxRib + 1}`,
+          shortLabel: `Costilla ${idxRib + 1}`,
+          layer: "surface",
+          group: "bones",
+          color3D: [0.92, 0.87, 0.76],
+          opacity3D: 0.96,
+          echogenicity: 0.96,
+          acousticImpedance: 0.98,
+          acousticShadow: true,
+          compressible: false,
+          outlineScale: 0.55,
+          shininess: 28,
+          restPositions: new Float32Array(pArr),
+          mesh: ribMesh,
+        });
+      });
+    } else if (this.kind === "ridge") {
+      // Reborde costal óseo superior horizontal a lo largo de X en y = 1.6 cm
+      const pos = [];
+      const idx = [];
+      const segs = 22;
+      const xHalf = 7.6;
+      const ry = 1.6;
+      for (let ix = 0; ix <= 1; ix++) {
+        const x = ix === 0 ? -xHalf : xHalf;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          pos.push(x, ry + Math.cos(a) * 0.62, 5.45 + Math.sin(a) * 0.40);
+        }
+      }
+      const st = segs + 1;
+      for (let i = 0; i < segs; i++) {
+        idx.push(i, i + 1, st + i, i + 1, st + i + 1, st + i);
+      }
+      const pArr = new Float32Array(pos);
+      const iArr = new Uint32Array(idx);
+      const ridgeMesh = {
+        positions: pArr,
+        indices: iArr,
+        normals: computeVertexNormals(pArr, iArr),
+        bounds: computeBounds(pArr),
+      };
+      out.push({
+        id: "sandbox_ridge_bone",
+        name: "Reborde Costal Óseo",
+        shortLabel: "Reborde",
+        layer: "surface",
+        group: "bones",
+        color3D: [0.92, 0.87, 0.76],
+        opacity3D: 0.96,
+        echogenicity: 0.96,
+        acousticImpedance: 0.98,
+        acousticShadow: true,
+        compressible: false,
+        outlineScale: 0.55,
+        shininess: 28,
+        restPositions: new Float32Array(pArr),
+        mesh: ridgeMesh,
+      });
+    } else if (this.kind === "cylinder" || this.kind === "cone") {
+      // Central bone shaft inside cylinder/cone to give anatomical reference depth
+      const shaft = buildCylinderMesh(0, 7.6, 0.2, 1.35, 1.35, 24);
       out.push({
         id: "sandbox_core",
-        name: "Eje Óseo Central (Cilindro)",
+        name: "Eje Óseo Central",
         shortLabel: "Core",
         layer: "surface",
         group: "bones",
@@ -633,8 +925,14 @@ export class ParametricSurfaceField {
 export function createSandboxSurfaceFields() {
   return {
     flat: new ParametricSurfaceField("flat"),
+    inclined: new ParametricSurfaceField("inclined"),
     wavy: new ParametricSurfaceField("wavy"),
     cylinder: new ParametricSurfaceField("cylinder"),
     dome: new ParametricSurfaceField("dome"),
+    ribs: new ParametricSurfaceField("ribs"),
+    saddle: new ParametricSurfaceField("saddle"),
+    fossa: new ParametricSurfaceField("fossa"),
+    ridge: new ParametricSurfaceField("ridge"),
+    cone: new ParametricSurfaceField("cone"),
   };
 }

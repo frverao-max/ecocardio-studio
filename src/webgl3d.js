@@ -779,10 +779,10 @@ export class Viewport3D {
   }
 
   resize(maxDprOverride = null) {
-    const defaultMax = this.isSoftwareGpu ? 1.0 : this.isTouchDevice ? 1.25 : 1.5;
+    const defaultMax = this.isSoftwareGpu ? 1.0 : this.isTouchDevice ? 2.25 : 2.5;
     const maxDpr =
       !this.isSoftwareGpu && Number.isFinite(maxDprOverride)
-        ? Math.min(2.0, Math.max(1.0, maxDprOverride))
+        ? Math.min(3.0, Math.max(1.0, maxDprOverride))
         : defaultMax;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const w = Math.max(1, Math.floor(this.canvas.clientWidth * dpr));

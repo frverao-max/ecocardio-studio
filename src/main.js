@@ -29,7 +29,7 @@ import {
   applyThoraxRespiration,
   evaluateRespiration,
 } from "./cardiopulmonary-kinematics.js?v=20261221ec04";
-import { Viewport3D } from "./webgl3d.js?v=20261221ec04";
+import { Viewport3D } from "./webgl3d.js?v=20261222ec07";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
@@ -41,7 +41,7 @@ import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=2026122
 import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261221tab01";
 import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220k";
 import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
-import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261221ec04";
+import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261222ec07";
 import {
   ECO_PATIENT_PRESETS,
   DEFAULT_ECO_TISSUE_COLORS,
@@ -56,6 +56,10 @@ import {
   quatFromYawPitch,
   orbitQuaternion,
 } from "../laboratorio-basico/paletas-y-atajos.mjs?v=20261221mpro28";
+import {
+  computeTwoFingerGesture,
+  createDoubleTapDetector,
+} from "../laboratorio-basico/tablet-gestures.mjs?v=20261221tab05";
 import { CENTERLINE_STYLE } from "../transductor/transductor-specs.mjs?v=20261220k";
 import {
   createEcoCorazonHandBridge,
@@ -260,12 +264,10 @@ const ORGANIC_HEART_PALETTE = {
 // =============================================================================
 // ASSETS & GEOMETRY CACHES
 // =============================================================================
+const SANDBOX_SURFACE_IDS = Object.keys(SANDBOX_SURFACE_CATALOG);
 const surfaceSets = {
   phantom: buildFlatPhantomSurfaceStructures(),
-  flat: sandboxFields.flat.buildSurfaceStructures(),
-  wavy: sandboxFields.wavy.buildSurfaceStructures(),
-  cylinder: sandboxFields.cylinder.buildSurfaceStructures(),
-  dome: sandboxFields.dome.buildSurfaceStructures(),
+  ...Object.fromEntries(SANDBOX_SURFACE_IDS.map((k) => [k, sandboxFields[k].buildSurfaceStructures()])),
   neck: buildRightArmSurfaceStructures(),
   thorax: buildThoraxSurfaceStructures(),
 };
@@ -1540,7 +1542,7 @@ const GESTURE_META = {
   rock: { key: "R", label: "Rock", hint: "Arrastra ↔ para balancear (heel-toe)" },
   compress: { key: "T", label: "Compress", hint: "Arrastra ↓ presionar (↑ soltar)" },
   pan: { key: "H", label: "✋ Pan", hint: "Arrastra en cualquier parte para mover todo el 3D" },
-  orbit: { key: "Y", label: "Orbit 3D", hint: "Modelo=Rotar · Sonda/Anillo=Mover · Fondo=Pan · 2 dedos=Zoom+Pan" },
+  orbit: { key: "Y", label: "Orbit 3D", hint: "1 dedo=Órbita 360° libre · 2 dedos=Pan (↑↓←→) + Zoom HD sin pérdida" },
 };
 
 const clampNum = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -2460,13 +2462,8 @@ window.addEventListener("keydown", (e) => {
 // - 2 fingers: STABILIZED Pinch-to-Zoom + 2-Finger Pan with zoom deadzone & anti-jump lift guard!
 // - S-Pen barrel button / Shift+Drag / Right-Click: instant Hand Pan!
 const activePointers = new Map();
-let prevPinchDist = 0;
-let startPinchDist = 0;
-let pinchZoomUnlocked = false;
-let prevPinchMid = null;
-let smoothPinchRatio = 1.0;
-let smoothPinchMidDx = 0;
-let smoothPinchMidDy = 0;
+let prevTwoFingerPts = null;
+const doubleTapDetector = createDoubleTapDetector({ maxDelayMs: 320, maxDistPx: 28 });
 let suppressSingleAfterPinch = false;
 let dragButton = 0;
 
@@ -2549,13 +2546,12 @@ canvas3d.addEventListener("pointerdown", (e) => {
   const localY = e.clientY - cachedCanvasRect.top;
   const isSecondaryPan = e.shiftKey || dragButton === 1 || dragButton === 2;
 
-  // Single-pointer smart target detection (< 0.2 ms):
-  // 1) Grabbing any 3D Gizmo ring/arrow or the Transducer itself manipulates that axis directly!
-  // 2) In Thorax Slide mode (or direct probe grab): raycast 1:1 onto the sculpted chest surface reliefs!
-  // 3) Otherwise in Orbit mode: touching empty background pans freely; touching the 3D model rotates it!
+  // Single-pointer target detection (unificado con Estudio 3D):
+  // - En Y Orbit: 1 dedo en cualquier parte del lienzo SIEMPRE orbita 360° libremente sin interceptar el gesto.
+  // - En modos de sonda (Q/W/E/R/T): tocar un anillo/flecha del gizmo o la sonda manipula ese eje 1:1.
   if (activePointers.size === 1 && state.surfaceLocked && !isSecondaryPan && !heldVirtualKey) {
     const slopPx = e.pointerType === "touch" ? 14 : e.pointerType === "pen" ? 8 : 5;
-    if (!state.probeFixed && state.gestureMode !== "pan") {
+    if (!state.probeFixed && state.gestureMode !== "pan" && state.gestureMode !== "orbit") {
       const hitInter = viewport3d.pickInteractiveAtCss(localX, localY, slopPx);
       if (hitInter && hitInter.pickId) {
         if (hitInter.pickId.startsWith("gizmo_")) {
@@ -2564,20 +2560,11 @@ canvas3d.addEventListener("pointerdown", (e) => {
             directDragAxis = ax;
             directDragUsedCircular = ax === "rotate";
           }
-        } else if (state.gestureMode === "orbit" && hitInter.pickId === "probe_notch" && !state.locks.rotate) {
-          directDragAxis = "rotate";
-          directDragUsedCircular = true;
-        } else if (
-          state.gestureMode === "orbit" &&
-          (hitInter.pickId.startsWith("probe_") || hitInter.pickId === "operator_hand") &&
-          !state.locks.slide
-        ) {
-          directDragAxis = "slide";
         }
       }
     }
 
-    // Initialize 1:1 direct surface gliding on Thorax AND all 4 Parametric Sandbox Surfaces!
+    // Initialize 1:1 direct surface gliding on Thorax AND all Parametric Sandbox Surfaces!
     const isThorax = state.anatomyPack === "heart" || state.surfaceType === "thorax";
     const isSandbox = state.activeLab === "surfaces";
     const willSlideSurface =
@@ -2615,12 +2602,8 @@ canvas3d.addEventListener("pointerdown", (e) => {
       }
     }
 
-    if (!directDragAxis && state.gestureMode === "orbit") {
-      const hitOnDown = viewport3d.pickAtCss(localX, localY, { fastPointerDown: true });
-      dragStartedOnBackground = !hitOnDown;
-    } else {
-      dragStartedOnBackground = false;
-    }
+    // En Y Orbit nunca cambiar a Pan por tocar el fondo (1 dedo = órbita 360° completa, 2 dedos = Pan+Zoom)
+    dragStartedOnBackground = false;
   } else if (
     activePointers.size === 1 &&
     !state.surfaceLocked &&
@@ -2642,13 +2625,7 @@ canvas3d.addEventListener("pointerdown", (e) => {
 
   if (activePointers.size === 2) {
     const pts = [...activePointers.values()];
-    prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-    startPinchDist = prevPinchDist;
-    pinchZoomUnlocked = false;
-    smoothPinchRatio = 1.0;
-    smoothPinchMidDx = 0;
-    smoothPinchMidDy = 0;
-    prevPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+    prevTwoFingerPts = [{ x: pts[0].x, y: pts[0].y }, { x: pts[1].x, y: pts[1].y }];
     suppressSingleAfterPinch = true;
     dragStartedOnBackground = false;
     directDragAxis = null;
@@ -2682,28 +2659,24 @@ canvas3d.addEventListener("pointermove", (e) => {
     }
     activePointers.set(e.pointerId, { x: curClientX, y: curClientY, type: e.pointerType });
 
-    // Stabilized Two-Finger Touch: Smooth Pinch-to-Zoom (with deadzone) + 2-Finger Pan!
+    // Motor unificado de 2 dedos de Estudio 3D (TAB-03): Pan simultáneo ↑↓←→ + Pinch Zoom HD sin deadzone
     if (activePointers.size >= 2) {
       const pts = [...activePointers.values()];
-      const curDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
-      const curMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
-      if (prevPinchDist > 6 && prevPinchMid) {
-        if (!pinchZoomUnlocked && Math.abs(curDist - startPinchDist) > 8) {
-          pinchZoomUnlocked = true;
+      if (prevTwoFingerPts) {
+        const g = computeTwoFingerGesture(
+          prevTwoFingerPts[0],
+          prevTwoFingerPts[1],
+          pts[0],
+          pts[1],
+          state.camera.distance,
+          { minDistCm: 1.5, maxDistCm: 120 }
+        );
+        state.camera.distance = g.nextDistCm;
+        if (Math.abs(g.panDx) > 0.12 || Math.abs(g.panDy) > 0.12) {
+          viewport3d.panCamera(state.camera, g.panDx, g.panDy);
         }
-        const targetRatio = pinchZoomUnlocked ? clampNum(prevPinchDist / curDist, 0.86, 1.16) : 1.0;
-        smoothPinchRatio = smoothPinchRatio * 0.42 + targetRatio * 0.58;
-        if (Math.abs(smoothPinchRatio - 1.0) > 0.0015) {
-          state.camera.distance = clampNum(state.camera.distance * smoothPinchRatio, 1.5, 120.0);
-        }
-        const midDx = curMid.x - prevPinchMid.x;
-        const midDy = curMid.y - prevPinchMid.y;
-        smoothPinchMidDx = smoothPinchMidDx * 0.35 + midDx * 0.65;
-        smoothPinchMidDy = smoothPinchMidDy * 0.35 + midDy * 0.65;
-        viewport3d.panCamera(state.camera, smoothPinchMidDx, smoothPinchMidDy);
       }
-      prevPinchDist = curDist;
-      prevPinchMid = curMid;
+      prevTwoFingerPts = [{ x: pts[0].x, y: pts[0].y }, { x: pts[1].x, y: pts[1].y }];
       suppressSingleAfterPinch = true;
       lastDragAction = "pinch";
       lastDragMoveTs = nowTs;
@@ -2900,12 +2873,23 @@ const releasePointer = (e) => {
     }
   }
 
+  // Doble toque táctil fiable bajo touch-action: none (unificado con Estudio 3D) -> recentra la cámara suavemente
+  if (!pointerDragged && !suppressSingleAfterPinch && e.type === "pointerup" && activePointers.size === 1) {
+    if (doubleTapDetector.registerTap(e.clientX, e.clientY, performance.now())) {
+      const sc = state.activeLab === "surfaces" ? SANDBOX_SURFACE_CATALOG[state.sandboxSurface] : null;
+      const defaultTarget = sc?.cam?.target ? [...sc.cam.target] : [0, 0, state.activeLab === "thorax" ? 2.5 : 1.2];
+      targetCamera = {
+        yaw: state.camera.yaw,
+        pitch: state.camera.pitch,
+        distance: sc?.cam?.distance ?? 24.5,
+        target: defaultTarget,
+      };
+    }
+  }
+
   activePointers.delete(e.pointerId);
   if (activePointers.size < 2) {
-    prevPinchDist = 0;
-    startPinchDist = 0;
-    pinchZoomUnlocked = false;
-    prevPinchMid = null;
+    prevTwoFingerPts = null;
   }
   if (activePointers.size === 0) {
     suppressSingleAfterPinch = false;
@@ -3409,7 +3393,7 @@ function applyLabPreset(labId) {
     state.showSurface = true;
     state.showStructures = false;
     state.showProbe = true;
-    state.surfaceOpacity = 0.72;
+    state.surfaceOpacity = surfKind === "ribs" ? 0.68 : 0.80;
     state.probeType = "linear";
     state.markerSide = "left";
     state.depthCm = 6.5;
@@ -3768,7 +3752,7 @@ function applySandboxProceduralIfNeeded() {
     curvatureScale: ep.surfCurvatureScale ?? 1.0,
     stiffness: ep.surfStiffness ?? 1.0,
   };
-  for (const kind of ["flat", "wavy", "cylinder", "dome"]) {
+  for (const kind of SANDBOX_SURFACE_IDS) {
     const sf = sandboxFields[kind];
     if (sf && sf.setProceduralParams(pObj)) {
       surfaceSets[kind] = sf.buildSurfaceStructures();
@@ -4849,16 +4833,17 @@ function updateOverlayPins(pins) {
 
 function renderCameraOnlyMain(isInteracting = false) {
   if (!cachedMainScene) return false;
-  const fastMode = Boolean(isInteracting || emaGpuFrameMs > 55);
+  // Calidad HD constante al hacer zoom, pan y orbit (sin bajar DPR ni degradar contornos)
+  const fastMode = emaGpuFrameMs > 75;
   viewport3d.render({
     ...cachedMainScene.renderArgs,
     camera: state.camera,
     fastOutlineMode: fastMode,
-    maxDpr: isInteracting ? 1.35 : 2.0,
+    maxDpr: 2.5,
   });
   axisGizmo.render(viewport3d.lastCamBasis);
   updateOverlayPins(cachedMainScene.pins);
-  wasFastMainFrame = Boolean(isInteracting);
+  wasFastMainFrame = Boolean(fastMode);
   return true;
 }
 
@@ -5093,10 +5078,11 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         : true;
       if (!subVis) continue;
       const isThoraxCage = THORAX_BONE_IDS.has(s.id);
-      const isThoraxOuterSkin = Boolean(s.id === "skin" && (s.thoraxPhysicsManaged || state.surfaceType === "thorax"));
+      const isSandboxSurf = Boolean(s.isSandboxSurface);
+      const isThoraxOuterSkin = Boolean(!isSandboxSurf && s.id === "skin" && (s.thoraxPhysicsManaged || state.surfaceType === "thorax"));
       const isOuterSkin = isThoraxOuterSkin || s.id === "phantom";
-      const isArmSkin = Boolean(s.id === "skin" && !isThoraxOuterSkin);
-      const cullBackFaces = Boolean(s.id === "skin" || s.id === "right_hand");
+      const isArmSkin = Boolean(!isSandboxSurf && s.id === "skin" && !isThoraxOuterSkin);
+      const cullBackFaces = Boolean(!isSandboxSurf && (s.id === "skin" || s.id === "right_hand"));
       const effOpacity = isThoraxCage ? s.opacity3D * state.thoraxOpacity : s.opacity3D;
       drawList.push({
         pickId: s.id,
@@ -5109,12 +5095,12 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         isThoraxCage,
         isOuterSkin,
         cullBackFaces,
-        transparentOrder: isArmSkin ? 25 : undefined,
-        materialId: resolveMaterialId(s),
+        transparentOrder: isSandboxSurf ? -10 : isArmSkin ? 25 : undefined,
+        materialId: isSandboxSurf ? 0 : resolveMaterialId(s),
         shininess: s.shininess ?? (s.id === "costal_cartilage" ? 58 : 30),
         noOutline: Boolean(s.noOutline) || isOuterSkin || (isThoraxCage && effOpacity < 0.80),
         outlineScale: s.outlineScale ?? (isArmSkin ? 0.45 : isThoraxCage ? 0.56 : 0.90),
-        priority: s.acousticShadow ? 0.5 : -0.5,
+        priority: s.acousticShadow ? 0.5 : isSandboxSurf ? 1.0 : -0.5,
       });
     }
   }
@@ -5525,8 +5511,8 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   viewport3d.render({
     ...renderArgs,
     camera: state.camera,
-    fastOutlineMode: isUserInteracting || emaGpuFrameMs > 55,
-    maxDpr: isUserInteracting ? 1.35 : 2.0,
+    fastOutlineMode: emaGpuFrameMs > 75,
+    maxDpr: 2.5,
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation

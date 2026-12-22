@@ -36,7 +36,7 @@ test("EC-06 b: panel izquierdo acoplado estilo Lab F1 desde >= 901px (PC y Galax
   assert.ok(css.includes(".workspace.is-lab-docked .stage-hud-top") && css.includes("left: 136px"), "stage-hud-top debe dejar libre la esquina superior izquierda para #axis-gizmo");
   assert.ok(mainJs.includes("window.innerWidth >= 901"), "src/main.js debe acoplar el panel izquierdo en >= 901px");
 
-  // Anti-caché EC-06
-  assert.ok(html.includes("./styles.css?v=20261221ec06"), "index.html debe cargar styles.css?v=20261221ec06");
-  assert.ok(html.includes("./src/main.js?v=20261221ec06"), "index.html debe cargar src/main.js?v=20261221ec06");
+  // Anti-caché EC-06+
+  assert.match(html, /\.\/styles\.css\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar styles.css actualizado");
+  assert.match(html, /\.\/src\/main\.js\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar src/main.js actualizado");
 });

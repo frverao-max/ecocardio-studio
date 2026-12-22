@@ -4,21 +4,35 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1.5' y='1.5' width='33' height='33' rx='9' fill='%2314171c' stroke='%2338bfa9' stroke-width='2'/%3E%3Cpath d='M18 28.2C18 28.2 8.8 22.3 8.8 14.9C8.8 11.4 11.4 9 14.4 9C16.2 9 17.4 9.9 18 11.2C18.6 9.9 19.8 9 21.6 9C24.6 9 27.2 11.4 27.2 14.9C27.2 22.3 18 28.2 18 28.2Z' fill='none' stroke='%2338bfa9' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M10.5 17.5H14.2L16 13.6L18.4 21.4L20.4 16.2L21.9 17.5H25.5' fill='none' stroke='%23e2b54d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261221ec06" />
+  <link rel="stylesheet" href="./styles.css?v=20261222ec07" />
   <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261221tab06" />
   <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220k" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
+      <button id="btn-toggle-sidebar" type="button" class="btn-panel-toggle" title="Abrir/Cerrar panel de controles">☰ Panel</button>
+      <span class="brand-logo" aria-hidden="true" title="Eco Corazón">
+        <svg viewBox="0 0 36 36" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="ecoLogoGrad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bfa9" />
+              <stop offset="100%" stop-color="#e2b54d" />
+            </linearGradient>
+          </defs>
+          <rect x="1.5" y="1.5" width="33" height="33" rx="9" fill="currentColor" fill-opacity="0.10" stroke="url(#ecoLogoGrad)" stroke-width="1.8" />
+          <path d="M18 28.2C18 28.2 8.8 22.3 8.8 14.9C8.8 11.4 11.4 9 14.4 9C16.2 9 17.4 9.9 18 11.2C18.6 9.9 19.8 9 21.6 9C24.6 9 27.2 11.4 27.2 14.9C27.2 22.3 18 28.2 18 28.2Z" stroke="#38bfa9" stroke-width="2" stroke-linejoin="round" />
+          <path d="M10.5 17.5H14.2L16 13.6L18.4 21.4L20.4 16.2L21.9 17.5H25.5" stroke="#e2b54d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </span>
       <h1>Eco Corazón</h1>
     </div>
 
     <nav class="lab-bar" aria-label="Modos de Entrenamiento Progresivo">
       <button id="lab-probe" type="button" title="Solo Transductor (L3): movimientos aislados y orientación del Notch">1. Sonda</button>
-      <button id="lab-surfaces" type="button" title="Banco de Superficies (L1+L3): Plana, Ondulada, Cilíndrica y Cúpula">2. Superficies</button>
+      <button id="lab-surfaces" type="button" title="Banco de Superficies (L1+L3): 12 superficies de Estudio 3D (Base + Procedurales)">2. Superficies</button>
       <button id="lab-orientation" type="button" class="is-active" data-tooltip="probe_notch" title="Anatomía Real Brazo Derecho (Netter L1+L2+L3)">3. Brazo</button>
       <button id="lab-thorax" type="button" data-tooltip="struct_ribs" title="Tórax AngioTAC y Corazón NIH (L1+L2+L3)">4. Tórax</button>
     </nav>
@@ -32,7 +46,6 @@
     <div class="topbar-actions">
       <a id="link-lab-basico" href="./laboratorio-basico/" target="_blank" rel="noopener noreferrer" class="topbar-link-btn" title="Abrir Laboratorio Atómico en nueva pestaña (Fase 1: Superficie Nivel 0, Transductor SE(3) y Mano)">🧪 Lab F1 ↗</a>
       <button id="btn-spen-layer" type="button" data-tooltip="spen_layer" title="Activar/Ocultar capa Lápiz S-Pen simulado">✎ S-Pen</button>
-      <button id="btn-toggle-sidebar" type="button" title="Abrir/Cerrar panel de controles">☰ Panel</button>
       <button id="btn-reset-all" type="button" title="Reiniciar escena actual a posición inicial">↺ Reset</button>
       <div class="more-menu-wrap">
         <button id="btn-more-menu" type="button" class="is-amber" title="Herramientas: Personalizar, Captura, Notas, Teclas, Basics">⋯</button>
@@ -310,17 +323,25 @@
         </div>
       </section>
 
-      <!-- MODE 2: PARAMETRIC SURFACE SANDBOX CARD -->
+      <!-- MODE 2: PARAMETRIC SURFACE SANDBOX CARD (Calidad Estudio 3D) -->
       <section id="card-surfaces" class="panel-card windows-card" style="display:none;">
         <div class="panel-head">
           <h2 class="panel-title"><span class="layer-dot l1"></span>2. Banco de Superficies (L1 + L3)</h2>
-          <span style="font-size:10px;color:var(--teal);font-weight:700;">4 Geometrías</span>
+          <span style="font-size:10px;color:var(--teal);font-weight:700;">10 Geometrías HD</span>
         </div>
-        <div class="segmented segmented-2x2" role="group" aria-label="Geometrías del Banco de Superficies">
-          <button id="sbox-flat" type="button" class="is-active" data-sandbox-surf="flat">Plana</button>
+        <div class="segmented segmented-2x2" role="group" aria-label="Geometrías Base del Banco de Superficies">
+          <button id="sbox-flat" type="button" class="is-active" data-sandbox-surf="flat">Plano 0</button>
+          <button id="sbox-inclined" type="button" data-sandbox-surf="inclined">Inclinado 15°</button>
           <button id="sbox-wavy" type="button" data-sandbox-surf="wavy">Ondulada (2 Lomas)</button>
           <button id="sbox-cylinder" type="button" data-sandbox-surf="cylinder">Cilíndrica</button>
-          <button id="sbox-dome" type="button" data-sandbox-surf="dome">Cúpula (Esférica)</button>
+          <button id="sbox-dome" type="button" data-sandbox-surf="dome">Cúpula</button>
+          <button id="sbox-ribs" type="button" data-sandbox-surf="ribs">Costillas</button>
+        </div>
+        <div class="segmented segmented-2x2" role="group" aria-label="Superficies Procedurales Estudio 3D" style="margin-top:5px;">
+          <button id="sbox-saddle" type="button" data-sandbox-surf="saddle">Silla</button>
+          <button id="sbox-fossa" type="button" data-sandbox-surf="fossa">Fosa</button>
+          <button id="sbox-ridge" type="button" data-sandbox-surf="ridge">Reborde</button>
+          <button id="sbox-cone" type="button" data-sandbox-surf="cone">Cono</button>
         </div>
         <div class="window-guide-box">
           <div class="wg-row"><span class="wg-tag">Mecánica</span><span id="sbox-desc">Superficie acústica plana uniforme · Ideal para aislar Tilt, Rock, Rotate y Compress con 100% contacto base.</span></div>
@@ -1165,10 +1186,16 @@
       <div class="stage-hud-top">
         <div class="stage-hud-row">
           <div id="hud-surf-bar" class="hud-surf-bar" style="display:none;" role="group" aria-label="Superficies de prueba">
-            <button id="hud-surf-flat" type="button" class="btn-sm is-active" data-sandbox-surf="flat">Plana</button>
+            <button id="hud-surf-flat" type="button" class="btn-sm is-active" data-sandbox-surf="flat">Plano 0</button>
+            <button id="hud-surf-inclined" type="button" class="btn-sm" data-sandbox-surf="inclined">Inclinado</button>
             <button id="hud-surf-wavy" type="button" class="btn-sm" data-sandbox-surf="wavy">Ondulada</button>
             <button id="hud-surf-cylinder" type="button" class="btn-sm" data-sandbox-surf="cylinder">Cilíndrica</button>
             <button id="hud-surf-dome" type="button" class="btn-sm" data-sandbox-surf="dome">Cúpula</button>
+            <button id="hud-surf-ribs" type="button" class="btn-sm" data-sandbox-surf="ribs">Costillas</button>
+            <button id="hud-surf-saddle" type="button" class="btn-sm" data-sandbox-surf="saddle">Silla</button>
+            <button id="hud-surf-fossa" type="button" class="btn-sm" data-sandbox-surf="fossa">Fosa</button>
+            <button id="hud-surf-ridge" type="button" class="btn-sm" data-sandbox-surf="ridge">Reborde</button>
+            <button id="hud-surf-cone" type="button" class="btn-sm" data-sandbox-surf="cone">Cono</button>
           </div>
         </div>
       </div>
@@ -1382,6 +1409,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261221ec06"></script>
+  <script type="module" src="./src/main.js?v=20261222ec07"></script>
 </body>
 </html>
