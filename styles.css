@@ -1564,12 +1564,24 @@ button.btn-sm.is-warning:hover {
   cursor: move;
 }
 
+/* Gizmo 360° MUNDO · ±X/±Y/±Z en borde superior izquierdo del visor 3D (estilo Lab F1 · EC-06) */
+.stage-axis-gizmo-wrap {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
 .blender-nav-cluster {
   position: absolute;
   right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
   z-index: 24;
@@ -1577,8 +1589,8 @@ button.btn-sm.is-warning:hover {
 }
 
 #axis-gizmo {
-  width: 114px;
-  height: 126px;
+  width: 112px;
+  height: 122px;
   display: block;
   touch-action: none;
   cursor: grab;
@@ -3093,16 +3105,25 @@ html[data-density="compact"] .workspace {
   bottom: calc(184px + env(safe-area-inset-bottom, 0px));
 }
 
-/* === LAB F1 DOCKED DESKTOP LAYOUT (>= 1180px · EC-05, preserves Galaxy Tab <= 1179px) === */
-@media (min-width: 1180px) {
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) {
+/* === LAB F1 DOCKED DESKTOP LAYOUT (>= 901px · PC + Galaxy Tab horizontal, EC-06) === */
+@media (min-width: 901px) {
+  .workspace.is-lab-docked {
     display: grid;
     grid-template-columns: 306px 1fr;
   }
 
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) .dock-icon-rail,
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) .sidebar-backdrop,
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) #lab-status {
+  .workspace.is-lab-docked.is-sidebar-hidden {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .workspace.is-lab-docked .dock-icon-rail,
+  .workspace.is-lab-docked .sidebar-backdrop,
+  .workspace.is-lab-docked #lab-status {
+    display: none !important;
+  }
+
+  .workspace.is-lab-docked.is-sidebar-hidden .sidebar {
     display: none !important;
   }
 
@@ -3111,7 +3132,7 @@ html[data-density="compact"] .workspace {
     top: 0;
     left: 0;
     bottom: 0;
-    width: 306px;
+    width: 100%;
     height: 100%;
     border-radius: 0;
     border: 0;
@@ -3123,27 +3144,49 @@ html[data-density="compact"] .workspace {
     padding: 8px;
   }
 
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) .stage-wrap {
+  .workspace.is-lab-docked .stage-wrap {
     position: relative;
     min-width: 0;
     width: 100%;
     height: 100%;
   }
 
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) .stage-hud-top {
+  .workspace.is-lab-docked .stage-axis-gizmo-wrap {
+    top: 12px;
     left: 12px;
-    right: 12px;
-    max-width: calc(100% - 24px);
   }
 
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) .stage-hud-bottom {
+  .workspace.is-lab-docked .stage-hud-top {
+    left: 136px;
+    right: 12px;
+    max-width: calc(100% - 148px);
+  }
+
+  .workspace.is-lab-docked .stage-hud-bottom {
     left: 12px;
     right: 204px;
   }
 
-  .workspace.is-lab-docked:not(.is-sidebar-hidden) .touch-dock[data-pad-layout="bottom"] {
+  .workspace.is-lab-docked .touch-dock[data-pad-layout="bottom"] {
     left: 12px;
     max-width: calc(100% - 216px);
+  }
+
+  .workspace.is-lab-docked .touch-dock[data-pad-layout="left"] {
+    left: 12px;
+    bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .workspace.is-lab-docked .touch-dock[data-pad-layout="right"] {
+    right: 12px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Tablet horizontal cómoda (901–1179px, ej. Galaxy Tab 1024×600 / 1138×640): panel izquierdo 274px + 3D amplio */
+@media (min-width: 901px) and (max-width: 1179px) {
+  .workspace.is-lab-docked:not(.is-sidebar-hidden) {
+    grid-template-columns: 274px 1fr;
   }
 }
 
@@ -3385,14 +3428,19 @@ html[data-density="compact"] .workspace {
     display: none;
   }
 
+  .stage-axis-gizmo-wrap {
+    top: 10px;
+    left: 62px;
+  }
+
   .blender-nav-cluster {
     right: 10px;
     bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   #axis-gizmo {
-    width: 106px;
-    height: 114px;
+    width: 98px;
+    height: 108px;
   }
 
   .blender-nav-btn {

@@ -5970,13 +5970,13 @@ function tick(now) {
 }
 
 // =============================================================================
-// BOOT (EC-05: Docked Lab F1 layout on desktop >= 1180px, Full-Bleed auto-hide on Galaxy Tab <= 1179px)
+// BOOT (EC-06: Docked Lab F1 layout on PC & Galaxy Tab landscape >= 901px, drawer on portrait <= 900px)
 // =============================================================================
 loadUserPrefs();
 isBooted = true;
 function syncDesktopDockedLayout(autoOpenDesktop = false) {
   const ws = document.querySelector(".workspace");
-  const isDesktopDock = window.innerWidth >= 1180;
+  const isDesktopDock = window.innerWidth >= 901;
   ws?.classList.toggle("is-lab-docked", isDesktopDock);
   if (autoOpenDesktop) {
     setSidebarHidden(!isDesktopDock);
@@ -5984,9 +5984,9 @@ function syncDesktopDockedLayout(autoOpenDesktop = false) {
 }
 syncDesktopDockedLayout(true);
 let lastWasNarrow = window.innerWidth <= 900;
-let lastWasDesktopDock = window.innerWidth >= 1180;
+let lastWasDesktopDock = window.innerWidth >= 901;
 window.addEventListener("resize", () => {
-  const isDesktopDock = window.innerWidth >= 1180;
+  const isDesktopDock = window.innerWidth >= 901;
   if (isDesktopDock !== lastWasDesktopDock) {
     lastWasDesktopDock = isDesktopDock;
     syncDesktopDockedLayout(true);

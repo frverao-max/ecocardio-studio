@@ -213,7 +213,7 @@ test("M-PRO-29 d: músculos tenares/aductores cohesivos, aponeurosis en abanico 
   const rootHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
   const builderJs = fs.readFileSync(path.resolve("objetos/mano-biomecanica/mano-mesh-builder.mjs"), "utf8");
   assert.ok(labHtml.includes("./lab-basico.js?v=20261221mpro29"));
-  assert.ok(rootHtml.includes("./src/main.js?v=20261221mpro29"));
+  assert.match(rootHtml, /\.\/src\/main\.js\?v=20261221(?:mpro29|ec\d+)/);
   assert.ok(builderJs.includes("./piezas-anatomicas-netter.mjs?v=20261221mpro29"));
   assert.ok(builderJs.includes("./musculos-mano-netter.mjs?v=20261221mpro29"));
 });

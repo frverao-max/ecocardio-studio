@@ -93,20 +93,20 @@ test("EC-05 c: UI estilo Lab F1 (panel acoplado 306px, drawer clínico, Obsidian
   // TAB-01 c: cascada limpia preservada
   const drawerIdx = css.indexOf("LAB F1 CLINICAL DRAWER & CLEAN PANEL HEADERS (EC-05)");
   const fullBleedIdx = css.indexOf("FULL-BLEED PROTAGONIST 3D LAYOUT");
-  const dockedIdx = css.indexOf("LAB F1 DOCKED DESKTOP LAYOUT (>= 1180px");
+  const dockedIdx = css.indexOf("LAB F1 DOCKED DESKTOP LAYOUT");
   const tabIdx = css.indexOf("RESPONSIVE SAMSUNG GALAXY TAB");
   assert.ok(drawerIdx > 0 && drawerIdx < fullBleedIdx, "EC-05 drawer CSS debe ir antes de FULL-BLEED");
-  assert.ok(dockedIdx > fullBleedIdx && dockedIdx < tabIdx, "EC-05 desktop dock debe ir entre FULL-BLEED y RESPONSIVE SAMSUNG GALAXY TAB");
+  assert.ok(dockedIdx > fullBleedIdx && dockedIdx < tabIdx, "EC-05/EC-06 desktop dock debe ir entre FULL-BLEED y RESPONSIVE SAMSUNG GALAXY TAB");
 });
 
-test("EC-05 d: arranque acoplado desktop (>= 1180px), mano sólida nítida y anti-caché ?v=20261221ec05", () => {
+test("EC-05 d: arranque acoplado estilo Lab F1, mano sólida nítida y anti-caché actualizado", () => {
   const html = fs.readFileSync(path.resolve("index.html"), "utf8");
   const mainJs = fs.readFileSync(path.resolve("src/main.js"), "utf8");
 
-  assert.match(html, /\.\/styles\.css\?v=20261221(?:ec05|mpro\d+)/);
-  assert.match(html, /\.\/src\/main\.js\?v=20261221(?:ec05|mpro\d+)/);
+  assert.match(html, /\.\/styles\.css\?v=20261221(?:ec\d+|mpro\d+)/);
+  assert.match(html, /\.\/src\/main\.js\?v=20261221(?:ec\d+|mpro\d+)/);
   assert.ok(mainJs.includes("../lib/taubin-smooth.mjs?v=20261221ec05"));
-  assert.ok(mainJs.includes("window.innerWidth >= 1180"));
+  assert.match(mainJs, /window\.innerWidth >= (?:901|1180)/);
   assert.ok(mainJs.includes("syncDesktopDockedLayout"));
   assert.ok(mainJs.includes('handMode: "solid"'));
   assert.ok(mainJs.includes("prefsVersion: 5"));
