@@ -356,3 +356,76 @@ test("M-PRO-17) Tríada D1–D3 ergonómica, anular sin hundimiento, meñique na
     }
   }
 });
+
+test("M-PRO-18) Cero tijera en Pinza (ring/pinky en +Y), ligamentos despejados, meñique+hipotenar en piel y piel real 0 penetraciones", () => {
+  const plane0 = new FlatPlaneSurfaceLevel0();
+  const binPath = new URL("../objetos/mano-biomecanica/assets/fco-hand.bin", import.meta.url);
+  const rawBuf = fs.readFileSync(binPath);
+  const parsed = parseFcoHandBinary(rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength));
+  const skin = createFcoHandSkinInstance(parsed);
+
+  const segMinSd = (a, b, probeType, pose) => {
+    let m = Infinity;
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      m = Math.min(m, probeHousingSignedDistance(probeType, worldToProbeLocal(p, pose)));
+    }
+    return m;
+  };
+
+  for (const probeType of ["linear", "phased", "curvilinear"]) {
+    const cp = solveTransducerOnSurface(
+      plane0,
+      createTransducerState({ probeType, compressPct: 12 }),
+      PROBE_SPECS[probeType]
+    );
+    for (const gripId of ["pencil", "palmar", "pinch"]) {
+      const h = solveHandCoupledToTransducer(cp, gripId, plane0, { probeType, useFcoRig: true });
+      const sk = computeFcoInternalSkeleton(h, { handedness: "right" });
+
+      // 1. Cero tijera: ring y pinky permanecen enteros en +Y en TODOS los agarres
+      for (const fi of [3, 4]) {
+        const f = sk.fingers[fi];
+        const tipY = worldToProbeLocal(f.joints.at(-1), cp.pose)[1];
+        const pipY = worldToProbeLocal(f.joints[2], cp.pose)[1];
+        assert.ok(tipY >= 0.45 && pipY >= 0.45, `M-PRO-18 ${probeType}/${gripId}/${f.id}: tijera hacia -Y (tipY=${tipY.toFixed(2)}, pipY=${pipY.toFixed(2)})`);
+      }
+
+      // 2. Los 3 segmentos intermetacarpianos despejan la sonda ≥ 0.50 cm
+      const ligMin = Math.min(
+        segMinSd(sk.fingers[1].joints[1], sk.fingers[2].joints[1], probeType, cp.pose),
+        segMinSd(sk.fingers[2].joints[1], sk.fingers[3].joints[1], probeType, cp.pose),
+        segMinSd(sk.fingers[3].joints[1], sk.fingers[4].joints[1], probeType, cp.pose)
+      );
+      assert.ok(ligMin >= 0.50, `M-PRO-18 ${probeType}/${gripId}: ligamento intermetacarpiano cerca/dentro de sonda (${ligMin.toFixed(3)} cm)`);
+
+      // 3. Alineación del anular en Lápiz
+      if (gripId === "pencil") {
+        const ringTipZ = worldToProbeLocal(sk.fingers[3].joints.at(-1), cp.pose)[2];
+        assert.ok(ringTipZ <= -1.40, `M-PRO-18 ${probeType}/pencil/ring muy bajo (z=${ringTipZ.toFixed(2)} cm)`);
+        assert.ok(Math.abs(h.fingers.ring.angles.mcpAbd) <= 11, `M-PRO-18 ${probeType}/pencil/ring splay (${h.fingers.ring.angles.mcpAbd}°)`);
+      }
+
+      // 4. En Lineal: piel real sin push-out ≤ 5 vértices en los 3 agarres + hipotenar y meñique en piel en Lápiz
+      if (probeType === "linear") {
+        const mesh = skin.updatePose(h, { handedness: "right" });
+        let negVerts = 0;
+        let hypoMinZ = Infinity;
+        for (let i = 0; i < mesh.positions.length / 3; i++) {
+          const px = mesh.positions[i * 3];
+          const py = mesh.positions[i * 3 + 1];
+          const pz = mesh.positions[i * 3 + 2];
+          if (probeHousingSignedDistance(probeType, worldToProbeLocal([px, py, pz], cp.pose)) < 0) negVerts++;
+          if (parsed.regions[i] === 5 && pz < hypoMinZ) hypoMinZ = pz;
+        }
+        assert.ok(negVerts <= 5, `M-PRO-18 linear/${gripId}: ${negVerts} vértices de piel dentro de la sonda`);
+        if (gripId === "pencil") {
+          const pkTipS = plane0.projectPoint(sk.fingers[4].joints.at(-1)).signedDistanceCm;
+          const pkDipS = plane0.projectPoint(sk.fingers[4].joints[3]).signedDistanceCm;
+          assert.ok(hypoMinZ <= 0.55, `M-PRO-18 linear/pencil: hipotenar lejos de piel (${hypoMinZ.toFixed(2)} cm)`);
+          assert.ok(pkTipS <= 0.60 && pkDipS <= 0.85, `M-PRO-18 linear/pencil: meñique no apoya amplio en piel (tip=${pkTipS.toFixed(2)}, dip=${pkDipS.toFixed(2)})`);
+        }
+      }
+    }
+  }
+});

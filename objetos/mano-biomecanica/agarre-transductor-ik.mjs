@@ -189,19 +189,19 @@ export const CALIBRATED_WRIST_POSES = Object.freeze({
  */
 export const CALIBRATED_FCO_WRIST_POSES = Object.freeze({
   linear: Object.freeze({
-    pencil: Object.freeze({ wx: -5.00, wy: -8.65, wz: -3.90, rx: 1.50, ry: -10.00, rz: 0.50 }),
-    palmar: Object.freeze({ wx: -5.00, wy: -8.80, wz: -3.80, rx: 2.00, ry: -6.00, rz: 0.00 }),
-    pinch: Object.freeze({ wx: -5.00, wy: -9.10, wz: -3.00, rx: 4.00, ry: -4.00, rz: 10.00 }),
+    pencil: Object.freeze({ wx: -5.00, wy: -8.60, wz: -3.90, rx: 4.00, ry: -8.00, rz: 0.00 }),
+    palmar: Object.freeze({ wx: -5.00, wy: -8.60, wz: -3.90, rx: 4.00, ry: -7.00, rz: 0.50 }),
+    pinch: Object.freeze({ wx: -5.00, wy: -8.60, wz: -3.90, rx: 4.00, ry: -7.00, rz: 0.50 }),
   }),
   phased: Object.freeze({
-    pencil: Object.freeze({ wx: -4.70, wy: -8.10, wz: -3.90, rx: 1.50, ry: -10.00, rz: 0.50 }),
-    palmar: Object.freeze({ wx: -4.50, wy: -8.80, wz: -3.80, rx: 2.00, ry: -6.00, rz: 0.00 }),
-    pinch: Object.freeze({ wx: -5.25, wy: -9.35, wz: -3.60, rx: 4.00, ry: -4.00, rz: 10.00 }),
+    pencil: Object.freeze({ wx: -5.70, wy: -8.00, wz: -3.90, rx: 4.50, ry: -8.00, rz: 0.50 }),
+    palmar: Object.freeze({ wx: -4.65, wy: -8.60, wz: -4.30, rx: 3.00, ry: -11.00, rz: 0.00 }),
+    pinch: Object.freeze({ wx: -4.90, wy: -8.60, wz: -3.80, rx: 4.00, ry: -7.00, rz: 0.50 }),
   }),
   curvilinear: Object.freeze({
-    pencil: Object.freeze({ wx: -4.45, wy: -8.35, wz: -4.15, rx: 1.50, ry: -10.00, rz: 2.50 }),
-    palmar: Object.freeze({ wx: -4.50, wy: -8.80, wz: -3.80, rx: 2.00, ry: -6.00, rz: 0.00 }),
-    pinch: Object.freeze({ wx: -5.25, wy: -9.35, wz: -3.75, rx: 4.00, ry: -4.00, rz: 10.00 }),
+    pencil: Object.freeze({ wx: -4.70, wy: -8.50, wz: -3.40, rx: 4.50, ry: -8.00, rz: 0.50 }),
+    palmar: Object.freeze({ wx: -4.90, wy: -8.60, wz: -3.80, rx: 3.00, ry: -5.00, rz: 0.00 }),
+    pinch: Object.freeze({ wx: -4.90, wy: -8.60, wz: -3.80, rx: 4.00, ry: -7.00, rz: 0.50 }),
   }),
 });
 
@@ -252,8 +252,8 @@ export function computeGripTargets(probeType = "linear", gripId = "pencil", hand
     fingers: {
       thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.3 : -4.0, -s * Math.PI * (useFcoRig ? 0.46 : 0.44)) },
       index: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -4.1 : -4.5, s * Math.PI * (useFcoRig ? 0.45 : 0.42)) },
-      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.0 : -3.1, s * Math.PI * (useFcoRig ? 0.46 : 0.44)) },
-      ring: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -1.95 : -1.8, s * Math.PI * (useFcoRig ? 0.47 : 0.46)) },
+      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -3.05 : -3.1, s * Math.PI * (useFcoRig ? 0.46 : 0.44)) },
+      ring: { role: "probe", ...surfaceTargetAtAngle(probeType, useFcoRig ? -2.05 : -1.8, s * Math.PI * (useFcoRig ? 0.46 : 0.46)) },
       pinky: { role: "skin_anchor", localPoint: null, localNormal: null },
     },
   };
@@ -476,6 +476,9 @@ export function solveFingerIKToTarget({
         if (res.angles.pipFlex > 48) cost += Math.pow((res.angles.pipFlex - 48) / 12, 2) * 10;
         if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 14;
         const pipSkin = surfaceField.projectPoint(pts[2]).signedDistanceCm;
+        const dipSkin = surfaceField.projectPoint(pts[3]).signedDistanceCm;
+        // Contacto amplio y natural de falange media + distal del meñique junto a la eminencia hipotenar
+        cost += Math.pow(dipSkin - 0.55, 2) * 35;
         if (pipSkin < proj.signedDistanceCm - 0.10) {
           cost += Math.pow(proj.signedDistanceCm - 0.10 - pipSkin, 2) * 120;
         }
@@ -495,8 +498,41 @@ export function solveFingerIKToTarget({
       }
     } else if (role === "tucked" && surfaceField) {
       const proj = surfaceField.projectPoint(tip);
-      if (proj.signedDistanceCm < 0.85) cost += Math.pow(0.85 - proj.signedDistanceCm, 2) * 30;
-      if (fingerId !== "thumb" && res.angles.pipFlex < 60) cost += Math.pow((60 - res.angles.pipFlex) / 25, 2) * 6;
+      if (evalChainOverride) {
+        // M-PRO-18: prohibir "tijera" en Pinza — anular y meñique permanecen 100% del lado +planeNormal (jamás cruzan hacia -Y)
+        const tipLoc = probePose ? worldToProbeLocal(tip, probePose) : null;
+        const pipLoc = probePose ? worldToProbeLocal(pts[2], probePose) : null;
+        const tipY = tipLoc ? tipLoc[1] * sideSign : 2;
+        const pipY = pipLoc ? pipLoc[1] * sideSign : 2;
+        const hSd = tipLoc ? probeHousingSignedDistance(probeType, tipLoc) : 2;
+        if (fingerId === "ring") {
+          if (tipY < 0.85) cost += Math.pow(0.85 - tipY, 2) * 400;
+          if (pipY < 0.95) cost += Math.pow(0.95 - pipY, 2) * 400;
+          if (hSd < 0.65) cost += Math.pow(0.65 - hSd, 2) * 260;
+          if (hSd > 1.9) cost += Math.pow(hSd - 1.9, 2) * 45;
+          if (proj.signedDistanceCm < 0.65) cost += Math.pow(0.65 - proj.signedDistanceCm, 2) * 120;
+          if (res.angles.mcpFlex < 18) cost += Math.pow((18 - res.angles.mcpFlex) / 12, 2) * 16;
+          if (res.angles.mcpFlex > 45) cost += Math.pow((res.angles.mcpFlex - 45) / 12, 2) * 12;
+          if (res.angles.pipFlex < 40) cost += Math.pow((40 - res.angles.pipFlex) / 14, 2) * 16;
+          if (res.angles.pipFlex > 68) cost += Math.pow((res.angles.pipFlex - 68) / 14, 2) * 12;
+          if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 16;
+        } else {
+          // Meñique libre y flexible apoyado suavemente sobre la piel junto a la eminencia hipotenar
+          const dipSkin = surfaceField.projectPoint(pts[3]).signedDistanceCm;
+          cost += Math.pow(proj.signedDistanceCm - 0.45, 2) * 55 + Math.pow(dipSkin - 0.60, 2) * 35;
+          if (tipY < 1.2) cost += Math.pow(1.2 - tipY, 2) * 400;
+          if (pipY < 0.9) cost += Math.pow(0.9 - pipY, 2) * 400;
+          if (hSd < 1.1) cost += Math.pow(1.1 - hSd, 2) * 240;
+          if (res.angles.mcpFlex < 14) cost += Math.pow((14 - res.angles.mcpFlex) / 12, 2) * 15;
+          if (res.angles.mcpFlex > 42) cost += Math.pow((res.angles.mcpFlex - 42) / 12, 2) * 10;
+          if (res.angles.pipFlex < 18) cost += Math.pow((18 - res.angles.pipFlex) / 12, 2) * 12;
+          if (res.angles.pipFlex > 48) cost += Math.pow((res.angles.pipFlex - 48) / 12, 2) * 10;
+          if (Math.abs(res.angles.mcpAbd) > 10) cost += Math.pow((Math.abs(res.angles.mcpAbd) - 10) / 8, 2) * 14;
+        }
+      } else {
+        if (proj.signedDistanceCm < 0.85) cost += Math.pow(0.85 - proj.signedDistanceCm, 2) * 30;
+        if (fingerId !== "thumb" && res.angles.pipFlex < 60) cost += Math.pow((60 - res.angles.pipFlex) / 25, 2) * 6;
+      }
     }
     return cost;
   };
@@ -534,7 +570,9 @@ export function solveFingerIKToTarget({
         ? [{ ...angles }, { mcpFlex: 22, mcpAbd: 0, pipFlex: 50 }]
         : !refineOnly && fingerId === "pinky" && role === "skin_anchor"
           ? [{ ...angles }, evalChainOverride ? { mcpFlex: 26, mcpAbd: 4, pipFlex: 32 } : { mcpFlex: 22, mcpAbd: -16, pipFlex: 36 }]
-          : [{ ...angles }];
+          : !refineOnly && evalChainOverride && role === "tucked"
+            ? [fingerId === "ring" ? { mcpFlex: 28, mcpAbd: 0, pipFlex: 52 } : { mcpFlex: 24, mcpAbd: 4, pipFlex: 32 }]
+            : [{ ...angles }];
     let globalBestCost = Infinity;
     let globalBestAngles = { ...angles };
     for (const seed of seeds) {
