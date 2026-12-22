@@ -160,6 +160,7 @@ const labState = {
     skinTranslucent: true,
   },
   useFcoMesh: true,
+  showForearmInHand: true,
   showForearmInIntegrated: false,
   operatorProfile: "promedio", // "promedio" | "hombre" | "mujer"
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
@@ -361,6 +362,16 @@ function syncPanels() {
 
   const btnDebug = $("btn-debug-physics");
   if (btnDebug) btnDebug.classList.toggle("is-active", labState.showPhysicsDebug);
+  const btnForearm = $("btn-toggle-forearm");
+  if (btnForearm) {
+    const hasHand = m === "hand" || m === "integrated";
+    const forearmOn = m === "hand" ? Boolean(labState.showForearmInHand) : Boolean(labState.showForearmInIntegrated);
+    btnForearm.hidden = !hasHand;
+    btnForearm.classList.toggle("is-active", forearmOn);
+    btnForearm.textContent = forearmOn ? "Antebrazo: Sí" : "Antebrazo: No";
+  }
+  if ($("chk-show-forearm-hand")) $("chk-show-forearm-hand").checked = Boolean(labState.showForearmInHand);
+  if ($("chk-show-forearm-int")) $("chk-show-forearm-int").checked = Boolean(labState.showForearmInIntegrated);
   $("btn-cut-plane").classList.toggle("is-active", labState.showCutPlane);
   $("chk-smooth").checked = Boolean(labState.smoothingEnabled);
   $("notch-screen-card").hidden = m === "hand";
@@ -810,7 +821,7 @@ function renderFrame(dtMs = 0, opts = null) {
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
         layers: labState.handLayers,
-        showArm: true,
+        showArm: Boolean(labState.showForearmInHand),
         showUpperArm: false,
         theme: labState.theme,
         colorOverrides: pal.rgbByStructure,
@@ -919,6 +930,18 @@ $("btn-cut-plane").addEventListener("click", () => {
 
 $("btn-debug-physics").addEventListener("click", () => {
   labState.showPhysicsDebug = !labState.showPhysicsDebug;
+  syncPanels();
+  renderFrame();
+});
+
+$("btn-toggle-forearm")?.addEventListener("click", () => {
+  if (labState.mode === "hand") {
+    labState.showForearmInHand = !labState.showForearmInHand;
+    setStatusHint(labState.showForearmInHand ? "Antebrazo visible (Modo 2)" : "Antebrazo oculto (Modo 2)");
+  } else if (labState.mode === "integrated") {
+    labState.showForearmInIntegrated = !labState.showForearmInIntegrated;
+    setStatusHint(labState.showForearmInIntegrated ? "Antebrazo visible (Integración)" : "Antebrazo oculto (Integración)");
+  }
   syncPanels();
   renderFrame();
 });
@@ -1053,6 +1076,8 @@ $("btn-reset").addEventListener("click", () => {
   surfaceInclinedMesh = surfaceInclined.buildMesh();
   labState.surfaceRespPct = 0;
   labState.touchMode = "orbit";
+  labState.showForearmInHand = true;
+  if ($("chk-show-forearm-hand")) $("chk-show-forearm-hand").checked = true;
   labState.showForearmInIntegrated = false;
   if ($("chk-show-forearm-int")) $("chk-show-forearm-int").checked = false;
   labState.handJoints = createNeutralHandJoints();
@@ -1279,8 +1304,14 @@ const syncFcoMeshChecks = (checked) => {
 };
 $("chk-fco-hand-mesh")?.addEventListener("change", (e) => syncFcoMeshChecks(e.target.checked));
 $("chk-fco-hand-mesh-int")?.addEventListener("change", (e) => syncFcoMeshChecks(e.target.checked));
+$("chk-show-forearm-hand")?.addEventListener("change", (e) => {
+  labState.showForearmInHand = Boolean(e.target.checked);
+  syncPanels();
+  renderFrame();
+});
 $("chk-show-forearm-int")?.addEventListener("change", (e) => {
   labState.showForearmInIntegrated = Boolean(e.target.checked);
+  syncPanels();
   renderFrame();
 });
 

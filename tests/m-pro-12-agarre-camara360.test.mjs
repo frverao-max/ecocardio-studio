@@ -185,17 +185,22 @@ test("M-PRO-12b) Teclas físicas Q/W/E/R/T/H/Y conectadas al dock táctil y sin 
   assert.ok(!js.includes("Math.max(-1.42"), "No debe quedar recorte vertical de pitch en lab-basico.js");
 });
 
-test("M-PRO-13) Órbita 360° ergonómica (Clic Der / Espacio+Izq / #btn-rmb-mode) y antebrazo visible en Modo 2", async () => {
+test("M-PRO-13) Órbita 360° ergonómica (Clic Der / Espacio+Izq / #btn-rmb-mode) y antebrazo conmutable en Modo 2 y Modo 3", async () => {
   const fs = await import("node:fs");
   const path = await import("node:path");
   const html = fs.readFileSync(path.resolve("laboratorio-basico/index.html"), "utf8");
   const js = fs.readFileSync(path.resolve("laboratorio-basico/lab-basico.js"), "utf8");
   assert.ok(html.includes('id="btn-rmb-mode"'), "Falta #btn-rmb-mode en zoom-bar");
+  assert.ok(html.includes('id="btn-toggle-forearm"'), "Falta #btn-toggle-forearm en barra superior");
+  assert.ok(html.includes('id="chk-show-forearm-hand"'), "Falta #chk-show-forearm-hand en Modo 2");
+  assert.ok(html.includes('id="chk-show-forearm-int"'), "Falta #chk-show-forearm-int en Modo 3");
   assert.ok(js.includes('rightDragAction: "orbit"'), "Clic derecho debe orbitar 360° por defecto");
   assert.ok(js.includes("spaceHeld || altHeld || e.altKey"), "Espacio/Alt + Izq debe activar órbita temporal");
+  assert.ok(js.includes("showForearmInHand: true"), "Modo 2 debe mostrar antebrazo por defecto");
+  assert.ok(js.includes("showForearmInIntegrated: false"), "Modo 3 debe ocultar antebrazo por defecto");
   assert.ok(js.includes('labState.mode === "hand"'), "Debe mantener rama dedicada de Modo 2");
   const handBlock = js.slice(js.indexOf('if (labState.mode === "hand")'), js.indexOf('} else if (labState.mode === "integrated"'));
-  assert.ok(handBlock.includes("showArm: true"), "Modo 2 (Mano pieza a pieza) debe conservar el antebrazo visible");
+  assert.ok(handBlock.includes("showArm: Boolean(labState.showForearmInHand)"), "Modo 2 (Mano pieza a pieza) debe respetar showForearmInHand");
   const intBlock = js.slice(js.indexOf('} else if (labState.mode === "integrated"'), js.indexOf("lastDisplayPacket = displayPacket;"));
-  assert.ok(intBlock.includes("showArm: Boolean(labState.showForearmInIntegrated)"), "Modo 3 (Integración) debe ocultar antebrazo por defecto");
+  assert.ok(intBlock.includes("showArm: Boolean(labState.showForearmInIntegrated)"), "Modo 3 (Integración) debe respetar showForearmInIntegrated");
 });
