@@ -377,6 +377,7 @@
       <div class="zoom-bar" role="group" aria-label="Controles de cámara y zoom">
         <button id="btn-cam-pan" type="button" class="btn" title="Modo Pan táctil (H o 2 dedos)">✋</button>
         <button id="btn-cam-orbit" type="button" class="btn is-active" title="Modo Orbitar 3D (Y)">↻</button>
+        <button id="btn-rmb-mode" type="button" class="btn is-active" title="Alternar acción del clic derecho (Órbita 360° o Pan)">Der: ↻360°</button>
         <button id="btn-zoom-out" type="button" class="btn" title="Alejar (-)">−</button>
         <span class="zoom-readout mono" id="lbl-zoom-dist">22.0 cm</span>
         <button id="btn-zoom-in" type="button" class="btn" title="Acercar (+)">+</button>
@@ -385,11 +386,11 @@
 
       <!-- BARRA DE ESTADO DISCRETA (atajo activo / pieza enfocada) -->
       <div id="stage-hint" class="stage-hint">
-        Arrastrar: modo activo (Q/W/E/R/T/H/Y) · 2 dedos: Zoom + Pan · Doble toque: Enfocar pieza
+        Izq: Sonda (Q/W/E/R/T) · Der o Espacio+Izq: Órbita 360° · Shift+Der / Rueda: Pan · Pellizco: Zoom
       </div>
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261221mpro12b"></script>
+  <script type="module" src="./lab-basico.js?v=20261221mpro13"></script>
 </body>
 </html>

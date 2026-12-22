@@ -43,7 +43,7 @@ import {
   solveFingerIKToTarget,
   probeHousingSignedDistance,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro12";
+} from "./agarre-transductor-ik.mjs?v=20261221mpro13";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
@@ -334,8 +334,8 @@ function buildHandFromWristFrame(
       const pTip = frameToWorld(dipFrame, [0, seg.distal, 0]);
       let skinAnchor = null;
 
-      // Detección no deformante de apoyo cutáneo (Meñique/Anular en agarre lápiz bajo)
-      if (surfaceField && anchorPinky && (fk === "pinky" || fk === "ring")) {
+      // Detección no deformante de apoyo cutáneo (Meñique flexible en agarre lápiz; D1–D4 sujetan la sonda)
+      if (surfaceField && anchorPinky && fk === "pinky") {
         const proj = surfaceField.projectPoint(pTip);
         const minClear = seg.radii[3] + 0.04;
         if (proj.signedDistanceCm <= minClear + 1.8) {

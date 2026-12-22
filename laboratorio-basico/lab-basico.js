@@ -42,7 +42,7 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro12";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro13";
 import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro12";
 import {
   parseFcoHandBinary,
@@ -146,6 +146,7 @@ const labState = {
   sidebarHidden: false,
   touchDockVisible: true,
   touchMode: "orbit", // "slide" | "rotate" | "tilt" | "rock" | "compress" | "pan" | "orbit"
+  rightDragAction: "orbit", // "orbit" | "pan" (M-PRO-13: clic derecho órbita 360° instantánea)
   smoothingEnabled: true,
   screenConvention: SCREEN_CONVENTIONS.CARDIOLOGICA,
   handVisualMode: "hybrid", // "skeleton" | "hybrid" | "organic"
@@ -809,7 +810,7 @@ function renderFrame(dtMs = 0, opts = null) {
       ...buildHandBiomechanicsDrawItems(handResult, {
         visualMode: labState.handVisualMode,
         layers: labState.handLayers,
-        showArm: Boolean(labState.showForearmInIntegrated),
+        showArm: true,
         showUpperArm: false,
         theme: labState.theme,
         colorOverrides: pal.rgbByStructure,
@@ -1476,7 +1477,9 @@ let dragging = false;
 let dragMovedPx = 0;
 let dragStartX = 0;
 let dragStartY = 0;
-let panMode = false;
+let dragAction = "orbit"; // "orbit" | "pan" | "probe"
+let spaceHeld = false;
+let altHeld = false;
 let lastX = 0;
 let lastY = 0;
 
@@ -1517,9 +1520,27 @@ function focusPickedPieceAt(clientX, clientY) {
 $("btn-zoom-in")?.addEventListener("click", () => zoomByDelta(-240));
 $("btn-zoom-out")?.addEventListener("click", () => zoomByDelta(240));
 $("btn-focus")?.addEventListener("click", focusDefaultView);
+const syncRmbBtn = () => {
+  const b = $("btn-rmb-mode");
+  if (!b) return;
+  const isOrbit = labState.rightDragAction === "orbit";
+  b.textContent = isOrbit ? "Der: ↻360°" : "Der: ✋Pan";
+  b.classList.toggle("is-active", isOrbit);
+};
+$("btn-rmb-mode")?.addEventListener("click", () => {
+  labState.rightDragAction = labState.rightDragAction === "orbit" ? "pan" : "orbit";
+  syncRmbBtn();
+  setStatusHint(
+    labState.rightDragAction === "orbit"
+      ? "Clic derecho: Órbita 360° libre (Shift+Der = Pan)"
+      : "Clic derecho: Pan (Espacio+Izq = Órbita 360°)"
+  );
+});
+syncRmbBtn();
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
+  if (e.button === 1) e.preventDefault();
   canvas.setPointerCapture(e.pointerId);
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activePointers.size === 2) {
@@ -1533,7 +1554,19 @@ canvas.addEventListener("pointerdown", (e) => {
   dragMovedPx = 0;
   dragStartX = e.clientX;
   dragStartY = e.clientY;
-  panMode = e.button === 2 || e.shiftKey || labState.touchMode === "pan";
+  if (e.button === 2) {
+    dragAction = e.shiftKey ? "pan" : labState.rightDragAction;
+  } else if (e.button === 1) {
+    dragAction = e.shiftKey ? "orbit" : "pan";
+  } else if (spaceHeld || altHeld || e.altKey) {
+    dragAction = "orbit";
+  } else if (e.shiftKey || labState.touchMode === "pan") {
+    dragAction = "pan";
+  } else if (labState.mode !== "hand" && labState.touchMode !== "orbit") {
+    dragAction = "probe";
+  } else {
+    dragAction = "orbit";
+  }
   lastX = e.clientX;
   lastY = e.clientY;
 });
@@ -1574,10 +1607,10 @@ canvas.addEventListener("pointermove", (e) => {
   lastY = e.clientY;
   dragMovedPx = Math.max(dragMovedPx, Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY));
 
-  if (panMode) {
+  if (dragAction === "pan") {
     viewport.panCamera(labState.camera, dx, dy);
     renderFrame();
-  } else if (labState.mode !== "hand" && labState.touchMode !== "orbit") {
+  } else if (dragAction === "probe" && labState.mode !== "hand") {
     const rect = canvas.getBoundingClientRect();
     const pivotCss = lastDisplayPacket?.pose?.origin
       ? viewport.projectToCss(lastDisplayPacket.pose.origin)
@@ -1665,6 +1698,16 @@ let heldMechanicKey = null;
 window.addEventListener("keydown", (e) => {
   const tag = (e.target?.tagName || "").toLowerCase();
   if (tag === "input" || tag === "select" || tag === "textarea") return;
+  if (e.code === "Space" && tag !== "button") {
+    e.preventDefault();
+    spaceHeld = true;
+    setStatusHint("Órbita 360° temporal [Espacio + Arrastrar] · al soltar vuelves a la sonda");
+    return;
+  }
+  if (e.key === "Alt") {
+    altHeld = true;
+    return;
+  }
   const k = e.key.toLowerCase();
 
   // Teclas de cámara del dock (H = Pan, Y = Orbit) activas en todos los modos
@@ -1774,9 +1817,22 @@ window.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("keyup", (e) => {
+  if (e.code === "Space") {
+    spaceHeld = false;
+    return;
+  }
+  if (e.key === "Alt") {
+    altHeld = false;
+    return;
+  }
   if (e.key.toLowerCase() === heldMechanicKey) {
     heldMechanicKey = null;
   }
+});
+window.addEventListener("blur", () => {
+  spaceHeld = false;
+  altHeld = false;
+  heldMechanicKey = null;
 });
 window.addEventListener("resize", () => renderFrame());
 

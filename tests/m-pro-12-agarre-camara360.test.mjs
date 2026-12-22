@@ -83,7 +83,7 @@ test("M-PRO-12 a) 0 penetraciones en palma, metacarpianos y todas las falanges (
   }
 });
 
-test("M-PRO-12 b) Palma mirando hacia la sonda, oposición C-grip en lápiz y D4/D5 anclados fuera de la huella", () => {
+test("M-PRO-12 b) Palma mirando hacia la sonda, agarre clínico 4 dedos (D1–D4) y meñique flexible (D5) en piel", () => {
   const plane0 = new FlatPlaneSurfaceLevel0();
   for (const probeType of ["linear", "phased", "curvilinear"]) {
     const cp = solveTransducerOnSurface(
@@ -96,18 +96,20 @@ test("M-PRO-12 b) Palma mirando hacia la sonda, oposición C-grip en lápiz y D4
     const palmDot = dot3(h.frames.wrist.z, toProbe);
     assert.ok(palmDot > 0.35, `${probeType}: palma no mira a la sonda (palmDot=${palmDot.toFixed(2)})`);
 
-    for (const fk of ["thumb", "index", "middle"]) {
+    for (const fk of ["thumb", "index", "middle", "ring"]) {
       const c = h.gripContacts.find((x) => x.fingerId === fk);
+      assert.equal(c.role, "probe", `${probeType}/pencil/${fk} debe sujetar la sonda`);
       assert.ok(c.touching, `${probeType}/pencil/${fk} debe tocar la carcasa (hSd=${c.housingSignedDistCm})`);
       assert.ok(c.housingSignedDistCm < 1.2, `${probeType}/pencil/${fk} lejos (${c.housingSignedDistCm} cm)`);
       assert.ok(c.minChainHousingSdCm >= -0.05, `${probeType}/pencil/${fk} atraviesa carcasa (${c.minChainHousingSdCm})`);
+      if (fk !== "thumb") {
+        assert.ok(c.angles.pipFlex >= 30, `${probeType}/pencil/${fk} debe ir curvado abrazando la sonda (pip=${c.angles.pipFlex}°)`);
+      }
     }
-    for (const fk of ["ring", "pinky"]) {
-      const c = h.gripContacts.find((x) => x.fingerId === fk);
-      assert.equal(c.role, "skin_anchor");
-      assert.ok(c.housingSignedDistCm > 0.7, `${probeType}/pencil/${fk} debe quedar fuera de la huella (${c.housingSignedDistCm})`);
-      assert.ok(c.skinSignedDistCm <= 1.2, `${probeType}/pencil/${fk} debe descansar sobre la piel (${c.skinSignedDistCm})`);
-    }
+    const pinky = h.gripContacts.find((x) => x.fingerId === "pinky");
+    assert.equal(pinky.role, "skin_anchor");
+    assert.ok(pinky.housingSignedDistCm > 1.0, `${probeType}/pencil/pinky debe quedar fuera de la huella (${pinky.housingSignedDistCm})`);
+    assert.ok(pinky.skinSignedDistCm <= 1.2, `${probeType}/pencil/pinky debe descansar sobre la piel (${pinky.skinSignedDistCm})`);
   }
 });
 
@@ -181,4 +183,19 @@ test("M-PRO-12b) Teclas físicas Q/W/E/R/T/H/Y conectadas al dock táctil y sin 
   assert.ok(js.includes("TOUCH_MODE_TO_MECH_KEY"), "Falta mapeo TOUCH_MODE_TO_MECH_KEY para flechas");
   assert.ok(js.includes("setTouchMode(dockMode)"), "keydown debe llamar setTouchMode(dockMode)");
   assert.ok(!js.includes("Math.max(-1.42"), "No debe quedar recorte vertical de pitch en lab-basico.js");
+});
+
+test("M-PRO-13) Órbita 360° ergonómica (Clic Der / Espacio+Izq / #btn-rmb-mode) y antebrazo visible en Modo 2", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const html = fs.readFileSync(path.resolve("laboratorio-basico/index.html"), "utf8");
+  const js = fs.readFileSync(path.resolve("laboratorio-basico/lab-basico.js"), "utf8");
+  assert.ok(html.includes('id="btn-rmb-mode"'), "Falta #btn-rmb-mode en zoom-bar");
+  assert.ok(js.includes('rightDragAction: "orbit"'), "Clic derecho debe orbitar 360° por defecto");
+  assert.ok(js.includes("spaceHeld || altHeld || e.altKey"), "Espacio/Alt + Izq debe activar órbita temporal");
+  assert.ok(js.includes('labState.mode === "hand"'), "Debe mantener rama dedicada de Modo 2");
+  const handBlock = js.slice(js.indexOf('if (labState.mode === "hand")'), js.indexOf('} else if (labState.mode === "integrated"'));
+  assert.ok(handBlock.includes("showArm: true"), "Modo 2 (Mano pieza a pieza) debe conservar el antebrazo visible");
+  const intBlock = js.slice(js.indexOf('} else if (labState.mode === "integrated"'), js.indexOf("lastDisplayPacket = displayPacket;"));
+  assert.ok(intBlock.includes("showArm: Boolean(labState.showForearmInIntegrated)"), "Modo 3 (Integración) debe ocultar antebrazo por defecto");
 });

@@ -152,26 +152,26 @@ function surfaceTargetAtAngle(probeType, zLocal, angRad) {
 }
 
 /**
- * Poses calibradas en lazo cerrado (M-PRO-12) para mano derecha en marco local del transductor
+ * Poses calibradas en lazo cerrado (M-PRO-13) para mano derecha en marco local del transductor
  * (`origin` = huella en piel, `+X` = `markDir`, `+Y` = `planeNormal`, `+Z` = `beamDir`).
  *
- * La muñeca entra desde `-markDir`, `-planeNormal` de modo que la palma anatómica (`+Z_w`)
- * mira directamente al cuerpo de la sonda (`palmFacingDot >= 0.64`) con 0 penetraciones
- * en palma, metacarpianos y todas las falanges.
+ * En agarre clínico Lápiz (`pencil`), **4 dedos sujetan el transductor** (`D1` pulgar opuesto a
+ * `D2/D3/D4` flexionados abrazando el cuerpo) y solo el **meñique (`D5`)** actúa como apoyo
+ * cutáneo flexible fuera de la huella, con 0 penetraciones en palma, metacarpianos y falanges.
  */
 export const CALIBRATED_WRIST_POSES = Object.freeze({
   linear: Object.freeze({
-    pencil: Object.freeze({ wx: -10.60, wy: -1.20, wz: -4.35, rx: -30.0, ry: -15.0, rz: 0.0 }),
+    pencil: Object.freeze({ wx: -10.50, wy: -1.90, wz: -6.80, rx: -42.0, ry: -29.5, rz: 2.0 }),
     palmar: Object.freeze({ wx: -9.85, wy: -1.20, wz: -6.50, rx: -35.0, ry: -27.5, rz: -2.5 }),
     pinch: Object.freeze({ wx: -9.85, wy: -1.20, wz: -6.50, rx: -30.0, ry: -15.0, rz: -5.0 }),
   }),
   phased: Object.freeze({
-    pencil: Object.freeze({ wx: -10.76, wy: -1.20, wz: -5.92, rx: -30.0, ry: -25.0, rz: 5.0 }),
+    pencil: Object.freeze({ wx: -10.00, wy: -2.00, wz: -6.80, rx: -42.0, ry: -32.0, rz: 5.0 }),
     palmar: Object.freeze({ wx: -9.26, wy: -1.20, wz: -6.15, rx: -30.0, ry: -32.5, rz: 0.0 }),
     pinch: Object.freeze({ wx: -9.76, wy: -1.20, wz: -6.50, rx: -25.5, ry: -27.5, rz: -5.0 }),
   }),
   curvilinear: Object.freeze({
-    pencil: Object.freeze({ wx: -10.38, wy: -2.20, wz: -4.77, rx: -30.0, ry: -2.0, rz: 2.5 }),
+    pencil: Object.freeze({ wx: -10.50, wy: -1.60, wz: -6.70, rx: -42.0, ry: -39.5, rz: -4.0 }),
     palmar: Object.freeze({ wx: -11.48, wy: -1.38, wz: -6.85, rx: -35.0, ry: -30.5, rz: 0.0 }),
     pinch: Object.freeze({ wx: -10.13, wy: -1.39, wz: -6.50, rx: -30.0, ry: -5.0, rz: -5.0 }),
   }),
@@ -216,15 +216,15 @@ export function computeGripTargets(probeType = "linear", gripId = "pencil", hand
     };
   }
 
-  // pencil (lápiz bajo / C-grip + anclaje cutáneo de anular y meñique fuera de la huella)
+  // pencil (M-PRO-13: 4 dedos sujetan la sonda D1–D4 flexionados; meñique D5 flexible apoya en piel)
   return {
     wristAnchorDeltaX: s * (-widthAdjust * 0.45),
     wristPose,
     fingers: {
-      thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.4, -s * Math.PI * 0.62) },
-      index: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.5, s * Math.PI * 0.42) },
-      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -2.3, s * Math.PI * 0.44) },
-      ring: { role: "skin_anchor", localPoint: null, localNormal: null },
+      thumb: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.0, -s * Math.PI * 0.62) },
+      index: { role: "probe", ...surfaceTargetAtAngle(probeType, -4.3, s * Math.PI * 0.44) },
+      middle: { role: "probe", ...surfaceTargetAtAngle(probeType, -3.1, s * Math.PI * 0.46) },
+      ring: { role: "probe", ...surfaceTargetAtAngle(probeType, -2.0, s * Math.PI * 0.48) },
       pinky: { role: "skin_anchor", localPoint: null, localNormal: null },
     },
   };
@@ -393,8 +393,13 @@ export function solveFingerIKToTarget({
 
     if (role === "probe" && targetWorld && probePose) {
       const dTarget = Math.hypot(tip[0] - targetWorld[0], tip[1] - targetWorld[1], tip[2] - targetWorld[2]);
-      const w = fingerId === "thumb" ? 24 : 14;
+      const w = fingerId === "thumb" ? 26 : 16;
       cost += dTarget * dTarget * w;
+      if (fingerId !== "thumb") {
+        // Preferencia ergonómica de abrazo natural (dedos curvados sobre la sonda, no rectos)
+        if (res.angles.mcpFlex < 28) cost += Math.pow((28 - res.angles.mcpFlex) / 25, 2) * 5;
+        if (res.angles.pipFlex < 36) cost += Math.pow((36 - res.angles.pipFlex) / 25, 2) * 5;
+      }
     } else if (role === "skin_anchor" && surfaceField) {
       const proj = surfaceField.projectPoint(tip);
       const want = tipRadius + 0.12;
@@ -427,7 +432,7 @@ export function solveFingerIKToTarget({
 
   if (role === "probe" || (role === "skin_anchor" && surfaceField) || (role === "tucked" && (probePose || surfaceField))) {
     let bestCost = costFn(angles);
-    for (const stepDeg of [14, 6, 2.5, 1.0]) {
+    for (const stepDeg of [8, 4, 2, 1]) {
       for (let it = 0; it < 2; it++) {
         for (const k of keys) {
           const sp = boundsMap[k];
