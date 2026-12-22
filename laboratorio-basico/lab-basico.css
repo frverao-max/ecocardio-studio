@@ -867,3 +867,200 @@ details.clinical-drawer[open] > summary {
     height: 20px;
   }
 }
+
+/* ============================================================================
+   M-PRO-34 / M-PRO-35 · VENTANA EMERGENTE ANATÓMICA Y EFECTOS VISUALES GAMER
+   ============================================================================ */
+.vfx-ping-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 16;
+}
+
+.vfx-ping {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  margin-top: -11px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: vfxPingBurst 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.vfx-ping.vfx-ragnarok {
+  border: 2.5px solid #f5b841;
+  box-shadow: 0 0 18px rgba(245, 184, 65, 0.9), inset 0 0 10px rgba(73, 210, 255, 0.7);
+}
+
+.vfx-ping.vfx-persona {
+  border-radius: 3px;
+  transform: rotate(-18deg);
+  border: 3px solid #ff2a3c;
+  background: rgba(255, 42, 60, 0.25);
+  box-shadow: 4px 4px 0 #ffffff, -3px -3px 0 #111111;
+}
+
+.vfx-ping.vfx-cyber {
+  border: 2px solid #24f0ff;
+  box-shadow: 0 0 22px rgba(36, 240, 255, 0.95), 0 0 42px rgba(141, 92, 255, 0.65);
+}
+
+.vfx-ping.vfx-clinico {
+  border: 2px solid #38c6a6;
+  box-shadow: 0 0 12px rgba(56, 198, 166, 0.7);
+}
+
+@keyframes vfxPingBurst {
+  0%   { opacity: 1; transform: scale(0.5); }
+  55%  { opacity: 0.9; transform: scale(2.8); }
+  100% { opacity: 0; transform: scale(4.2); }
+}
+
+.anatomy-popup {
+  position: absolute;
+  top: 64px;
+  right: 14px;
+  width: 288px;
+  max-width: calc(100% - 28px);
+  z-index: 22;
+  padding: 12px 13px;
+  border-radius: 10px;
+  color: #f4f6f9;
+  background: rgba(16, 19, 25, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(245, 184, 65, 0.72);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  animation: popupReveal 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes popupReveal {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.anatomy-popup.vfx-ragnarok {
+  border-color: rgba(245, 184, 65, 0.85);
+  background: linear-gradient(155deg, rgba(22, 24, 30, 0.96), rgba(15, 22, 32, 0.94));
+  box-shadow: 0 0 0 1px rgba(73, 210, 255, 0.25), 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 22px rgba(245, 184, 65, 0.22);
+}
+
+.anatomy-popup.vfx-persona {
+  border-radius: 4px;
+  border: 2.5px solid #ffffff;
+  background: linear-gradient(135deg, #0d0d10 0%, #1d090e 65%, #320810 100%);
+  box-shadow: 6px 6px 0 #ff2a3c, 0 14px 32px rgba(0, 0, 0, 0.6);
+  transform: skewX(-2deg);
+}
+
+.anatomy-popup.vfx-persona > * {
+  transform: skewX(2deg);
+}
+
+.anatomy-popup.vfx-cyber {
+  border-color: rgba(36, 240, 255, 0.88);
+  background: linear-gradient(160deg, rgba(9, 17, 28, 0.95), rgba(18, 12, 34, 0.94));
+  box-shadow: 0 0 24px rgba(36, 240, 255, 0.28), inset 0 0 18px rgba(141, 92, 255, 0.16);
+}
+
+.anatomy-popup.vfx-clinico {
+  border-color: rgba(56, 198, 166, 0.65);
+  background: rgba(20, 25, 30, 0.94);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+}
+
+.anatomy-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.anatomy-popup-cat {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(245, 184, 65, 0.18);
+  color: #f5b841;
+}
+
+.anatomy-popup.vfx-persona .anatomy-popup-cat {
+  border-radius: 2px;
+  background: #ff2a3c;
+  color: #ffffff;
+}
+
+.anatomy-popup.vfx-cyber .anatomy-popup-cat {
+  background: rgba(36, 240, 255, 0.18);
+  color: #24f0ff;
+}
+
+.anatomy-popup.vfx-clinico .anatomy-popup-cat {
+  background: rgba(56, 198, 166, 0.2);
+  color: #5eead4;
+}
+
+.anatomy-popup-close {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.anatomy-popup-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.anatomy-popup-title {
+  margin: 0 0 3px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.anatomy-popup-plate {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-bottom: 7px;
+}
+
+.anatomy-popup-text {
+  margin: 0 0 6px;
+  font-size: 11.8px;
+  line-height: 1.4;
+  color: rgba(240, 244, 248, 0.92);
+}
+
+.anatomy-popup-note {
+  margin: 0 0 9px;
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 232, 240, 0.85);
+}
+
+.anatomy-popup-actions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.anatomy-popup-actions .btn {
+  flex: 1 1 auto;
+  font-size: 11px;
+  padding: 4px 7px;
+}

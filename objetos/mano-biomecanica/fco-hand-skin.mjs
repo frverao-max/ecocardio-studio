@@ -57,6 +57,12 @@ export const FCO_FINGER_JOINTS = {
   4: [[31, 12, -10], [31, 34, -11], [31, 50, -8], [31, 64, -3]],    // Meñique
 };
 
+// M-PRO-31: pre-flexión relativa intrínseca de reposo en fco-hand.bin (grados)
+// Compensada en modo aislado (!probePose) para que PIP=0°/DIP=0° sea extensión recta real
+// y PIP=105°/DIP=80° no sobre-pliegue las falanges media y distal.
+export const FCO_REST_PREFLEX_PIP_DEG = Object.freeze([0, 22.0, 15.6, 11.8, 13.2]);
+export const FCO_REST_PREFLEX_DIP_DEG = Object.freeze([0, 0.0, 11.0, 17.0, 9.0]);
+
 // Alineación de la base de la muñeca y plano medio palmar de FCO LAB al esqueleto (mm)
 // En ry <= -72 mm (puño de muñeca), el centro geométrico real de fco-hand.bin está en (+6.4, +3.2) mm.
 // Interpolar suavemente hacia (-3.0, -14.5) mm en ry >= -18 mm deja el antebrazo concéntrico con radio/cúbito
@@ -447,20 +453,24 @@ export function createFcoHandSkinInstance(parsed) {
     const fR = handResult.fingers?.ring?.angles || {};
     const fP = handResult.fingers?.pinky?.angles || {};
 
-    // Conservadores para evitar pliegues/auto-intersecciones excesivas en la malla de piel
+    // Conservadores en agarre de sonda; rango anatómico completo (M-PRO-31) en modo aislado
+    const isIsolated = !probePose;
     const tCmcFlex = clamp(fT.cmcFlex ?? 0, -15, 50);
     const tCmcAbd = clamp(fT.cmcAbd ?? 20, 0, 60);
     const tMcpFlex = clamp(fT.mcpFlex ?? 0, -10, 55);
-    const tIpFlex = clamp(fT.ipFlex ?? 0, -10, 75);
+    const tIpFlex = clamp(fT.ipFlex ?? 0, -10, isIsolated ? 80 : 75);
     const tSpreadZ = clamp((tCmcAbd - 20) * 0.45, -12, 22);
     const tPalmAbdX = clamp((tCmcAbd - 20) * 0.55, -14, 24);
 
+    const maxMcp = isIsolated ? 95 : 85;
+    const maxPip = isIsolated ? 105 : 100;
+    const maxDip = isIsolated ? 80 : 78;
     const fingerAngles = [
       [0, 0, 0, 0],
-      [clamp(fI.mcpFlex ?? 0, -22, 85), clamp(fI.mcpAbd ?? 0, -18, 18), clamp(fI.pipFlex ?? 0, 0, 100), clamp(fI.dipFlex ?? 0, 0, 78)],
-      [clamp(fM.mcpFlex ?? 0, -22, 85), clamp(fM.mcpAbd ?? 0, -18, 18), clamp(fM.pipFlex ?? 0, 0, 100), clamp(fM.dipFlex ?? 0, 0, 78)],
-      [clamp(fR.mcpFlex ?? 0, -22, 85), clamp(fR.mcpAbd ?? 0, -18, 18), clamp(fR.pipFlex ?? 0, 0, 100), clamp(fR.dipFlex ?? 0, 0, 78)],
-      [clamp(fP.mcpFlex ?? 0, -22, 85), clamp(fP.mcpAbd ?? 0, -18, 18), clamp(fP.pipFlex ?? 0, 0, 100), clamp(fP.dipFlex ?? 0, 0, 78)],
+      [clamp(fI.mcpFlex ?? 0, -22, maxMcp), clamp(fI.mcpAbd ?? 0, -18, 18), clamp(fI.pipFlex ?? 0, 0, maxPip), clamp(fI.dipFlex ?? 0, 0, maxDip)],
+      [clamp(fM.mcpFlex ?? 0, -22, maxMcp), clamp(fM.mcpAbd ?? 0, -18, 18), clamp(fM.pipFlex ?? 0, 0, maxPip), clamp(fM.dipFlex ?? 0, 0, maxDip)],
+      [clamp(fR.mcpFlex ?? 0, -22, maxMcp), clamp(fR.mcpAbd ?? 0, -18, 18), clamp(fR.pipFlex ?? 0, 0, maxPip), clamp(fR.dipFlex ?? 0, 0, maxDip)],
+      [clamp(fP.mcpFlex ?? 0, -22, maxMcp), clamp(fP.mcpAbd ?? 0, -18, 18), clamp(fP.pipFlex ?? 0, 0, maxPip), clamp(fP.dipFlex ?? 0, 0, maxDip)],
     ];
 
     const includeSubLayers = Boolean(opts.includeSubLayers);
@@ -523,11 +533,23 @@ export function createFcoHandSkinInstance(parsed) {
     const tC1 = FCO_THUMB_CENTERS[1];
     const tC2 = FCO_THUMB_CENTERS[2];
 
-    // Precomputar radianes de dedos 1..4
+    // Precomputar radianes de dedos 1..4 (en modo aislado compensamos la pre-flexión de reposo FCO)
     const fMcpFlexRad = [0, fingerAngles[1][0] * DEG2RAD, fingerAngles[2][0] * DEG2RAD, fingerAngles[3][0] * DEG2RAD, fingerAngles[4][0] * DEG2RAD];
     const fMcpAbdRad = [0, fingerAngles[1][1] * DEG2RAD, fingerAngles[2][1] * DEG2RAD, fingerAngles[3][1] * DEG2RAD, fingerAngles[4][1] * DEG2RAD];
-    const fPipRad = [0, fingerAngles[1][2] * DEG2RAD, fingerAngles[2][2] * DEG2RAD, fingerAngles[3][2] * DEG2RAD, fingerAngles[4][2] * DEG2RAD];
-    const fDipRad = [0, fingerAngles[1][3] * DEG2RAD, fingerAngles[2][3] * DEG2RAD, fingerAngles[3][3] * DEG2RAD, fingerAngles[4][3] * DEG2RAD];
+    const fPipRad = [
+      0,
+      (fingerAngles[1][2] - (isIsolated ? FCO_REST_PREFLEX_PIP_DEG[1] : 0)) * DEG2RAD,
+      (fingerAngles[2][2] - (isIsolated ? FCO_REST_PREFLEX_PIP_DEG[2] : 0)) * DEG2RAD,
+      (fingerAngles[3][2] - (isIsolated ? FCO_REST_PREFLEX_PIP_DEG[3] : 0)) * DEG2RAD,
+      (fingerAngles[4][2] - (isIsolated ? FCO_REST_PREFLEX_PIP_DEG[4] : 0)) * DEG2RAD,
+    ];
+    const fDipRad = [
+      0,
+      (fingerAngles[1][3] - (isIsolated ? FCO_REST_PREFLEX_DIP_DEG[1] : 0)) * DEG2RAD,
+      (fingerAngles[2][3] - (isIsolated ? FCO_REST_PREFLEX_DIP_DEG[2] : 0)) * DEG2RAD,
+      (fingerAngles[3][3] - (isIsolated ? FCO_REST_PREFLEX_DIP_DEG[3] : 0)) * DEG2RAD,
+      (fingerAngles[4][3] - (isIsolated ? FCO_REST_PREFLEX_DIP_DEG[4] : 0)) * DEG2RAD,
+    ];
 
     const s = 0.1 * profileScale;
     const xSign = isRight ? -1 : 1;
@@ -635,6 +657,28 @@ export function createFcoHandSkinInstance(parsed) {
           const j1 = joints[1];
           const j2 = joints[2];
 
+          // M-PRO-31: preservación procedural de volumen dorsal/palmar en IF media (PIP) e IF distal (DIP)
+          if (isIsolated) {
+            const pipPos = fPipRad[reg] > 0 ? fPipRad[reg] : 0;
+            const dipPos = fDipRad[reg] > 0 ? fDipRad[reg] : 0;
+            if (pipPos > 0.08) {
+              const dy1 = ry - j1[1];
+              if (dy1 > -7.0 && dy1 < 7.0) {
+                const g1 = Math.exp(-(dy1 * dy1) / 18.0) * Math.sin(clamp(pipPos, 0, 1.85) * 0.5);
+                if (rz < j1[2]) pz -= 1.25 * g1; // contorno dorsal condilar redondeado (cero pellizco)
+                else pz -= 0.45 * g1;            // alivio suave de pliegue palmar
+              }
+            }
+            if (dipPos > 0.08) {
+              const dy2 = ry - j2[1];
+              if (dy2 > -5.5 && dy2 < 5.5) {
+                const g2 = Math.exp(-(dy2 * dy2) / 12.0) * Math.sin(clamp(dipPos, 0, 1.45) * 0.5);
+                if (rz < j2[2]) pz -= 0.95 * g2;
+                else pz -= 0.35 * g2;
+              }
+            }
+          }
+
           // DIP (alrededor de +X palmar)
           const dAng = fDipRad[reg] * wJ2[i];
           if (Math.abs(dAng) > 1e-5) {
@@ -659,7 +703,9 @@ export function createFcoHandSkinInstance(parsed) {
             py = j0[1] + vy * ca - vz * sa;
             pz = j0[2] + vy * sa + vz * ca;
           }
-          const abd = fMcpAbdRad[reg] * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+          const abd = isIsolated
+            ? -fMcpAbdRad[reg]
+            : fMcpAbdRad[reg] * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
           if (Math.abs(abd) > 1e-5) {
             const sa = Math.sin(abd); const ca = Math.cos(abd);
             const vx = px - j0[0]; const vy = py - j0[1];
@@ -1134,7 +1180,8 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
   const tCmcFlex = clamp(fT.cmcFlex ?? 0, -15, 50);
   const tCmcAbd = clamp(fT.cmcAbd ?? 20, 0, 60);
   const tMcpFlex = clamp(fT.mcpFlex ?? 0, -10, 55);
-  const tIpFlex = clamp(fT.ipFlex ?? 0, -10, 75);
+  const isIsolatedThumb = !probePose;
+  const tIpFlex = clamp(fT.ipFlex ?? 0, -10, isIsolatedThumb ? 80 : 75);
   const tSpreadZ = clamp((tCmcAbd - 20) * 0.45, -12, 22);
   const tPalmAbdX = clamp((tCmcAbd - 20) * 0.55, -14, 24);
   const tsRad = tSpreadZ * DEG2RAD;
@@ -1148,12 +1195,16 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
   const thFlexRad = [tCmcFlex * DEG2RAD, tMcpFlex * DEG2RAD, tIpFlex * DEG2RAD];
   const thPalmAbdRad = tPalmAbdX * DEG2RAD;
 
+  const isIsolated = !probePose;
+  const maxMcp = isIsolated ? 95 : 85;
+  const maxPip = isIsolated ? 105 : 100;
+  const maxDip = isIsolated ? 80 : 78;
   const fingerAngles = [
     [0, 0, 0, 0],
-    [clamp(fI.mcpFlex ?? 0, -22, 85), clamp(fI.mcpAbd ?? 0, -18, 18), clamp(fI.pipFlex ?? 0, 0, 100), clamp(fI.dipFlex ?? 0, 0, 78)],
-    [clamp(fM.mcpFlex ?? 0, -22, 85), clamp(fM.mcpAbd ?? 0, -18, 18), clamp(fM.pipFlex ?? 0, 0, 100), clamp(fM.dipFlex ?? 0, 0, 78)],
-    [clamp(fR.mcpFlex ?? 0, -22, 85), clamp(fR.mcpAbd ?? 0, -18, 18), clamp(fR.pipFlex ?? 0, 0, 100), clamp(fR.dipFlex ?? 0, 0, 78)],
-    [clamp(fP.mcpFlex ?? 0, -22, 85), clamp(fP.mcpAbd ?? 0, -18, 18), clamp(fP.pipFlex ?? 0, 0, 100), clamp(fP.dipFlex ?? 0, 0, 78)],
+    [clamp(fI.mcpFlex ?? 0, -22, maxMcp), clamp(fI.mcpAbd ?? 0, -18, 18), clamp(fI.pipFlex ?? 0, 0, maxPip), clamp(fI.dipFlex ?? 0, 0, maxDip)],
+    [clamp(fM.mcpFlex ?? 0, -22, maxMcp), clamp(fM.mcpAbd ?? 0, -18, 18), clamp(fM.pipFlex ?? 0, 0, maxPip), clamp(fM.dipFlex ?? 0, 0, maxDip)],
+    [clamp(fR.mcpFlex ?? 0, -22, maxMcp), clamp(fR.mcpAbd ?? 0, -18, 18), clamp(fR.pipFlex ?? 0, 0, maxPip), clamp(fR.dipFlex ?? 0, 0, maxDip)],
+    [clamp(fP.mcpFlex ?? 0, -22, maxMcp), clamp(fP.mcpAbd ?? 0, -18, 18), clamp(fP.pipFlex ?? 0, 0, maxPip), clamp(fP.dipFlex ?? 0, 0, maxDip)],
   ];
 
   const s = 0.1 * profileScale;
@@ -1277,13 +1328,15 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
       let px = rest[0]; let py = rest[1]; let pz = rest[2];
       const w1 = smoothstep(rest[1], j1[1] - 4, j1[1] + 4);
       const w2 = smoothstep(rest[1], j2[1] - 4, j2[1] + 4);
-      const dAng = dipDeg * DEG2RAD * w2;
+      const effPipDeg = pipDeg - (isIsolated ? FCO_REST_PREFLEX_PIP_DEG[reg] : 0);
+      const effDipDeg = dipDeg - (isIsolated ? FCO_REST_PREFLEX_DIP_DEG[reg] : 0);
+      const dAng = effDipDeg * DEG2RAD * w2;
       if (Math.abs(dAng) > 1e-5) {
         const sa = Math.sin(dAng); const ca = Math.cos(dAng);
         const vy = py - j2[1]; const vz = pz - j2[2];
         py = j2[1] + vy * ca - vz * sa; pz = j2[2] + vy * sa + vz * ca;
       }
-      const pAng = pipDeg * DEG2RAD * w1;
+      const pAng = effPipDeg * DEG2RAD * w1;
       if (Math.abs(pAng) > 1e-5) {
         const sa = Math.sin(pAng); const ca = Math.cos(pAng);
         const vy = py - j1[1]; const vz = pz - j1[2];
@@ -1295,7 +1348,9 @@ export function computeFcoInternalSkeleton(handResult, opts = {}) {
         const vy = py - j0[1]; const vz = pz - j0[2];
         py = j0[1] + vy * ca - vz * sa; pz = j0[2] + vy * sa + vz * ca;
       }
-      const abd = abdDeg * DEG2RAD * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
+      const abd = isIsolated
+        ? -abdDeg * DEG2RAD
+        : abdDeg * DEG2RAD * (reg === 1 ? -1 : reg === 2 ? -0.3 : reg === 3 ? 0.5 : 1);
       if (Math.abs(abd) > 1e-5) {
         const sa = Math.sin(abd); const ca = Math.cos(abd);
         const vx = px - j0[0]; const vy = py - j0[1];

@@ -9,7 +9,7 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261221mpro27";
+import { Viewport3D } from "../src/webgl3d.js?v=20261222mpro35";
 import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221f";
 import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221f";
 import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221f";
@@ -47,11 +47,22 @@ import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
 } from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261221mpro27";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261221mpro29";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro35";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261221mpro28";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261222mpro35";
+import {
+  applyHandOpenClose,
+  applyFingerAbductionAdduction,
+  applyAllFingersFlexExt,
+} from "../objetos/mano-biomecanica/movimientos-globales-mano.mjs?v=20261222mpro35";
+import {
+  DEFAULT_VFX_STYLE_ID,
+  VFX_HIGHLIGHT_STYLES,
+  resolveAnatomyInspectorCard,
+  applySelectionVfxToDrawItems,
+} from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261222mpro35";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
@@ -212,6 +223,8 @@ const labState = {
     ligaments: true,
     tendons: true,
     muscles: true,
+    vessels: true,
+    nerves: false,
     softTissues: true,
     hypodermis: false,
     dermis: false,
@@ -225,6 +238,17 @@ const labState = {
   handedness: "right", // "right" | "left" (M-PRO-30)
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
   activeFinger: "thumb", // "thumb" | "index" | "middle" | "ring" | "pinky"
+  // M-PRO-32 / M-PRO-34 / M-PRO-35: movimientos globales, inspector emergente y VFX gamer
+  globalOpenClosePct: 22,
+  globalAbdAddPct: 0,
+  globalAllFlexPct: 18,
+  globalFlexChain: "all", // "all" | "mcp" | "if"
+  inspectorPopupEnabled: true,
+  vfxStyleId: DEFAULT_VFX_STYLE_ID,
+  selectedPickId: null,
+  selectedLabel: "",
+  selectedBounds: null,
+  isolateSelected: false,
 
   tx: createTransducerState({ probeType: "linear", compressPct: 12 }),
   // Sliders guardan coordenadas en el marco seleccionado para transparencia didáctica
@@ -370,6 +394,7 @@ function syncPanels() {
   $("panel-transducer").hidden = m === "hand";
   $("panel-grip").hidden = m !== "integrated";
   $("panel-hand-isolated").hidden = m !== "hand";
+  if ($("panel-hand-global-motions")) $("panel-hand-global-motions").hidden = m !== "hand";
   $("panel-hand-fingers").hidden = m !== "hand";
   $("panel-ergonomics").hidden = m === "transducer";
   if ($("panel-procedural")) $("panel-procedural").hidden = m === "transducer";
@@ -762,6 +787,17 @@ let pendingDirectInteract = false;
 let pendingInteractiveDrag = false;
 let settleTimerId = 0;
 
+function getVfxDrawList(baseList) {
+  if (!labState.selectedPickId) return baseList;
+  return applySelectionVfxToDrawItems(
+    baseList,
+    labState.selectedPickId,
+    labState.vfxStyleId,
+    performance.now() * 0.001,
+    { isolateMode: labState.isolateSelected }
+  );
+}
+
 function renderCameraOnly(maxDprOverride = null) {
   if (!cachedScene) {
     renderFrame(0);
@@ -769,7 +805,7 @@ function renderCameraOnly(maxDprOverride = null) {
   }
   viewport.render({
     camera: labState.camera,
-    drawList: cachedScene.drawList,
+    drawList: getVfxDrawList(cachedScene.drawList),
     beamPose: cachedScene.beamPose,
     probeSpec: cachedScene.probeSpec,
     depthCm: cachedScene.probeSpec.defaultDepthCm,
@@ -1132,7 +1168,7 @@ function renderFrame(dtMs = 0, opts = null) {
   cachedScene = { drawList, beamPose, probeSpec, procDyn, effInk, pal, displayPacket, handResult };
   viewport.render({
     camera: labState.camera,
-    drawList,
+    drawList: getVfxDrawList(drawList),
     beamPose,
     probeSpec,
     depthCm: probeSpec.defaultDepthCm,
@@ -1630,6 +1666,8 @@ $("btn-reset").addEventListener("click", () => {
     ligaments: true,
     tendons: true,
     muscles: true,
+    vessels: true,
+    nerves: false,
     softTissues: true,
     hypodermis: false,
     dermis: false,
@@ -1820,6 +1858,8 @@ const syncLayerCheckboxes = () => {
     ["chk-layer-ligaments", "ligaments"], ["chk-layer-ligaments-int", "ligaments"],
     ["chk-layer-tendons", "tendons"], ["chk-layer-tendons-int", "tendons"],
     ["chk-layer-muscles", "muscles"], ["chk-layer-muscles-int", "muscles"],
+    ["chk-layer-vessels", "vessels"], ["chk-layer-vessels-int", "vessels"],
+    ["chk-layer-nerves", "nerves"], ["chk-layer-nerves-int", "nerves"],
     ["chk-layer-hypodermis", "hypodermis"], ["chk-layer-hypodermis-int", "hypodermis"],
     ["chk-layer-dermis", "dermis"], ["chk-layer-dermis-int", "dermis"],
     ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
@@ -1834,6 +1874,8 @@ for (const [id, key] of [
   ["chk-layer-ligaments", "ligaments"], ["chk-layer-ligaments-int", "ligaments"],
   ["chk-layer-tendons", "tendons"], ["chk-layer-tendons-int", "tendons"],
   ["chk-layer-muscles", "muscles"], ["chk-layer-muscles-int", "muscles"],
+  ["chk-layer-vessels", "vessels"], ["chk-layer-vessels-int", "vessels"],
+  ["chk-layer-nerves", "nerves"], ["chk-layer-nerves-int", "nerves"],
   ["chk-layer-hypodermis", "hypodermis"], ["chk-layer-hypodermis-int", "hypodermis"],
   ["chk-layer-dermis", "dermis"], ["chk-layer-dermis-int", "dermis"],
   ["chk-layer-skin", "skin"], ["chk-layer-skin-int", "skin"],
@@ -1843,7 +1885,7 @@ for (const [id, key] of [
     labState.handLayers.softTissues = Boolean(labState.handLayers.ligaments || labState.handLayers.tendons);
     const anySkin = Boolean(labState.handLayers.skin || labState.handLayers.dermis || labState.handLayers.hypodermis);
     labState.handLayers.skinTranslucent = anySkin && (
-      labState.handLayers.bones || labState.handLayers.joints || labState.handLayers.ligaments || labState.handLayers.tendons || labState.handLayers.muscles
+      labState.handLayers.bones || labState.handLayers.joints || labState.handLayers.ligaments || labState.handLayers.tendons || labState.handLayers.muscles || labState.handLayers.vessels || labState.handLayers.nerves
     );
     syncLayerCheckboxes();
     renderFrame();
@@ -2313,7 +2355,10 @@ const stopDrag = (e) => {
     dragging = false;
     hadTwoFingerGesture = false;
     if (wasQuickTap && doubleTapDetector.registerTap(e.clientX, e.clientY, performance.now())) {
+      selectAndInspectPieceAt(e.clientX, e.clientY);
       focusPickedPieceAt(e.clientX, e.clientY);
+    } else if (wasQuickTap) {
+      selectAndInspectPieceAt(e.clientX, e.clientY);
     } else if (wasDragging) {
       cancelQualitySettle();
       scheduleRender({ sceneDirty: wasProbeDrag, directInteract: wasProbeDrag, interactiveDrag: false });
@@ -2489,6 +2534,259 @@ window.addEventListener("blur", () => {
   heldMechanicKey = null;
 });
 window.addEventListener("resize", () => scheduleRender({ sceneDirty: false, interactiveDrag: false }));
+
+// =============================================================================
+// M-PRO-32 · MOVIMIENTOS GLOBALES DE MANO (ABRIR/CERRAR, ABDUCCIÓN, FLEXIÓN)
+// =============================================================================
+let globalMotionAnimRaf = 0;
+let globalMotionAnimType = null; // "open_close" | "abd_add" | "all_flex" | null
+
+function stopGlobalMotionAnim() {
+  if (globalMotionAnimRaf) {
+    cancelAnimationFrame(globalMotionAnimRaf);
+    globalMotionAnimRaf = 0;
+  }
+  globalMotionAnimType = null;
+  $("btn-anim-open-close")?.classList.remove("is-active");
+  $("btn-anim-abd-add")?.classList.remove("is-active");
+  $("btn-anim-all-flex")?.classList.remove("is-active");
+  if ($("btn-anim-open-close")) $("btn-anim-open-close").textContent = "▶ Animar";
+  if ($("btn-anim-abd-add")) $("btn-anim-abd-add").textContent = "▶ Animar";
+  if ($("btn-anim-all-flex")) $("btn-anim-all-flex").textContent = "▶";
+}
+
+function applyGlobalOpenCloseUi(pct) {
+  labState.globalOpenClosePct = Math.round(pct);
+  if ($("sl-hand-open-close")) $("sl-hand-open-close").value = String(labState.globalOpenClosePct);
+  if ($("val-hand-open-close")) $("val-hand-open-close").textContent = `${labState.globalOpenClosePct}%`;
+  labState.handJoints = applyHandOpenClose(labState.handJoints, labState.globalOpenClosePct);
+  if ($("sl-arch")) $("sl-arch").value = String(Math.round(labState.handJoints.palmarArch));
+  if ($("val-arch")) $("val-arch").textContent = `${Math.round(labState.handJoints.palmarArch)}°`;
+  renderFingerSliders();
+  scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: false });
+}
+
+function applyGlobalAbdAddUi(pct) {
+  labState.globalAbdAddPct = Math.round(pct);
+  if ($("sl-hand-abd-add")) $("sl-hand-abd-add").value = String(labState.globalAbdAddPct);
+  if ($("val-hand-abd-add")) $("val-hand-abd-add").textContent = `${labState.globalAbdAddPct > 0 ? "+" : ""}${labState.globalAbdAddPct}%`;
+  labState.handJoints = applyFingerAbductionAdduction(labState.handJoints, labState.globalAbdAddPct);
+  renderFingerSliders();
+  scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: false });
+}
+
+function applyGlobalAllFlexUi(pct) {
+  labState.globalAllFlexPct = Math.round(pct);
+  if ($("sl-hand-all-flex")) $("sl-hand-all-flex").value = String(labState.globalAllFlexPct);
+  if ($("val-hand-all-flex")) $("val-hand-all-flex").textContent = `${labState.globalAllFlexPct > 0 ? "+" : ""}${labState.globalAllFlexPct}%`;
+  labState.handJoints = applyAllFingersFlexExt(labState.handJoints, labState.globalAllFlexPct, labState.globalFlexChain);
+  renderFingerSliders();
+  scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: false });
+}
+
+function toggleGlobalMotionAnim(type) {
+  if (globalMotionAnimType === type) {
+    stopGlobalMotionAnim();
+    return;
+  }
+  stopGlobalMotionAnim();
+  globalMotionAnimType = type;
+  const startMs = performance.now();
+  if (type === "open_close" && $("btn-anim-open-close")) {
+    $("btn-anim-open-close").classList.add("is-active");
+    $("btn-anim-open-close").textContent = "⏹ Detener";
+  } else if (type === "abd_add" && $("btn-anim-abd-add")) {
+    $("btn-anim-abd-add").classList.add("is-active");
+    $("btn-anim-abd-add").textContent = "⏹ Detener";
+  } else if (type === "all_flex" && $("btn-anim-all-flex")) {
+    $("btn-anim-all-flex").classList.add("is-active");
+    $("btn-anim-all-flex").textContent = "⏹";
+  }
+  const tick = (now) => {
+    if (globalMotionAnimType !== type || labState.mode !== "hand") {
+      stopGlobalMotionAnim();
+      return;
+    }
+    const sec = (now - startMs) * 0.001;
+    const wave01 = 0.5 - 0.5 * Math.cos(sec * 1.9);
+    const wave11 = Math.sin(sec * 1.9);
+    if (type === "open_close") applyGlobalOpenCloseUi(wave01 * 100);
+    else if (type === "abd_add") applyGlobalAbdAddUi(wave11 * 100);
+    else if (type === "all_flex") applyGlobalAllFlexUi(wave11 * 100);
+    globalMotionAnimRaf = requestAnimationFrame(tick);
+  };
+  globalMotionAnimRaf = requestAnimationFrame(tick);
+}
+
+$("sl-hand-open-close")?.addEventListener("input", (e) => {
+  stopGlobalMotionAnim();
+  applyGlobalOpenCloseUi(Number(e.target.value));
+});
+$("btn-hand-open-0")?.addEventListener("click", () => {
+  stopGlobalMotionAnim();
+  applyGlobalOpenCloseUi(0);
+  setStatusHint("Mano abierta completamente (0%)");
+});
+$("btn-hand-close-100")?.addEventListener("click", () => {
+  stopGlobalMotionAnim();
+  applyGlobalOpenCloseUi(100);
+  setStatusHint("Puño cerrado fisiológico (100%)");
+});
+$("btn-anim-open-close")?.addEventListener("click", () => toggleGlobalMotionAnim("open_close"));
+
+$("sl-hand-abd-add")?.addEventListener("input", (e) => {
+  stopGlobalMotionAnim();
+  applyGlobalAbdAddUi(Number(e.target.value));
+});
+$("btn-hand-adduct")?.addEventListener("click", () => {
+  stopGlobalMotionAnim();
+  applyGlobalAbdAddUi(-100);
+  setStatusHint("Dedos en aducción (juntos)");
+});
+$("btn-hand-abduct")?.addEventListener("click", () => {
+  stopGlobalMotionAnim();
+  applyGlobalAbdAddUi(100);
+  setStatusHint("Dedos en abducción (separados en abanico)");
+});
+$("btn-anim-abd-add")?.addEventListener("click", () => toggleGlobalMotionAnim("abd_add"));
+
+$("sl-hand-all-flex")?.addEventListener("input", (e) => {
+  stopGlobalMotionAnim();
+  applyGlobalAllFlexUi(Number(e.target.value));
+});
+document.querySelectorAll("[data-flex-chain]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    labState.globalFlexChain = btn.dataset.flexChain || "all";
+    document.querySelectorAll("[data-flex-chain]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.flexChain === labState.globalFlexChain);
+    });
+    applyGlobalAllFlexUi(labState.globalAllFlexPct);
+  });
+});
+$("btn-anim-all-flex")?.addEventListener("click", () => toggleGlobalMotionAnim("all_flex"));
+
+// =============================================================================
+// M-PRO-34 / M-PRO-35 · VENTANA EMERGENTE ANATÓMICA Y REALCE VFX GAMER
+// =============================================================================
+let vfxPulseRafId = 0;
+
+function stopVfxPulseLoop() {
+  if (vfxPulseRafId) {
+    cancelAnimationFrame(vfxPulseRafId);
+    vfxPulseRafId = 0;
+  }
+}
+
+function startVfxPulseLoop() {
+  if (vfxPulseRafId) return;
+  const step = () => {
+    if (!labState.selectedPickId) {
+      vfxPulseRafId = 0;
+      return;
+    }
+    if (cachedScene) renderCameraOnly(2.0);
+    vfxPulseRafId = requestAnimationFrame(step);
+  };
+  vfxPulseRafId = requestAnimationFrame(step);
+}
+
+function spawnVfxPing(cssX, cssY) {
+  const layer = $("vfx-ping-layer");
+  if (!layer) return;
+  const style = VFX_HIGHLIGHT_STYLES[labState.vfxStyleId] || VFX_HIGHLIGHT_STYLES[DEFAULT_VFX_STYLE_ID];
+  const ping = document.createElement("div");
+  ping.className = `vfx-ping ${style.cardClass}`;
+  ping.style.left = `${cssX}px`;
+  ping.style.top = `${cssY}px`;
+  layer.appendChild(ping);
+  setTimeout(() => ping.remove(), 660);
+}
+
+function syncPopupVfxTheme() {
+  const popup = $("anatomy-inspector-popup");
+  if (!popup) return;
+  const style = VFX_HIGHLIGHT_STYLES[labState.vfxStyleId] || VFX_HIGHLIGHT_STYLES[DEFAULT_VFX_STYLE_ID];
+  popup.className = `anatomy-popup ${style.cardClass}`;
+  document.querySelectorAll("[data-vfx-style]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.vfxStyle === labState.vfxStyleId);
+  });
+}
+
+function clearSelectionVfx() {
+  labState.selectedPickId = null;
+  labState.selectedLabel = "";
+  labState.selectedBounds = null;
+  labState.isolateSelected = false;
+  stopVfxPulseLoop();
+  if ($("anatomy-inspector-popup")) $("anatomy-inspector-popup").hidden = true;
+  if ($("btn-popup-isolate")) $("btn-popup-isolate").classList.remove("is-active");
+  if (cachedScene) renderCameraOnly(2.0);
+}
+
+function selectAndInspectPieceAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const cssX = clientX - rect.left;
+  const cssY = clientY - rect.top;
+  const hit = viewport.pickAtCss(cssX, cssY);
+  if (!hit) return;
+
+  const pid = hit.pickId || hit.id || "";
+  if (!pid) return;
+  labState.selectedPickId = pid;
+  labState.selectedLabel = hit.label || pid;
+  labState.selectedBounds = hit.mesh?.bounds || null;
+
+  spawnVfxPing(cssX, cssY);
+  const card = resolveAnatomyInspectorCard(pid, hit.label);
+  const style = VFX_HIGHLIGHT_STYLES[labState.vfxStyleId] || VFX_HIGHLIGHT_STYLES[DEFAULT_VFX_STYLE_ID];
+  setStatusHint(`✦ ${card.title} (${style.shortLabel})`);
+
+  const popup = $("anatomy-inspector-popup");
+  if (popup && labState.inspectorPopupEnabled) {
+    syncPopupVfxTheme();
+    if ($("popup-category")) $("popup-category").textContent = card.category;
+    if ($("popup-title")) $("popup-title").textContent = card.title;
+    if ($("popup-plate")) $("popup-plate").textContent = card.netterPlate;
+    if ($("popup-bio")) $("popup-bio").textContent = card.biomechanics;
+    if ($("popup-clinical")) $("popup-clinical").textContent = card.clinicalNote;
+    popup.hidden = false;
+  }
+  startVfxPulseLoop();
+}
+
+$("chk-inspector-popup")?.addEventListener("change", (e) => {
+  labState.inspectorPopupEnabled = e.target.checked;
+  if (!labState.inspectorPopupEnabled && $("anatomy-inspector-popup")) {
+    $("anatomy-inspector-popup").hidden = true;
+  }
+});
+
+document.querySelectorAll("[data-vfx-style]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const nextStyle = btn.dataset.vfxStyle;
+    if (!VFX_HIGHLIGHT_STYLES[nextStyle]) return;
+    labState.vfxStyleId = nextStyle;
+    syncPopupVfxTheme();
+    if (cachedScene) renderCameraOnly(2.0);
+    setStatusHint(`Efecto de realce: ${VFX_HIGHLIGHT_STYLES[nextStyle].label}`);
+  });
+});
+
+$("btn-popup-close")?.addEventListener("click", clearSelectionVfx);
+$("btn-popup-clear")?.addEventListener("click", clearSelectionVfx);
+$("btn-popup-focus")?.addEventListener("click", () => {
+  const b = labState.selectedBounds;
+  if (!b?.center) return;
+  labState.camera.target = [b.center[0], b.center[1], b.center[2]];
+  labState.camera.distance = Math.max(2.5, Math.min(18, (b.radius || 3) * 2.6));
+  if ($("lbl-zoom-dist")) $("lbl-zoom-dist").textContent = `${labState.camera.distance.toFixed(1)} cm`;
+  renderCameraOnly(2.0);
+});
+$("btn-popup-isolate")?.addEventListener("click", () => {
+  labState.isolateSelected = !labState.isolateSelected;
+  $("btn-popup-isolate")?.classList.toggle("is-active", labState.isolateSelected);
+  if (cachedScene) renderCameraOnly(2.0);
+});
 
 // Arranque inicial
 buildPaletteAndShortcutMenus();

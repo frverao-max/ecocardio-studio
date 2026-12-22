@@ -1388,7 +1388,10 @@ export class Viewport3D {
     const baseOutlineW = style.outlineWidth * inkWidthScale;
     const skipDenseOutline = fastOutlineMode || this.isSoftwareGpu;
     const drawOutlinesFor = (items) => {
-      if (!useInk || baseOutlineW <= 0.002 || items.length === 0) return;
+      const hasCustomOutline = items.some((it) => Boolean(it.outlineColor));
+      if ((!useInk || baseOutlineW <= 0.002) && !hasCustomOutline) return;
+      if (items.length === 0) return;
+      const effBaseOutlineW = Math.max(baseOutlineW, hasCustomOutline ? 0.072 : 0.0);
       gl.disable(gl.BLEND);
       gl.depthMask(true);
       gl.enable(gl.CULL_FACE);
@@ -1403,12 +1406,19 @@ export class Viewport3D {
       const maxOutlineIdx = skipDenseOutline ? 9000 : 18000;
       for (const item of items) {
         if (item.noOutline) continue;
+        const hasCustom = Boolean(item.outlineColor);
+        if (!hasCustom && (!useInk || baseOutlineW <= 0.002)) continue;
         // Skip heavy inverted-hull double-draw on ultra-dense organic meshes (>18k indices);
         // the fragment shader already draws crisp Fresnel silhouette crease ink on them!
-        if (item.mesh.indices.length > maxOutlineIdx) continue;
+        if (!hasCustom && item.mesh.indices.length > maxOutlineIdx) continue;
         gl.uniform1f(this.outlineLoc.uClipSide, item.isAnatomy ? activeClipSide : 0.0);
-        const scale = item.outlineScale ?? 1.0;
-        this.drawOutlineMesh(item.mesh, baseOutlineW * scale);
+        if (hasCustom) {
+          gl.uniform3f(this.outlineLoc.uInkColor, item.outlineColor[0], item.outlineColor[1], item.outlineColor[2]);
+        } else {
+          gl.uniform3f(this.outlineLoc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
+        }
+        const scale = item.outlineWidthScale ?? item.outlineScale ?? 1.0;
+        this.drawOutlineMesh(item.mesh, (hasCustom ? effBaseOutlineW : baseOutlineW) * scale);
       }
       gl.disable(gl.CULL_FACE);
     };

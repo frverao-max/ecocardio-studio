@@ -106,3 +106,27 @@ Tras auditar una vista macro palmar/oblicua de los dedos flexionados, se elimina
    - `appendCurvedAponeurosisFan` reemplaza la cuña plana y la barra transversal flotante por una **lámina fascial subdividida `4×4`** anclada al margen distal del retináculo flexor con 4 haces pretendinosos al ras y fascículos transversos interdigitales siguiendo el arco palmar.
 
 **Verificación:** `tests/m-pro-29-mejora-anatomica-macro.test.mjs` (`271/271` unitarias + `10/10` mecánicas en verde), captura macro palmar `docs/capturas/M-PRO-29-mejora-anatomica-macro.png` y `0` errores de consola/WebGL en Lab F1 y Eco Corazón (`?v=20261221mpro29`).
+
+
+---
+
+## 8. Corrección Procedural IFP/IFD, Movimientos Globales, Red Vascular/Nerviosa, Inspector y VFX Gamer (`M-PRO-31..35`, 2026-12-22)
+
+1. **Corrección procedural de IF media (`PIP`), IF distal (`DIP`) y abducción (`M-PRO-31`, `fco-hand-skin.mjs`):**
+   - **Diagnóstico:** en `fco-hand.bin`, las falanges en reposo tienen pre-flexión relativa intrínseca (`FCO_REST_PREFLEX_PIP_DEG = [0, 22.0, 15.6, 11.8, 13.2]°` y `FCO_REST_PREFLEX_DIP_DEG = [0, 0.0, 11.0, 17.0, 9.0]°`). Al pedir `PIP = 0°, DIP = 0°`, los dedos quedaban parcialmente flexionados; y al flexionar `PIP = 105°, DIP = 80°`, se sobre-plegaban y pellizcaban el dorso. Además `mcpAbd` aplicaba pesos asimétricos `(-1, -0.3, 0.5, 1)`.
+   - **Solución:** en modo aislado (`!probePose`, preservando 100 % la calibración de agarre de sonda `M-PRO-16..30`), tanto `updatePose` como `computeFcoInternalSkeleton` restan la pre-flexión de reposo (`effPip = pipDeg - prePip`, `effDip = dipDeg - preDip`), aplican preservación procedural de volumen dorsal condilar (`+1.25 mm` en `PIP`, `+0.95 mm` en `DIP`) con alivio de pliegue palmar, expanden ROM completo (`MCP 95°`, `PIP 105°`, `DIP 80°`, `IP pulgar 80°`) y normalizan `mcpAbd` `1:1` (`-abdDeg`).
+2. **Movimientos Globales de Mano (`M-PRO-32`, `objetos/mano-biomecanica/movimientos-globales-mano.mjs`):**
+   - `applyHandOpenClose(joints, 0..100%)`: extensión completa de mano abierta (`0%`) hasta cierre en puño fisiológico (`100%`) con cascada cubital, arco palmar (`2° → 22°`) y oposición del pulgar.
+   - `applyFingerAbductionAdduction(joints, -100..+100%)`: separación simétrica en abanico (`+100%`) y aducción hacia el eje del dedo medio D3 (`-100%`).
+   - `applyAllFingersFlexExt(joints, -100..+100%, chain)`: flexo-extensión simultánea de los 5 dedos con selector de cadena (`"all"`, `"mcp"`, `"if"` solo `PIP+DIP` + `IP` pulgar), más botones `▶ Animar` en ciclo suave `requestAnimationFrame`.
+3. **Red Vascular y Nerviosa de Mano, Muñeca y Antebrazo (`M-PRO-33`, `objetos/mano-biomecanica/vasos-mano-netter.mjs`):**
+   - `11` piezas tubulares continuas por transporte paralelo (Netter 5a ed., Lám. 449–455), acopladas al esqueleto vivo (`fcoSkel` o `handResult`):
+     - **Arterias (5):** radial + rama principal del pulgar, cubital (canal de Guyon), arco palmar superficial, arco palmar profundo, arterias digitales palmares comunes y propias (`D1–D5`).
+     - **Venas (3):** arco y red venosa dorsal de la mano, vena cefálica distal, vena basílica distal.
+     - **Nervios (3):** mediano (túnel carpiano), cubital (canal de Guyon) y ramo superficial dorsal del nervio radial.
+   - Alternables independientemente en el panel (`5b · Arterias y venas`, `5c · Nervios`) sin afectar las demás capas.
+4. **Ventana Emergente Anatómica y Efectos Visuales Gamer (`M-PRO-34` / `M-PRO-35`, `objetos/mano-biomecanica/inspector-y-vfx-mano.mjs` + `src/webgl3d.js`):**
+   - Al tocar/hacer clic con **mouse, dedo o S-Pen** sobre cualquier pieza 3D, se dispara una onda de impacto en el punto exacto (`#vfx-ping-layer`), se abre la tarjeta flotante `#anatomy-inspector-popup` (nombre oficial, categoría, lámina Netter, función biomecánica, nota clínica y botones `🎯 Enfocar` / `👁 Aislar` / `Quitar realce`) y se ilumina la malla en WebGL2 a 60 FPS usando `outlineColor`, `outlineWidthScale`, `emissive` y `highlight` pulsantes sobre `renderCameraOnly()` (0 reconstrucciones de malla).
+   - **4 estilos visuales seleccionables:** **Ragnarök** (rúnico dorado/Bifrost, por defecto), **Persona** (tinta carmesí/blanco de alto contraste), **Cyber-HIT** (escáner neón cian/violeta) y **Clínico** (sutil).
+
+**Verificación:** `tests/m-pro-31-35-mano-movimientos-vasos-vfx.test.mjs` (`5/5` en verde), regresión completa `M-PRO-21` (`162/162`), `M-PRO-23`, `M-PRO-30` (`5/5`), `F1-M01..M05` (`5/5`) y `laboratorio-basico/test-mecanicas.mjs` (`10/10`), `?v=20261222mpro35`.

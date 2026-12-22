@@ -28,6 +28,7 @@ import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mj
 import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261221mpro28";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro29";
 import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261221mpro29";
+import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro35";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -452,6 +453,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   const showLigaments = hasLayers ? (opts.layers.ligaments ?? showSoftTissues) : false;
   const showTendons = hasLayers ? (opts.layers.tendons ?? showSoftTissues) : false;
   const showMuscles = hasLayers ? Boolean(opts.layers.muscles) : false;
+  const showVessels = hasLayers ? Boolean(opts.layers.vessels) : false;
+  const showNerves = hasLayers ? Boolean(opts.layers.nerves) : false;
   const showHypodermis = hasLayers ? Boolean(opts.layers.hypodermis) : false;
   const showDermis = hasLayers ? Boolean(opts.layers.dermis) : false;
   const showSkin = hasLayers ? opts.layers.skin !== false : visualMode === "organic" || visualMode === "hybrid";
@@ -459,7 +462,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
   // M-PRO-24: durante arrastre continuo, diferir dermis/hipodermis internas (nunca si epidermis está oculta)
   const buildSubLayers = (showDermis || showHypodermis) && !(opts.deferSubLayers && showSkin);
   const skinTranslucent = hasLayers
-    ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons || showMuscles))
+    ? (opts.layers.skinTranslucent ?? (showBones || showJoints || showLigaments || showTendons || showMuscles || showVessels || showNerves))
     : visualMode === "hybrid";
   const skinOpaque = showSkin && !skinTranslucent;
 
@@ -852,6 +855,21 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         probeType: opts.probeType || handResult.probeType || null,
         surfaceField: opts.surfaceField || null,
         procedural: proc,
+      })
+    );
+  }
+
+  if (hasLayers && (showVessels || showNerves)) {
+    items.push(
+      ...buildNetterHandVesselsAndNerves(handResult, {
+        layers: { vessels: showVessels, nerves: showNerves },
+        fcoSkel,
+        showArm,
+        palette: {
+          artery: ov?.artery || [0.85, 0.16, 0.20],
+          vein: ov?.vein || [0.18, 0.44, 0.80],
+          nerve: ov?.nerve || [0.92, 0.78, 0.28],
+        },
       })
     );
   }

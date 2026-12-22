@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EcoCorazón Studio · Laboratorio Anatómico 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./lab-basico.css?v=20261222f1t08" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261222mpro35" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -182,6 +182,8 @@
           <div class="toggle-row"><label for="chk-layer-ligaments-int">3 · Ligamentos, TFCC y membrana</label><input id="chk-layer-ligaments-int" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-tendons-int">4 · Tendones, poleas y capuchón</label><input id="chk-layer-tendons-int" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-muscles-int">5 · Músculos intrínsecos (Netter)</label><input id="chk-layer-muscles-int" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-vessels-int">5b · Arterias y venas (Netter)</label><input id="chk-layer-vessels-int" type="checkbox" /></div>
+          <div class="toggle-row"><label for="chk-layer-nerves-int">5c · Nervios (Mediano/Cubital/Radial)</label><input id="chk-layer-nerves-int" type="checkbox" /></div>
           <div class="toggle-row"><label for="chk-layer-hypodermis-int">6a · Tejido subcutáneo (adiposo)</label><input id="chk-layer-hypodermis-int" type="checkbox" /></div>
           <div class="toggle-row"><label for="chk-layer-dermis-int">6b · Dermis (colágeno/vascular)</label><input id="chk-layer-dermis-int" type="checkbox" /></div>
           <div class="toggle-row"><label for="chk-layer-skin-int">6c · Capa de piel (epidermis + uñas)</label><input id="chk-layer-skin-int" type="checkbox" checked /></div>
@@ -232,6 +234,8 @@
           <div class="toggle-row"><label for="chk-layer-ligaments">3 · Ligamentos, retináculos y membrana</label><input id="chk-layer-ligaments" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-tendons">4 · Tendones, poleas y capuchón</label><input id="chk-layer-tendons" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-layer-muscles">5 · Músculos intrínsecos (Netter)</label><input id="chk-layer-muscles" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-vessels">5b · Arterias y venas (Netter)</label><input id="chk-layer-vessels" type="checkbox" checked /></div>
+          <div class="toggle-row"><label for="chk-layer-nerves">5c · Nervios (Mediano/Cubital/Radial)</label><input id="chk-layer-nerves" type="checkbox" /></div>
           <div class="toggle-row"><label for="chk-layer-hypodermis">6a · Tejido subcutáneo (adiposo)</label><input id="chk-layer-hypodermis" type="checkbox" /></div>
           <div class="toggle-row"><label for="chk-layer-dermis">6b · Dermis (colágeno/vascular)</label><input id="chk-layer-dermis" type="checkbox" /></div>
           <div class="toggle-row"><label for="chk-layer-skin">6c · Capa de piel (epidermis + uñas)</label><input id="chk-layer-skin" type="checkbox" checked /></div>
@@ -260,6 +264,63 @@
           </div>
           <div class="toggle-row"><label for="chk-sorl">Acople tendinoso SORL (0.76·PIP)</label><input id="chk-sorl" type="checkbox" checked /></div>
           <div class="toggle-row"><label for="chk-cmc-auto">Oposición conjunta CMC pulgar</label><input id="chk-cmc-auto" type="checkbox" checked /></div>
+        </div>
+      </details>
+
+      <!-- MOVIMIENTOS GLOBALES Y REALCE GAMER (MODO 2 · M-PRO-32/34/35) -->
+      <details id="panel-hand-global-motions" class="acc-group" open hidden>
+        <summary>
+          <span class="acc-title">Movimientos Globales y Realce</span>
+          <span class="acc-meta mono" id="lbl-global-motion-meta">Abrir · Abanico · Flex</span>
+        </summary>
+        <div class="acc-body">
+          <div class="slider-row">
+            <label for="sl-hand-open-close">Abrir / Cerrar mano</label>
+            <span class="val mono" id="val-hand-open-close">22%</span>
+            <input id="sl-hand-open-close" type="range" min="0" max="100" step="1" value="22" />
+          </div>
+          <div class="pill-row" style="gap:4px;">
+            <button id="btn-hand-open-0" type="button" class="btn">✋ Abrir 0%</button>
+            <button id="btn-hand-close-100" type="button" class="btn">✊ Puño 100%</button>
+            <button id="btn-anim-open-close" type="button" class="btn" title="Animar ciclo Abrir ↔ Cerrar">▶ Animar</button>
+          </div>
+
+          <div class="slider-row" style="margin-top:4px;">
+            <label for="sl-hand-abd-add">Abducción / Aducción dedos</label>
+            <span class="val mono" id="val-hand-abd-add">0%</span>
+            <input id="sl-hand-abd-add" type="range" min="-100" max="100" step="2" value="0" />
+          </div>
+          <div class="pill-row" style="gap:4px;">
+            <button id="btn-hand-adduct" type="button" class="btn">Juntar</button>
+            <button id="btn-hand-abduct" type="button" class="btn">Separar</button>
+            <button id="btn-anim-abd-add" type="button" class="btn" title="Animar ciclo Abducción ↔ Aducción">▶ Animar</button>
+          </div>
+
+          <div class="slider-row" style="margin-top:4px;">
+            <label for="sl-hand-all-flex">Flexión / Extensión global</label>
+            <span class="val mono" id="val-hand-all-flex">18%</span>
+            <input id="sl-hand-all-flex" type="range" min="-100" max="100" step="2" value="18" />
+          </div>
+          <div class="pill-row" role="group" aria-label="Cadena de flexión global" style="gap:4px;">
+            <button type="button" class="btn is-active" data-flex-chain="all">Todos</button>
+            <button type="button" class="btn" data-flex-chain="mcp">Solo MCP</button>
+            <button type="button" class="btn" data-flex-chain="if">Solo IF (PIP+DIP)</button>
+            <button id="btn-anim-all-flex" type="button" class="btn" title="Animar Flexión ↔ Extensión">▶</button>
+          </div>
+
+          <div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-subtle);">
+            <div class="toggle-row">
+              <label for="chk-inspector-popup">Ventana emergente al tocar</label>
+              <input id="chk-inspector-popup" type="checkbox" checked />
+            </div>
+            <div class="sub-label" style="margin-top:4px;">Efecto visual de realce (toque / lápiz)</div>
+            <div class="pill-row" id="vfx-style-row" style="flex-wrap:wrap;gap:4px;">
+              <button type="button" class="btn is-active" data-vfx-style="ragnarok">⚡ Ragnarök</button>
+              <button type="button" class="btn" data-vfx-style="persona">★ Persona</button>
+              <button type="button" class="btn" data-vfx-style="cyber_hit">◈ Cyber-HIT</button>
+              <button type="button" class="btn" data-vfx-style="clinico">Clínico</button>
+            </div>
+          </div>
         </div>
       </details>
 
@@ -563,6 +624,26 @@
         <button id="btn-focus" type="button" class="btn" title="Reencuadrar vista (F)">F</button>
       </div>
 
+      <!-- CAPA DE ONDA/IMPACTO VFX AL TOCAR CON MOUSE/LÁPIZ/DEDO (M-PRO-35) -->
+      <div id="vfx-ping-layer" class="vfx-ping-layer" aria-hidden="true"></div>
+
+      <!-- VENTANA EMERGENTE DE IDENTIFICACIÓN ANATÓMICA (M-PRO-34/35) -->
+      <div id="anatomy-inspector-popup" class="anatomy-popup vfx-ragnarok" hidden role="dialog" aria-label="Inspector anatómico">
+        <div class="anatomy-popup-header">
+          <span id="popup-category" class="anatomy-popup-cat">Estructura</span>
+          <button id="btn-popup-close" type="button" class="anatomy-popup-close" title="Cerrar y quitar realce">✕</button>
+        </div>
+        <h3 id="popup-title" class="anatomy-popup-title">Estructura anatómica</h3>
+        <div id="popup-plate" class="anatomy-popup-plate mono">Netter</div>
+        <p id="popup-bio" class="anatomy-popup-text"></p>
+        <p id="popup-clinical" class="anatomy-popup-note"></p>
+        <div class="anatomy-popup-actions">
+          <button id="btn-popup-focus" type="button" class="btn">🎯 Enfocar</button>
+          <button id="btn-popup-isolate" type="button" class="btn">👁 Aislar</button>
+          <button id="btn-popup-clear" type="button" class="btn">Quitar realce</button>
+        </div>
+      </div>
+
       <!-- BARRA DE ESTADO DISCRETA (atajo activo / pieza enfocada) -->
       <div id="stage-hint" class="stage-hint">
         Izq: Sonda (Q/W/E/R/T) · Der o Espacio+Izq: Órbita 360° · Shift+Der / Rueda: Pan · Pellizco: Zoom
@@ -570,6 +651,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261222f1t08"></script>
+  <script type="module" src="./lab-basico.js?v=20261222mpro35"></script>
 </body>
 </html>

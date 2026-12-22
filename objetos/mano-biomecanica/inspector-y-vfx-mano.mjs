@@ -1,0 +1,344 @@
+/**
+ * Inspector Anatómico Emergente y Motor de Efectos Visuales de Selección (`M-PRO-34` / `M-PRO-35`).
+ * (`objetos/mano-biomecanica/inspector-y-vfx-mano.mjs`).
+ *
+ * Módulo puro: CERO dependencias de DOM o WebGL.
+ * Provee:
+ *   1. `VFX_HIGHLIGHT_STYLES`: 4 perfiles de realce visual al tocar/clic (Ragnarök, Persona, Cyber-HIT, Clínico).
+ *   2. `resolveAnatomyInspectorCard(pickId, fallbackLabel)`: ficha anatómica completa (título,
+ *      categoría, lámina Netter, función biomecánica y relevancia clínica).
+ *   3. `applySelectionVfxToDrawItems(items, selectedId, styleId, timeSec, opts)`: aplica el realce
+ *      en tiempo real sobre los `drawItems` del motor WebGL2 (sin mutar mallas originales).
+ */
+
+export const DEFAULT_VFX_STYLE_ID = "ragnarok";
+
+export const VFX_HIGHLIGHT_STYLES = Object.freeze({
+  ragnarok: Object.freeze({
+    id: "ragnarok",
+    label: "Ragnarök (Rúnico)",
+    shortLabel: "Ragnarök",
+    accentHex: "#f5b841",
+    secondaryHex: "#49d2ff",
+    outlineRgb: [0.98, 0.76, 0.28],
+    glowTint: [1.0, 0.80, 0.34],
+    baseEmissive: 0.34,
+    pulseAmp: 0.16,
+    pulseHz: 1.6,
+    highlightBoost: 0.72,
+    outlineScale: 2.25,
+    dimOthersOpacity: 0.88,
+    cardClass: "vfx-ragnarok",
+  }),
+  persona: Object.freeze({
+    id: "persona",
+    label: "Persona (Tinta Pop)",
+    shortLabel: "Persona",
+    accentHex: "#ff2a3c",
+    secondaryHex: "#ffffff",
+    outlineRgb: [1.0, 0.14, 0.22],
+    glowTint: [1.0, 0.24, 0.32],
+    baseEmissive: 0.38,
+    pulseAmp: 0.22,
+    pulseHz: 2.6,
+    highlightBoost: 0.82,
+    outlineScale: 2.6,
+    dimOthersOpacity: 0.84,
+    cardClass: "vfx-persona",
+  }),
+  cyber_hit: Object.freeze({
+    id: "cyber_hit",
+    label: "HIT (Cyber-Táctico)",
+    shortLabel: "Cyber-HIT",
+    accentHex: "#24f0ff",
+    secondaryHex: "#8d5cff",
+    outlineRgb: [0.14, 0.94, 1.0],
+    glowTint: [0.22, 0.96, 1.0],
+    baseEmissive: 0.40,
+    pulseAmp: 0.20,
+    pulseHz: 2.2,
+    highlightBoost: 0.85,
+    outlineScale: 2.35,
+    dimOthersOpacity: 0.78,
+    cardClass: "vfx-cyber",
+  }),
+  clinico: Object.freeze({
+    id: "clinico",
+    label: "Clínico Sutil",
+    shortLabel: "Clínico",
+    accentHex: "#38c6a6",
+    secondaryHex: "#e6f4f1",
+    outlineRgb: [0.22, 0.78, 0.65],
+    glowTint: [0.35, 0.88, 0.76],
+    baseEmissive: 0.20,
+    pulseAmp: 0.08,
+    pulseHz: 1.1,
+    highlightBoost: 0.45,
+    outlineScale: 1.6,
+    dimOthersOpacity: 0.95,
+    cardClass: "vfx-clinico",
+  }),
+});
+
+/** Diccionario anatómico detallado por `pickId` o prefijo. */
+const ANATOMY_CARDS_EXACT = Object.freeze({
+  hand_artery_radial: {
+    title: "Arteria radial y rama principal del pulgar",
+    category: "Vascular · Arterial",
+    netterPlate: "Netter Lám. 449, 450, 454",
+    biomechanics: "Recorre el canal del pulso radial, cruza la tabaquera anatómica y forma el arco palmar profundo.",
+    clinicalNote: "Referencia primaria para palpación de pulso, punción arterial y prueba de Allen.",
+  },
+  hand_artery_ulnar: {
+    title: "Arteria cubital (canal de Guyon)",
+    category: "Vascular · Arterial",
+    netterPlate: "Netter Lám. 449, 450",
+    biomechanics: "Ingresa a la mano por el canal de Guyon junto al pisiforme y origina el arco palmar superficial.",
+    clinicalNote: "Aporte dominante de la irrigación palmar superficial; evaluar permeabilidad con Doppler.",
+  },
+  hand_artery_palmar_arch_superficial: {
+    title: "Arco palmar arterial superficial",
+    category: "Vascular · Arterial",
+    netterPlate: "Netter Lám. 449",
+    biomechanics: "Anastomosis sobre los tendones flexores que origina las arterias digitales palmares comunes.",
+    clinicalNote: "Asegura flujo colateral a los dedos durante la compresión palmar al sujetar instrumentos.",
+  },
+  hand_artery_palmar_arch_deep: {
+    title: "Arco palmar arterial profundo",
+    category: "Vascular · Arterial",
+    netterPlate: "Netter Lám. 450",
+    biomechanics: "Anastomosis profunda sobre las bases metacarpianas alimentada principalmente por la arteria radial.",
+    clinicalNote: "Irriga musculatura intrínseca y mantiene perfusión distal si el arco superficial se comprime.",
+  },
+  hand_artery_digital_palmar: {
+    title: "Arterias digitales palmares comunes y propias",
+    category: "Vascular · Arterial",
+    netterPlate: "Netter Lám. 449, 450",
+    biomechanics: "Acompañan ambos bordes palmares de cada dedo flexionando en continuidad con MCP, PIP y DIP.",
+    clinicalNote: "Riesgo de isquemia digital en compresión sostenida por pinza alta o lesiones punzantes.",
+  },
+  hand_vein_dorsal_arch: {
+    title: "Arco y red venosa dorsal de la mano",
+    category: "Vascular · Venoso",
+    netterPlate: "Netter Lám. 453, 455",
+    biomechanics: "Drena la sangre venosa de dedos y dorso palmar hacia las venas cefálica y basílica.",
+    clinicalNote: "Zona clásica de acceso venoso periférico; las venas dorsales se tensan al flexionar los nudillos.",
+  },
+  hand_vein_cephalic: {
+    title: "Vena cefálica (segmento distal radial)",
+    category: "Vascular · Venoso",
+    netterPlate: "Netter Lám. 453, 455",
+    biomechanics: "Nace en el borde radial del arco venoso dorsal y asciende por la cara lateral del antebrazo.",
+    clinicalNote: "Referencia superficial clave en ecografía vascular de miembro superior.",
+  },
+  hand_vein_basilic: {
+    title: "Vena basílica (segmento distal cubital)",
+    category: "Vascular · Venoso",
+    netterPlate: "Netter Lám. 453, 455",
+    biomechanics: "Nace en el borde cubital del arco venoso dorsal y asciende medialmente hacia el codo.",
+    clinicalNote: "Importante en drenaje medial del antebrazo y mapeo pre-cateterismo.",
+  },
+  hand_nerve_median: {
+    title: "Nervio mediano (túnel carpiano)",
+    category: "Sistema Nervioso",
+    netterPlate: "Netter Lám. 449, 450",
+    biomechanics: "Atraviesa el túnel carpiano bajo el retináculo flexor; inerva la eminencia tenar y sensibilidad palmar D1–D3 y mitad radial D4.",
+    clinicalNote: "Comprimido cuando la flexo-extensión o desviación cubital eleva la presión carpiana > 25–30 mmHg (Keir 2007).",
+  },
+  hand_nerve_ulnar: {
+    title: "Nervio cubital (canal de Guyon)",
+    category: "Sistema Nervioso",
+    netterPlate: "Netter Lám. 449, 450",
+    biomechanics: "Controla los músculos interóseos (abducción/aducción), aductor del pulgar, hipotenar y sensibilidad de D5 y mitad cubital D4.",
+    clinicalNote: "Vulnerable al apoyo prolongado del borde hipotenar con alta presión.",
+  },
+  hand_nerve_radial_superficial: {
+    title: "Nervio radial (ramo superficial dorsal)",
+    category: "Sistema Nervioso",
+    netterPlate: "Netter Lám. 454, 455",
+    biomechanics: "Aporta inervación sensitiva cutánea al dorso radial de la mano, pulgar, índice y parte del dedo medio.",
+    clinicalNote: "Discurre superficial junto a la estiloides radial y la tabaquera anatómica.",
+  },
+  netter_flexor_tendons: {
+    title: "Tendones flexores (FDS / FDP / FPL)",
+    category: "Tendones y Poleas",
+    netterPlate: "Netter Lám. 446, 448",
+    biomechanics: "FDS flexiona la articulación IF media (PIP); FDP flexiona la IF distal (DIP) y FPL flexiona la IF del pulgar.",
+    clinicalNote: "Deslizan bajo las poleas A1–A4 manteniendo brazo de palanca sin efecto cuerda de arco.",
+  },
+  netter_flexor_pulleys: {
+    title: "Poleas anulares fibrosas (A1–A4)",
+    category: "Tendones y Poleas",
+    netterPlate: "Netter Lám. 448",
+    biomechanics: "Sujetan los tendones flexores pegados a las falanges durante la flexión profunda de PIP y DIP.",
+    clinicalNote: "A2 y A4 son biomecánicamente críticas; A1 es el sitio típico de dedo en resorte.",
+  },
+  netter_extensor_tendons: {
+    title: "Tendones extensores y capuchón dorsal",
+    category: "Tendones y Poleas",
+    netterPlate: "Netter Lám. 452, 457",
+    biomechanics: "Extienden MCP y coordinan con lumbricales/interóseos la extensión fina de IF media (PIP) e IF distal (DIP).",
+    clinicalNote: "Las bandas sagitales centran el tendón extensor sobre cada cabeza metacarpiana.",
+  },
+  netter_wrist_ligaments: {
+    title: "Retináculos y ligamentos del carpo",
+    category: "Ligamentos y Cápsula",
+    netterPlate: "Netter Lám. 442, 443, 456",
+    biomechanics: "Estabilizan las dos filas del carpo y forman el techo del túnel carpiano y los 6 compartimentos extensores.",
+    clinicalNote: "El retináculo flexor protege y delimita el paso del nervio mediano y los 9 tendones flexores.",
+  },
+  netter_hand_ligaments: {
+    title: "Placas palmares y ligamentos colaterales",
+    category: "Ligamentos y Cápsula",
+    netterPlate: "Netter Lám. 446",
+    biomechanics: "Evitan la hiperextensión de MCP/PIP/DIP y dan estabilidad lateral en abducción y pinza.",
+    clinicalNote: "Los colaterales MCP se tensan en flexión y se relajan en extensión (permitiendo abducción en abanico).",
+  },
+  hand_fco_skin: {
+    title: "Epidermis y relieve cutáneo (Malla FCO LAB)",
+    category: "Piel · Capa 6c",
+    netterPlate: "Anatomía de superficie",
+    biomechanics: "Envoltura cutánea deformada proceduralmente con preservación de volumen dorsal en PIP/DIP y pulpejos elásticos.",
+    clinicalNote: "Reduce su opacidad en modo Híbrido para inspeccionar estructuras internas.",
+  },
+  hand_fco_nails: {
+    title: "Láminas ungueales (D1–D5)",
+    category: "Piel · Anexos",
+    netterPlate: "Anatomía de superficie",
+    biomechanics: "Refuerzan rígidamente el dorso de la falange distal mejorando la discriminación táctil del pulpejo.",
+    clinicalNote: "Acompañan fielmente la flexión IF distal (DIP).",
+  },
+});
+
+/**
+ * Resuelve la ficha estructurada de cualquier pieza tocada en el visor 3D.
+ */
+export function resolveAnatomyInspectorCard(pickId = "", fallbackLabel = "") {
+  const id = String(pickId || "").trim();
+  const exact = ANATOMY_CARDS_EXACT[id];
+  if (exact) {
+    return { id, ...exact };
+  }
+
+  const low = id.toLowerCase();
+  const label = fallbackLabel || id || "Estructura anatómica";
+
+  if (low.includes("muscle") || low.includes("thenar") || low.includes("hypothenar") || low.includes("inteross") || low.includes("lumbrical") || low.includes("aponeurosis")) {
+    return {
+      id,
+      title: label,
+      category: "Músculos Intrínsecos",
+      netterPlate: "Netter Lám. 447–451",
+      biomechanics: "Genera oposición del pulgar, abducción/aducción digital (interóseos) y flexión MCP + extensión IF (lumbricales).",
+      clinicalNote: "El motor procedural abulta el vientre muscular según la activación articular en tiempo real.",
+    };
+  }
+  if (low.includes("radius") || low.includes("ulna") || low.includes("forearm") || low.includes("humerus")) {
+    return {
+      id,
+      title: label,
+      category: "Esqueleto · Antebrazo",
+      netterPlate: "Netter Lám. 427",
+      biomechanics: "El radio rota helicoidalmente alrededor del cúbito fijo durante la prono-supinación (±85°).",
+      clinicalNote: "Morfometría distal calibrada: inclinación radial 22.8°, tilt volar 13.5° (PMID 41508619).",
+    };
+  }
+  if (low.includes("carpal") || low.includes("scaphoid") || low.includes("lunate") || low.includes("trapez") || low.includes("hamate") || low.includes("capitate") || low.includes("pisiform") || low.includes("triquetrum")) {
+    return {
+      id,
+      title: label,
+      category: "Esqueleto · Carpo",
+      netterPlate: "Netter Lám. 440–441",
+      biomechanics: "Puente osteoarticular de 8 huesos en 2 filas que transmite carga axial entre los 5 metacarpianos y el radio/TFCC.",
+      clinicalNote: "El hueso grande se alinea en X = 0 con el eje longitudinal del 3.er metacarpiano.",
+    };
+  }
+  if (low.includes("joint") || low.includes("cartilage") || low.includes("tfcc")) {
+    return {
+      id,
+      title: label,
+      category: "Articulación / Cartílago",
+      netterPlate: "Netter Lám. 442, 446",
+      biomechanics: "Superficie articular de baja fricción que guía los ejes de bisagra (PIP/DIP), condiloide (MCP) y silla de montar (CMC pulgar).",
+      clinicalNote: "Las articulaciones IFP (PIP) e IFD (DIP) operan con acople SORL 0.76·PIP (Hahn 1995).",
+    };
+  }
+  if (low.includes("bone") || low.includes("finger") || low.includes("phalan") || low.includes("meta") || low.includes("hand_skeleton") || low.includes("sesamoid")) {
+    return {
+      id,
+      title: label,
+      category: "Esqueleto · Mano y Dedos",
+      netterPlate: "Netter Lám. 444–445",
+      biomechanics: "Palancas óseas articuladas (metacarpianos + falanges proximal, media y distal) con epífisis bicondilares.",
+      clinicalNote: "Soporta flexo-extensión global, abducción/aducción lateral y oposición del pulgar.",
+    };
+  }
+  if (low.includes("probe") || low.includes("transducer")) {
+    return {
+      id,
+      title: label,
+      category: "Transductor Ecográfico",
+      netterPlate: "Instrumento SE(3)",
+      biomechanics: "Cuerpo rígido con 6 grados de libertad (Slide U/V, Rotate, Tilt, Rock, Compress) acoplado a la superficie.",
+      clinicalNote: "Usa las teclas Q/W/E/R/T o el dock táctil para manipular la sonda.",
+    };
+  }
+  return {
+    id,
+    title: label,
+    category: "Estructura 3D",
+    netterPlate: "Estudio 3D EcoCorazón",
+    biomechanics: "Elemento geométrico interactivo del visor 3D.",
+    clinicalNote: "Puedes aislarlo, enfocarlo con la cámara o cambiar el estilo visual de realce.",
+  };
+}
+
+/**
+ * Aplica el efecto visual de realce sobre el arreglo de `drawItems` sin mutar las mallas originales.
+ * @param {Array<object>} items
+ * @param {string|null} selectedId
+ * @param {string} styleId
+ * @param {number} timeSec
+ * @param {{ isolateMode?: boolean }} opts
+ */
+export function applySelectionVfxToDrawItems(items, selectedId, styleId = DEFAULT_VFX_STYLE_ID, timeSec = 0, opts = {}) {
+  if (!selectedId || !Array.isArray(items) || items.length === 0) return items;
+  const style = VFX_HIGHLIGHT_STYLES[styleId] || VFX_HIGHLIGHT_STYLES[DEFAULT_VFX_STYLE_ID];
+  const wave = 0.5 + 0.5 * Math.sin(timeSec * Math.PI * 2 * style.pulseHz);
+  const emissiveVal = style.baseEmissive + style.pulseAmp * wave;
+  const hiVal = Math.min(1.0, style.highlightBoost + 0.14 * wave);
+  const isolateMode = Boolean(opts.isolateMode);
+
+  return items.map((it) => {
+    const pid = it.pickId || it.id || "";
+    const isMatch = pid === selectedId || it.id === selectedId;
+    if (isMatch) {
+      const baseCol = it.color || [0.85, 0.85, 0.85];
+      const mixT = 0.24 + 0.14 * wave;
+      const boostedColor = [
+        Math.min(1, baseCol[0] * (1 - mixT) + style.glowTint[0] * mixT),
+        Math.min(1, baseCol[1] * (1 - mixT) + style.glowTint[1] * mixT),
+        Math.min(1, baseCol[2] * (1 - mixT) + style.glowTint[2] * mixT),
+      ];
+      return {
+        ...it,
+        color: boostedColor,
+        highlight: hiVal,
+        emissive: emissiveVal,
+        outlineColor: style.outlineRgb,
+        outlineWidthScale: style.outlineScale,
+        noOutline: false,
+      };
+    }
+
+    // Atenuación elegante del resto en modo aislar o en estilos de alto enfoque
+    if (isolateMode && (it.opacity ?? 1) > 0.25 && !it.alwaysOnTop) {
+      return {
+        ...it,
+        opacity: Math.min(it.opacity ?? 1, 0.20),
+        noOutline: true,
+      };
+    }
+    return it;
+  });
+}
