@@ -92,6 +92,7 @@ test("M-PRO-48.3: wiring UI de presets de Ventanas Eco y Monitor muscular + anti
     assert.ok(html.includes(`data-eco-window="${w}"`), `index.html debe incluir botón data-eco-window="${w}"`);
   }
   assert.ok(html.includes('id="active-muscles-list"'), "index.html debe incluir #active-muscles-list");
-  assert.match(js, /ventanas-eco-presets\.mjs\?v=2026\d{4}mpro\d+/, "lab-basico.js debe importar ventanas-eco-presets.mjs con anti-caché");
+  const ctrl = fs.readFileSync(path.resolve("laboratorio-basico/atlas-y-ventanas-controller.mjs"), "utf8");
+  assert.match(ctrl, /ventanas-eco-presets\.mjs\?v=2026\d{4}mpro\d+/, "atlas-y-ventanas-controller.mjs debe importar ventanas-eco-presets.mjs con anti-caché");
   assert.match(html, /\.\/lab-basico\.js\?v=2026\d{4}mpro\d+/, "index.html debe cargar lab-basico.js con anti-caché");
 });

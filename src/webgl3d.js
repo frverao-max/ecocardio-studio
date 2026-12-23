@@ -741,6 +741,8 @@ export class Viewport3D {
 
     // Per-mesh GPU buffer cache (avoids re-uploading 330k+ triangles twice per frame!)
     this.meshCache = new WeakMap();
+    // M-PRO-49: Pool Zero-GC de VAO/VBO por item.id para mallas procedurales recreadas por frame (0 fugas VRAM)
+    this.idBufferPool = new Map();
 
     // Shared scratch VAO for short-lived dynamic geometry (beam fan, gizmo arcs)
     this.vao = gl.createVertexArray();
@@ -856,8 +858,72 @@ export class Viewport3D {
     return { eye, viewProj };
   }
 
-  bindMeshVao(mesh) {
+  bindMeshVao(mesh, poolId = null) {
     const gl = this.gl;
+    // M-PRO-49: Mallas procedurales recreadas por frame reutilizan 1 VAO + 3 VBO por item.id (0 fugas VRAM, 0 upload en cámara/contorno)
+    if (poolId && !mesh.ephemeral && mesh._gpuVersion === undefined) {
+      let entry = this.idBufferPool.get(poolId);
+      if (!entry) {
+        const vao = gl.createVertexArray();
+        const posBuf = gl.createBuffer();
+        const normBuf = gl.createBuffer();
+        const idxBuf = gl.createBuffer();
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.DYNAMIC_DRAW);
+
+        entry = {
+          vao,
+          posBuf,
+          normBuf,
+          idxBuf,
+          posCap: mesh.positions.byteLength,
+          normCap: mesh.normals.byteLength,
+          idxCap: mesh.indices.byteLength,
+          lastMeshRef: mesh,
+        };
+        this.idBufferPool.set(poolId, entry);
+        return;
+      }
+
+      gl.bindVertexArray(entry.vao);
+      if (entry.lastMeshRef !== mesh) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.posBuf);
+        if (mesh.positions.byteLength <= entry.posCap) {
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.positions);
+        } else {
+          gl.bufferData(gl.ARRAY_BUFFER, mesh.positions, gl.DYNAMIC_DRAW);
+          entry.posCap = mesh.positions.byteLength;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, entry.normBuf);
+        if (mesh.normals.byteLength <= entry.normCap) {
+          gl.bufferSubData(gl.ARRAY_BUFFER, 0, mesh.normals);
+        } else {
+          gl.bufferData(gl.ARRAY_BUFFER, mesh.normals, gl.DYNAMIC_DRAW);
+          entry.normCap = mesh.normals.byteLength;
+        }
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, entry.idxBuf);
+        if (mesh.indices.byteLength <= entry.idxCap) {
+          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, 0, mesh.indices);
+        } else {
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.DYNAMIC_DRAW);
+          entry.idxCap = mesh.indices.byteLength;
+        }
+        entry.lastMeshRef = mesh;
+      }
+      return;
+    }
+
     // Ephemeral per-frame meshes (beam fan, probe transforms, Blender gizmos) ALWAYS reuse the single scratch VAO (zero GPU leaks!)
     if (mesh.ephemeral || (mesh.indices.length < 600 && mesh._gpuVersion === undefined)) {
       gl.bindVertexArray(this.vao);
@@ -923,9 +989,9 @@ export class Viewport3D {
     }
   }
 
-  drawMesh(mesh, colorRgba, emissive = 0, highlight = 0, shininess = 28, inkStrength = 0, materialId = 0) {
+  drawMesh(mesh, colorRgba, emissive = 0, highlight = 0, shininess = 28, inkStrength = 0, materialId = 0, poolId = null) {
     const gl = this.gl;
-    this.bindMeshVao(mesh);
+    this.bindMeshVao(mesh, poolId);
     gl.uniform4f(this.loc.uColor, colorRgba[0], colorRgba[1], colorRgba[2], colorRgba[3]);
     gl.uniform1f(this.loc.uEmissive, emissive);
     gl.uniform1f(this.loc.uHighlight, highlight);
@@ -935,9 +1001,9 @@ export class Viewport3D {
     gl.drawElements(gl.TRIANGLES, mesh.renderIndexCount || mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
 
-  drawOutlineMesh(mesh, outlineWidth) {
+  drawOutlineMesh(mesh, outlineWidth, poolId = null) {
     const gl = this.gl;
-    this.bindMeshVao(mesh);
+    this.bindMeshVao(mesh, poolId);
     gl.uniform1f(this.outlineLoc.uOutlineWidth, outlineWidth);
     gl.drawElements(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_INT, 0);
   }
@@ -1418,7 +1484,7 @@ export class Viewport3D {
           gl.uniform3f(this.outlineLoc.uInkColor, style.ink[0], style.ink[1], style.ink[2]);
         }
         const scale = item.outlineWidthScale ?? item.outlineScale ?? 1.0;
-        this.drawOutlineMesh(item.mesh, (hasCustom ? effBaseOutlineW : baseOutlineW) * scale);
+        this.drawOutlineMesh(item.mesh, (hasCustom ? effBaseOutlineW : baseOutlineW) * scale, item.id || null);
       }
       gl.disable(gl.CULL_FACE);
     };
@@ -1468,7 +1534,7 @@ export class Viewport3D {
         const itemClip = item.isAnatomy ? activeClipSide : 0.0;
         gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
         gl.uniform1f(this.loc.uClipSide, itemClip);
-        this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS, item.materialId || 0);
+        this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS, item.materialId || 0, item.id || null);
       }
     };
 
@@ -1546,7 +1612,7 @@ export class Viewport3D {
       }
       gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
       gl.uniform1f(this.loc.uClipSide, itemClip);
-      this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS, item.materialId || 0);
+      this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, inkS, item.materialId || 0, item.id || null);
     }
     gl.disable(gl.CULL_FACE);
 
@@ -1597,7 +1663,7 @@ export class Viewport3D {
           gl.disable(gl.CULL_FACE);
         }
         gl.depthMask(false);
-        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, 0.0, item.materialId || 6);
+        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0, hi, item.shininess || 24, 0.0, item.materialId || 6, item.id || null);
       }
       gl.uniform1f(this.loc.uSkinEdgeFade, 0.0);
       gl.disable(gl.CULL_FACE);
@@ -1613,7 +1679,7 @@ export class Viewport3D {
       gl.polygonOffset(-1.5, -1.5);
       for (const item of surfaceOverlays) {
         const hi = hoveredId && item.pickId === hoveredId ? 1.0 : 0.0;
-        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0.45, hi, item.shininess || 20, 0.0);
+        this.drawMesh(item.mesh, [...item.color3D, item.opacity], item.emissive || 0.45, hi, item.shininess || 20, 0.0, 0, item.id || null);
       }
       gl.disable(gl.POLYGON_OFFSET_FILL);
     }
