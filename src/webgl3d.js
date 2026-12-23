@@ -1832,8 +1832,10 @@ export class Viewport3D {
         item.pickId &&
           (item.pickId.startsWith("gizmo_") ||
             item.pickId.startsWith("surf_") ||
+            item.pickId === "probe" ||
             item.pickId.startsWith("probe_") ||
             item.pickId === "operator_hand" ||
+            item.pickId.startsWith("hand_") ||
             item.pickId.startsWith("winspot_"))
       );
     const exact = this.pickAtCss(cssX, cssY, { filterFn });

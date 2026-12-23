@@ -29,7 +29,7 @@ import {
   applyThoraxRespiration,
   evaluateRespiration,
 } from "./cardiopulmonary-kinematics.js?v=20261223ec16";
-import { Viewport3D } from "./webgl3d.js?v=20261222ec07";
+import { Viewport3D } from "./webgl3d.js?v=20261223ec23";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
@@ -2572,6 +2572,7 @@ canvas3d.addEventListener("pointerdown", (e) => {
   // - En modos de sonda (Q/W/E/R/T): tocar un anillo/flecha del gizmo o la sonda manipula ese eje 1:1.
   if (activePointers.size === 1 && state.surfaceLocked && !isSecondaryPan && !heldVirtualKey) {
     const slopPx = e.pointerType === "touch" ? 14 : e.pointerType === "pen" ? 8 : 5;
+    let grabbedHandOrProbe = false;
     if (!state.probeFixed && state.gestureMode !== "pan" && state.gestureMode !== "orbit") {
       const hitInter = viewport3d.pickInteractiveAtCss(localX, localY, slopPx);
       if (hitInter && hitInter.pickId) {
@@ -2581,6 +2582,13 @@ canvas3d.addEventListener("pointerdown", (e) => {
             directDragAxis = ax;
             directDragUsedCircular = ax === "rotate";
           }
+        } else if (
+          hitInter.pickId === "operator_hand" ||
+          hitInter.pickId.startsWith("hand_") ||
+          hitInter.pickId === "probe" ||
+          hitInter.pickId.startsWith("probe_")
+        ) {
+          grabbedHandOrProbe = true;
         }
       }
     }
@@ -2594,32 +2602,21 @@ canvas3d.addEventListener("pointerdown", (e) => {
       !state.locks.slide &&
       (directDragAxis === "slide" || (!directDragAxis && state.gestureMode === "slide"));
     if (willSlideSurface) {
+      // EC-23: En Q·Slide SIEMPRE preservar el offset exacto de agarre en pointerdown (mano, muñeca, transductor o piel)
+      // para garantizar CERO saltos o teletransportes al presionar, y usar delta relativo si el toque cae fuera del borde.
       const surfHit = raycastThoraxSurfaceAtCss(localX, localY);
-      if (surfHit) {
+      if (surfHit && lastThoraxContact) {
         if (isSandbox) {
-          if (directDragAxis === "slide" && lastThoraxContact) {
-            thoraxSlideGrab = { dU: lastThoraxContact.u - surfHit.u, dV: lastThoraxContact.v - surfHit.v };
-          } else {
-            thoraxSlideGrab = { dU: 0, dV: 0 };
-            applyProbeDelta("slide", 0, 0, e.pointerType, {
-              sandboxDirectHit: { u: surfHit.u, v: surfHit.v },
-            });
-            lastDragAction = "probe";
-          }
-        } else if (directDragAxis === "slide" && lastThoraxContact) {
-          // Grabbed the probe directly: preserve grab offset for zero jump!
+          thoraxSlideGrab = { dU: lastThoraxContact.u - surfHit.u, dV: lastThoraxContact.v - surfHit.v };
+        } else {
           thoraxSlideGrab = {
             dTheta: lastThoraxContact.theta - surfHit.theta,
             dY: lastThoraxContact.y - surfHit.y,
           };
-        } else {
-          // Touched/clicked directly on a chest landmark in Q Slide mode: glide probe right to that chest spot!
-          thoraxSlideGrab = { dTheta: 0, dY: 0 };
-          applyProbeDelta("slide", 0, 0, e.pointerType, {
-            thoraxDirectHit: { theta: surfHit.theta, y: surfHit.y },
-          });
-          lastDragAction = "probe";
         }
+      } else {
+        // Agarre fuera de la silueta de la superficie (p. ej. muñeca/borde): deslizar relativo 1:1 sin saltos al entrar
+        thoraxSlideGrab = { relativeOnly: true };
       }
     }
 
@@ -2795,6 +2792,7 @@ canvas3d.addEventListener("pointermove", (e) => {
       } else if (
         activeMode === "slide" &&
         cachedCanvasRect &&
+        !thoraxSlideGrab?.relativeOnly &&
         (state.activeLab === "surfaces" || state.anatomyPack === "heart" || state.surfaceType === "thorax")
       ) {
         // Direct 1:1 pointer-to-surface raycast gliding (Thorax + all 4 Sandbox Surfaces!)
