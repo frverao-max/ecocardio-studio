@@ -52,6 +52,10 @@ test("M-PRO-39.1: Red vascular y nerviosa completa de antebrazo y mano (20 pieza
     });
     const byId = new Map(items.map((x) => [x.id, x]));
     assert.ok(items.length >= 20, `${handedness}: esperado >= 20 piezas vasculares/nerviosas, got ${items.length}`);
+    for (const it of items) {
+      assert.equal(it.visible, true, `${handedness}: ${it.id} debe tener visible: true para WebGL2`);
+      assert.ok(Array.isArray(it.color3D) && it.color3D.length === 3, `${handedness}: ${it.id} debe tener color3D RGB válido`);
+    }
     for (const id of NEW_FOREARM_VESSEL_NERVE_IDS) {
       const it = byId.get(id);
       assert.ok(it && it.mesh.positions.length > 30, `${handedness}: falta ${id}`);

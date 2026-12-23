@@ -1018,8 +1018,11 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       const flexPts = [];
       const flexRads = [];
       if (showArm) {
-        flexPts.push(frameToWorld(fd, slotX * 1.28, -5.2, 0.50));
-        flexRads.push(baseFlexR * 1.05);
+        // M-PRO-41: prolongación continua hasta la unión músculo-tendinosa de FDS/FDP/FPL en el antebrazo (sin corte en el aire)
+        flexPts.push(frameToWorld(fd, slotX * 1.38, -11.2, 0.56));
+        flexRads.push(baseFlexR * 1.18);
+        flexPts.push(frameToWorld(fd, slotX * 1.24, -6.2, 0.54));
+        flexRads.push(baseFlexR * 1.08);
         flexPts.push(frameToWorld(fd, slotX * 1.06, -1.8, 0.52));
         flexRads.push(baseFlexR * 1.02);
       }
@@ -1077,8 +1080,11 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       const extPts = [];
       const extRads = [];
       if (showArm) {
-        extPts.push(frameToWorld(fd, eSlotX * 1.28, -5.0, -0.48));
-        extRads.push(baseExtR * 1.05);
+        // M-PRO-41: prolongación continua hasta la unión músculo-tendinosa de EDC/EDM/EPL en el antebrazo dorsal
+        extPts.push(frameToWorld(fd, eSlotX * 1.36, -10.6, -0.58));
+        extRads.push(baseExtR * 1.16);
+        extPts.push(frameToWorld(fd, eSlotX * 1.24, -5.6, -0.52));
+        extRads.push(baseExtR * 1.06);
         extPts.push(frameToWorld(fd, eSlotX * 1.08, -0.45, -0.48));
         extRads.push(baseExtR);
       }
@@ -1118,7 +1124,10 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
     // Tendón APL (abductor largo del pulgar): estiloides radial → base 1.er metacarpiano (Lám. 457)
     if (fingers.thumb && fingers.thumb.joints.length >= 2) {
       const aplPts = [];
-      if (showArm) aplPts.push(frameToWorld(fd, sideSign * 1.24, -3.6, 0.10));
+      if (showArm) {
+        aplPts.push(frameToWorld(fd, sideSign * 0.92, -8.2, -0.22));
+        aplPts.push(frameToWorld(fd, sideSign * 1.24, -3.6, 0.10));
+      }
       aplPts.push(frameToWorld(fd, sideSign * 1.34, 0.25, 0.14));
       aplPts.push(add3(fingers.thumb.joints[0], scale3(wf.x, sideSign * 0.10)));
       appendPolylineCord(ePos, eIdx, aplPts, 0.085, 6, wf.z);

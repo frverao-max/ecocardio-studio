@@ -26,9 +26,9 @@ import {
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
 import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261222mpro40";
-import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261222mpro40";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261222mpro38";
-import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro39";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261222mpro41";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261222mpro41";
+import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro41";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);

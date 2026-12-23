@@ -694,7 +694,7 @@ export function applySelectionVfxToDrawItems(items, selectedId, styleId = DEFAUL
     const pid = it.pickId || it.id || "";
     const isMatch = pid === selectedId || it.id === selectedId;
     if (isMatch) {
-      const baseCol = it.color || [0.85, 0.85, 0.85];
+      const baseCol = it.color3D || it.color || [0.85, 0.85, 0.85];
       const mixT = 0.24 + 0.14 * wave;
       const boostedColor = [
         Math.min(1, baseCol[0] * (1 - mixT) + style.glowTint[0] * mixT),
@@ -703,6 +703,7 @@ export function applySelectionVfxToDrawItems(items, selectedId, styleId = DEFAUL
       ];
       return {
         ...it,
+        color3D: boostedColor,
         color: boostedColor,
         highlight: hiVal,
         emissive: emissiveVal,

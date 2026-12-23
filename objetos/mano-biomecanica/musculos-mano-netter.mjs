@@ -657,11 +657,13 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
         add3(lerp3(proxMid, distMid, t), add3(scale3(radAx, rOff), scale3(palmAx, pOff)));
       const emitArmMuscle = (id, label, orig, midEnd, tendIns, rW, rT, col, peakFrac = 0.34) => {
         const p = []; const ixA = [];
-        appendMuscleBelly(p, ixA, orig, midEnd, rW * armEff, rT * armEff, palmAx, clearFn, 6, 7, peakFrac);
+        // M-PRO-41: vientres musculares con volumen anatómico continuo y unión suave al tendón distal
+        appendMuscleBelly(p, ixA, orig, midEnd, rW * 1.18 * armEff, rT * 1.18 * armEff, palmAx, clearFn, 7, 8, peakFrac);
         pushMuscleItem(id, label, p, ixA, col, 4.12, 3);
         if (tendIns) {
           const tp = []; const tix = [];
-          appendMuscleBelly(tp, tix, midEnd, tendIns, 0.17 * tRel, 0.13 * tRel, palmAx, clearFn, 4, 6, 0.50);
+          const tStart = lerp3(orig, midEnd, 0.84);
+          appendMuscleBelly(tp, tix, tStart, tendIns, 0.21 * tRel, 0.16 * tRel, palmAx, clearFn, 5, 6, 0.35);
           pushMuscleItem(`${id}_tendon`, `Tendón · ${label}`, tp, tix, tendonColor, 4.15, 5);
         }
       };
