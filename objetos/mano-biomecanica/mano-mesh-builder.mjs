@@ -25,10 +25,10 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton, buildFcoRealNailMesh } from "./fco-hand-skin.mjs?v=20261222ec13";
+import { computeFcoInternalSkeleton, buildFcoRealNailMesh } from "./fco-hand-skin.mjs?v=20261222mpro42";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261222mpro41";
-import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261222mpro41";
-import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro41";
+import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261222mpro42";
+import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro42";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -558,16 +558,46 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     const ulnaIdx = [];
 
     if (showArm) {
+      const bCalArm = Math.min(1.25, Math.max(0.78, proc?.boneCaliber ?? 1.0));
       if (showUpperArm) {
         const hum = handResult.armBones.humerus;
         appendBoneSegment(bonePos, boneIdx, hum.a, hum.b, hum.radius * 0.65, hum.radius * 0.62, 8, fd.z);
+      } else if (Boolean(opts.individualAnatomyPicking) && handResult.armBones?.humerus) {
+        // M-PRO-42: Epífisis distal del húmero (epicóndilos medial/lateral, tróclea y cóndilo) para anclar codo, músculos y colaterales
+        const hPos = []; const hIdx = [];
+        const hum = handResult.armBones.humerus;
+        const humDir = norm3(sub3(hum.b, hum.a));
+        const stubA = sub3(hum.b, scale3(humDir, 3.8));
+        const sideS = handResult.handedness === "left" ? -1 : 1;
+        const elb = handResult.frames?.elbow || fd;
+        appendBoneSegment(hPos, hIdx, stubA, hum.b, 1.05 * bCalArm, 1.28 * bCalArm, 8, elb.z);
+        const medEpi = add3(hum.b, scale3(elb.x, -sideS * 1.95 * bCalArm));
+        const latEpi = add3(hum.b, scale3(elb.x, sideS * 1.68 * bCalArm));
+        const troch = add3(hum.b, add3(scale3(elb.x, -sideS * 0.72 * bCalArm), scale3(humDir, 0.25)));
+        const capit = add3(hum.b, add3(scale3(elb.x, sideS * 0.78 * bCalArm), scale3(humDir, 0.22)));
+        appendEllipsoid(hPos, hIdx, troch, elb.x, humDir, elb.z, 0.78 * bCalArm, 0.64 * bCalArm, 0.68 * bCalArm, 5, 8);
+        appendEllipsoid(hPos, hIdx, capit, elb.x, humDir, elb.z, 0.68 * bCalArm, 0.62 * bCalArm, 0.64 * bCalArm, 5, 8);
+        appendSphere(hPos, hIdx, medEpi, 0.56 * bCalArm, 4, 6);
+        appendSphere(hPos, hIdx, latEpi, 0.48 * bCalArm, 4, 6);
+        items.push({
+          id: "bone_humerus_distal",
+          pickId: "bone_humerus_distal",
+          label: "Extremo distal del húmero · Tróclea, cóndilo y epicóndilos (Humerus distalis)",
+          mesh: finalizeMesh(hPos, hIdx),
+          color3D: palette.bone,
+          materialId: 1,
+          opacity: 1.0,
+          noOutline: false,
+          visible: true,
+          shininess: 36,
+          priority: 4.55,
+        });
       }
 
       const uln = handResult.armBones.ulna;
       appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 7, fd.z);
       // Olécranon (relieve posterior proximal del cúbito), apófisis coronoides (anterior) y cabeza/estiloides cubital distal
       const ulnDir = norm3(sub3(uln.b, uln.a));
-      const bCalArm = Math.min(1.25, Math.max(0.78, proc?.boneCaliber ?? 1.0));
       const olecranonPos = add3(sub3(uln.a, scale3(ulnDir, 0.52)), scale3(fd.z, -0.38));
       const coronoidPos = add3(add3(uln.a, scale3(ulnDir, 0.65)), scale3(fd.z, 0.48));
       appendSphere(ulnaPos, ulnaIdx, olecranonPos, 0.56 * bCalArm, 4, 6);

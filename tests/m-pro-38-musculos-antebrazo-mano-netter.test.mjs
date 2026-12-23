@@ -39,7 +39,12 @@ const FOREARM_MUSCLE_IDS = [
   "muscle_extensor_digiti_minimi",
   "muscle_extensor_carpi_ulnaris",
   "muscle_supinator",
-  "muscle_apl_epb_epl",
+  "muscle_abductor_pollicis_longus",
+  "muscle_extensor_pollicis_brevis",
+  "muscle_extensor_pollicis_longus",
+  "muscle_extensor_indicis",
+  "muscle_anconeus",
+  "muscle_biceps_brachii_distal",
 ];
 
 const HAND_MUSCLE_IDS = [

@@ -24,6 +24,9 @@ const parsedFco = parseFcoHandBinary(
 
 const NEW_FOREARM_VESSEL_NERVE_IDS = [
   "forearm_artery_brachial_bifurcation",
+  "forearm_artery_radial_recurrent",
+  "forearm_artery_ulnar_recurrent",
+  "forearm_artery_common_interosseous",
   "forearm_artery_interosseous_anterior",
   "forearm_artery_interosseous_posterior",
   "hand_artery_dorsal_carpal_arch",
@@ -32,6 +35,8 @@ const NEW_FOREARM_VESSEL_NERVE_IDS = [
   "forearm_nerve_anterior_interosseous",
   "forearm_nerve_posterior_interosseous",
   "forearm_nerve_lateral_cutaneous",
+  "forearm_nerve_medial_cutaneous",
+  "hand_nerve_ulnar_dorsal",
 ];
 
 test("M-PRO-39.1: Red vascular y nerviosa completa de antebrazo y mano (20 piezas) en Derecha e Izquierda con fichas Netter", () => {

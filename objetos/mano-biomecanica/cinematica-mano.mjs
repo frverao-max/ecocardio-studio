@@ -46,7 +46,7 @@ import {
   probeLocalToWorld,
   worldToProbeLocal,
 } from "./agarre-transductor-ik.mjs?v=20261222ec12";
-import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261222mpro40";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261222mpro42";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */

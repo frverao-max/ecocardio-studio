@@ -803,15 +803,64 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
         add3(lerp3(radBone.a, radBone.b, 0.28), add3(scale3(radAx, 0.34), scale3(palmAx, 0.16))),
         null, 0.62, 0.36, colArmDeep, 0.50
       );
-      // 16. Grupo profundo del pulgar (APL / EPB / EPL) cruzando el dorso radial distal
+      // 16. Abductor largo del pulgar (APL) — 1.er compartimento extensor → base 1.er MC
       emitArmMuscle(
-        "muscle_apl_epb_epl",
-        "Abductor largo y extensores del pulgar (APL / EPB / EPL)",
-        ptArm(0.42, -0.22, -0.46),
-        ptArm(0.84, 0.88, -0.34),
-        th ? add3(th.joints[0], scale3(wf.z, -0.22)) : ptArm(0.99, 1.15, -0.20),
-        0.64, 0.34, colArmDeep, 0.42
+        "muscle_abductor_pollicis_longus",
+        "Abductor largo del pulgar · APL (M. abductor pollicis longus)",
+        ptArm(0.36, -0.18, -0.44),
+        ptArm(0.80, 0.86, -0.26),
+        th ? add3(th.joints[0], scale3(radAx, 0.20)) : ptArm(0.99, 1.15, -0.18),
+        0.52, 0.30, colArmDeep, 0.42
       );
+      // 17. Extensor corto del pulgar (EPB) — 1.er compartimento → falange proximal D1
+      emitArmMuscle(
+        "muscle_extensor_pollicis_brevis",
+        "Extensor corto del pulgar · EPB (M. extensor pollicis brevis)",
+        ptArm(0.48, 0.24, -0.46),
+        ptArm(0.85, 0.92, -0.34),
+        th && th.joints.length >= 2 ? add3(th.joints[1], scale3(wf.z, -0.22)) : ptArm(0.99, 1.18, -0.28),
+        0.42, 0.24, colArmDeep, 0.44
+      );
+      // 18. Extensor largo del pulgar (EPL) — 3.er compartimento (tubérculo de Lister) → falange distal D1
+      emitArmMuscle(
+        "muscle_extensor_pollicis_longus",
+        "Extensor largo del pulgar · EPL (M. extensor pollicis longus)",
+        ptArm(0.38, -0.58, -0.48),
+        ptArm(0.82, 0.28, -0.52),
+        th && th.joints.length >= 3 ? add3(th.joints[2], scale3(wf.z, -0.24)) : ptArm(0.99, 0.95, -0.38),
+        0.46, 0.26, colArmDeep, 0.40
+      );
+      // 19. Extensor propio del índice (EI) — 4.º compartimento → capuchón extensor D2
+      emitArmMuscle(
+        "muscle_extensor_indicis",
+        "Extensor del índice · EI (M. extensor indicis)",
+        ptArm(0.56, -0.56, -0.44),
+        ptArm(0.88, 0.14, -0.54),
+        ix ? add3(ix.joints[1], scale3(wf.z, -0.26)) : ptArm(0.99, 0.42, -0.46),
+        0.38, 0.24, colArmDeep, 0.45
+      );
+      // 20. Ancóneo (epicóndilo lateral → cara posterolateral del olécranon/cúbito proximal)
+      emitArmMuscle(
+        "muscle_anconeus",
+        "Músculo ancóneo (M. anconeus)",
+        add3(lerp3(radBone.a, radBone.b, -0.04), add3(scale3(radAx, 0.55), scale3(dorsAx, 0.55))),
+        add3(lerp3(ulnBone.a, ulnBone.b, 0.16), scale3(dorsAx, 0.52)),
+        null, 0.56, 0.30, colArm, 0.44
+      );
+      // 21. Tendón distal del bíceps braquial + aponeurosis bicipital (lacertus fibrosus) en fosa cubital
+      {
+        const bp = []; const bix = [];
+        const bTop = ptArm(-0.08, 0.18, 1.05);
+        const bTub = add3(lerp3(radBone.a, radBone.b, 0.10), add3(scale3(radAx, -0.28), scale3(palmAx, 0.34)));
+        const bLac = ptArm(0.14, -1.10, 0.98);
+        appendMuscleBelly(bp, bix, bTop, bTub, 0.36 * tRel, 0.24 * tRel, palmAx, clearFn, 5, 7, 0.35);
+        appendMuscleBelly(bp, bix, lerp3(bTop, bTub, 0.45), bLac, 0.42 * tRel, 0.10 * tRel, palmAx, clearFn, 4, 6, 0.50);
+        pushMuscleItem(
+          "muscle_biceps_brachii_distal",
+          "Tendón distal del bíceps braquial y aponeurosis bicipital (Tendo m. bicipitis brachii)",
+          bp, bix, tendonColor, 4.18, 5
+        );
+      }
     }
   }
 

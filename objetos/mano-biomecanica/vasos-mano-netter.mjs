@@ -243,19 +243,27 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
 
   if (showVessels) {
     // -------------------------------------------------------------------------
-    // 1. ARTERIA RADIAL + RAMA DEL PULGAR
+    // 1. ARTERIA RADIAL + RAMA DEL PULGAR (curva anatómica orgánica desde fosa cubital)
     // -------------------------------------------------------------------------
     {
       const pos = [];
       const idx = [];
-      const pRadFore = frameToWorld(fd, s * 1.48, forearmProxLen, 0.72);
-      const pRadMid = frameToWorld(fd, s * 1.54, forearmProxLen * 0.45, 0.68);
+      const pRadFore = frameToWorld(fd, s * 0.14, fullForearm ? -21.8 : forearmProxLen, 0.86);
+      const pRadUpper = frameToWorld(fd, s * 1.25, fullForearm ? -16.8 : forearmProxLen * 0.72, 0.92);
+      const pRadMid = frameToWorld(fd, s * 1.62, fullForearm ? -9.5 : forearmProxLen * 0.42, 0.84);
       const pSnuffbox = frameToWorld(wf, s * 1.98, 0.68, 0.05);
       const pFirstWeb = lerp3(thJ[1], inJ[0], 0.46);
       const pFirstWebDors = palmarShift(pFirstWeb, -0.22);
       const pDeepRadEntry = palmarShift(lerp3(inJ[0], inJ[1], 0.34), 0.34);
 
-      appendVesselTube(pos, idx, [pRadFore, pRadMid, pRadWrist, pSnuffbox, pFirstWebDors, pDeepRadEntry], 0.135, 0.095, 6);
+      const radArmPts = [
+        ...sampleQuadraticArc(pRadFore, pRadUpper, pRadMid, 7),
+        ...sampleQuadraticArc(pRadMid, frameToWorld(fd, s * 1.56, -4.0, 0.74), pRadWrist, 5).slice(1),
+        pSnuffbox,
+        pFirstWebDors,
+        pDeepRadEntry,
+      ];
+      appendVesselTube(pos, idx, radArmPts, 0.140 * vScale, 0.095 * vScale, 6);
 
       // Arteria principal del pulgar (acompaña 1.er MC -> falanges)
       const thPts = [pFirstWebDors];
@@ -287,17 +295,24 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
     }
 
     // -------------------------------------------------------------------------
-    // 2. ARTERIA CUBITAL (CANAL DE GUYON)
+    // 2. ARTERIA CUBITAL (curva orgánica profunda al pronador redondo → canal de Guyon)
     // -------------------------------------------------------------------------
     {
       const pos = [];
       const idx = [];
-      const pUlnFore = frameToWorld(fd, -s * 1.28, forearmProxLen, 0.68);
-      const pUlnMid = frameToWorld(fd, -s * 1.36, forearmProxLen * 0.45, 0.68);
+      const pUlnFore = frameToWorld(fd, s * 0.02, fullForearm ? -21.8 : forearmProxLen, 0.80);
+      const pUlnUpper = frameToWorld(fd, -s * 1.08, fullForearm ? -16.2 : forearmProxLen * 0.70, 0.66);
+      const pUlnMid = frameToWorld(fd, -s * 1.46, fullForearm ? -9.2 : forearmProxLen * 0.42, 0.74);
       const pGuyon = frameToWorld(wf, -s * 1.26, 0.85, 0.72);
       const pSupUlnStart = palmarShift(pnkBase, 0.48);
 
-      appendVesselTube(pos, idx, [pUlnFore, pUlnMid, pUlnWrist, pGuyon, pSupUlnStart], 0.140, 0.105, 6);
+      const ulnArmPts = [
+        ...sampleQuadraticArc(pUlnFore, pUlnUpper, pUlnMid, 7),
+        ...sampleQuadraticArc(pUlnMid, frameToWorld(fd, -s * 1.42, -3.8, 0.70), pUlnWrist, 5).slice(1),
+        pGuyon,
+        pSupUlnStart,
+      ];
+      appendVesselTube(pos, idx, ulnArmPts, 0.145 * vScale, 0.105 * vScale, 6);
 
       items.push({
         id: "hand_artery_ulnar",
@@ -465,15 +480,21 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
     }
 
     // -------------------------------------------------------------------------
-    // 7. VENA CEFÁLICA (BORDE RADIAL)
+    // 7. VENA CEFÁLICA (curva orgánica dorsal-radial → borde anterolateral → fosa cubital)
     // -------------------------------------------------------------------------
     {
       const pos = [];
       const idx = [];
       const pCephWrist = frameToWorld(wf, s * 1.92, -0.30, -0.35);
-      const pCephMid = frameToWorld(fd, s * 1.88, forearmProxLen * 0.48, -0.15);
-      const pCephProx = frameToWorld(fd, s * 1.72, forearmProxLen, 0.25);
-      appendVesselTube(pos, idx, [pDorsRad, pCephWrist, pCephMid, pCephProx], 0.105, 0.145, 6);
+      const pCephLow = frameToWorld(fd, s * 2.12, -7.2, 0.18);
+      const pCephMid = frameToWorld(fd, s * 2.28, -14.8, 0.62);
+      const pCephProx = frameToWorld(fd, s * 1.95, forearmProxLen - 1.2, 0.92);
+      const cephPts = [
+        pDorsRad,
+        ...sampleQuadraticArc(pCephWrist, pCephLow, pCephMid, 7),
+        ...sampleQuadraticArc(pCephMid, frameToWorld(fd, s * 2.18, -19.2, 0.82), pCephProx, 5).slice(1),
+      ];
+      appendVesselTube(pos, idx, cephPts, 0.105 * vScale, 0.148 * vScale, 6);
 
       items.push({
         id: "hand_vein_cephalic",
@@ -491,15 +512,21 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
     }
 
     // -------------------------------------------------------------------------
-    // 8. VENA BASÍLICA (BORDE CUBITAL)
+    // 8. VENA BASÍLICA (curva orgánica dorsal-cubital → borde anteromedial → fosa cubital)
     // -------------------------------------------------------------------------
     {
       const pos = [];
       const idx = [];
       const pBasWrist = frameToWorld(wf, -s * 1.72, -0.30, -0.34);
-      const pBasMid = frameToWorld(fd, -s * 1.70, forearmProxLen * 0.48, -0.20);
-      const pBasProx = frameToWorld(fd, -s * 1.55, forearmProxLen, 0.15);
-      appendVesselTube(pos, idx, [pDorsUln, pBasWrist, pBasMid, pBasProx], 0.100, 0.140, 6);
+      const pBasLow = frameToWorld(fd, -s * 2.02, -7.2, 0.08);
+      const pBasMid = frameToWorld(fd, -s * 2.18, -14.8, 0.56);
+      const pBasProx = frameToWorld(fd, -s * 1.85, forearmProxLen - 1.2, 0.88);
+      const basPts = [
+        pDorsUln,
+        ...sampleQuadraticArc(pBasWrist, pBasLow, pBasMid, 7),
+        ...sampleQuadraticArc(pBasMid, frameToWorld(fd, -s * 2.08, -19.2, 0.78), pBasProx, 5).slice(1),
+      ];
+      appendVesselTube(pos, idx, basPts, 0.100 * vScale, 0.142 * vScale, 6);
 
       items.push({
         id: "hand_vein_basilic",
@@ -516,18 +543,15 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
       });
     }
 
-    // M-PRO-39: Red arterial y venosa completa del antebrazo + arco dorsal del carpo (100% procedural)
+    // M-PRO-39/42: Red arterial y venosa orgánica completa del antebrazo (Netter Lám. 402, 434–437, 453–455)
     if (fullForearm && showArm) {
-      // A. Bifurcación braquial distal (fosa cubital -> origen radial/cubital)
+      // A. Tronco de arteria braquial distal en fosa cubital (sin "T" a 90°: radial y cubital ya nacen en Y suave desde -21.8)
       {
         const pos = []; const idx = [];
-        const pBrachTop = frameToWorld(fd, -s * 0.10, -24.5, 0.85);
-        const pBrachBif = frameToWorld(fd, s * 0.08, -22.5, 0.78);
-        const pRadStart = frameToWorld(fd, s * 1.48, forearmProxLen, 0.72);
-        const pUlnStart = frameToWorld(fd, -s * 1.28, forearmProxLen, 0.68);
-        appendVesselTube(pos, idx, [pBrachTop, pBrachBif], 0.20 * vScale, 0.18 * vScale, 6);
-        appendVesselTube(pos, idx, [pBrachBif, pRadStart], 0.15 * vScale, 0.135 * vScale, 6);
-        appendVesselTube(pos, idx, [pBrachBif, pUlnStart], 0.155 * vScale, 0.140 * vScale, 6);
+        const pBrachTop = frameToWorld(fd, -s * 0.18, -25.6, 0.96);
+        const pBrachMid = frameToWorld(fd, -s * 0.04, -23.6, 0.90);
+        const pBrachBif = frameToWorld(fd, s * 0.08, -21.8, 0.84);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pBrachTop, pBrachMid, pBrachBif, 6), 0.21 * vScale, 0.175 * vScale, 6);
         items.push({
           id: "forearm_artery_brachial_bifurcation",
           pickId: "forearm_artery_brachial_bifurcation",
@@ -542,13 +566,76 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
           materialId: 3,
         });
       }
+      // A2. Arteria recurrente radial (asciende lateralmente hacia epicóndilo lateral)
+      {
+        const pos = []; const idx = [];
+        const pRr0 = frameToWorld(fd, s * 0.72, -19.8, 0.86);
+        const pRr1 = frameToWorld(fd, s * 1.65, -21.4, 0.56);
+        const pRr2 = frameToWorld(fd, s * 1.72, -24.4, 0.22);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pRr0, pRr1, pRr2, 6), 0.085 * vScale, 0.058 * vScale, 5);
+        items.push({
+          id: "forearm_artery_radial_recurrent",
+          pickId: "forearm_artery_radial_recurrent",
+          label: "Arteria recurrente radial (A. recurrens radialis)",
+          mesh: finalizeMesh(pos, idx),
+          color3D: arteryColor,
+          visible: true,
+          noOutline: false,
+          priority: 4.44,
+          opacity: 1.0,
+          shininess: 42,
+          materialId: 3,
+        });
+      }
+      // A3. Arteria recurrente cubital (asciende medialmente hacia epicóndilo medial)
+      {
+        const pos = []; const idx = [];
+        const pUr0 = frameToWorld(fd, -s * 0.78, -18.8, 0.68);
+        const pUr1 = frameToWorld(fd, -s * 1.55, -20.8, 0.36);
+        const pUr2 = frameToWorld(fd, -s * 1.68, -24.2, -0.05);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pUr0, pUr1, pUr2, 6), 0.085 * vScale, 0.058 * vScale, 5);
+        items.push({
+          id: "forearm_artery_ulnar_recurrent",
+          pickId: "forearm_artery_ulnar_recurrent",
+          label: "Arteria recurrente cubital (A. recurrens ulnaris)",
+          mesh: finalizeMesh(pos, idx),
+          color3D: arteryColor,
+          visible: true,
+          noOutline: false,
+          priority: 4.44,
+          opacity: 1.0,
+          shininess: 42,
+          materialId: 3,
+        });
+      }
+      // A4. Arteria interósea común (tronco curvo desde cubital proximal hacia membrana interósea)
+      {
+        const pos = []; const idx = [];
+        const pCi0 = frameToWorld(fd, -s * 0.92, -18.2, 0.68);
+        const pCi1 = frameToWorld(fd, -s * 0.45, -17.6, 0.44);
+        const pCi2 = frameToWorld(fd, -s * 0.15, -16.8, 0.22);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pCi0, pCi1, pCi2, 5), 0.115 * vScale, 0.105 * vScale, 5);
+        items.push({
+          id: "forearm_artery_common_interosseous",
+          pickId: "forearm_artery_common_interosseous",
+          label: "Arteria interósea común (A. interossea communis)",
+          mesh: finalizeMesh(pos, idx),
+          color3D: arteryColor,
+          visible: true,
+          noOutline: false,
+          priority: 4.44,
+          opacity: 1.0,
+          shininess: 42,
+          materialId: 3,
+        });
+      }
       // B. Arteria interósea anterior (sobre membrana interósea volar hasta pronador cuadrado)
       {
         const pos = []; const idx = [];
-        const pComInt = frameToWorld(fd, -s * 0.65, -20.5, 0.45);
-        const pAntMid = frameToWorld(fd, -s * 0.05, -11.5, 0.18);
-        const pAntDist = frameToWorld(fd, 0.0, -2.8, 0.16);
-        appendVesselTube(pos, idx, [pComInt, pAntMid, pAntDist], 0.105 * vScale, 0.072 * vScale, 5);
+        const pComInt = frameToWorld(fd, -s * 0.15, -16.8, 0.22);
+        const pAntMid = frameToWorld(fd, -s * 0.04, -10.0, 0.18);
+        const pAntDist = frameToWorld(fd, 0.0, -2.2, 0.16);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pComInt, pAntMid, pAntDist, 7), 0.102 * vScale, 0.068 * vScale, 5);
         items.push({
           id: "forearm_artery_interosseous_anterior",
           pickId: "forearm_artery_interosseous_anterior",
@@ -563,13 +650,18 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
           materialId: 3,
         });
       }
-      // C. Arteria interósea posterior (cara dorsal de membrana interósea -> compartimento extensor)
+      // C. Arteria interósea posterior (cruza sobre membrana interósea hacia compartimento extensor)
       {
         const pos = []; const idx = [];
-        const pPostTop = frameToWorld(fd, -s * 0.45, -19.8, -0.18);
-        const pPostMid = frameToWorld(fd, -s * 0.12, -11.0, -0.42);
-        const pPostDist = frameToWorld(fd, -s * 0.05, -1.8, -0.46);
-        appendVesselTube(pos, idx, [pPostTop, pPostMid, pPostDist], 0.095 * vScale, 0.064 * vScale, 5);
+        const pPost0 = frameToWorld(fd, -s * 0.15, -16.8, 0.22);
+        const pPost1 = frameToWorld(fd, -s * 0.18, -15.2, -0.38);
+        const pPostMid = frameToWorld(fd, -s * 0.10, -8.8, -0.52);
+        const pPostDist = frameToWorld(fd, -s * 0.04, -1.4, -0.48);
+        const postPts = [
+          ...sampleQuadraticArc(pPost0, pPost1, pPostMid, 6),
+          ...sampleQuadraticArc(pPostMid, frameToWorld(fd, -s * 0.06, -4.5, -0.50), pPostDist, 5).slice(1),
+        ];
+        appendVesselTube(pos, idx, postPts, 0.095 * vScale, 0.062 * vScale, 5);
         items.push({
           id: "forearm_artery_interosseous_posterior",
           pickId: "forearm_artery_interosseous_posterior",
@@ -606,13 +698,13 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
           materialId: 3,
         });
       }
-      // E. Vena mediana antebraquial (cara anterior subcutánea del antebrazo)
+      // E. Vena mediana antebraquial (curva suave volar hasta la M venosa cubital)
+      const pMedFork = frameToWorld(fd, s * 0.05, -18.5, 1.56);
       {
         const pos = []; const idx = [];
-        const pMedV0 = frameToWorld(wf, s * 0.15, 0.65, 0.92);
-        const pMedV1 = frameToWorld(fd, s * 0.08, -10.5, 1.38);
-        const pMedV2 = frameToWorld(fd, -s * 0.25, -21.8, 1.28);
-        appendVesselTube(pos, idx, [pMedV0, pMedV1, pMedV2], 0.082 * vScale, 0.118 * vScale, 5);
+        const pMedV0 = frameToWorld(wf, s * 0.12, 0.55, 0.96);
+        const pMedV1 = frameToWorld(fd, s * 0.22, -9.2, 1.48);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pMedV0, pMedV1, pMedFork, 8), 0.082 * vScale, 0.118 * vScale, 5);
         items.push({
           id: "forearm_vein_median_antebrachial",
           pickId: "forearm_vein_median_antebrachial",
@@ -627,17 +719,17 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
           materialId: 3,
         });
       }
-      // F. Vena mediana cubital (anastomosis oblicua en fosa cubital entre cefálica y basílica)
+      // F. M venosa cubital anatómica (Vena mediana cubital / mediana cefálica + mediana basílica)
       {
         const pos = []; const idx = [];
-        const pCephCub = frameToWorld(fd, s * 1.72, -22.2, 0.45);
-        const pMidCub = frameToWorld(fd, s * 0.10, -21.5, 1.25);
-        const pBasCub = frameToWorld(fd, -s * 1.55, -20.8, 0.35);
-        appendVesselTube(pos, idx, sampleQuadraticArc(pCephCub, pMidCub, pBasCub, 8), 0.135 * vScale, 0.135 * vScale, 6);
+        const pCephJoin = frameToWorld(fd, s * 2.02, -22.2, 0.88);
+        const pBasJoin = frameToWorld(fd, -s * 1.92, -21.8, 0.84);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pMedFork, frameToWorld(fd, s * 1.10, -20.8, 1.38), pCephJoin, 6), 0.112 * vScale, 0.125 * vScale, 5);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pMedFork, frameToWorld(fd, -s * 0.98, -20.5, 1.36), pBasJoin, 6), 0.112 * vScale, 0.125 * vScale, 5);
         items.push({
           id: "forearm_vein_median_cubital",
           pickId: "forearm_vein_median_cubital",
-          label: "Vena mediana cubital (V. mediana cubiti)",
+          label: "M venosa cubital · Mediana cefálica y basílica (V. mediana cubiti)",
           mesh: finalizeMesh(pos, idx),
           color3D: veinColor,
           visible: true,
@@ -664,11 +756,11 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
       const pMedSplit = palmarShift(lerp3(inJ[0], miJ[0], 0.45), 0.50);
       appendVesselTube(pos, idx, [pMedProx, pMedMid, pMidWrist, pMedTunnel, pMedSplit], 0.125, 0.095, 5);
 
-      // Rama recurrente tenar
-      appendVesselTube(pos, idx, [pMedTunnel, palmarShift(thJ[1], 0.36)], 0.062, 0.044, 4);
-      // Ramos digitales palmares hacia pulgar, índice y medio
-      appendVesselTube(pos, idx, [pMedSplit, palmarShift(inJ[1], 0.38), palmarShift(inJ[2], 0.30)], 0.062, 0.038, 4);
-      appendVesselTube(pos, idx, [pMedSplit, palmarShift(miJ[1], 0.38), palmarShift(miJ[2], 0.30)], 0.062, 0.038, 4);
+      // Rama recurrente tenar + ramos digitales palmares completos D1, D2, D3 y mitad radial D4
+      appendVesselTube(pos, idx, [pMedTunnel, palmarShift(thJ[1], 0.36), palmarShift(thJ[2], 0.28)], 0.062, 0.036, 4);
+      appendVesselTube(pos, idx, [pMedSplit, palmarShift(inJ[1], 0.38), palmarShift(inJ[2], 0.30), palmarShift(inJ[3], 0.22)], 0.062, 0.032, 4);
+      appendVesselTube(pos, idx, [pMedSplit, palmarShift(miJ[1], 0.38), palmarShift(miJ[2], 0.30), palmarShift(miJ[3], 0.22)], 0.062, 0.032, 4);
+      appendVesselTube(pos, idx, [pMedSplit, add3(palmarShift(riJ[1], 0.36), scale3(wf.x, s * 0.16)), add3(palmarShift(riJ[2], 0.28), scale3(wf.x, s * 0.12))], 0.052, 0.030, 4);
 
       items.push({
         id: "hand_nerve_median",
@@ -798,6 +890,49 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
           id: "forearm_nerve_lateral_cutaneous",
           pickId: "forearm_nerve_lateral_cutaneous",
           label: "Nervio cutáneo antebraquial lateral (N. cutaneus antebrachii lateralis)",
+          mesh: finalizeMesh(pos, idx),
+          color3D: nerveColor,
+          visible: true,
+          noOutline: false,
+          priority: 4.46,
+          opacity: 1.0,
+          shininess: 36,
+          materialId: 5,
+        });
+      }
+      // 15. Nervio cutáneo antebraquial medial (borde medial subcutáneo junto a vena basílica)
+      {
+        const pos = []; const idx = [];
+        const pMac0 = frameToWorld(fd, -s * 1.75, -23.0, 0.65);
+        const pMac1 = frameToWorld(fd, -s * 1.98, -12.0, 0.58);
+        const pMac2 = frameToWorld(wf, -s * 1.65, -0.8, 0.44);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pMac0, pMac1, pMac2, 7), 0.062, 0.040, 4);
+        items.push({
+          id: "forearm_nerve_medial_cutaneous",
+          pickId: "forearm_nerve_medial_cutaneous",
+          label: "Nervio cutáneo antebraquial medial (N. cutaneus antebrachii medialis)",
+          mesh: finalizeMesh(pos, idx),
+          color3D: nerveColor,
+          visible: true,
+          noOutline: false,
+          priority: 4.46,
+          opacity: 1.0,
+          shininess: 36,
+          materialId: 5,
+        });
+      }
+      // 16. Ramo dorsal cutáneo del nervio cubital (cruza al dorso cubital hacia D5 y mitad cubital D4)
+      {
+        const pos = []; const idx = [];
+        const pUd0 = frameToWorld(fd, -s * 1.48, -5.0, 0.56);
+        const pUd1 = frameToWorld(wf, -s * 1.68, 0.10, -0.34);
+        const pUd2 = palmarShift(lerp3(riJ[1], piJ[1], 0.65), -0.36);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pUd0, pUd1, pUd2, 6), 0.056, 0.036, 4);
+        appendVesselTube(pos, idx, [pUd2, palmarShift(piJ[2], -0.26)], 0.040, 0.026, 4);
+        items.push({
+          id: "hand_nerve_ulnar_dorsal",
+          pickId: "hand_nerve_ulnar_dorsal",
+          label: "Ramo dorsal del nervio cubital (Ramus dorsalis n. ulnaris)",
           mesh: finalizeMesh(pos, idx),
           color3D: nerveColor,
           visible: true,
