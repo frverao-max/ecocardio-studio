@@ -25,8 +25,8 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261222mpro36";
-import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro29";
+import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261222mpro40";
+import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261222mpro40";
 import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261222mpro38";
 import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro39";
 
@@ -111,7 +111,7 @@ function appendCurvedNailPlate(pos, idx, center, xAx, yAx, zAx, halfW, halfL, th
         const u = (c / cols) * 2 - 1; // -1 borde lateral -> +1 borde opuesto
         const lx = u * halfW * taper;
         const ly = v * halfL;
-        const lz = zOff + longArch - 0.30 * halfW * u * u;
+        const lz = zOff + longArch - 0.36 * halfW * u * u;
         pos.push(
           center[0] + xAx[0] * lx + yAx[0] * ly + zAx[0] * lz,
           center[1] + xAx[1] * lx + yAx[1] * ly + zAx[1] * lz,
@@ -120,9 +120,9 @@ function appendCurvedNailPlate(pos, idx, center, xAx, yAx, zAx, halfW, halfL, th
       }
     }
   };
-  pushGrid(thick * 0.65);
+  pushGrid(thick * 0.42);
   const botBase = pos.length / 3;
-  pushGrid(-thick * 0.35);
+  pushGrid(-thick * 0.58);
 
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -565,20 +565,25 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
 
       const uln = handResult.armBones.ulna;
       appendBoneSegment(ulnaPos, ulnaIdx, uln.a, uln.b, uln.radius * 0.85, uln.radius * 0.65, 7, fd.z);
-      // Olécranon (relieve posterior proximal del cúbito) y cabeza/estiloides cubital distal
+      // Olécranon (relieve posterior proximal del cúbito), apófisis coronoides (anterior) y cabeza/estiloides cubital distal
       const ulnDir = norm3(sub3(uln.b, uln.a));
+      const bCalArm = Math.min(1.25, Math.max(0.78, proc?.boneCaliber ?? 1.0));
       const olecranonPos = add3(sub3(uln.a, scale3(ulnDir, 0.52)), scale3(fd.z, -0.38));
-      appendSphere(ulnaPos, ulnaIdx, olecranonPos, 0.56, 4, 6);
-      appendSphere(ulnaPos, ulnaIdx, uln.b, 0.52, 4, 6);
+      const coronoidPos = add3(add3(uln.a, scale3(ulnDir, 0.65)), scale3(fd.z, 0.48));
+      appendSphere(ulnaPos, ulnaIdx, olecranonPos, 0.56 * bCalArm, 4, 6);
+      appendEllipsoid(ulnaPos, ulnaIdx, coronoidPos, fd.x, ulnDir, fd.z, 0.44 * bCalArm, 0.36 * bCalArm, 0.42 * bCalArm, 4, 6);
+      appendSphere(ulnaPos, ulnaIdx, uln.b, 0.52 * bCalArm, 4, 6);
       const ulnStyloid = add3(add3(uln.b, scale3(fd.y, 0.28)), scale3(fd.x, handResult.handedness === "left" ? 0.30 : -0.30));
-      appendSphere(ulnaPos, ulnaIdx, ulnStyloid, 0.24, 3, 5);
+      appendSphere(ulnaPos, ulnaIdx, ulnStyloid, 0.24 * bCalArm, 3, 5);
 
-      // Radio real: cabeza radial discoide + diáfisis + epífisis distal ensanchada (fosa semilunar, fosa escafoidea y estiloides radial)
+      // Radio real: cabeza radial discoide + tuberosidad bicipital + diáfisis + epífisis distal ensanchada
       const rad = handResult.armBones.radius;
       const radDir = norm3(sub3(rad.b, rad.a));
       const radNeck = sub3(rad.b, scale3(radDir, 2.3));
-      appendEllipsoid(radiusPos, radiusIdx, rad.a, fd.x, radDir, fd.z, 0.82, 0.42, 0.82, 4, 7);
-      appendBoneSegment(radiusPos, radiusIdx, rad.a, radNeck, 0.54, 0.62, 7, fd.z);
+      const radTuberosity = add3(add3(rad.a, scale3(radDir, 2.35)), add3(scale3(fd.x, (handResult.handedness === "left" ? 1 : -1) * 0.42), scale3(fd.z, 0.36)));
+      appendEllipsoid(radiusPos, radiusIdx, rad.a, fd.x, radDir, fd.z, 0.82 * bCalArm, 0.42 * bCalArm, 0.82 * bCalArm, 4, 7);
+      appendEllipsoid(radiusPos, radiusIdx, radTuberosity, fd.x, radDir, fd.z, 0.42 * bCalArm, 0.56 * bCalArm, 0.38 * bCalArm, 4, 6);
+      appendBoneSegment(radiusPos, radiusIdx, rad.a, radNeck, 0.54 * bCalArm, 0.62 * bCalArm, 7, fd.z);
       if (rc) {
         // Epífisis distal sólida continua (sin horquilla Y) con inclinación radial 22.8° y tilt volar 13.5°
         const sideSign = handResult.handedness === "left" ? -1 : 1;
@@ -1001,6 +1006,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         theme,
         skinOpaque: showSkin && !skinTranslucent,
         colorOverrides: ov,
+        individualAnatomyPicking: Boolean(opts.individualAnatomyPicking),
         procedural: proc,
       })
     );
@@ -1250,9 +1256,12 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
             }
             const xAx = norm3(cross3(yAx, dRef));
             const zAx = norm3(cross3(xAx, yAx));
-            return { id: f.id, mid, yAx, xAx, zAx, len, rBone, maxD: -Infinity };
+            return {
+              id: f.id, mid, yAx, xAx, zAx, len, rBone,
+              proxSum: 0, proxN: 0, midSum: 0, midN: 0, distSum: 0, distN: 0,
+            };
           });
-          // Barrido sobre fcoMesh.positions + normales para clavar cada uña al lecho ungueal real
+          // EC-12: Barrido en 3 bandas (proximal/centro/distal) sobre fcoMesh.positions para seguir la pendiente real del lecho ungueal sin flotación
           for (let i = 0; i < fPos.length; i += 6) {
             const px = fPos[i];
             const py = fPos[i + 1];
@@ -1264,26 +1273,37 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
               const dz = pz - ns.mid[2];
               if (Math.abs(dx) > 1.10 || Math.abs(dy) > 1.10 || Math.abs(dz) > 1.10) continue;
               const along = dx * ns.yAx[0] + dy * ns.yAx[1] + dz * ns.yAx[2];
-              if (Math.abs(along) > 0.28) continue;
+              if (Math.abs(along) > 0.38) continue;
               const lat = Math.abs(dx * ns.xAx[0] + dy * ns.xAx[1] + dz * ns.xAx[2]);
-              if (lat > ns.rBone * 0.90) continue;
+              if (lat > ns.rBone * 0.85) continue;
               if (fNorm) {
                 const nDot = fNorm[i] * ns.zAx[0] + fNorm[i + 1] * ns.zAx[1] + fNorm[i + 2] * ns.zAx[2];
-                if (nDot <= 0.22) continue;
+                if (nDot <= 0.30) continue;
               }
               const dors = dx * ns.zAx[0] + dy * ns.zAx[1] + dz * ns.zAx[2];
-              if (dors > ns.maxD && dors < 1.05) ns.maxD = dors;
+              if (dors > 0.05 && dors < 1.05) {
+                if (along < -0.10) { ns.proxSum += dors; ns.proxN++; }
+                else if (along > 0.10) { ns.distSum += dors; ns.distN++; }
+                else { ns.midSum += dors; ns.midN++; }
+              }
             }
           }
           for (const ns of nailSpecs) {
-            // EC-11: Asentar lámina ungueal al ras del lecho ungueal real (base embebida -0.01 cm, cero flotación)
-            const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD + 0.008 : ns.rBone * 1.24;
+            const dMid = ns.midN > 0 ? ns.midSum / ns.midN : (ns.proxN > 0 ? ns.proxSum / ns.proxN : ns.rBone * 1.12);
+            const dProx = ns.proxN > 0 ? ns.proxSum / ns.proxN : dMid;
+            const dDist = ns.distN > 0 ? ns.distSum / ns.distN : dMid;
+            // Inclinar yAx/zAx suavemente siguiendo la pendiente longitudinal real de la falange distal
+            const slope = Math.max(-0.42, Math.min(0.42, (dDist - dProx) / 0.44));
+            const yFit = norm3(add3(ns.yAx, scale3(ns.zAx, slope)));
+            const zFit = norm3(cross3(ns.xAx, yFit));
+            // Embeber la base en la piel del dedo (cero espacio de aire incluso en zoom macro)
+            const dorsOff = dMid - 0.006;
             const nailCenter = add3(ns.mid, scale3(ns.zAx, dorsOff));
-            const halfW = (ns.id === "thumb" ? 0.50 : ns.id === "pinky" ? 0.29 : ns.id === "middle" ? 0.39 : 0.36) * nailScale;
-            const halfL = Math.min(0.64, Math.max(0.38, ns.len * 0.33)) * nailScale;
+            const halfW = (ns.id === "thumb" ? 0.48 : ns.id === "pinky" ? 0.28 : ns.id === "middle" ? 0.37 : 0.34) * nailScale;
+            const halfL = Math.min(0.60, Math.max(0.36, ns.len * 0.31)) * nailScale;
             if (individualNails) {
               const pN = []; const iN = [];
-              appendCurvedNailPlate(pN, iN, nailCenter, ns.xAx, ns.yAx, ns.zAx, halfW, halfL, 0.052 * nailScale);
+              appendCurvedNailPlate(pN, iN, nailCenter, ns.xAx, yFit, zFit, halfW, halfL, 0.056 * nailScale);
               const meta = nailLabels[ns.id] || { id: `hand_nail_${ns.id}`, label: `Uña (${ns.id})` };
               items.push({
                 id: meta.id,
@@ -1295,13 +1315,13 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
                 opacity: isTranslucent ? Math.min(0.86, baseOpacity + 0.36) : 0.99,
                 cullBackFaces: true,
                 transparentOrder: 32,
-                noOutline: false,
+                noOutline: true,
                 visible: true,
                 shininess: 76,
                 priority: isTranslucent ? 1.85 : 4.35,
               });
             } else {
-              appendCurvedNailPlate(nailPos, nailIdx, nailCenter, ns.xAx, ns.yAx, ns.zAx, halfW, halfL, 0.052 * nailScale);
+              appendCurvedNailPlate(nailPos, nailIdx, nailCenter, ns.xAx, yFit, zFit, halfW, halfL, 0.056 * nailScale);
             }
           }
           if (!individualNails && nailIdx.length > 0) {
@@ -1315,7 +1335,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
               opacity: isTranslucent ? Math.min(0.86, baseOpacity + 0.36) : 0.99,
               cullBackFaces: true,
               transparentOrder: 32,
-              noOutline: false,
+              noOutline: true,
               visible: true,
               shininess: 76,
               priority: isTranslucent ? 1.85 : 4.35,

@@ -598,6 +598,8 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
   // B. UNIDAD ANTEBRAZO: MEMBRANA INTERÓSEA Y CUERDA OBLICUA (Lám. 427, 442)
   // =========================================================================
   if (showLigaments && showArm && radBone && ulnBone) {
+    const individualPick = Boolean(opts.individualAnatomyPicking);
+    const bCal = Math.min(1.25, Math.max(0.78, opts.procedural?.boneCaliber ?? 1.0));
     const pos = [];
     const idx = [];
     const strips = 10;
@@ -613,7 +615,6 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       const dirRU = sub3(pU, pR);
       const distRU = Math.hypot(dirRU[0], dirRU[1], dirRU[2]);
       const uVec = distRU > 1e-4 ? scale3(dirRU, 1 / distRU) : fd.x;
-      // Anclar al borde interóseo real de ambos huesos sin despegarse nunca
       const edgeR = add3(pR, scale3(uVec, Math.min(0.42, distRU * 0.22)));
       const edgeU = add3(pU, scale3(uVec, -Math.min(0.38, distRU * 0.22)));
       const boneAxis = norm3(sub3(ulnBone.b, ulnBone.a));
@@ -636,20 +637,22 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
         idx.push(a + s, a + sn, b + sn, a + s, b + sn, b + s);
       }
     }
-    // Tapa distal/proximal
     idx.push(0, 2, 1, 0, 3, 2);
     const last = strips * 4;
     idx.push(last, last + 1, last + 2, last, last + 2, last + 3);
 
-    // Cuerda oblicua proximal (cúbito proximal → radio bajo tuberosidad)
     const cordU = add3(lerp3(ulnBone.a, ulnBone.b, 0.08), scale3(fd.z, 0.28));
     const cordR = add3(lerp3(radBone.a, radBone.b, 0.19), scale3(fd.z, 0.22));
-    appendCord(pos, idx, cordU, cordR, 0.11, 0.10, 5, fd.z);
+    if (!individualPick) {
+      appendCord(pos, idx, cordU, cordR, 0.11, 0.10, 5, fd.z);
+    }
 
     items.push({
       id: "netter_forearm_ligaments",
       pickId: "netter_forearm_ligaments",
-      label: "Membrana interósea y cuerda oblicua (Netter Lám. 427)",
+      label: individualPick
+        ? "Membrana interósea del antebrazo (Membrana interossea antebrachii)"
+        : "Membrana interósea y cuerda oblicua (Netter Lám. 427)",
       mesh: finalizeMesh(pos, idx),
       color3D: pal.membrane,
       materialId: 5,
@@ -660,6 +663,103 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       shininess: 22,
       priority: 4.2,
     });
+
+    // M-PRO-40: Ligamentos proximales de codo/antebrazo con picking individual Netter (100% procedurales)
+    if (individualPick) {
+      // 1. Cuerda oblicua (Chorda obliqua)
+      {
+        const cp = []; const cix = [];
+        appendCord(cp, cix, cordU, cordR, 0.12 * bCal, 0.11 * bCal, 6, fd.z);
+        items.push({
+          id: "ligament_oblique_cord",
+          pickId: "ligament_oblique_cord",
+          label: "Cuerda oblicua del antebrazo (Chorda obliqua)",
+          mesh: finalizeMesh(cp, cix),
+          color3D: pal.ligament,
+          materialId: 5,
+          opacity: 1.0,
+          noOutline: false,
+          visible: true,
+          shininess: 30,
+          priority: 4.30,
+        });
+      }
+      // 2. Ligamento anular del radio (collar fibroso rodeando la cabeza del radio)
+      {
+        const ap = []; const aix = [];
+        const radDir = norm3(sub3(radBone.b, radBone.a));
+        const headCenter = add3(radBone.a, scale3(radDir, 0.22));
+        const rRing = 0.88 * bCal;
+        const uAx = norm3(sub3(fd.x, scale3(radDir, fd.x[0] * radDir[0] + fd.x[1] * radDir[1] + fd.x[2] * radDir[2])));
+        const vAx = norm3(cross3(radDir, uAx));
+        const ringPtsAnn = [];
+        const segsAnn = 12;
+        for (let k = 0; k <= segsAnn; k++) {
+          const ang = (k / segsAnn) * Math.PI * 2;
+          ringPtsAnn.push(add3(headCenter, add3(scale3(uAx, Math.cos(ang) * rRing), scale3(vAx, Math.sin(ang) * rRing))));
+        }
+        appendContinuousArchRibbon(ap, aix, ringPtsAnn, radDir, 0.36 * bCal, 0.08 * bCal);
+        items.push({
+          id: "ligament_annular_radius",
+          pickId: "ligament_annular_radius",
+          label: "Ligamento anular del radio (Lig. anulare radii)",
+          mesh: finalizeMesh(ap, aix),
+          color3D: pal.ligament,
+          materialId: 5,
+          opacity: 1.0,
+          noOutline: false,
+          visible: true,
+          shininess: 32,
+          priority: 4.34,
+        });
+      }
+      // 3. Ligamento colateral radial del codo (inserción distal en ligamento anular)
+      {
+        const rp = []; const rix = [];
+        const radDir = norm3(sub3(radBone.b, radBone.a));
+        const rTop = add3(sub3(radBone.a, scale3(radDir, 1.35)), scale3(fd.x, sideSign * 0.65));
+        const rBotAnt = add3(radBone.a, add3(scale3(fd.x, sideSign * 0.85), scale3(fd.z, 0.35)));
+        const rBotPost = add3(radBone.a, add3(scale3(fd.x, sideSign * 0.85), scale3(fd.z, -0.35)));
+        appendCord(rp, rix, rTop, rBotAnt, 0.16 * bCal, 0.14 * bCal, 5, fd.z);
+        appendCord(rp, rix, rTop, rBotPost, 0.16 * bCal, 0.14 * bCal, 5, fd.z);
+        items.push({
+          id: "ligament_radial_collateral_elbow",
+          pickId: "ligament_radial_collateral_elbow",
+          label: "Ligamento colateral radial del codo (Lig. collaterale radiale)",
+          mesh: finalizeMesh(rp, rix),
+          color3D: pal.ligament,
+          materialId: 5,
+          opacity: 1.0,
+          noOutline: false,
+          visible: true,
+          shininess: 30,
+          priority: 4.32,
+        });
+      }
+      // 4. Ligamento colateral cubital del codo (fascículos anterior y posterior)
+      {
+        const up = []; const uix = [];
+        const ulnDir = norm3(sub3(ulnBone.b, ulnBone.a));
+        const uTop = add3(sub3(ulnBone.a, scale3(ulnDir, 1.35)), scale3(fd.x, -sideSign * 0.65));
+        const uCor = add3(add3(ulnBone.a, scale3(ulnDir, 0.85)), scale3(fd.z, 0.48));
+        const uOle = add3(ulnBone.a, scale3(fd.z, -0.45));
+        appendCord(up, uix, uTop, uCor, 0.17 * bCal, 0.15 * bCal, 5, fd.z);
+        appendCord(up, uix, uTop, uOle, 0.15 * bCal, 0.13 * bCal, 5, fd.z);
+        items.push({
+          id: "ligament_ulnar_collateral_elbow",
+          pickId: "ligament_ulnar_collateral_elbow",
+          label: "Ligamento colateral cubital del codo (Lig. collaterale ulnare)",
+          mesh: finalizeMesh(up, uix),
+          color3D: pal.ligament,
+          materialId: 5,
+          opacity: 1.0,
+          noOutline: false,
+          visible: true,
+          shininess: 30,
+          priority: 4.32,
+        });
+      }
+    }
   }
 
   // =========================================================================
@@ -681,8 +781,6 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       const lz = 0.78 + 0.26 * Math.sin(u * Math.PI);
       flexPts.push(frameToWorld(wf, lx, ly, lz));
     }
-    appendContinuousArchRibbon(rPos, rIdx, flexPts, wf.y, 0.52, 0.068);
-
     // Retináculo extensor dorsal: banda dorsal continua cruzando radio distal → piramidal/estiloides cubital
     const extPts = [];
     for (let i = 0; i <= archSteps; i++) {
@@ -692,22 +790,58 @@ export function buildNetterHandForearmPieces(handResult, opts = {}) {
       const lz = -0.58 - 0.12 * Math.sin(u * Math.PI);
       extPts.push(frameToWorld(fd, lx, ly, lz));
     }
-    appendContinuousArchRibbon(rPos, rIdx, extPts, fd.y, 0.48, 0.056);
-
-    items.push({
-      id: "netter_carpal_retinacula",
-      pickId: "netter_carpal_retinacula",
-      label: "Retináculo flexor (túnel carpiano) y extensor dorsal (Netter Lám. 442, 456)",
-      mesh: finalizeMesh(rPos, rIdx),
-      color3D: pal.retinaculum,
-      materialId: 5,
-      opacity: 0.86,
-      transparentOrder: 4,
-      noOutline: true,
-      visible: true,
-      shininess: 30,
-      priority: 4.35,
-    });
+    const individualPickRet = Boolean(opts.individualAnatomyPicking);
+    if (individualPickRet) {
+      const rfPos = []; const rfIdx = [];
+      appendContinuousArchRibbon(rfPos, rfIdx, flexPts, wf.y, 0.52, 0.068);
+      items.push({
+        id: "ligament_flexor_retinaculum",
+        pickId: "ligament_flexor_retinaculum",
+        label: "Retináculo flexor · Ligamento transverso del carpo (Retinaculum flexorum)",
+        mesh: finalizeMesh(rfPos, rfIdx),
+        color3D: pal.retinaculum,
+        materialId: 5,
+        opacity: 0.86,
+        transparentOrder: 4,
+        noOutline: true,
+        visible: true,
+        shininess: 30,
+        priority: 4.35,
+      });
+      const rePos = []; const reIdx = [];
+      appendContinuousArchRibbon(rePos, reIdx, extPts, fd.y, 0.48, 0.056);
+      items.push({
+        id: "ligament_extensor_retinaculum",
+        pickId: "ligament_extensor_retinaculum",
+        label: "Retináculo extensor dorsal (Retinaculum extensorum)",
+        mesh: finalizeMesh(rePos, reIdx),
+        color3D: pal.retinaculum,
+        materialId: 5,
+        opacity: 0.86,
+        transparentOrder: 4,
+        noOutline: true,
+        visible: true,
+        shininess: 30,
+        priority: 4.35,
+      });
+    } else {
+      appendContinuousArchRibbon(rPos, rIdx, flexPts, wf.y, 0.52, 0.068);
+      appendContinuousArchRibbon(rPos, rIdx, extPts, fd.y, 0.48, 0.056);
+      items.push({
+        id: "netter_carpal_retinacula",
+        pickId: "netter_carpal_retinacula",
+        label: "Retináculo flexor (túnel carpiano) y extensor dorsal (Netter Lám. 442, 456)",
+        mesh: finalizeMesh(rPos, rIdx),
+        color3D: pal.retinaculum,
+        materialId: 5,
+        opacity: 0.86,
+        transparentOrder: 4,
+        noOutline: true,
+        visible: true,
+        shininess: 30,
+        priority: 4.35,
+      });
+    }
 
     // 2. Ligamentos estabilizadores radiocarpianos, cubitocarpianos, colaterales y DRUJ
     const wPos = [];

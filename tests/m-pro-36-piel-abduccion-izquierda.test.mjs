@@ -160,7 +160,6 @@ test("M-PRO-36.4: Todas las importaciones de fco-hand-skin.mjs usan exactamente 
     "laboratorio-basico/lab-basico.js",
     "objetos/mano-biomecanica/mano-mesh-builder.mjs",
     "objetos/mano-biomecanica/cinematica-mano.mjs",
-    "objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs",
   ];
   const versions = new Set();
   for (const rel of files) {

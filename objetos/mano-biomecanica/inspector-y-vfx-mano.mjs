@@ -539,6 +539,56 @@ const ANATOMY_CARDS_EXACT = Object.freeze({
     biomechanics: "Ramo sensitivo terminal del nervio musculocutáneo que inerva la piel anterolateral del antebrazo.",
     clinicalNote: "Discurre junto a la vena cefálica en el plano subcutáneo radial.",
   },
+  // M-PRO-40: Ligamentos de codo, antebrazo y retináculos separados (Netter Lám. 425–427, 442, 456)
+  netter_forearm_ligaments: {
+    title: "Membrana interósea del antebrazo (Membrana interossea antebrachii)",
+    category: "Ligamentos · Antebrazo",
+    netterPlate: "Netter Lám. 427",
+    biomechanics: "Lámina fibrosa oblicua que transfiere cargas axiales del radio al cúbito y divide compartimentos flexor y extensor.",
+    clinicalNote: "Su banda central mantiene la estabilidad longitudinal radiocubital (lesión de Essex-Lopresti).",
+  },
+  ligament_annular_radius: {
+    title: "Ligamento anular del radio (Lig. anulare radii)",
+    category: "Ligamentos · Codo / PRUJ",
+    netterPlate: "Netter Lám. 425, 427",
+    biomechanics: "Collar osteofibroso que sujeta la cabeza radial contra la escotadura radial del cúbito permitiendo la prono-supinación pura.",
+    clinicalNote: "Implicado en la subluxación de la cabeza radial ('codo de niñera') por tracción axial.",
+  },
+  ligament_oblique_cord: {
+    title: "Cuerda oblicua del antebrazo (Chorda obliqua)",
+    category: "Ligamentos · Antebrazo",
+    netterPlate: "Netter Lám. 427",
+    biomechanics: "Banda fibrosa oblicua desde la tuberosidad del cúbito hasta el radio bajo la tuberosidad bicipital que limita la supinación extrema.",
+    clinicalNote: "Refuerza la articulación radiocubital proximal por encima de la membrana interósea.",
+  },
+  ligament_radial_collateral_elbow: {
+    title: "Ligamento colateral radial del codo (Lig. collaterale radiale)",
+    category: "Ligamentos · Codo",
+    netterPlate: "Netter Lám. 425",
+    biomechanics: "Se extiende del epicóndilo lateral al ligamento anular del radio resistiendo el estrés en varo del codo.",
+    clinicalNote: "Trabaja junto al ligamento colateral cubital lateral para la estabilidad posterolateral.",
+  },
+  ligament_ulnar_collateral_elbow: {
+    title: "Ligamento colateral cubital del codo (Lig. collaterale ulnare)",
+    category: "Ligamentos · Codo",
+    netterPlate: "Netter Lám. 425",
+    biomechanics: "Fascículos anterior y posterior desde el epicóndilo medial hasta la coronoides y olécranon; principal estabilizador contra valgo.",
+    clinicalNote: "Evaluado dinámicamente con ecografía musculoesquelética en valgo forzado.",
+  },
+  ligament_flexor_retinaculum: {
+    title: "Retináculo flexor · Lig. transverso del carpo (Retinaculum flexorum)",
+    category: "Ligamentos · Túnel Carpiano",
+    netterPlate: "Netter Lám. 442, 448",
+    biomechanics: "Techo fibroso del túnel carpiano entre escafoides/trapecio y pisiforme/ganchoso que contiene 9 tendones flexores y el nervio mediano.",
+    clinicalNote: "Su tensión combinada con flexo-extensión extrema eleva la presión carpiana > 25–30 mmHg (Keir 2007).",
+  },
+  ligament_extensor_retinaculum: {
+    title: "Retináculo extensor dorsal (Retinaculum extensorum)",
+    category: "Ligamentos · Dorso Muñeca",
+    netterPlate: "Netter Lám. 456",
+    biomechanics: "Banda dorsal que forma los 6 compartimentos osteofibrosos extensores evitando el efecto cuerda de arco al extender muñeca y dedos.",
+    clinicalNote: "El 1.er compartimento (APL/EPB) es el asiento anatómico de la tenosinovitis de De Quervain.",
+  },
 });
 
 /**
