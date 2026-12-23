@@ -224,7 +224,9 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
   if (!thJ || !inJ || !miJ || !riJ || !piJ) return [];
 
   const items = [];
-  const forearmProxLen = showArm ? -16.5 : -3.2;
+  const fullForearm = Boolean(opts.includeFullForearm || opts.individualAnatomyPicking);
+  const vScale = 0.85 + 0.45 * Math.min(1, Math.max(0, opts.procedural?.vascularity01 ?? 0.35));
+  const forearmProxLen = showArm ? (fullForearm ? -22.5 : -16.5) : -3.2;
 
   // Puntos clave de muñeca / palma
   const pRadWrist = frameToWorld(wf, s * 1.52, -0.35, 0.62);
@@ -481,13 +483,129 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
       items.push({
         id: "hand_vein_basilic",
         pickId: "hand_vein_basilic",
-        label: "Vena basílica (borde cubital distal)",
+        label: "Vena basílica (borde cubital)",
         mesh: finalizeMesh(pos, idx),
         color: veinColor,
         opacity: 1.0,
         shininess: 44,
         materialId: 3,
       });
+    }
+
+    // M-PRO-39: Red arterial y venosa completa del antebrazo + arco dorsal del carpo (100% procedural)
+    if (fullForearm && showArm) {
+      // A. Bifurcación braquial distal (fosa cubital -> origen radial/cubital)
+      {
+        const pos = []; const idx = [];
+        const pBrachTop = frameToWorld(fd, -s * 0.10, -24.5, 0.85);
+        const pBrachBif = frameToWorld(fd, s * 0.08, -22.5, 0.78);
+        const pRadStart = frameToWorld(fd, s * 1.48, forearmProxLen, 0.72);
+        const pUlnStart = frameToWorld(fd, -s * 1.28, forearmProxLen, 0.68);
+        appendVesselTube(pos, idx, [pBrachTop, pBrachBif], 0.20 * vScale, 0.18 * vScale, 6);
+        appendVesselTube(pos, idx, [pBrachBif, pRadStart], 0.15 * vScale, 0.135 * vScale, 6);
+        appendVesselTube(pos, idx, [pBrachBif, pUlnStart], 0.155 * vScale, 0.140 * vScale, 6);
+        items.push({
+          id: "forearm_artery_brachial_bifurcation",
+          pickId: "forearm_artery_brachial_bifurcation",
+          label: "Arteria braquial distal y bifurcación cubital/radial (A. brachialis)",
+          mesh: finalizeMesh(pos, idx),
+          color: arteryColor,
+          opacity: 1.0,
+          shininess: 44,
+          materialId: 3,
+        });
+      }
+      // B. Arteria interósea anterior (sobre membrana interósea volar hasta pronador cuadrado)
+      {
+        const pos = []; const idx = [];
+        const pComInt = frameToWorld(fd, -s * 0.65, -20.5, 0.45);
+        const pAntMid = frameToWorld(fd, -s * 0.05, -11.5, 0.18);
+        const pAntDist = frameToWorld(fd, 0.0, -2.8, 0.16);
+        appendVesselTube(pos, idx, [pComInt, pAntMid, pAntDist], 0.105 * vScale, 0.072 * vScale, 5);
+        items.push({
+          id: "forearm_artery_interosseous_anterior",
+          pickId: "forearm_artery_interosseous_anterior",
+          label: "Arteria interósea anterior (A. interossea anterior)",
+          mesh: finalizeMesh(pos, idx),
+          color: arteryColor,
+          opacity: 1.0,
+          shininess: 42,
+          materialId: 3,
+        });
+      }
+      // C. Arteria interósea posterior (cara dorsal de membrana interósea -> compartimento extensor)
+      {
+        const pos = []; const idx = [];
+        const pPostTop = frameToWorld(fd, -s * 0.45, -19.8, -0.18);
+        const pPostMid = frameToWorld(fd, -s * 0.12, -11.0, -0.42);
+        const pPostDist = frameToWorld(fd, -s * 0.05, -1.8, -0.46);
+        appendVesselTube(pos, idx, [pPostTop, pPostMid, pPostDist], 0.095 * vScale, 0.064 * vScale, 5);
+        items.push({
+          id: "forearm_artery_interosseous_posterior",
+          pickId: "forearm_artery_interosseous_posterior",
+          label: "Arteria interósea posterior (A. interossea posterior)",
+          mesh: finalizeMesh(pos, idx),
+          color: arteryColor,
+          opacity: 1.0,
+          shininess: 42,
+          materialId: 3,
+        });
+      }
+      // D. Arco arterial dorsal del carpo (anastomosis dorsal radial–cubital)
+      {
+        const pos = []; const idx = [];
+        const pDcRad = frameToWorld(wf, s * 1.45, 0.55, -0.50);
+        const pDcMid = frameToWorld(wf, 0.0, 0.85, -0.58);
+        const pDcUln = frameToWorld(wf, -s * 1.25, 0.55, -0.48);
+        const dcArc = sampleQuadraticArc(pDcRad, pDcMid, pDcUln, 8);
+        appendVesselTube(pos, idx, dcArc, 0.076 * vScale, 0.072 * vScale, 5);
+        items.push({
+          id: "hand_artery_dorsal_carpal_arch",
+          pickId: "hand_artery_dorsal_carpal_arch",
+          label: "Arco arterial dorsal del carpo (Arcus carpalis dorsalis)",
+          mesh: finalizeMesh(pos, idx),
+          color: arteryColor,
+          opacity: 1.0,
+          shininess: 44,
+          materialId: 3,
+        });
+      }
+      // E. Vena mediana antebraquial (cara anterior subcutánea del antebrazo)
+      {
+        const pos = []; const idx = [];
+        const pMedV0 = frameToWorld(wf, s * 0.15, 0.65, 0.92);
+        const pMedV1 = frameToWorld(fd, s * 0.08, -10.5, 1.38);
+        const pMedV2 = frameToWorld(fd, -s * 0.25, -21.8, 1.28);
+        appendVesselTube(pos, idx, [pMedV0, pMedV1, pMedV2], 0.082 * vScale, 0.118 * vScale, 5);
+        items.push({
+          id: "forearm_vein_median_antebrachial",
+          pickId: "forearm_vein_median_antebrachial",
+          label: "Vena mediana antebraquial (V. mediana antebrachii)",
+          mesh: finalizeMesh(pos, idx),
+          color: veinColor,
+          opacity: 1.0,
+          shininess: 44,
+          materialId: 3,
+        });
+      }
+      // F. Vena mediana cubital (anastomosis oblicua en fosa cubital entre cefálica y basílica)
+      {
+        const pos = []; const idx = [];
+        const pCephCub = frameToWorld(fd, s * 1.72, -22.2, 0.45);
+        const pMidCub = frameToWorld(fd, s * 0.10, -21.5, 1.25);
+        const pBasCub = frameToWorld(fd, -s * 1.55, -20.8, 0.35);
+        appendVesselTube(pos, idx, sampleQuadraticArc(pCephCub, pMidCub, pBasCub, 8), 0.135 * vScale, 0.135 * vScale, 6);
+        items.push({
+          id: "forearm_vein_median_cubital",
+          pickId: "forearm_vein_median_cubital",
+          label: "Vena mediana cubital (V. mediana cubiti)",
+          mesh: finalizeMesh(pos, idx),
+          color: veinColor,
+          opacity: 1.0,
+          shininess: 44,
+          materialId: 3,
+        });
+      }
     }
   }
 
@@ -571,6 +689,65 @@ export function buildNetterHandVesselsAndNerves(handResult, opts = {}) {
         shininess: 36,
         materialId: 5,
       });
+    }
+
+    // M-PRO-39: Nervios profundos y cutáneos completos del antebrazo
+    if (fullForearm && showArm) {
+      // 12. Nervio interóseo anterior (ramo motor profundo del mediano)
+      {
+        const pos = []; const idx = [];
+        const pAin0 = frameToWorld(fd, s * 0.14, -18.5, 0.56);
+        const pAin1 = frameToWorld(fd, s * 0.18, -10.5, 0.24);
+        const pAin2 = frameToWorld(fd, s * 0.05, -2.5, 0.22);
+        appendVesselTube(pos, idx, [pAin0, pAin1, pAin2], 0.072, 0.048, 4);
+        items.push({
+          id: "forearm_nerve_anterior_interosseous",
+          pickId: "forearm_nerve_anterior_interosseous",
+          label: "Nervio interóseo anterior (N. interosseus antebrachii anterior)",
+          mesh: finalizeMesh(pos, idx),
+          color: nerveColor,
+          opacity: 1.0,
+          shininess: 36,
+          materialId: 5,
+        });
+      }
+      // 13. Nervio interóseo posterior (ramo profundo del nervio radial atravesando el supinador)
+      {
+        const pos = []; const idx = [];
+        const pPin0 = frameToWorld(fd, s * 1.45, -21.5, 0.25);
+        const pPin1 = frameToWorld(fd, s * 1.15, -17.5, -0.45);
+        const pPin2 = frameToWorld(fd, s * 0.12, -9.5, -0.58);
+        const pPin3 = frameToWorld(fd, s * 0.04, -1.2, -0.54);
+        appendVesselTube(pos, idx, [pPin0, pPin1, pPin2, pPin3], 0.088, 0.052, 5);
+        items.push({
+          id: "forearm_nerve_posterior_interosseous",
+          pickId: "forearm_nerve_posterior_interosseous",
+          label: "Nervio interóseo posterior · ramo profundo radial (N. interosseus posterior)",
+          mesh: finalizeMesh(pos, idx),
+          color: nerveColor,
+          opacity: 1.0,
+          shininess: 36,
+          materialId: 5,
+        });
+      }
+      // 14. Nervio cutáneo antebraquial lateral (continuación sensitiva del musculocutáneo)
+      {
+        const pos = []; const idx = [];
+        const pLac0 = frameToWorld(fd, s * 1.85, -22.0, 0.65);
+        const pLac1 = frameToWorld(fd, s * 1.98, -11.5, 0.55);
+        const pLac2 = frameToWorld(wf, s * 1.80, -0.8, 0.42);
+        appendVesselTube(pos, idx, [pLac0, pLac1, pLac2], 0.062, 0.040, 4);
+        items.push({
+          id: "forearm_nerve_lateral_cutaneous",
+          pickId: "forearm_nerve_lateral_cutaneous",
+          label: "Nervio cutáneo antebraquial lateral (N. cutaneus antebrachii lateralis)",
+          mesh: finalizeMesh(pos, idx),
+          color: nerveColor,
+          opacity: 1.0,
+          shininess: 36,
+          materialId: 5,
+        });
+      }
     }
   }
 

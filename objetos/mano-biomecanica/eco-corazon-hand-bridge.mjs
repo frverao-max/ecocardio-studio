@@ -11,7 +11,7 @@
  */
 
 import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222mpro36";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222mpro38";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222mpro39";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,

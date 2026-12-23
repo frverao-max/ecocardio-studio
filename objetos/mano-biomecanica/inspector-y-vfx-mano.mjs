@@ -475,6 +475,70 @@ const ANATOMY_CARDS_EXACT = Object.freeze({
     biomechanics: "Abducen y extienden CMC, MCP e IP del pulgar delimitando la tabaquera anatómica (1.er y 3.er compartimentos).",
     clinicalNote: "APL y EPB en el 1.er compartimento dorsal son el sitio de la tenosinovitis de De Quervain.",
   },
+  // M-PRO-39: Red vascular y nerviosa completa del antebrazo (Netter Lám. 434–437, 453–463)
+  forearm_artery_brachial_bifurcation: {
+    title: "Arteria braquial distal y bifurcación (A. brachialis)",
+    category: "Vascular · Arterial Antebrazo",
+    netterPlate: "Netter Lám. 434, 435",
+    biomechanics: "Se divide en la fosa cubital (cuello del radio) en las arterias radial y cubital que irrigan todo el antebrazo y la mano.",
+    clinicalNote: "Referencia ecográfica Doppler principal en la fosa cubital medial al tendón del bíceps.",
+  },
+  forearm_artery_interosseous_anterior: {
+    title: "Arteria interósea anterior (A. interossea anterior)",
+    category: "Vascular · Arterial Antebrazo",
+    netterPlate: "Netter Lám. 434, 435",
+    biomechanics: "Desciende sobre la cara anterior de la membrana interósea nutriendo FDP, FPL, pronador cuadrado y ambos huesos.",
+    clinicalNote: "Acompaña estrechamente al nervio interóseo anterior en el plano profundo.",
+  },
+  forearm_artery_interosseous_posterior: {
+    title: "Arteria interósea posterior (A. interossea posterior)",
+    category: "Vascular · Arterial Antebrazo",
+    netterPlate: "Netter Lám. 437",
+    biomechanics: "Cruza sobre la membrana interósea hacia el dorso irrigando los músculos extensores y el arco dorsal del carpo.",
+    clinicalNote: "Base vascular del colgajo interóseo posterior en cirugía reconstructiva de mano.",
+  },
+  hand_artery_dorsal_carpal_arch: {
+    title: "Arco arterial dorsal del carpo (Arcus carpalis dorsalis)",
+    category: "Vascular · Arterial Mano",
+    netterPlate: "Netter Lám. 454, 455",
+    biomechanics: "Anastomosis dorsal entre ramas carpianas radial, cubital e interósea anterior que origina las arterias metacarpianas dorsales.",
+    clinicalNote: "Irriga el dorso del carpo y contribuye a la vascularización del escafoides y semilunar.",
+  },
+  forearm_vein_median_antebrachial: {
+    title: "Vena mediana antebraquial (V. mediana antebrachii)",
+    category: "Vascular · Venoso Antebrazo",
+    netterPlate: "Netter Lám. 453, 455",
+    biomechanics: "Drena el plexo venoso palmar superficial ascendiendo por el tejido subcutáneo volar hacia la fosa cubital.",
+    clinicalNote: "Visible en ecografía superficial con mínima compresión del transductor.",
+  },
+  forearm_vein_median_cubital: {
+    title: "Vena mediana cubital (V. mediana cubiti)",
+    category: "Vascular · Venoso Antebrazo",
+    netterPlate: "Netter Lám. 453",
+    biomechanics: "Puente venoso oblicuo en la fosa cubital que comunica la vena cefálica con la basílica superficial a la aponeurosis bicipital.",
+    clinicalNote: "Sitio de elección para venopunción; separada de la arteria braquial por la aponeurosis bicipital.",
+  },
+  forearm_nerve_anterior_interosseous: {
+    title: "Nervio interóseo anterior (N. interosseus antebrachii anterior)",
+    category: "Sistema Nervioso · Antebrazo",
+    netterPlate: "Netter Lám. 434, 461",
+    biomechanics: "Ramo motor puro del nervio mediano que inerva FPL, mitad radial del FDP y pronador cuadrado.",
+    clinicalNote: "Su neuropatía (síndrome de Kiloh-Nevin) impide formar el signo del 'OK' con pulgar e índice.",
+  },
+  forearm_nerve_posterior_interosseous: {
+    title: "Nervio interóseo posterior · ramo profundo radial (N. interosseus posterior)",
+    category: "Sistema Nervioso · Antebrazo",
+    netterPlate: "Netter Lám. 437, 463",
+    biomechanics: "Atraviesa el músculo supinador e inerva todos los músculos extensores de los dedos, pulgar y ECU.",
+    clinicalNote: "Atrapamiento en la arcada de Frohse causa debilidad extensora sin pérdida sensitiva cutánea.",
+  },
+  forearm_nerve_lateral_cutaneous: {
+    title: "Nervio cutáneo antebraquial lateral (N. cutaneus antebrachii lateralis)",
+    category: "Sistema Nervioso · Antebrazo",
+    netterPlate: "Netter Lám. 453, 461",
+    biomechanics: "Ramo sensitivo terminal del nervio musculocutáneo que inerva la piel anterolateral del antebrazo.",
+    clinicalNote: "Discurre junto a la vena cefálica en el plano subcutáneo radial.",
+  },
 });
 
 /**

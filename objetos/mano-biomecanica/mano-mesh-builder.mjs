@@ -28,7 +28,7 @@ import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mj
 import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261222mpro36";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261221mpro29";
 import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261222mpro38";
-import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro35";
+import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro39";
 
 function finalizeMesh(posArr, idxArr) {
   const positions = new Float32Array(posArr);
@@ -1028,6 +1028,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         layers: { vessels: showVessels, nerves: showNerves },
         fcoSkel,
         showArm,
+        individualAnatomyPicking: Boolean(opts.individualAnatomyPicking),
+        procedural: proc,
         palette: {
           artery: ov?.artery || [0.85, 0.16, 0.20],
           vein: ov?.vein || [0.18, 0.44, 0.80],
@@ -1274,7 +1276,8 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
             }
           }
           for (const ns of nailSpecs) {
-            const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD + 0.032 : ns.rBone * 1.32;
+            // EC-11: Asentar lámina ungueal al ras del lecho ungueal real (base embebida -0.01 cm, cero flotación)
+            const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD + 0.008 : ns.rBone * 1.24;
             const nailCenter = add3(ns.mid, scale3(ns.zAx, dorsOff));
             const halfW = (ns.id === "thumb" ? 0.50 : ns.id === "pinky" ? 0.29 : ns.id === "middle" ? 0.39 : 0.36) * nailScale;
             const halfL = Math.min(0.64, Math.max(0.38, ns.len * 0.33)) * nailScale;
