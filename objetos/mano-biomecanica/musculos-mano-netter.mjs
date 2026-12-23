@@ -391,7 +391,7 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
   // =========================================================================
   const individualPick = Boolean(opts.individualAnatomyPicking);
   const tendonColor = opts.colorOverrides?.extensorTendon || (theme === "paper" ? [0.78, 0.72, 0.62] : [0.90, 0.85, 0.76]);
-  const pushMuscleItem = (id, label, pArr, iArr, color, prio = 4.16, matId = 3) => {
+  const pushMuscleItem = (id, label, pArr, iArr, color, prio = 4.16, matId = 3, noOutline = false) => {
     if (iArr.length === 0) return;
     items.push({
       id,
@@ -401,7 +401,7 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
       color3D: color,
       materialId: matId,
       opacity: 1.0,
-      noOutline: false,
+      noOutline,
       visible: true,
       shininess: matId === 5 ? 30 : 24,
       priority: prio,
@@ -657,14 +657,20 @@ export function buildNetterHandMuscles(handResult, opts = {}) {
         add3(lerp3(proxMid, distMid, t), add3(scale3(radAx, rOff), scale3(palmAx, pOff)));
       const emitArmMuscle = (id, label, orig, midEnd, tendIns, rW, rT, col, peakFrac = 0.34) => {
         const p = []; const ixA = [];
-        // M-PRO-41: vientres musculares con volumen anatómico continuo y unión suave al tendón distal
+        // M-PRO-41/44: vientres musculares con volumen anatómico continuo y tendón naciendo dentro del núcleo muscular (sin puntos negros)
         appendMuscleBelly(p, ixA, orig, midEnd, rW * 1.18 * armEff, rT * 1.18 * armEff, palmAx, clearFn, 7, 8, peakFrac);
-        pushMuscleItem(id, label, p, ixA, col, 4.12, 3);
+        pushMuscleItem(id, label, p, ixA, col, 4.12, 3, false);
         if (tendIns) {
           const tp = []; const tix = [];
-          const tStart = lerp3(orig, midEnd, 0.84);
-          appendMuscleBelly(tp, tix, tStart, tendIns, 0.21 * tRel, 0.16 * tRel, palmAx, clearFn, 5, 6, 0.35);
-          pushMuscleItem(`${id}_tendon`, `Tendón · ${label}`, tp, tix, tendonColor, 4.15, 5);
+          const coreRef = lerp3(orig, midEnd, 0.64);
+          const boneAxisPt = lerp3(proxMid, distMid, 0.55);
+          const toCore = sub3(boneAxisPt, coreRef);
+          const toCoreLen = Math.hypot(toCore[0], toCore[1], toCore[2]);
+          const tStart = toCoreLen > 1e-4
+            ? add3(coreRef, scale3(toCore, Math.min(0.24, toCoreLen * 0.25) / toCoreLen))
+            : coreRef;
+          appendMuscleBelly(tp, tix, tStart, tendIns, 0.20 * tRel, 0.15 * tRel, palmAx, clearFn, 6, 6, 0.42);
+          pushMuscleItem(`${id}_tendon`, `Tendón · ${label}`, tp, tix, tendonColor, 4.15, 5, true);
         }
       };
 
