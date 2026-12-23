@@ -468,6 +468,47 @@ export function createFcoHandSkinInstance(parsed) {
 
   let lastSig = "";
   let lastSubLayersBuilt = false;
+  let hasValidNormals = false;
+  let normalsDeferred = false;
+
+  const recomputeSmoothNormals = (triIndices) => {
+    normals.fill(0);
+    for (let i = 0; i < triIndices.length; i += 3) {
+      const a = triIndices[i] * 3;
+      const b = triIndices[i + 1] * 3;
+      const c = triIndices[i + 2] * 3;
+      const e1x = positions[b] - positions[a];
+      const e1y = positions[b + 1] - positions[a + 1];
+      const e1z = positions[b + 2] - positions[a + 2];
+      const e2x = positions[c] - positions[a];
+      const e2y = positions[c + 1] - positions[a + 1];
+      const e2z = positions[c + 2] - positions[a + 2];
+      const nx = e1y * e2z - e1z * e2y;
+      const ny = e1z * e2x - e1x * e2z;
+      const nz = e1x * e2y - e1y * e2x;
+      normals[a] += nx; normals[a + 1] += ny; normals[a + 2] += nz;
+      normals[b] += nx; normals[b + 1] += ny; normals[b + 2] += nz;
+      normals[c] += nx; normals[c + 1] += ny; normals[c + 2] += nz;
+    }
+    for (let i = 0; i < points * 3; i += 3) {
+      const nx = normals[i];
+      const ny = normals[i + 1];
+      const nz = normals[i + 2];
+      const len = Math.hypot(nx, ny, nz);
+      if (len > 1e-8) {
+        const inv = 1 / len;
+        normals[i] = nx * inv;
+        normals[i + 1] = ny * inv;
+        normals[i + 2] = nz * inv;
+      } else {
+        normals[i] = 0;
+        normals[i + 1] = 1;
+        normals[i + 2] = 0;
+      }
+    }
+    hasValidNormals = true;
+    normalsDeferred = false;
+  };
 
   // Índices precalculados del borde proximal del puño (ry < -70 mm) para 0 asignaciones por cuadro
   const cuffIdxArr = [];
@@ -565,7 +606,8 @@ export function createFcoHandSkinInstance(parsed) {
       surfaceField,
       procSig
     );
-    if (sig === lastSig && (!includeSubLayers || lastSubLayersBuilt)) {
+    const skipNormals = Boolean(opts.skipNormals) && hasValidNormals;
+    if (sig === lastSig && (!includeSubLayers || lastSubLayersBuilt) && (!normalsDeferred || skipNormals)) {
       if (includeSubLayers) {
         mesh.dermisMesh = dermisMesh;
         mesh.hypodermisMesh = hypodermisMesh;
@@ -574,6 +616,11 @@ export function createFcoHandSkinInstance(parsed) {
     }
     const poseChanged = sig !== lastSig;
     lastSig = sig;
+    if (!poseChanged && normalsDeferred && !skipNormals) {
+      recomputeSmoothNormals(isRight ? indicesRight : indicesLeft);
+      mesh._normalsDirty = true;
+      mesh._gpuVersion = (mesh._gpuVersion || 0) + 1;
+    }
 
     // Si la pose cambió, actualizamos epidermis y normales; si solo pidieron subcapas, reutilizamos positions/normals
     if (poseChanged) {
@@ -868,40 +915,11 @@ export function createFcoHandSkinInstance(parsed) {
       if (wz < minZ) minZ = wz; if (wz > maxZ) maxZ = wz;
     }
 
-    // Normales suaves en sitio (0 asignaciones)
-    normals.fill(0);
-    for (let i = 0; i < activeIndices.length; i += 3) {
-      const a = activeIndices[i] * 3;
-      const b = activeIndices[i + 1] * 3;
-      const c = activeIndices[i + 2] * 3;
-      const e1x = positions[b] - positions[a];
-      const e1y = positions[b + 1] - positions[a + 1];
-      const e1z = positions[b + 2] - positions[a + 2];
-      const e2x = positions[c] - positions[a];
-      const e2y = positions[c + 1] - positions[a + 1];
-      const e2z = positions[c + 2] - positions[a + 2];
-      const nx = e1y * e2z - e1z * e2y;
-      const ny = e1z * e2x - e1x * e2z;
-      const nz = e1x * e2y - e1y * e2x;
-      normals[a] += nx; normals[a + 1] += ny; normals[a + 2] += nz;
-      normals[b] += nx; normals[b + 1] += ny; normals[b + 2] += nz;
-      normals[c] += nx; normals[c + 1] += ny; normals[c + 2] += nz;
-    }
-    for (let i = 0; i < points * 3; i += 3) {
-      const nx = normals[i];
-      const ny = normals[i + 1];
-      const nz = normals[i + 2];
-      const len = Math.hypot(nx, ny, nz);
-      if (len > 1e-8) {
-        const inv = 1 / len;
-        normals[i] = nx * inv;
-        normals[i + 1] = ny * inv;
-        normals[i + 2] = nz * inv;
-      } else {
-        normals[i] = 0;
-        normals[i + 1] = 1;
-        normals[i + 2] = 0;
-      }
+    // EC-21: Omitir recálculo de 58.880 normales durante arrastre/transición rápida (se restaura en settle)
+    if (!skipNormals) {
+      recomputeSmoothNormals(activeIndices);
+    } else {
+      normalsDeferred = true;
     }
 
     const cx = (minX + maxX) * 0.5;
@@ -948,7 +966,7 @@ export function createFcoHandSkinInstance(parsed) {
       fcoSkinAnchors.push({ finger: "pinky", point: pinkyBestProj.point, normal: pinkyBestProj.normal, distCm: +pinkyBestD.toFixed(3) });
     }
     mesh.fcoSkinAnchors = fcoSkinAnchors;
-    mesh._normalsDirty = true;
+    mesh._normalsDirty = !skipNormals;
     mesh._gpuVersion = (mesh._gpuVersion || 0) + 1;
     } // end if (poseChanged)
 

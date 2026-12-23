@@ -535,10 +535,13 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         probeType: opts.probeType || handResult.probeType || null,
         surfaceField: opts.surfaceField || null,
         includeSubLayers: buildSubLayers,
+        skipNormals: Boolean(opts.skipNormals),
         procedural: proc,
       })
     : null;
-  const fcoSkel = useFcoMesh && (showBones || showJoints || showLigaments || showTendons || showMuscles || showSkin)
+  const needInternalSkel =
+    showBones || showJoints || showLigaments || showTendons || showMuscles || (showSkin && !fcoMesh?._nailPatches);
+  const fcoSkel = useFcoMesh && needInternalSkel
     ? computeFcoInternalSkeleton(handResult, {
         handedness: opts.handedness || handResult.handedness || "right",
         probePose: opts.probePose || null,

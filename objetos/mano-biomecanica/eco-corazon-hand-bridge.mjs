@@ -11,12 +11,12 @@
  */
 
 import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261223mpro46";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261223mpro46";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261223ec21";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
   buildFcoRealNailMesh,
-} from "./fco-hand-skin.mjs?v=20261223mpro46";
+} from "./fco-hand-skin.mjs?v=20261223ec21";
 import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220k";
 import {
   PROCEDURAL_PRESETS,
@@ -134,6 +134,10 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
   let lastSig = "";
   let lastNonOriginSig = "";
   let lastOrigin = null;
+  let lastHandPose = null;
+  let lastFastMetaSig = "";
+  let lastFastRotDeg = 0;
+  let lastFastCompPct = 0;
   let cachedItems = [];
   let lastWarmKey = "";
   let lastWarmJoints = null;
@@ -212,6 +216,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       lastSig = "";
       lastNonOriginSig = "";
       lastOrigin = null;
+      lastHandPose = null;
+      lastFastMetaSig = "";
       cachedItems = [];
       lastWarmJoints = null;
       return fcoSkin;
@@ -310,6 +316,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       lastSig = "";
       lastNonOriginSig = "";
       lastOrigin = null;
+      lastHandPose = null;
+      lastFastMetaSig = "";
       cachedItems = [];
     },
 
@@ -607,6 +615,88 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         handPose = basePose;
       }
 
+      // EC-21: Ruta ultrarrápida SE(3) (< 1 ms vs ~60 ms IK+skinning) durante arrastre / transición de ventana
+      // Transforma rígidamente posiciones, normales y bounds de la malla FCO cacheada acompañando al transductor,
+      // y al soltar (isInteracting === false) ejecuta un único frame HD completo con IK + contacto milimétrico.
+      const fastMetaSig = `${useFco ? 1 : 0}|${handMode}|${side}|${probeType}|${gripId}|${effProfile}|${effForearm ? 1 : 0}|${visualStyle}|${q(effScale, 2)}|${q(effOpacity, 2)}|${effOutline ? 1 : 0}|${effCoupling ? 1 : 0}`;
+      if (
+        isInteracting &&
+        lastHandPose &&
+        fastMetaSig === lastFastMetaSig &&
+        cachedItems.length > 0 &&
+        Math.abs((handManeuvers.rotateDeg || 0) - lastFastRotDeg) < 22 &&
+        Math.abs((handManeuvers.compressPct || 0) - lastFastCompPct) < 30
+      ) {
+        const o0 = lastHandPose.origin;
+        const m0 = lastHandPose.markDir;
+        const n0 = lastHandPose.planeNormal;
+        const b0 = lastHandPose.beamDir;
+        const o1 = handPose.origin;
+        const m1 = handPose.markDir;
+        const n1 = handPose.planeNormal;
+        const b1 = handPose.beamDir;
+        // R = M1 * M0^T (transformación ortonormal exacta de marco previo -> marco actual)
+        const r00 = m1[0] * m0[0] + n1[0] * n0[0] + b1[0] * b0[0];
+        const r01 = m1[0] * m0[1] + n1[0] * n0[1] + b1[0] * b0[1];
+        const r02 = m1[0] * m0[2] + n1[0] * n0[2] + b1[0] * b0[2];
+        const r10 = m1[1] * m0[0] + n1[1] * n0[0] + b1[1] * b0[0];
+        const r11 = m1[1] * m0[1] + n1[1] * n0[1] + b1[1] * b0[1];
+        const r12 = m1[1] * m0[2] + n1[1] * n0[2] + b1[1] * b0[2];
+        const r20 = m1[2] * m0[0] + n1[2] * n0[0] + b1[2] * b0[0];
+        const r21 = m1[2] * m0[1] + n1[2] * n0[1] + b1[2] * b0[1];
+        const r22 = m1[2] * m0[2] + n1[2] * n0[2] + b1[2] * b0[2];
+        const tx = o1[0] - (r00 * o0[0] + r01 * o0[1] + r02 * o0[2]);
+        const ty = o1[1] - (r10 * o0[0] + r11 * o0[1] + r12 * o0[2]);
+        const tz = o1[2] - (r20 * o0[0] + r21 * o0[1] + r22 * o0[2]);
+
+        for (let idx = 0; idx < cachedItems.length; idx++) {
+          const m = cachedItems[idx]?.mesh;
+          if (!m || !m.positions) continue;
+          const pos = m.positions;
+          let minX = Infinity, minY = Infinity, minZ = Infinity;
+          let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+          for (let k = 0; k < pos.length; k += 3) {
+            const x = pos[k], y = pos[k + 1], z = pos[k + 2];
+            const nx = r00 * x + r01 * y + r02 * z + tx;
+            const ny = r10 * x + r11 * y + r12 * z + ty;
+            const nz = r20 * x + r21 * y + r22 * z + tz;
+            pos[k] = nx; pos[k + 1] = ny; pos[k + 2] = nz;
+            if (nx < minX) minX = nx; if (nx > maxX) maxX = nx;
+            if (ny < minY) minY = ny; if (ny > maxY) maxY = ny;
+            if (nz < minZ) minZ = nz; if (nz > maxZ) maxZ = nz;
+          }
+          if (m.normals && m.normals.length === pos.length) {
+            const nrm = m.normals;
+            for (let k = 0; k < nrm.length; k += 3) {
+              const vx = nrm[k], vy = nrm[k + 1], vz = nrm[k + 2];
+              nrm[k] = r00 * vx + r01 * vy + r02 * vz;
+              nrm[k + 1] = r10 * vx + r11 * vy + r12 * vz;
+              nrm[k + 2] = r20 * vx + r21 * vy + r22 * vz;
+            }
+          }
+          if (m.bounds && m.bounds.min && m.bounds.max && m.bounds.center) {
+            const cx = (minX + maxX) * 0.5;
+            const cy = (minY + maxY) * 0.5;
+            const cz = (minZ + maxZ) * 0.5;
+            m.bounds.min[0] = minX; m.bounds.min[1] = minY; m.bounds.min[2] = minZ;
+            m.bounds.max[0] = maxX; m.bounds.max[1] = maxY; m.bounds.max[2] = maxZ;
+            m.bounds.center[0] = cx; m.bounds.center[1] = cy; m.bounds.center[2] = cz;
+            m.bounds.radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz);
+          }
+          m._normalsDirty = true;
+          m._gpuVersion = ((m._gpuVersion || 0) + 1) | 0;
+        }
+        lastHandPose = {
+          origin: [o1[0], o1[1], o1[2]],
+          beamDir: [b1[0], b1[1], b1[2]],
+          markDir: [m1[0], m1[1], m1[2]],
+          planeNormal: [n1[0], n1[1], n1[2]],
+        };
+        lastOrigin = [orig[0], orig[1], orig[2]];
+        lastSig = sig;
+        return cachedItems;
+      }
+
       const contactPacket = {
         pose: handPose,
         probeType,
@@ -682,7 +772,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         probeType,
         surfaceField,
         procedural: procDyn,
-        deferSubLayers: false,
+        deferSubLayers: Boolean(isInteracting),
+        skipNormals: Boolean(isInteracting),
       });
 
       const taggedRaw = rawItems.map((it) => ({
@@ -695,6 +786,15 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       lastSig = sig;
       lastNonOriginSig = nonOriginSig;
       lastOrigin = [orig[0], orig[1], orig[2]];
+      lastHandPose = {
+        origin: [handPose.origin[0], handPose.origin[1], handPose.origin[2]],
+        beamDir: [handPose.beamDir[0], handPose.beamDir[1], handPose.beamDir[2]],
+        markDir: [handPose.markDir[0], handPose.markDir[1], handPose.markDir[2]],
+        planeNormal: [handPose.planeNormal[0], handPose.planeNormal[1], handPose.planeNormal[2]],
+      };
+      lastFastMetaSig = fastMetaSig;
+      lastFastRotDeg = handManeuvers.rotateDeg || 0;
+      lastFastCompPct = handManeuvers.compressPct || 0;
       cachedItems = tagged;
       return tagged;
     },

@@ -68,7 +68,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec19";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec21";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -4988,7 +4988,7 @@ async function loadFcoHandMesh() {
   }
 }
 
-function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
+function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isGlidingNow = false) {
   const localPose = getActiveProbePose();
   const probeSpec = PROBE_SPECS[state.probeType];
   const kin = evaluateCardiacCycle(state.cyclePhase, state.bpm);
@@ -5066,7 +5066,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         ? `${tc.surfacePoint[0].toFixed(2)},${tc.surfacePoint[1].toFixed(2)},${tc.surfacePoint[2].toFixed(2)},${tc.effectiveIndentCm.toFixed(3)},${tc.boneBlocked ? 1 : 0},${tc.tissueType}`
         : "none";
       const thoraxSkinSig = `${state.surfaceType}|${inspForSkin.toFixed(3)}|${tcSig}|${hasSurfTf ? 1 : 0}|${state.autoAlignToSurface ? 1 : 0}`;
-      const isDraggingNow = activePointers.size > 0 || Boolean(heldVirtualKey);
+      const isDraggingNow = activePointers.size > 0 || Boolean(heldVirtualKey) || isGlidingNow;
       if (state.showSurface && state.showSkin && (forceMonitor || (pulseTick && state.playResp) || thoraxSkin !== lastThoraxSkinRef || thoraxSkinSig !== lastThoraxSkinSig || hasSurfTf)) {
         thoraxSurfaceField.applySkinPhysics(thoraxSkin, tc, inspForSkin, isDraggingNow);
         lastThoraxSkinRef = thoraxSkin;
@@ -5082,7 +5082,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         ? `${tc.surfacePoint[0].toFixed(2)},${tc.surfacePoint[1].toFixed(2)},${tc.surfacePoint[2].toFixed(2)},${tc.effectiveIndentCm.toFixed(3)},${tc.boneBlocked ? 1 : 0}`
         : "none";
       const sandboxSkinSig = `sbx|${state.sandboxSurface}|${tcSig}|${hasSurfTf ? 1 : 0}`;
-      const isDraggingNow = activePointers.size > 0 || Boolean(heldVirtualKey);
+      const isDraggingNow = activePointers.size > 0 || Boolean(heldVirtualKey) || isGlidingNow;
       if (state.showSurface && state.showSkin && (forceMonitor || sandboxSkin !== lastThoraxSkinRef || sandboxSkinSig !== lastThoraxSkinSig || hasSurfTf)) {
         sandboxFields[state.sandboxSurface].applySurfaceIndentation(sandboxSkin, tc, { skipNormals: isDraggingNow });
         lastThoraxSkinRef = sandboxSkin;
@@ -5141,7 +5141,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
 
   // 2D Ultrasound Monitor is isolated in monitor-ecografia-real/monitor-aislado.html
   // (0 ms 2D B-mode CPU overhead during 3D transducer & thorax surface training!)
-  const isUserInteracting = activePointers.size > 0 || Boolean(heldVirtualKey);
+  const isUserInteracting = activePointers.size > 0 || Boolean(heldVirtualKey) || isGlidingNow;
   if (skip3D) return;
 
   // Coupled Auto-Align Under Surface 3D rig transform
@@ -5182,30 +5182,33 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     state.activeLab === "surfaces" ? 0.90 : 1.0;
   const probeHandScale = rigScale * anatomicalProbeHandScale;
 
-  // Map every anatomical structure to its procedural GPU material shader (bone, cartilage, myocardium, vessel, valve, skin, liver, lung, diaphragm, nerve)
+  // Map every anatomical structure to its procedural GPU material shader (cached once per structure in EC-21)
   const resolveMaterialId = (s) => {
+    if (s._materialId !== undefined) return s._materialId;
     const id = s.id || "";
     const grp = s.group || "";
-    if (id === "trachea" || id === "costal_cartilage" || id === "joint_cartilage") return 2;
-    if (id === "esophagus") return 3;
-    if (id === "pleural_dome" || id === "lungs") return 8;
-    if (id === "thyroid_gland" || id === "liver" || id === "gallbladder") return 7;
-    if (id === "sternum" || id === "ribs" || grp === "bones" || id === "humerus" || id === "radius" || id === "ulna") return 1;
-    if (id === "diaphragm") return 9;
-    if (id === "skin" || id === "right_hand" || id === "phantom" || id === "pericardium") return 6;
-    if (s.isNerve || grp === "nerves") return 10;
-    if (s.isTendon || id === "mitral" || id === "tricuspid" || id === "aortic_valve" || id === "pulmonary_valve") return 5;
-    if (
+    let mId = 0;
+    if (id === "trachea" || id === "costal_cartilage" || id === "joint_cartilage") mId = 2;
+    else if (id === "esophagus") mId = 3;
+    else if (id === "pleural_dome" || id === "lungs") mId = 8;
+    else if (id === "thyroid_gland" || id === "liver" || id === "gallbladder") mId = 7;
+    else if (id === "sternum" || id === "ribs" || grp === "bones" || id === "humerus" || id === "radius" || id === "ulna") mId = 1;
+    else if (id === "diaphragm") mId = 9;
+    else if (id === "skin" || id === "right_hand" || id === "phantom" || id === "pericardium") mId = 6;
+    else if (s.isNerve || grp === "nerves") mId = 10;
+    else if (s.isTendon || id === "mitral" || id === "tricuspid" || id === "aortic_valve" || id === "pulmonary_valve") mId = 5;
+    else if (
       id === "aorta" || id === "desc_aorta" || id === "pulmonary" || id === "pulmonary_veins" ||
       id === "svc" || id === "ivc" || id === "coronaries" || id === "cardiac_veins" || id === "coronary_sinus" ||
       id === "hepatic_vein_left" || id === "portal_vein" || id === "hepatic_artery" || id === "bile_duct" ||
       grp === "arteries" || grp === "superficial_veins" || grp === "deep_veins"
-    ) return 4;
-    if (
+    ) mId = 4;
+    else if (
       id === "lv" || id === "rv" || id === "la" || id === "ra" || id === "septum" ||
       id === "papillary" || id === "moderator_band" || grp === "muscles"
-    ) return 3;
-    return 0;
+    ) mId = 3;
+    s._materialId = mId;
+    return mId;
   };
 
   // Build 3D drawList + exact 3D Ultrasound Plane Vector Contour Sources
@@ -5638,7 +5641,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
     showBeam: state.showProbe && state.showBeam,
     showCenterLine: state.showProbe && state.showCenterLine,
     sliceCut3D: state.showProbe && state.sliceCut3D,
-    showSliceContours3D: state.showProbe && state.showSliceContours3D,
+    showSliceContours3D: state.showProbe && state.showSliceContours3D && !(isUserInteracting && state.anatomyPack === "heart"),
     sliceContourColor: state.sliceContourColor,
     sliceContourMode: state.sliceContourMode,
     sliceContourSources: sliceContour2D ? null : sliceContourSources,
@@ -5662,7 +5665,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   viewport3d.render({
     ...renderArgs,
     camera: state.camera,
-    fastOutlineMode: state.anatomyPack === "heart" ? (isUserInteracting || emaGpuFrameMs > 34) : emaGpuFrameMs > 75,
+    fastOutlineMode: isUserInteracting || (state.anatomyPack === "heart" ? emaGpuFrameMs > 34 : emaGpuFrameMs > 75),
     maxDpr: computeAdaptiveMaxDpr(isUserInteracting),
   });
 
@@ -6084,12 +6087,12 @@ function tick(now) {
     }
   };
 
-  const handNeedsSettle = lastHandWasFast && !isInteractingNow && !inertiaActive;
-  if (!geomChanged && !wants3dPulse && !handNeedsSettle && cachedMainScene && (camChanged || (wasFastMainFrame && !isInteractingNow && !inertiaActive))) {
+  const handNeedsSettle = lastHandWasFast && !isInteractingNow && !inertiaActive && !gliding;
+  if (!geomChanged && !wants3dPulse && !handNeedsSettle && cachedMainScene && (camChanged || (wasFastMainFrame && !isInteractingNow && !inertiaActive && !gliding))) {
     lastCamSig = camSig;
     lastSceneSig = sig;
     const tRender0 = performance.now();
-    renderCameraOnlyMain(isInteractingNow || inertiaActive);
+    renderCameraOnlyMain(isInteractingNow || inertiaActive || gliding);
     const renderCostMs = Math.min(200, Math.max(0.5, performance.now() - tRender0));
     emaGpuFrameMs = emaGpuFrameMs * 0.85 + renderCostMs * 0.15;
   } else if (sceneChanged || wants3dPulse || handNeedsSettle) {
@@ -6103,7 +6106,7 @@ function tick(now) {
     lastGeomSig = geomSig;
     lastSceneSig = sig;
     const tRender0 = performance.now();
-    renderOnce(false, wants3dPulse, false);
+    renderOnce(false, wants3dPulse, false, gliding);
     const renderCostMs = Math.min(400, Math.max(1, performance.now() - tRender0));
     emaGpuFrameMs = emaGpuFrameMs * 0.80 + renderCostMs * 0.20;
   }
