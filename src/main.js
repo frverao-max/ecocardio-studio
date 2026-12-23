@@ -28,7 +28,7 @@ import {
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261223ec14";
+} from "./cardiopulmonary-kinematics.js?v=20261223ec16";
 import { Viewport3D } from "./webgl3d.js?v=20261222ec07";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {

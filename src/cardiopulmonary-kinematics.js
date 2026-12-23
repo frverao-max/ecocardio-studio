@@ -813,8 +813,15 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
     if (qInsp === 0 && Math.abs(qVol - 1.0) < 0.004) {
       if (s._wasRespDeformed) {
         s.mesh.positions.set(s.restPositions);
-        if (s._restBounds) {
-          writeBounds(s.mesh, s._restBounds.min[0], s._restBounds.min[1], s._restBounds.min[2], s._restBounds.max[0], s._restBounds.max[1], s._restBounds.max[2]);
+        if (s._restBounds && s.mesh.bounds && s.mesh.bounds.min && s.mesh.bounds.max) {
+          const rb = s._restBounds;
+          s.mesh.bounds.min[0] = rb.min[0]; s.mesh.bounds.min[1] = rb.min[1]; s.mesh.bounds.min[2] = rb.min[2];
+          s.mesh.bounds.max[0] = rb.max[0]; s.mesh.bounds.max[1] = rb.max[1]; s.mesh.bounds.max[2] = rb.max[2];
+          if (s.mesh.bounds.center) {
+            s.mesh.bounds.center[0] = (rb.min[0] + rb.max[0]) * 0.5;
+            s.mesh.bounds.center[1] = (rb.min[1] + rb.max[1]) * 0.5;
+            s.mesh.bounds.center[2] = (rb.min[2] + rb.max[2]) * 0.5;
+          }
         } else {
           s.mesh.bounds = computeBounds(s.mesh.positions);
           s._restBounds = { min: [...s.mesh.bounds.min], max: [...s.mesh.bounds.max] };
