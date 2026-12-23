@@ -640,8 +640,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         lastHandPose &&
         fastMetaSig === lastFastMetaSig &&
         cachedItems.length > 0 &&
-        Math.abs((handManeuvers.rotateDeg || 0) - lastFastRotDeg) < 5.5 &&
-        Math.abs((handManeuvers.compressPct || 0) - lastFastCompPct) < 25
+        Math.abs((handManeuvers.rotateDeg || 0) - lastFastRotDeg) < 14 &&
+        Math.abs((handManeuvers.compressPct || 0) - lastFastCompPct) < 28
       ) {
         const o0 = lastHandPose.origin;
         const m0 = lastHandPose.markDir;

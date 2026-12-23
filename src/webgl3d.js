@@ -1825,7 +1825,7 @@ export class Viewport3D {
     return best;
   }
 
-  /** Fast fingertip-friendly pick exclusively for 3D gizmos, transducer, and window target rings. */
+  /** Fast fingertip-friendly pick exclusively for lightweight 3D gizmos, probe rings, and window target rings (EC-26: excludes 58k-tri hand mesh). */
   pickInteractiveAtCss(cssX, cssY, slopPx = 0) {
     const filterFn = (item) =>
       Boolean(
@@ -1834,8 +1834,6 @@ export class Viewport3D {
             item.pickId.startsWith("surf_") ||
             item.pickId === "probe" ||
             item.pickId.startsWith("probe_") ||
-            item.pickId === "operator_hand" ||
-            item.pickId.startsWith("hand_") ||
             item.pickId.startsWith("winspot_"))
       );
     const exact = this.pickAtCss(cssX, cssY, { filterFn });

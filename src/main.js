@@ -30,7 +30,7 @@ import {
   evaluateRespiration,
 } from "./cardiopulmonary-kinematics.js?v=20261223ec24";
 import { buildThoracoabdominalVessels } from "../lib/vasos-toracoabdominales.mjs?v=20261223ec24";
-import { Viewport3D } from "./webgl3d.js?v=20261223ec23";
+import { Viewport3D } from "./webgl3d.js?v=20261223ec26";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
@@ -69,7 +69,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec25";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec26";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -6098,12 +6098,14 @@ function tick(now) {
     }
   };
 
-  const handNeedsSettle = lastHandWasFast && !isInteractingNow && !inertiaActive && !gliding;
-  if (!geomChanged && !wants3dPulse && !handNeedsSettle && cachedMainScene && (camChanged || (wasFastMainFrame && !isInteractingNow && !inertiaActive && !gliding))) {
+  // EC-26: Incluir `moved` (amortiguación exponencial post-suelta) en modo rápido para evitar 20 frames HD de golpe al soltar!
+  const isFastNow = isInteractingNow || inertiaActive || gliding || moved;
+  const handNeedsSettle = lastHandWasFast && !isFastNow;
+  if (!geomChanged && !wants3dPulse && !handNeedsSettle && cachedMainScene && (camChanged || (wasFastMainFrame && !isFastNow))) {
     lastCamSig = camSig;
     lastSceneSig = sig;
     const tRender0 = performance.now();
-    renderCameraOnlyMain(isInteractingNow || inertiaActive || gliding);
+    renderCameraOnlyMain(isFastNow);
     const renderCostMs = Math.min(200, Math.max(0.5, performance.now() - tRender0));
     emaGpuFrameMs = emaGpuFrameMs * 0.85 + renderCostMs * 0.15;
   } else if (sceneChanged || wants3dPulse || handNeedsSettle) {
@@ -6117,7 +6119,7 @@ function tick(now) {
     lastGeomSig = geomSig;
     lastSceneSig = sig;
     const tRender0 = performance.now();
-    renderOnce(false, wants3dPulse, false, gliding);
+    renderOnce(false, wants3dPulse, false, gliding || moved);
     const renderCostMs = Math.min(400, Math.max(1, performance.now() - tRender0));
     emaGpuFrameMs = emaGpuFrameMs * 0.80 + renderCostMs * 0.20;
   }

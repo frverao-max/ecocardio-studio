@@ -8,13 +8,9 @@ const mainJs = fs.readFileSync(path.resolve("src/main.js"), "utf8");
 const webglJs = fs.readFileSync(path.resolve("src/webgl3d.js"), "utf8");
 const html = fs.readFileSync(path.resolve("index.html"), "utf8");
 
-// 1. Verificar detección de operator_hand, hand_* y probe/probe_* en pickInteractiveAtCss y pointerdown
-assert.ok(webglJs.includes('item.pickId === "operator_hand"') && webglJs.includes('item.pickId.startsWith("hand_")'), "webgl3d.js debe incluir operator_hand y hand_* en pickInteractiveAtCss");
-assert.ok(mainJs.includes("let grabbedHandOrProbe = false;"), "src/main.js debe rastrear agarre en mano o transductor");
-assert.ok(
-  mainJs.includes('hitInter.pickId === "operator_hand"') && mainJs.includes('hitInter.pickId.startsWith("hand_")'),
-  "src/main.js debe reconocer clics sobre mano, muñeca y transductor"
-);
+// 1. Verificar que pickInteractiveAtCss excluya la malla pesada de 58k tris de la mano (EC-26) y mantenga gizmos/sonda
+assert.ok(!webglJs.includes('item.pickId.startsWith("hand_")'), "EC-26: pickInteractiveAtCss no debe raycastear 58.880 tris de la mano en pointerdown");
+assert.ok(webglJs.includes('item.pickId.startsWith("gizmo_")') && webglJs.includes('item.pickId.startsWith("probe_")'), "pickInteractiveAtCss debe mantener gizmos y sonda livianos");
 
 // 2. Verificar preservación universal de offset (cero teletransporte en pointerdown) y fallback relativo cuando !surfHit
 assert.ok(
