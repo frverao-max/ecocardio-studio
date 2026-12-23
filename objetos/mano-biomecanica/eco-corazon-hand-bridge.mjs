@@ -10,7 +10,7 @@
  *   - Fallback procedural limpio si `fco-hand.bin` todavía está descargando.
  */
 
-import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261223mpro46";
+import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261223ec22";
 import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261223ec21";
 import {
   parseFcoHandBinary,
@@ -545,10 +545,10 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         const wm = worldPose.markDir;
         const cosA = wm[0] * bmX + wm[1] * bmY + wm[2] * bmZ;
         const sinA = wm[0] * bpX + wm[1] * bpY + wm[2] * bpZ;
-        let deltaRad = Math.atan2(sinA, cosA);
-        if (deltaRad > Math.PI * 0.5) deltaRad -= Math.PI;
-        if (deltaRad < -Math.PI * 0.5) deltaRad += Math.PI;
-        const followRad = Math.max(-0.38, Math.min(0.38, deltaRad * 0.22));
+        // EC-22: Curva periódica C^∞ (0.5 * sin(2·δ)) — 0 saltos bruscos al cruzar ±90° o 180° en 360°
+        const rawDeltaRad = Math.atan2(sinA, cosA);
+        const smoothDelta = 0.5 * Math.sin(2 * rawDeltaRad);
+        const followRad = Math.max(-0.32, Math.min(0.32, smoothDelta * 0.36));
         const cf = Math.cos(followRad), sf = Math.sin(followRad);
         const hmX = bmX * cf + bpX * sf;
         const hmY = bmY * cf + bpY * sf;
@@ -565,7 +565,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         };
         handManeuvers = {
           ...maneuvers,
-          rotateDeg: Math.max(-35, Math.min(35, ((deltaRad * 180) / Math.PI) * 0.45)),
+          rotateDeg: Math.max(-42, Math.min(42, smoothDelta * (180 / Math.PI) * 1.35)),
         };
       } else {
         // 2. Superficies / 3. Brazo: espejo sagital para Mano Izquierda + rodamiento digital suave en W·Rotate
@@ -624,8 +624,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         lastHandPose &&
         fastMetaSig === lastFastMetaSig &&
         cachedItems.length > 0 &&
-        Math.abs((handManeuvers.rotateDeg || 0) - lastFastRotDeg) < 22 &&
-        Math.abs((handManeuvers.compressPct || 0) - lastFastCompPct) < 30
+        Math.abs((handManeuvers.rotateDeg || 0) - lastFastRotDeg) < 5.5 &&
+        Math.abs((handManeuvers.compressPct || 0) - lastFastCompPct) < 25
       ) {
         const o0 = lastHandPose.origin;
         const m0 = lastHandPose.markDir;
@@ -768,7 +768,9 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         skinShininess: effShininess,
         fcoHandSkin: useFco ? fcoSkin : null,
         useFcoMesh: useFco,
-        probePose: handPose,
+        // EC-22: Proyectar la piel de los dedos contra la carcasa REAL rotada (worldPose) para abrazar
+        // sin solapes ni huecos la geometría exacta del transductor a cualquier ángulo (0°–360°)
+        probePose: worldPose,
         probeType,
         surfaceField,
         procedural: procDyn,

@@ -95,6 +95,6 @@ const html = fs.readFileSync(path.resolve("index.html"), "utf8");
 assert.ok(mainJs.includes("isGlidingNow"), "src/main.js debe propagar isGlidingNow a renderOnce");
 assert.ok(mainJs.includes("s._materialId"), "src/main.js debe cachear s._materialId por estructura");
 assert.ok(mainJs.includes("!(isUserInteracting && state.anatomyPack === \"heart\")"), "src/main.js debe diferir sliceContours3D CPU durante arrastre/glide en Tórax");
-assert.match(html, /main\.js\?v=20261223ec21/, "index.html debe tener anti-caché ?v=20261223ec21");
+assert.match(html, /main\.js\?v=2026122\dec2\d/, "index.html debe tener anti-caché ?v=20261223ec21+");
 
 console.log("ALL EC-21 TESTS PASSED.");

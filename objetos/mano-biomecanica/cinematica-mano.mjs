@@ -45,7 +45,7 @@ import {
   projectPointToProbeSurface,
   probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261223mpro46";
+} from "./agarre-transductor-ik.mjs?v=20261223ec22";
 import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261223mpro46";
 import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261223mpro46";
 

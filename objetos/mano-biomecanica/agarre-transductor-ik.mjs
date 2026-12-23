@@ -261,11 +261,11 @@ export function computeGripTargets(
 
     if (!isNeutral) {
       isActiveManeuver = true;
-      dThumbZ = -rockN * 0.22 - compDelta * 0.28 + s * slideU * 0.12 - zLift;
-      // EC-19: Rodamiento digital más expresivo y opuesto entre pulgar (+0.18) e índice/medio (-0.11) al rotar el transductor
-      dThumbAngRatio = s * rotNorm * 0.18 + tiltN * 0.08 - rockN * 0.045 + s * slideU * 0.025 + slideV * 0.032 + compDelta * 0.06;
+      // EC-22: Rodamiento digital en pinza de 3 puntos (D1 ↔ D2+D3) con deslizamiento longitudinal opuesto (dZ) y D5 pivote estable
+      dThumbZ = -rockN * 0.22 - compDelta * 0.28 + s * slideU * 0.12 + s * rotNorm * 0.14 - zLift;
+      dThumbAngRatio = s * rotNorm * 0.21 + tiltN * 0.08 - rockN * 0.045 + s * slideU * 0.025 + slideV * 0.032 + compDelta * 0.06;
       dFingerZ = -compDelta * 0.20 - zLift;
-      dFingerAngRatio = -(s * rotNorm * 0.11 + tiltN * 0.04);
+      dFingerAngRatio = -(s * rotNorm * 0.13 + tiltN * 0.04);
       dynamicPivot = {
         pivotLocalZ: -3.3,
         compShaftShift: -compDelta * 0.25,
@@ -302,12 +302,12 @@ export function computeGripTargets(
     );
 
   // Diferenciación biomecánica de roles D2 (guía superior), D3 (pivote central), D4 (contrapeso inferior)
-  const d2Dz = s * slideU * 0.08 + rockN * 0.24 - tiltN * 0.16;
-  const d2Da = -s * rotNorm * 0.085 - tiltN * 0.055 + s * slideU * 0.020;
-  const d3Dz = s * slideU * 0.04;
-  const d3Da = -s * rotNorm * 0.040 - tiltN * 0.035;
+  const d2Dz = s * slideU * 0.08 + rockN * 0.24 - tiltN * 0.16 - s * rotNorm * 0.10;
+  const d2Da = -s * rotNorm * 0.105 - tiltN * 0.055 + s * slideU * 0.020;
+  const d3Dz = s * slideU * 0.04 - s * rotNorm * 0.04;
+  const d3Da = -s * rotNorm * 0.048 - tiltN * 0.035;
   const d4Dz = -rockN * 0.18 - slideV * 0.06 - Math.max(0, tiltN) * 0.12;
-  const d4Da = s * rotNorm * 0.088 - tiltN * 0.025 - s * slideU * 0.015;
+  const d4Da = s * rotNorm * 0.045 - tiltN * 0.025 - s * slideU * 0.015;
   const d5Dz = -rockN * 0.14;
   const d5Da = s * (rotNorm * 0.05 - tiltN * 0.03);
 
