@@ -46,10 +46,14 @@ test("EC-08 a: buildPatientRightHandMesh genera mano esculpida (29.489 vértices
 
   // Supinación anatómica en brazo derecho:
   assert.ok(maxY > -13.0 && maxY < -8.0, `Puño de muñeca debe solaparse con antebrazo (maxY=${maxY.toFixed(2)})`);
-  assert.ok(minY < -24.0 && minY > -33.0, `Dedos deben extenderse distalmente hacia -Y (minY=${minY.toFixed(2)})`);
+  assert.ok(minY < -24.0 && minY > -36.0, `Dedos deben extenderse distalmente hacia -Y (minY=${minY.toFixed(2)})`);
   assert.ok(thumb[0] < index[0] && index[0] < 0 && pinky[0] > 2.0, `Pulgar (-X radial) < Índice < 0 < Meñique (+X ulnar): ${thumb[0].toFixed(2)}, ${index[0].toFixed(2)}, ${pinky[0].toFixed(2)}`);
   assert.ok(thumb[2] > index[2] && maxZ > 4.5, `Palma y pulgar deben proyectarse hacia +Z anterior (thumbZ=${thumb[2].toFixed(2)})`);
-  assert.ok(Math.abs(wrist[0]) < 0.8 && Math.abs(wrist[1] + 12.55) < 1.2, `Muñeca centrada al antebrazo (${wrist.map((v) => v.toFixed(2)).join(", ")})`);
+  assert.ok(Math.abs(wrist[0]) < 0.8 && Math.abs(wrist[1] + 12.55) < 1.5, `Muñeca centrada al antebrazo (${wrist.map((v) => v.toFixed(2)).join(", ")})`);
+  // EC-11: Uñas dorsales curvas D1-D5 acopladas + respuesta procedural armAdiposeMm
+  assert.ok(mesh.nailsMesh && mesh.nailsMesh.positions.length === 350 * 3, "Debe generar las 5 uñas dorsales curvas (350 vértices)");
+  const meshAdip = bridge.buildPatientRightHandMesh({ armAdiposeMm: 4 });
+  assert.ok(meshAdip.bounds.max[0] > mesh.bounds.max[0] + 0.15, "Empalme procedural debe responder a armAdiposeMm");
   // Volumen positivo (normales exteriores intactas, sin reflexión invertida)
   const vol = computeSignedVolume(mesh.positions, mesh.indices);
   assert.ok(vol > 100, `Volumen con signo debe ser positivo (vol=${vol.toFixed(1)} cm³)`);

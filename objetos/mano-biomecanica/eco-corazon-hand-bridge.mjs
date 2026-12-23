@@ -11,11 +11,13 @@
  */
 
 import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222mpro36";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222mpro39";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222ec11";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
+  computeFcoInternalSkeleton,
 } from "./fco-hand-skin.mjs?v=20261222mpro36";
+import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220k";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
@@ -212,18 +214,25 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
     },
 
     /**
-     * EC-08: Construye una malla independiente de la mano derecha anatómica esculpida (`fco-hand.bin`,
-     * 29.489 vértices) en supinación relajada, empalmada exactamente a la muñeca de `3. Brazo`
-     * (-X radial/pulgar, +X ulnar/meñique, -Y distal/dedos, +Z anterior/palma).
+     * EC-08 + EC-11: Construye la mano derecha anatómica esculpida (`fco-hand.bin`, 29.489 vértices)
+     * en supinación relajada con empalme procedural continuo a `rightArmCrossSection(y)` + `armAdiposeMm`
+     * (cero escalón, cero vasos/huesos sobresaliendo) y 5 uñas dorsales curvas (`D1–D5`) acopladas al ras.
      */
     buildPatientRightHandMesh({
-      wristOrigin = [0.0, -12.55, 3.10],
-      profileScale = 0.98,
+      armAdiposeMm = 0,
+      wristHalfX = 3.08,
+      wristHalfZ = 1.96,
+      wristCenterZ = 3.12,
+      profileScale = null,
     } = {}) {
       if (!fcoParsed) return null;
       const inst = createFcoHandSkinInstance(fcoParsed);
+      const adipCm = Math.max(-0.25, Math.min(0.85, (Number(armAdiposeMm) || 0) / 10));
+      const effScale = Number.isFinite(profileScale) ? profileScale : Math.max(1.08, Math.min(1.42, 1.24 + adipCm * 0.20));
+      const ratio = effScale / 0.98;
+      // Compensar el offset intrínseco del puño FCO para centrar X=0.00 y Z=wristCenterZ
       const wf = {
-        origin: [wristOrigin[0], wristOrigin[1], wristOrigin[2]],
+        origin: [-0.22 * ratio, -12.65, wristCenterZ - 0.36 * ratio],
         x: [-1, 0, 0], // lx > 0 (Pulgar en mano derecha) -> -X Lateral/Radial
         y: [0, -1, 0], // ly > 0 (Dedos) -> -Y Distal
         z: [0, 0, 1],  // lz > 0 (Palma) -> +Z Anterior/Volar (det = +1)
@@ -242,22 +251,142 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       };
       const mesh = inst.updatePose(handResult, {
         handedness: "right",
-        profileScale,
+        profileScale: effScale,
         includeSubLayers: false,
       });
       if (!mesh || !mesh.positions) return null;
-      return {
-        positions: new Float32Array(mesh.positions),
-        normals: new Float32Array(mesh.normals),
-        indices: new Uint32Array(mesh.indices),
-        bounds: mesh.bounds
-          ? {
-              min: [...mesh.bounds.min],
-              max: [...mesh.bounds.max],
-              center: [...mesh.bounds.center],
-              radius: mesh.bounds.radius,
+
+      const positions = new Float32Array(mesh.positions);
+      const indices = new Uint32Array(mesh.indices);
+
+      // EC-11: Empalme procedural suave del puño proximal (y ∈ [-15.2 .. -12.2]) al contorno elíptico exacto del antebrazo
+      const smooth01 = (v, a, b) => {
+        if (v <= a) return 0;
+        if (v >= b) return 1;
+        const t = (v - a) / (b - a);
+        return t * t * (3 - 2 * t);
+      };
+      const targetHX = wristHalfX + adipCm;
+      const targetHZ = wristHalfZ + adipCm * 0.85;
+      for (let i = 0; i < positions.length; i += 3) {
+        const y = positions[i + 1];
+        if (y > -15.2) {
+          const tBlend = smooth01(y, -15.2, -12.2);
+          const x = positions[i];
+          const z = positions[i + 2];
+          const dz = z - wristCenterZ;
+          const ang = Math.atan2(dz, x);
+          const tx = Math.cos(ang) * targetHX;
+          const tz = wristCenterZ + Math.sin(ang) * targetHZ;
+          positions[i] = x + (tx - x) * tBlend;
+          positions[i + 2] = z + (tz - z) * tBlend;
+        }
+      }
+      const normals = computeVertexNormals(positions, indices);
+      const bounds = computeBounds(positions);
+
+      // EC-11: Uñas dorsales curvas (D1–D5) proyectadas directamente sobre la piel dorsal real de la mano del paciente
+      const fcoSkel = computeFcoInternalSkeleton(handResult, { profileScale: effScale });
+      const nailPos = [];
+      const nailIdx = [];
+      if (fcoSkel && Array.isArray(fcoSkel.fingers)) {
+        const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+        const sc3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+        const cr3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const n3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+        const nailSpecs = fcoSkel.fingers.map((f) => {
+          const dip = f.joints[f.joints.length - 2];
+          const tip = f.joints[f.joints.length - 1];
+          const dir = sub3(tip, dip);
+          const len = Math.hypot(dir[0], dir[1], dir[2]);
+          const yAx = len > 1e-4 ? sc3(dir, 1 / len) : wf.y;
+          const rBone = f.radii[f.radii.length - 1] || 0.24;
+          const mid = add3(dip, sc3(dir, 0.58));
+          let dRef;
+          if (f.id === "thumb") {
+            const rawD = add3(sc3(wf.x, 0.72), sc3(wf.z, -0.69));
+            dRef = n3(sub3(rawD, sc3(yAx, rawD[0] * yAx[0] + rawD[1] * yAx[1] + rawD[2] * yAx[2])));
+          } else {
+            const cD = cr3(yAx, wf.x);
+            dRef = Math.hypot(cD[0], cD[1], cD[2]) > 0.12 ? n3(cD) : n3(sc3(wf.z, -1));
+          }
+          const xAx = n3(cr3(yAx, dRef));
+          const zAx = n3(cr3(xAx, yAx));
+          return { id: f.id, mid, yAx, xAx, zAx, len, rBone, maxD: -Infinity };
+        });
+        for (let i = 0; i < positions.length; i += 6) {
+          const px = positions[i], py = positions[i + 1], pz = positions[i + 2];
+          for (let fi = 0; fi < nailSpecs.length; fi++) {
+            const ns = nailSpecs[fi];
+            const dx = px - ns.mid[0], dy = py - ns.mid[1], dz = pz - ns.mid[2];
+            if (Math.abs(dx) > 1.35 || Math.abs(dy) > 1.35 || Math.abs(dz) > 1.35) continue;
+            const along = dx * ns.yAx[0] + dy * ns.yAx[1] + dz * ns.yAx[2];
+            if (Math.abs(along) > 0.34) continue;
+            const lat = Math.abs(dx * ns.xAx[0] + dy * ns.xAx[1] + dz * ns.xAx[2]);
+            if (lat > ns.rBone * 1.15) continue;
+            const nDot = normals[i] * ns.zAx[0] + normals[i + 1] * ns.zAx[1] + normals[i + 2] * ns.zAx[2];
+            if (nDot <= 0.22) continue;
+            const dors = dx * ns.zAx[0] + dy * ns.zAx[1] + dz * ns.zAx[2];
+            if (dors > ns.maxD && dors < 1.35) ns.maxD = dors;
+          }
+        }
+        for (const ns of nailSpecs) {
+          const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD + 0.008 : ns.rBone * 1.24;
+          const center = add3(ns.mid, sc3(ns.zAx, dorsOff));
+          const halfW = (ns.id === "thumb" ? 0.50 : ns.id === "pinky" ? 0.29 : ns.id === "middle" ? 0.39 : 0.36) * effScale;
+          const halfL = Math.min(0.68, Math.max(0.38, ns.len * 0.33)) * effScale;
+          const thick = 0.052 * effScale;
+          const cols = 6, rows = 4, stride = cols + 1;
+          const topBase = nailPos.length / 3;
+          const pushGrid = (zOff) => {
+            for (let r = 0; r <= rows; r++) {
+              const v = (r / rows) * 2 - 1;
+              const taper = v < 0 ? (1 - 0.14 * v * v) : (1 - 0.22 * v * v);
+              const longArch = -0.045 * halfL * v * v;
+              for (let c = 0; c <= cols; c++) {
+                const u = (c / cols) * 2 - 1;
+                const lx = u * halfW * taper;
+                const ly = v * halfL;
+                const lz = zOff + longArch - 0.32 * halfW * u * u;
+                nailPos.push(
+                  center[0] + ns.xAx[0] * lx + ns.yAx[0] * ly + ns.zAx[0] * lz,
+                  center[1] + ns.xAx[1] * lx + ns.yAx[1] * ly + ns.zAx[1] * lz,
+                  center[2] + ns.xAx[2] * lx + ns.yAx[2] * ly + ns.zAx[2] * lz
+                );
+              }
             }
-          : null,
+          };
+          pushGrid(thick * 0.65);
+          const botBase = nailPos.length / 3;
+          pushGrid(-thick * 0.35);
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const a = topBase + r * stride + c, b = a + stride;
+              nailIdx.push(a, a + 1, b + 1, a, b + 1, b);
+              const ba = botBase + r * stride + c, bb = ba + stride;
+              nailIdx.push(ba, bb + 1, ba + 1, ba, bb, bb + 1);
+            }
+          }
+        }
+      }
+      const nPosArr = new Float32Array(nailPos);
+      const nIdxArr = new Uint32Array(nailIdx);
+      const nailsMesh = nIdxArr.length > 0
+        ? {
+            positions: nPosArr,
+            indices: nIdxArr,
+            normals: computeVertexNormals(nPosArr, nIdxArr),
+            bounds: computeBounds(nPosArr),
+          }
+        : null;
+
+      return {
+        positions,
+        normals,
+        indices,
+        bounds,
+        nailsMesh,
       };
     },
 

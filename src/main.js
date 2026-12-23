@@ -68,7 +68,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261222ec10";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261222ec11";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -3847,6 +3847,7 @@ for (const [slId, , key, mult] of ECO_PROC_SLIDERS) {
       [key]: nextVal,
       ...(key.startsWith("color") || key === "celSoftnessPct" || key === "sssBoostPct" ? {} : { presetId: "custom", label: "Personalizado" }),
     };
+    if (key === "armAdiposeMm") syncProceduralPatientHandInArm();
     if (key.startsWith("surf")) applySandboxProceduralIfNeeded();
     saveUserPrefs();
     syncUiFromState();
@@ -4849,6 +4850,46 @@ function renderCameraOnlyMain(isInteracting = false) {
   return true;
 }
 
+function syncProceduralPatientHandInArm() {
+  if (!ecoHandBridge.hasFcoSkin() || !surfaceSets.neck) return;
+  const armAdiposeMm = Number(state.ecoProcedural?.armAdiposeMm) || 0;
+  const sculptedPatientHand = ecoHandBridge.buildPatientRightHandMesh({ armAdiposeMm });
+  if (!sculptedPatientHand) return;
+  const rhEntry = surfaceSets.neck.find((s) => s.id === "right_hand");
+  if (rhEntry) {
+    rhEntry.mesh = sculptedPatientHand;
+    rhEntry.restPositions = new Float32Array(sculptedPatientHand.positions);
+    rhEntry.outlineScale = 0.34;
+    rhEntry.shininess = 22;
+    rhEntry.color3D = [0.76, 0.56, 0.44];
+  }
+  if (sculptedPatientHand.nailsMesh) {
+    let nailsEntry = surfaceSets.neck.find((s) => s.id === "right_hand_nails");
+    if (!nailsEntry) {
+      nailsEntry = {
+        id: "right_hand_nails",
+        name: "Uñas Dorsales Mano Derecha (D1–D5)",
+        shortLabel: "Uñas",
+        layer: "surface",
+        color3D: [0.92, 0.80, 0.74],
+        opacity3D: 0.99,
+        echogenicity: 0.55,
+        acousticImpedance: 0.55,
+        acousticShadow: false,
+        compressible: false,
+        outlineScale: 0.22,
+        shininess: 56,
+        restPositions: new Float32Array(sculptedPatientHand.nailsMesh.positions),
+        mesh: sculptedPatientHand.nailsMesh,
+      };
+      surfaceSets.neck.push(nailsEntry);
+    } else {
+      nailsEntry.mesh = sculptedPatientHand.nailsMesh;
+      nailsEntry.restPositions = new Float32Array(sculptedPatientHand.nailsMesh.positions);
+    }
+  }
+}
+
 async function loadFcoHandMesh() {
   try {
     const res = await fetch("./objetos/mano-biomecanica/assets/fco-hand.bin?v=20261221fco");
@@ -4856,18 +4897,8 @@ async function loadFcoHandMesh() {
     const buf = await res.arrayBuffer();
     ecoHandBridge.loadFcoArrayBuffer(buf);
 
-    // EC-08: Reemplazar la mano distal geométrica de 3. Brazo por la mano anatómica esculpida fco-hand.bin (29.489 vértices)
-    const sculptedPatientHand = ecoHandBridge.buildPatientRightHandMesh();
-    if (sculptedPatientHand && surfaceSets.neck) {
-      const rhEntry = surfaceSets.neck.find((s) => s.id === "right_hand");
-      if (rhEntry) {
-        rhEntry.mesh = sculptedPatientHand;
-        rhEntry.restPositions = new Float32Array(sculptedPatientHand.positions);
-        rhEntry.outlineScale = 0.34;
-        rhEntry.shininess = 22;
-        rhEntry.color3D = [0.76, 0.56, 0.44];
-      }
-    }
+    // EC-08 + EC-11: Mano distal procedural esculpida fco-hand.bin + empalme muñeca + uñas D1–D5
+    syncProceduralPatientHandInArm();
 
     lastSceneSig = "";
     lastGeomSig = "";
