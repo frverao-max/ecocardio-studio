@@ -40,7 +40,7 @@ import {
 import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220k";
 import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261221tab01";
 import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220k";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261223ec14";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261223ec17";
 import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261222ec07";
 import {
   ECO_PATIENT_PRESETS,
@@ -68,7 +68,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec14";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec17";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -4905,10 +4905,11 @@ function updateOverlayPins(pins) {
   }
 }
 
-function computeAdaptiveMaxDpr() {
+function computeAdaptiveMaxDpr(isInteracting = false) {
   // En escenas ligeras (1. Sonda, 2. Superficies, 3. Brazo) mantiene HD constante (maxDpr: 2.5);
-  // en 4. Tórax (+150k triángulos) adapta según el tiempo real de GPU para nunca trabarse en tablet.
+  // en 4. Tórax (+150k triángulos) baja de inmediato a 1.35 durante arrastre/órbita y restaura HD 2.0 al soltar (EC-17).
   if (state.anatomyPack !== "heart") return 2.5;
+  if (isInteracting) return 1.35;
   if (emaGpuFrameMs > 38) return 1.35;
   if (emaGpuFrameMs > 24) return 1.65;
   return 2.0;
@@ -4917,12 +4918,12 @@ function computeAdaptiveMaxDpr() {
 function renderCameraOnlyMain(isInteracting = false) {
   if (!cachedMainScene) return false;
   const isThoraxHeavy = state.anatomyPack === "heart";
-  const fastMode = isThoraxHeavy ? emaGpuFrameMs > 36 : emaGpuFrameMs > 75;
+  const fastMode = isThoraxHeavy ? (isInteracting || emaGpuFrameMs > 34) : emaGpuFrameMs > 75;
   viewport3d.render({
     ...cachedMainScene.renderArgs,
     camera: state.camera,
     fastOutlineMode: fastMode,
-    maxDpr: computeAdaptiveMaxDpr(),
+    maxDpr: computeAdaptiveMaxDpr(isInteracting),
   });
   axisGizmo.render(viewport3d.lastCamBasis);
   updateOverlayPins(cachedMainScene.pins);
@@ -5066,10 +5067,11 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         ? `${tc.surfacePoint[0].toFixed(2)},${tc.surfacePoint[1].toFixed(2)},${tc.surfacePoint[2].toFixed(2)},${tc.effectiveIndentCm.toFixed(3)},${tc.boneBlocked ? 1 : 0},${tc.tissueType}`
         : "none";
       const thoraxSkinSig = `${state.surfaceType}|${inspForSkin.toFixed(3)}|${tcSig}|${hasSurfTf ? 1 : 0}|${state.autoAlignToSurface ? 1 : 0}`;
+      const isDraggingNow = activePointers.size > 0 || Boolean(heldVirtualKey);
       if (state.showSurface && state.showSkin && (forceMonitor || (pulseTick && state.playResp) || thoraxSkin !== lastThoraxSkinRef || thoraxSkinSig !== lastThoraxSkinSig || hasSurfTf)) {
-        thoraxSurfaceField.applySkinPhysics(thoraxSkin, tc, inspForSkin);
+        thoraxSurfaceField.applySkinPhysics(thoraxSkin, tc, inspForSkin, isDraggingNow);
         lastThoraxSkinRef = thoraxSkin;
-        lastThoraxSkinSig = thoraxSkinSig;
+        lastThoraxSkinSig = isDraggingNow ? `${thoraxSkinSig}|drag` : thoraxSkinSig;
       }
     }
   }
@@ -5499,6 +5501,12 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         };
       }
       const toneObj = ECO_HAND_SKIN_TONES[state.handSkinToneId] || ECO_HAND_SKIN_TONES.terracota;
+      // EC-17: En 4. Tórax, el médico está sentado al lado izquierdo del paciente (+X / -Y); el antebrazo permanece
+      // anclado a esa postura del operador mientras Rotate/Tilt/Rock/Slide articulan muñeca y dedos.
+      const thoraxOperatorAnchor =
+        state.anatomyPack === "heart" || state.surfaceType === "thorax"
+          ? (state.handSide === "left" ? [0.22, -0.95, 0.22] : [-0.22, -0.95, 0.22])
+          : null;
       const handItems = ecoHandBridge.buildDrawItems({
         worldPose,
         probeType: state.probeType,
@@ -5519,6 +5527,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         skinShininess: state.handSkinShininess,
         skinOutline: state.handSkinOutline,
         colorCoupling: state.handColorCoupling,
+        operatorAnchorDir: thoraxOperatorAnchor,
       });
       lastHandWasFast = Boolean(isUserInteracting && handItems.length > 0);
       drawList.push(...handItems);
@@ -5639,8 +5648,8 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   viewport3d.render({
     ...renderArgs,
     camera: state.camera,
-    fastOutlineMode: state.anatomyPack === "heart" ? emaGpuFrameMs > 36 : emaGpuFrameMs > 75,
-    maxDpr: computeAdaptiveMaxDpr(),
+    fastOutlineMode: state.anatomyPack === "heart" ? (isUserInteracting || emaGpuFrameMs > 34) : emaGpuFrameMs > 75,
+    maxDpr: computeAdaptiveMaxDpr(isUserInteracting),
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation

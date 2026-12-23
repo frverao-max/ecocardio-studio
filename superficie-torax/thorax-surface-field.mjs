@@ -1334,7 +1334,7 @@ export class ThoraxSurfaceField {
    *  2. Physically accurate local Gaussian compression indentation along `-surfaceNormal`
    *     (bounded by bone vs intercostal stiffness).
    */
-  applySkinPhysics(skinStructure, contact, insp01 = 0) {
+  applySkinPhysics(skinStructure, contact, insp01 = 0, skipNormals = false) {
     if (!skinStructure || !skinStructure.restPositions || !skinStructure.mesh) return;
     const indentCm = contact ? contact.effectiveIndentCm : 0;
     // EC-14: 128 pasos de cuantización (sincronizado con tórax/diafragma) + inlining zero-GC + normales solo si cambia indentación
@@ -1427,8 +1427,8 @@ export class ThoraxSurfaceField {
       if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
     }
 
-    // Recalcular normales solo cuando cambia la indentación local (nunca en respiración pura)
-    if (needsIndent && indentChanged) {
+    // Recalcular normales solo cuando cambia la indentación local y no se está arrastrando activamente (EC-16)
+    if (needsIndent && indentChanged && !skipNormals) {
       skinStructure.mesh.normals = computeVertexNormals(out, skinStructure.mesh.indices);
       skinStructure.mesh._normalsDirty = true;
     } else if (!needsIndent && indentChanged && skinStructure._restNormals) {

@@ -341,6 +341,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       skinShininess = null,
       skinOutline = true,
       colorCoupling = true,
+      operatorAnchorDir = null,
     } = {}) {
       if (handMode === "off" || !worldPose) {
         return [];
@@ -501,10 +502,11 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         ? { id: "ecocorazon_surface", projectPoint: scaledProjectPoint }
         : null;
 
-      // EC-10: Desde la mirada del operador frente a la pantalla, la Mano Izquierda debe entrar
-      // desde abajo-izquierda (-X, -Y) — espejo sagital exacto de la Mano Derecha (+X, -Y) —
-      // rotando 180° el marco de agarre alrededor de +beamDir (det = +1, 0 penetraciones).
-      const handPose = side === "left"
+      // EC-10 + EC-16: Marco de mano anclado al lado del operador (médico a la izquierda del paciente en Tórax).
+      // Si se provee `operatorAnchorDir` (dirección fija desde el médico hacia el pecho), el antebrazo permanece
+      // anclado en el lado del médico (giro de muñeca/antebrazo acotado a ±28°), mientras el giro restante del
+      // transductor (Rotate ±90° PLAX↔PSAX) se absorbe con prono-supinación real y articulación de dedos.
+      let handPose = side === "left"
         ? {
             origin: worldPose.origin,
             beamDir: worldPose.beamDir,
@@ -512,6 +514,54 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
             planeNormal: [-worldPose.planeNormal[0], -worldPose.planeNormal[1], -worldPose.planeNormal[2]],
           }
         : worldPose;
+
+      if (Array.isArray(operatorAnchorDir) && operatorAnchorDir.length === 3) {
+        const b = handPose.beamDir;
+        const m = handPose.markDir;
+        const n = handPose.planeNormal;
+        // Proyectar operatorAnchorDir al plano tangente perpendicular a beamDir
+        const dotAB = operatorAnchorDir[0] * b[0] + operatorAnchorDir[1] * b[1] + operatorAnchorDir[2] * b[2];
+        const ax = operatorAnchorDir[0] - dotAB * b[0];
+        const ay = operatorAnchorDir[1] - dotAB * b[1];
+        const az = operatorAnchorDir[2] - dotAB * b[2];
+        const aLen = Math.hypot(ax, ay, az);
+        if (aLen > 1e-4) {
+          const ux = ax / aLen;
+          const uy = ay / aLen;
+          const uz = az / aLen;
+          // En la postura base de agarre, la dirección de entrada del antebrazo es -markDir (hacia abajo/médico)
+          const curInX = -m[0], curInY = -m[1], curInZ = -m[2];
+          // Ángulo entre curIn y u alrededor de beamDir: cos = dot(u, curIn), sin = dot(b, cross(u, curIn))
+          const cosA = Math.max(-1, Math.min(1, ux * curInX + uy * curInY + uz * curInZ));
+          const cx = uy * curInZ - uz * curInY;
+          const cy = uz * curInX - ux * curInZ;
+          const cz = ux * curInY - uy * curInX;
+          const sinA = cx * b[0] + cy * b[1] + cz * b[2];
+          const rawAngle = Math.atan2(sinA, cosA);
+          const maxSwivel = 28 * (Math.PI / 180);
+          const clampedAngle = Math.max(-maxSwivel, Math.min(maxSwivel, rawAngle));
+          const corrAngle = clampedAngle - rawAngle;
+          if (Math.abs(corrAngle) > 1e-4) {
+            const c = Math.cos(corrAngle);
+            const sR = Math.sin(corrAngle);
+            const rotB = (v) => {
+              const bd = v[0] * b[0] + v[1] * b[1] + v[2] * b[2];
+              return [
+                v[0] * c + (b[1] * v[2] - b[2] * v[1]) * sR + b[0] * bd * (1 - c),
+                v[1] * c + (b[2] * v[0] - b[0] * v[2]) * sR + b[1] * bd * (1 - c),
+                v[2] * c + (b[0] * v[1] - b[1] * v[0]) * sR + b[2] * bd * (1 - c),
+              ];
+            };
+            handPose = {
+              origin: handPose.origin,
+              beamDir: b,
+              markDir: rotB(m),
+              planeNormal: rotB(n),
+            };
+          }
+        }
+      }
+
       const handManeuvers = side === "left"
         ? {
             ...maneuvers,
@@ -526,10 +576,12 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         maneuvers: handManeuvers,
       };
 
+      // EC-16: durante arrastre interactivo pesado (Tórax), omitir proyección Newton de 29.489 vértices y re-aplicarla al soltar
+      const dragSurfaceField = isInteracting && useFco ? null : surfaceField;
       const handResult = solveHandCoupledToTransducer(
         contactPacket,
         gripId,
-        surfaceField,
+        dragSurfaceField,
         {
           handedness: side,
           probeType,
