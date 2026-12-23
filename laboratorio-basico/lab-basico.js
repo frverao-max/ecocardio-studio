@@ -79,7 +79,7 @@ import {
   orbitQuaternion,
 } from "./paletas-y-atajos.mjs?v=20261221mpro28";
 import { AxisGizmo } from "../src/axis-gizmo.js?v=20261221tab05";
-import { buildProbeGizmoItems } from "../src/probe-gizmo.js?v=20261222f1t08";
+import { buildProbeGizmoItems } from "../src/probe-gizmo.js?v=20261223mpro52";
 import {
   computeTwoFingerGesture,
   createDoubleTapDetector,
@@ -164,6 +164,7 @@ const labState = {
   theme: "paper", // sincronizado desde palette.visualStyle ("paper" | "atlas")
   showCutPlane: true,
   showPhysicsDebug: true,
+  showProbeGizmo: true,
   sidebarHidden: false,
   touchDockVisible: true,
   touchMode: "orbit", // "slide" | "rotate" | "tilt" | "rock" | "compress" | "pan" | "orbit"
@@ -438,6 +439,11 @@ function syncPanels() {
 
   const btnDebug = $("btn-debug-physics");
   if (btnDebug) btnDebug.classList.toggle("is-active", labState.showPhysicsDebug);
+  const btnGizmo = $("btn-toggle-gizmo");
+  if (btnGizmo) {
+    btnGizmo.hidden = labState.mode === "hand";
+    btnGizmo.classList.toggle("is-active", labState.showProbeGizmo);
+  }
   const btnForearm = $("btn-toggle-forearm");
   if (btnForearm) {
     const hasHand = m === "hand" || m === "integrated";
@@ -957,8 +963,8 @@ function renderFrame(dtMs = 0, opts = null) {
     // Flecha ámbar sobre la superficie indicando la dirección del notch (+markDir) · F1-T06
     drawList.push(...buildNotchSurfaceArrowDrawItems(displayPacket));
 
-    // Guía 3D (Gizmo tipo Blender) sobre el transductor para la maniobra activa · F1-T08
-    if (["slide", "rotate", "tilt", "rock", "compress"].includes(labState.touchMode)) {
+    // Guía 3D (Gizmo tipo Blender) sobre el transductor para la maniobra activa · F1-T08 / M-PRO-52
+    if (labState.showProbeGizmo && ["slide", "rotate", "tilt", "rock", "compress"].includes(labState.touchMode)) {
       drawList.push(
         ...buildProbeGizmoItems(
           displayPacket.pose,
@@ -1152,6 +1158,13 @@ $("btn-debug-physics").addEventListener("click", () => {
   labState.showPhysicsDebug = !labState.showPhysicsDebug;
   syncPanels();
   renderFrame();
+});
+
+$("btn-toggle-gizmo")?.addEventListener("click", () => {
+  labState.showProbeGizmo = !labState.showProbeGizmo;
+  syncPanels();
+  renderFrame();
+  setStatusHint(labState.showProbeGizmo ? "Gizmo 3D activado" : "Gizmo 3D oculto");
 });
 
 $("btn-toggle-forearm")?.addEventListener("click", () => {

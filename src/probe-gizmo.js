@@ -260,8 +260,8 @@ export function buildProbeGizmoItems(pose, activeMode, moves, rigScale = 1.0, op
         pushItem(buildAngleSector(pivot, m, n, b, R * 0.95, moves.rotate), [0.18, 0.78, 0.68], 0.16, 0.45);
         const pPos = [pivot[0] + m[0] * R, pivot[1] + m[1] * R, pivot[2] + m[2] * R];
         const pNeg = [pivot[0] - m[0] * R, pivot[1] - m[1] * R, pivot[2] - m[2] * R];
-        pushItem(buildArrow3D(pPos, n, 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_rotate");
-        pushItem(buildArrow3D(pNeg, [-n[0], -n[1], -n[2]], 0.68 * s, 0.042 * s, 0.30 * s, 0.15 * s, 8), [0.92, 0.70, 0.20], 0.96, 0.68, "gizmo_rotate");
+        pushItem(buildArrow3D(pPos, n, 0.50 * s, 0.032 * s, 0.22 * s, 0.11 * s, 8), [0.24, 0.88, 0.78], 0.85, 0.55, "gizmo_rotate");
+        pushItem(buildArrow3D(pNeg, [-n[0], -n[1], -n[2]], 0.50 * s, 0.032 * s, 0.22 * s, 0.11 * s, 8), [0.24, 0.88, 0.78], 0.85, 0.55, "gizmo_rotate");
       }
     }
 
