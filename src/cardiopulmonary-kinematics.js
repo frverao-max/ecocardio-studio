@@ -372,7 +372,10 @@ export function updateCardiopulmonaryHeart(
     b.center[2] = (minZ + maxZ) * 0.5;
   };
 
-  for (let si = 0; si < nihHeartStructures.length; si++) {
+  // EC-24: Si el corazón NIH está oculto (p. ej. inspeccionando diafragma/hígado/cavas), saltar los 137k vértices cardíacos!
+  const runHeartNih = !visibilityFlags || visibilityFlags.showHeartNih !== false;
+  const isFastInteractive = Boolean(visibilityFlags && visibilityFlags.fastInteractive);
+  for (let si = 0; runHeartNih && si < nihHeartStructures.length; si++) {
     const s = nihHeartStructures[si];
     const id = s.id;
     const rest = s.restPositions;
@@ -429,7 +432,7 @@ export function updateCardiopulmonaryHeart(
         if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (id === "coronaries" || id === "cardiac_veins") {
-      if (visibilityFlags && visibilityFlags.skip3DOnly) continue;
+      if (visibilityFlags && (visibilityFlags.skip3DOnly || isFastInteractive)) continue;
       // Zero-GC, zero-trig epicardial surface binding (23,898 verts for coronaries!)
       const sinAmp = (id === "coronaries" ? 0.065 : 0.04) * sys;
       const doSin = sinAmp > 0.001;
@@ -621,6 +624,75 @@ export function updateCardiopulmonaryHeart(
         if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
         if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
+    } else if (s.id === "ivc_abdominal") {
+      // EC-24: VCI retrohepática/abdominal con colapso inspiratorio fisiológico ~38% + desplazamiento respiratorio
+      const qInsp = Math.round(insp * 128) / 128;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const col = respEnabled ? respState.ivcCollapse01 : 0;
+      const dropY = respEnabled ? respState.diaphragmDescentCm * 0.35 : 0;
+      const xMul = 1 + 0.14 * col;
+      const zMul = 1 - col;
+      const cxV = -3.12, czV = -2.35;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        // Mayor colapso en segmento infrahepático/subdiafragmático (y < -5 cm), anclado cerca de AD (y > -3 cm)
+        const wCol = py > -3.0 ? 0.15 : py < -6.0 ? 1.0 : 0.15 + ((-3.0 - py) / 3.0) * 0.85;
+        const ox = cxV + (px - cxV) * (1 + (xMul - 1) * wCol);
+        const oy = py - dropY * wCol;
+        const oz = czV + (pz - czV) * (1 + (zMul - 1) * wCol);
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "hepatic_veins" || s.id === "portal_vein") {
+      // EC-24: Venas hepáticas y Vena Porta descienden solidarias con hígado y diafragma (128 pasos zero-GC)
+      const qInsp = Math.round(insp * 128) / 128;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const dropY = respEnabled ? respState.diaphragmDescentCm * 0.85 : 0;
+      const shiftZ = 0.18 * insp;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = rest[k], oy = rest[k + 1] - dropY, oz = rest[k + 2] + shiftZ;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "abdominal_aorta" || s.id === "hepatic_artery" || s.id === "supraaortic_arteries") {
+      // EC-24: Arterias toracoabdominales con pulso radial sistólico fisiológico
+      const qPulse = Math.round(aoPulse * 64) / 64;
+      const qInsp = Math.round(insp * 64) / 64;
+      const key = `${qPulse}|${qInsp}`;
+      if (s._lastArtKey === key) continue;
+      s._lastArtKey = key;
+      const rScale = 1 + 0.055 * aoPulse;
+      const dropY = s.id === "hepatic_artery" && respEnabled ? respState.diaphragmDescentCm * 0.55 : s.id === "supraaortic_arteries" ? respHeartY * 0.18 : 0;
+      const cxA = s.id === "abdominal_aorta" ? -0.14 : s.id === "hepatic_artery" ? -1.8 : -0.6;
+      const czA = s.id === "abdominal_aorta" ? -5.55 : s.id === "hepatic_artery" ? -2.8 : -2.6;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const ox = cxA + (px - cxA) * rScale;
+        const oy = py - dropY;
+        const oz = czA + (pz - czA) * rScale;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "svc_brachiocephalic") {
+      const qInsp = Math.round(insp * 128) / 128;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const dyS = respHeartY * 0.18;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = rest[k], oy = rest[k + 1] - dyS, oz = rest[k + 2];
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
     } else {
       continue;
     }
@@ -653,6 +725,7 @@ export function updateCardiopulmonaryHeart(
       if (s.id === "pericardium" && !visibilityFlags.showPericardium) continue;
       if (s.id === "diaphragm" && !visibilityFlags.showDiaphragm) continue;
       if ((s.id === "coronary_sinus" || s.id === "moderator_band") && !visibilityFlags.showNetterExtras) continue;
+      if (s.group === "thorax_vessels" && visibilityFlags.showThoraxVessels === false) continue;
     }
     const rest = s.restPositions;
     const out = s.mesh.positions;
@@ -752,6 +825,75 @@ export function updateCardiopulmonaryHeart(
         const ox = px * xScale - lingWeight * lingAdv;
         const oy = py - (py < 0 ? 0.95 * insp : -0.15 * insp);
         const oz = pz + zShift;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "ivc_abdominal") {
+      // EC-24: VCI retrohepática/abdominal con colapso inspiratorio fisiológico ~38% + desplazamiento respiratorio
+      const qInsp = Math.round(insp * 128) / 128;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const col = respEnabled ? respState.ivcCollapse01 : 0;
+      const dropY = respEnabled ? respState.diaphragmDescentCm * 0.35 : 0;
+      const xMul = 1 + 0.14 * col;
+      const zMul = 1 - col;
+      const cxV = -3.12, czV = -2.35;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        // Mayor colapso en segmento infrahepático/subdiafragmático (y < -5 cm), anclado cerca de AD (y > -3 cm)
+        const wCol = py > -3.0 ? 0.15 : py < -6.0 ? 1.0 : 0.15 + ((-3.0 - py) / 3.0) * 0.85;
+        const ox = cxV + (px - cxV) * (1 + (xMul - 1) * wCol);
+        const oy = py - dropY * wCol;
+        const oz = czV + (pz - czV) * (1 + (zMul - 1) * wCol);
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "hepatic_veins" || s.id === "portal_vein") {
+      // EC-24: Venas hepáticas y Vena Porta descienden solidarias con hígado y diafragma (128 pasos zero-GC)
+      const qInsp = Math.round(insp * 128) / 128;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const dropY = respEnabled ? respState.diaphragmDescentCm * 0.85 : 0;
+      const shiftZ = 0.18 * insp;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = rest[k], oy = rest[k + 1] - dropY, oz = rest[k + 2] + shiftZ;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "abdominal_aorta" || s.id === "hepatic_artery" || s.id === "supraaortic_arteries") {
+      // EC-24: Arterias toracoabdominales con pulso radial sistólico fisiológico
+      const qPulse = Math.round(aoPulse * 64) / 64;
+      const qInsp = Math.round(insp * 64) / 64;
+      const key = `${qPulse}|${qInsp}`;
+      if (s._lastArtKey === key) continue;
+      s._lastArtKey = key;
+      const rScale = 1 + 0.055 * aoPulse;
+      const dropY = s.id === "hepatic_artery" && respEnabled ? respState.diaphragmDescentCm * 0.55 : s.id === "supraaortic_arteries" ? respHeartY * 0.18 : 0;
+      const cxA = s.id === "abdominal_aorta" ? -0.14 : s.id === "hepatic_artery" ? -1.8 : -0.6;
+      const czA = s.id === "abdominal_aorta" ? -5.55 : s.id === "hepatic_artery" ? -2.8 : -2.6;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        const ox = cxA + (px - cxA) * rScale;
+        const oy = py - dropY;
+        const oz = czA + (pz - czA) * rScale;
+        out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
+        if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
+        if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
+        if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
+      }
+    } else if (s.id === "svc_brachiocephalic") {
+      const qInsp = Math.round(insp * 128) / 128;
+      if (s._lastRespInsp === qInsp) continue;
+      s._lastRespInsp = qInsp;
+      const dyS = respHeartY * 0.18;
+      for (let i = 0, k = 0; i < n; i++, k += 3) {
+        const ox = rest[k], oy = rest[k + 1] - dyS, oz = rest[k + 2];
         out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
         if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
         if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;

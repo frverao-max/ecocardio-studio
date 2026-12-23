@@ -28,7 +28,8 @@ import {
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261223ec16";
+} from "./cardiopulmonary-kinematics.js?v=20261223ec24";
+import { buildThoracoabdominalVessels } from "../lib/vasos-toracoabdominales.mjs?v=20261223ec24";
 import { Viewport3D } from "./webgl3d.js?v=20261223ec23";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
@@ -164,6 +165,7 @@ const state = {
   showNetterExtras: true, // Coronary Sinus + Moderator Band
   showDiaphragm: true, // Diaphragmatic dome
   showLungs: false, // Bilateral lung pleura with cardiac notch (air artifact)
+  showThoraxVessels: true, // EC-24: Venas Cavas (VCI/VCS), Venas Hepáticas, Vena Porta, Aorta Abd. y Arteria Hepática
   playPulse: true,
   bpm: 72,
   cyclePhase: 0.18,
@@ -275,6 +277,7 @@ const surfaceSets = {
 const vesselStructures = buildRightArmStructures();
 const extraHeartStructures = [
   ...buildPericardiumAndLiverStructures(),
+  ...buildThoracoabdominalVessels(),
 ];
 let nihHeartStructures = [];
 let nihKinematicsData = null;
@@ -1039,7 +1042,7 @@ async function loadNihHeartAtlas() {
   }
 }
 
-function updateNihHeartKinematics(kin, respState, skip3D = false) {
+function updateNihHeartKinematics(kin, respState, skip3D = false, fastInteractive = false) {
   if (!nihKinematicsData || !nihHeartStructures.length) return;
   const ep = state.ecoProcedural || createDefaultEcoProceduralParams();
   updateCardiopulmonaryHeart(
@@ -1050,13 +1053,16 @@ function updateNihHeartKinematics(kin, respState, skip3D = false) {
     respState,
     state.playResp,
     {
+      showHeartNih: state.showHeartNih,
       showLungs: state.showLungs,
       showLiver: state.showLiver,
       showPericardium: state.showPericardium,
       showDiaphragm: state.showDiaphragm,
       showNetterExtras: state.showNetterExtras,
+      showThoraxVessels: state.showThoraxVessels,
       hideInternalValves: !state.sliceCut3D && !state.showSliceContours3D,
       skip3DOnly: skip3D,
+      fastInteractive,
       cardiacProc: ep,
     }
   );
@@ -4842,6 +4848,7 @@ function isExtraHeartStructVisible(s) {
   if (s.id === "coronary_sinus" || s.id === "moderator_band") return state.showNetterExtras;
   if (s.id === "diaphragm") return state.showDiaphragm;
   if (s.id === "lungs") return state.showLungs;
+  if (s.group === "thorax_vessels") return state.showThoraxVessels;
   return true;
 }
 
@@ -5102,7 +5109,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isG
         }
       }
       if (pulseTick || forceMonitor || hasStructTf || (state.autoAlignToSurface && hasSurfTf)) {
-        updateNihHeartKinematics(kin, respState, skip3D);
+        updateNihHeartKinematics(kin, respState, skip3D, activePointers.size > 0 || Boolean(heldVirtualKey) || isGlidingNow);
       }
     }
     for (const s of extraHeartStructures) {
@@ -5198,8 +5205,9 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isG
     else if (
       id === "aorta" || id === "desc_aorta" || id === "pulmonary" || id === "pulmonary_veins" ||
       id === "svc" || id === "ivc" || id === "coronaries" || id === "cardiac_veins" || id === "coronary_sinus" ||
-      id === "hepatic_vein_left" || id === "portal_vein" || id === "hepatic_artery" || id === "bile_duct" ||
-      grp === "arteries" || grp === "superficial_veins" || grp === "deep_veins"
+      id === "hepatic_vein_left" || id === "hepatic_veins" || id === "portal_vein" || id === "hepatic_artery" || id === "bile_duct" ||
+      id === "ivc_abdominal" || id === "svc_brachiocephalic" || id === "abdominal_aorta" || id === "supraaortic_arteries" ||
+      grp === "arteries" || grp === "superficial_veins" || grp === "deep_veins" || grp === "thorax_vessels"
     ) mId = 4;
     else if (
       id === "lv" || id === "rv" || id === "la" || id === "ra" || id === "septum" ||
@@ -5909,7 +5917,7 @@ function computeGeometrySignature() {
     `${state.visualStyle},${state.sceneBrightnessPct},${state.accentColor},${state.uiDensity},${state.showInk},${state.inkWidthScale},${state.detailStrength.toFixed(2)},${state.thoraxOpacity.toFixed(2)},${state.lightPreset},${state.gizmoMode},${state.gizmoScale},${state.gizmoOpacity},${state.showProbeGizmo},${state.showWindowSpots}|` +
     `${state.gestureMode},${directDragAxis || ""},${state.hoverAxisGizmo || ""},${state.hoveredId || ""},${state.activeLab},${state.sandboxSurface},${state.activeWindowId},${state.thoraxExploreMode ? 1 : 0},${state.thoraxReliefView ? 1 : 0},${state.useGel ? 1 : 0},${state.forearmLevel},${state.isolatedLayer}|` +
     `${state.showSurface},${state.surfaceLocked ? 1 : 0},${state.surfaceEditTool},${state.surfaceAxis},${directSurfaceAxis || ""},${state.surfaceType},${state.surfaceOpacity},${state.showRibs},${state.showCartilage},${state.showSternum},${state.showSkin},${state.autoAlignToSurface}|` +
-    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.playResp},${state.respAmp.toFixed(2)}|` +
+    `${state.showStructures},${state.anatomyPack},${state.showIjv},${state.showCca},${state.showNerves},${state.showMuscles},${state.showTrachea},${state.showHeartNih},${state.showPericardium},${state.showLiver},${state.showNetterExtras},${state.showDiaphragm},${state.showLungs},${state.showThoraxVessels},${state.playResp},${state.respAmp.toFixed(2)}|` +
     `${state.showProbe},${state.handMode},${state.handSide},${state.handShowForearm ? 1 : 0},${state.handGrip},${state.handSkinToneId},${state.handSkinOpacityPct},${handExtraSig},${state.showBeam},${state.showCenterLine},${state.sliceCut3D},${state.showSliceContours3D},${state.sliceContourColor},${state.sliceContourMode},${state.showNotchPin},${state.probeType},${state.probeFixed},${state.markerSide},${state.depthCm}`
   );
 }

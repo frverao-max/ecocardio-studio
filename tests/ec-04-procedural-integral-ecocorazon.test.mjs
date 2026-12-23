@@ -197,8 +197,8 @@ test("EC-04 d: wiring src/main.js, persistencia y anti-caché ?v=20261221ec04", 
   assert.match(html, /\.\/src\/main\.js\?v=2026122\d(?:ec\d+|mpro\d+)/);
   for (const s of [
     "motor-procedural-ecocorazon.mjs?v=20261221ec04",
-    "cardiopulmonary-kinematics.js?v=20261223ec16",
-    "webgl3d.js?v=20261222ec07",
+    "cardiopulmonary-kinematics.js?v=20261223ec24",
+    "webgl3d.js?v=20261223ec23",
     "mesh-builders.js?v=20261221ec04",
     "surface-sandbox.mjs?v=20261223ec19",
     "ecoProcedural:",
