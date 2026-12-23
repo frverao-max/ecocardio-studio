@@ -6,7 +6,7 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1.5' y='1.5' width='33' height='33' rx='9' fill='%2314171c' stroke='%2338bfa9' stroke-width='2'/%3E%3Cpath d='M18 28.2C18 28.2 8.8 22.3 8.8 14.9C8.8 11.4 11.4 9 14.4 9C16.2 9 17.4 9.9 18 11.2C18.6 9.9 19.8 9 21.6 9C24.6 9 27.2 11.4 27.2 14.9C27.2 22.3 18 28.2 18 28.2Z' fill='none' stroke='%2338bfa9' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M10.5 17.5H14.2L16 13.6L18.4 21.4L20.4 16.2L21.9 17.5H25.5' fill='none' stroke='%23e2b54d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261223ec19" />
+  <link rel="stylesheet" href="./styles.css?v=20261223ec20" />
   <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261221tab06" />
   <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220k" />
 </head>
@@ -44,8 +44,8 @@
     </div>
 
     <div class="top-hand-switches" role="group" aria-label="Mano del operador (Izquierda o Derecha)">
-      <button id="top-hand-left" type="button" class="hand-side-pill" data-hand-side="left" title="Usar Mano Izquierda sosteniendo el transductor">✋ Izq</button>
-      <button id="top-hand-right" type="button" class="hand-side-pill is-active" data-hand-side="right" title="Usar Mano Derecha sosteniendo el transductor">Der 🤚</button>
+      <button id="top-hand-left" type="button" class="hand-side-pill is-active" data-hand-side="left" title="Mano Izquierda (preestablecida) · Operador al lado izquierdo del paciente">✋ Izq</button>
+      <button id="top-hand-right" type="button" class="hand-side-pill" data-hand-side="right" title="Mano Derecha · Operador al lado derecho del paciente">Der 🤚</button>
     </div>
 
     <div class="topbar-actions">
@@ -324,8 +324,8 @@
         </div>
         <div class="ec-acc-body" style="padding:0;">
           <div class="ec-pill-grid" role="group" aria-label="Lateralidad de la mano">
-            <button type="button" data-hand-side="right" class="is-active" title="Operador con mano derecha">Mano Derecha</button>
-            <button type="button" data-hand-side="left" title="Operador con mano izquierda">Mano Izquierda</button>
+            <button type="button" data-hand-side="left" class="is-active" title="Mano Izquierda · Operador al lado izquierdo del paciente">Mano Izquierda</button>
+            <button type="button" data-hand-side="right" title="Mano Derecha · Operador al lado derecho del paciente">Mano Derecha</button>
           </div>
           <div class="ec-pill-grid" role="group" aria-label="Tipo de agarre">
             <button type="button" data-ec-grip="palmar">Palmar</button>
@@ -524,8 +524,8 @@
             <button id="hand-mode-solid" type="button" data-hand-mode="solid">Sólida</button>
           </div>
           <div class="segmented" style="flex:1;" role="group" aria-label="Lateralidad Mano">
-            <button id="hand-side-left" type="button" data-hand-side="left">Izquierda</button>
-            <button id="hand-side-right" type="button" class="is-active" data-hand-side="right">Derecha</button>
+            <button id="hand-side-left" type="button" class="is-active" data-hand-side="left" title="Operador al lado izquierdo del paciente">Izquierda</button>
+            <button id="hand-side-right" type="button" data-hand-side="right" title="Operador al lado derecho del paciente">Derecha</button>
           </div>
         </div>
         <div class="toggle-row" style="gap:6px;align-items:center;" data-tooltip="operator_hand">
@@ -690,8 +690,8 @@
               <button type="button" data-hand-mode="off">Off</button>
             </div>
             <div class="ec-pill-grid" role="group" aria-label="Lateralidad">
-              <button type="button" data-hand-side="right" class="is-active">Mano Derecha</button>
-              <button type="button" data-hand-side="left">Mano Izquierda</button>
+              <button type="button" data-hand-side="left" class="is-active" title="Operador al lado izquierdo del paciente">Mano Izquierda</button>
+              <button type="button" data-hand-side="right" title="Operador al lado derecho del paciente">Mano Derecha</button>
             </div>
             <div class="ec-pill-grid" role="group" aria-label="Agarre">
               <button type="button" data-ec-grip="palmar">Palmar</button>
@@ -1277,7 +1277,7 @@
             <button id="btn-hud-relief" type="button" class="btn-sm" style="display:none;" title="Resaltar relieves anatómicos de la piel">👤 Relieves</button>
             <button id="btn-hud-gel" type="button" class="btn-sm is-active" style="display:none;" title="Activar o quitar gel acústico (Z = 1.48 MRayl)">💧 Gel: SÍ</button>
             <button id="btn-hud-hand" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Mostrar mano ergonómica sujetando el transductor (Sólida / Guía / OFF)">✋ Mano: Sólida</button>
-            <button id="btn-hud-hand-side" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Cambiar entre mano izquierda y mano derecha del operador">Mano: Der</button>
+            <button id="btn-hud-hand-side" type="button" class="btn-sm is-active" data-tooltip="operator_hand" title="Cambiar entre mano izquierda (lado izq. paciente) y mano derecha (lado der. paciente)">Mano: Izq</button>
             <button id="btn-hud-hand-forearm" type="button" class="btn-sm" data-tooltip="operator_hand" title="Mostrar u ocultar el antebrazo (radio/cúbito)">Antebrazo: No</button>
             <button id="cam-front" type="button" class="btn-sm is-active" data-tooltip="cam_presets">Frontal</button>
             <button id="cam-oblique" type="button" class="btn-sm" data-tooltip="cam_presets">Oblicua</button>
@@ -1474,6 +1474,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261223ec19"></script>
+  <script type="module" src="./src/main.js?v=20261223ec20"></script>
 </body>
 </html>

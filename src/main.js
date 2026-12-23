@@ -85,7 +85,7 @@ const state = {
   sandboxSurface: "wavy", // flat | wavy | cylinder | dome
   sidebarPinned: false,
   handMode: "solid", // off | ghost | solid (EC-05: crisp solid skin default like Lab F1)
-  handSide: "right", // right | left
+  handSide: "left", // left (preestablecida: operador al lado izq. del paciente) | right (lado der. del paciente)
   handShowForearm: false,
   handGrip: "pencil", // pencil | palmar | pinch
   handSkinToneId: "terracota",
@@ -3456,7 +3456,6 @@ function applyLabPreset(labId) {
     state.anatomyPack = "vessels";
     state.forearmLevel = "mid";
     state.probeType = "linear";
-    state.handSide = "right";
     state.markerSide = "left";
     state.depthCm = 5.5;
     state.focusCm = 2.4;
@@ -5517,12 +5516,11 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         };
       }
       const toneObj = ECO_HAND_SKIN_TONES[state.handSkinToneId] || ECO_HAND_SKIN_TONES.terracota;
-      // EC-17: En 4. Tórax, el médico está sentado al lado izquierdo del paciente (+X / -Y); el antebrazo permanece
-      // anclado a esa postura del operador mientras Rotate/Tilt/Rock/Slide articulan muñeca y dedos.
-      const thoraxOperatorAnchor =
-        state.anatomyPack === "heart" || state.surfaceType === "thorax"
-          ? (state.handSide === "left" ? [0.22, -0.95, 0.22] : [-0.22, -0.95, 0.22])
-          : null;
+      // EC-20: Convención clínica unificada en todas las escenas (1. Sonda, 2. Superficies, 3. Brazo, 4. Tórax):
+      // - Mano Izquierda (preestablecida): operador al lado izquierdo del paciente (+X), pulgar arriba (+Y)
+      // - Mano Derecha: operador al lado derecho del paciente (-X), pulgar arriba (+Y)
+      const clinicalOperatorAnchor =
+        state.handSide === "left" ? [0.22, -0.95, 0.22] : [-0.22, -0.95, 0.22];
       const handItems = ecoHandBridge.buildDrawItems({
         worldPose,
         probeType: state.probeType,
@@ -5543,7 +5541,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         skinShininess: state.handSkinShininess,
         skinOutline: state.handSkinOutline,
         colorCoupling: state.handColorCoupling,
-        operatorAnchorDir: thoraxOperatorAnchor,
+        operatorAnchorDir: clinicalOperatorAnchor,
       });
       lastHandWasFast = Boolean(isUserInteracting && handItems.length > 0);
       drawList.push(...handItems);
