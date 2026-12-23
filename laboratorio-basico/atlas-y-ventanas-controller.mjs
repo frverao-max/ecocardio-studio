@@ -17,6 +17,7 @@ import {
   ECO_WINDOW_PRESETS,
   evaluateActiveMusclesForManeuver,
 } from "./ventanas-eco-presets.mjs?v=20261223mpro48";
+import { surfaceDeltaToSlideSliders } from "./tablet-gestures.mjs?v=20261223mpro51";
 
 export function createAtlasAndWindowsController({
   $,
@@ -176,8 +177,14 @@ export function createAtlasAndWindowsController({
       rockDeg: preset.rockDeg,
       compressPct: preset.compressPct,
     });
-    labState.slideSliderA = preset.slideU;
-    labState.slideSliderB = preset.slideV;
+    const { dA, dB } = surfaceDeltaToSlideSliders(
+      preset.slideU,
+      preset.slideV,
+      preset.rotateDeg,
+      labState.tx.slideFrame || "local"
+    );
+    labState.slideSliderA = dA;
+    labState.slideSliderB = dB;
     resetProbeMotionState();
 
     document.querySelectorAll("[data-eco-window]").forEach((b) => {

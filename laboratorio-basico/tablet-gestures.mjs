@@ -35,6 +35,34 @@ export const LAB_TOUCH_MODE_MAP = Object.freeze(
 );
 
 /**
+ * M-PRO-51: Cambia `state.tx.rotateDeg` manteniendo FIJO el punto de contacto `(u, v)`
+ * sobre la superficie cuando `slideFrame === "local"`, evitando que la sonda orbite
+ * alrededor de `(0, 0)` al rotar fuera del centro.
+ */
+export function setRotatePreservingSurfacePivot(state, nextRotateDeg) {
+  if (!state?.tx) return 0;
+  const oldRot = state.tx.rotateDeg ?? 0;
+  const newRot = wrapDeg180(nextRotateDeg);
+  const slideFrame = state.tx.slideFrame ?? "local";
+  if (slideFrame !== "anatomical") {
+    const a = state.slideSliderA ?? 0;
+    const b = state.slideSliderB ?? 0;
+    if (Math.hypot(a, b) > 1e-6) {
+      const oldRad = oldRot * DEG2RAD;
+      const co = Math.cos(oldRad);
+      const so = Math.sin(oldRad);
+      const u = a * co - b * so;
+      const v = -a * so - b * co;
+      const { dA, dB } = surfaceDeltaToSlideSliders(u, v, newRot, "local");
+      state.slideSliderA = dA;
+      state.slideSliderB = dB;
+    }
+  }
+  state.tx.rotateDeg = newRot;
+  return newRot;
+}
+
+/**
  * Envuelve un ángulo en grados de forma continua dentro de (-180, 180].
  */
 export function wrapDeg180(deg) {
@@ -227,7 +255,8 @@ export function applyTactileProbeDrag(state, mode, dxRawPx, dyRawPx, opts = {}) 
 
   if (mode === "rotate") {
     let dRot = dx * 0.50;
-    // Seguimiento circular natural alrededor de la sonda al arrastrar en pantalla
+    // M-PRO-51: seguimiento circular suave solo cuando se orbita claramente alrededor de la sonda
+    // (evita inversiones bruscas al arrastrar horizontalmente cerca del pivote o en vista de perfil)
     if (
       useScreenAlign &&
       pose?.beamDir &&
@@ -241,18 +270,17 @@ export function applyTactileProbeDrag(state, mode, dxRawPx, dyRawPx, opts = {}) 
       const r1 = Math.hypot(opts.prevCss.x - px, opts.prevCss.y - py);
       const r2 = Math.hypot(opts.curCss.x - px, opts.curCss.y - py);
       const faceDot = dot3(cam.forward[0], cam.forward[1], cam.forward[2], pose.beamDir);
-      if (r1 > 18 && r2 > 18 && Math.abs(faceDot) > 0.25) {
+      if (r1 > 34 && r2 > 34 && Math.abs(faceDot) > 0.45) {
         let dAng =
           Math.atan2(opts.curCss.y - py, opts.curCss.x - px) -
           Math.atan2(opts.prevCss.y - py, opts.prevCss.x - px);
         if (dAng > Math.PI) dAng -= Math.PI * 2;
         if (dAng < -Math.PI) dAng += Math.PI * 2;
-        // Mirando a lo largo de +beamDir (faceDot > 0): giro horario CSS (+dAng) = +rotateDeg
         const sign = faceDot >= 0 ? 1 : -1;
-        dRot = ((dAng * 180) / Math.PI) * sign;
+        dRot = clamp(((dAng * 180) / Math.PI) * sign, -25, 25);
       }
     }
-    state.tx.rotateDeg = wrapDeg180((state.tx.rotateDeg ?? 0) + dRot);
+    setRotatePreservingSurfacePivot(state, (state.tx.rotateDeg ?? 0) + dRot);
     return true;
   }
 
@@ -319,7 +347,7 @@ export function applyTactileProbeDrag(state, mode, dxRawPx, dyRawPx, opts = {}) 
  */
 export function applyTactileMicroStep(state, mode, action) {
   if (action === "rot90") {
-    state.tx.rotateDeg = wrapDeg180(Math.round((state.tx.rotateDeg ?? 0) + 90));
+    setRotatePreservingSurfacePivot(state, Math.round((state.tx.rotateDeg ?? 0) + 90));
     return true;
   }
 
@@ -336,7 +364,7 @@ export function applyTactileMicroStep(state, mode, action) {
     return true;
   }
   if (mode === "rotate") {
-    state.tx.rotateDeg = isZero ? 0 : wrapDeg180(Math.round((state.tx.rotateDeg ?? 0) + sign * 5));
+    setRotatePreservingSurfacePivot(state, isZero ? 0 : Math.round((state.tx.rotateDeg ?? 0) + sign * 5));
     return true;
   }
   if (mode === "tilt") {

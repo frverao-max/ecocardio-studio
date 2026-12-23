@@ -17,7 +17,7 @@ import {
   isProceduralSurfaceId,
   createLazySurfaceRegistry,
 } from "./superficies-registry.mjs?v=20261223mpro50";
-import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro49";
+import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro51";
 import {
   createTransducerState,
   solveTransducerOnSurface,
@@ -86,7 +86,8 @@ import {
   applyTactileProbeDrag,
   applyTactileMicroStep,
   formatTactileModeValue,
-} from "./tablet-gestures.mjs?v=20261221tab05";
+  setRotatePreservingSurfacePivot,
+} from "./tablet-gestures.mjs?v=20261223mpro51";
 
 const $ = (id) => document.getElementById(id);
 
@@ -1744,7 +1745,10 @@ const bindTxSlider = (id, valId, fmt, onChange, gizmoMode = null) => {
 };
 bindTxSlider("sl-slide-u", "val-slide-u", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderA = v), "slide");
 bindTxSlider("sl-slide-v", "val-slide-v", (v) => `${v.toFixed(1)} cm`, (v) => (labState.slideSliderB = v), "slide");
-bindTxSlider("sl-rotate", "val-rotate", (v) => `${v}°`, (v) => (labState.tx.rotateDeg = v), "rotate");
+bindTxSlider("sl-rotate", "val-rotate", (v) => `${v}°`, (v) => {
+  setRotatePreservingSurfacePivot(labState, v);
+  syncTransducerSliders();
+}, "rotate");
 bindTxSlider("sl-tilt", "val-tilt", (v) => `${v}°`, (v) => (labState.tx.tiltDeg = v), "tilt");
 bindTxSlider("sl-rock", "val-rock", (v) => `${v}°`, (v) => (labState.tx.rockDeg = v), "rock");
 bindTxSlider("sl-compress", "val-compress", (v) => `${v}%`, (v) => (labState.tx.compressPct = v), "compress");
