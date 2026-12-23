@@ -69,7 +69,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec22";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec25";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -5926,6 +5926,8 @@ function computeSceneSignature() {
   return `${computeCameraSignature()}|${computeGeometrySignature()}`;
 }
 
+let lastUiSyncTs = 0;
+
 function tick(now) {
   const dt = Math.min(0.05, (now - lastTs) / 1000);
   lastTs = now;
@@ -6046,9 +6048,12 @@ function tick(now) {
     state.uiDirty = true;
   }
 
-  // Batched DOM UI sync (max once per animation frame instead of thrashing DOM inside pointermove!)
-  if (state.uiDirty || moved) {
+  // EC-25: Batched DOM UI sync — máximo ~15 Hz (65 ms) durante arrastre continuo para 0 reflow thrashing,
+  // e inmediato al soltar o en clics discretos.
+  const isActivelyDraggingUi = activePointers.size > 0 || Boolean(heldVirtualKey);
+  if ((state.uiDirty || moved) && (!isActivelyDraggingUi || now - lastUiSyncTs >= 65)) {
     state.uiDirty = false;
+    lastUiSyncTs = now;
     syncUiFromState();
   }
 

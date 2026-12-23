@@ -143,8 +143,9 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
   let lastWarmJoints = null;
   let lastTelemetry = null;
   const procParams = createDefaultProceduralParams();
-  // EC-02: pool de buffers Float32Array por item id para escalar isotrópicamente sin mutar fcoSkin ni reasignar memoria
+  // EC-02 + EC-25: pool de buffers Float32Array + objetos mesh persistentes (0 allocs y 0 subidas ephemeral de 2.8 MB/frame en GPU!)
   const scaledPosPool = new Map();
+  const scaledMeshPool = new Map();
 
   function scaleItemsAroundOrigin(items, origin, effScale) {
     const ox = origin[0];
@@ -183,20 +184,35 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       const cy = (minY + maxY) * 0.5;
       const cz = (minZ + maxZ) * 0.5;
       const rad = Math.hypot(maxX - cx, maxY - cy, maxZ - cz);
-      const nextGpuVer = ((srcMesh._gpuVersion || 0) + 1) | 0;
-      const scaledMesh = {
-        ...srcMesh,
-        positions: dst,
-        bounds: {
-          min: [minX, minY, minZ],
-          max: [maxX, maxY, maxZ],
-          center: [cx, cy, cz],
-          radius: rad,
-        },
-        _gpuVersion: nextGpuVer,
-        _normalsDirty: false,
-        ephemeral: true,
-      };
+      let scaledMesh = scaledMeshPool.get(key);
+      if (!scaledMesh) {
+        scaledMesh = {
+          positions: dst,
+          normals: srcMesh.normals,
+          indices: srcMesh.indices,
+          bounds: {
+            min: [minX, minY, minZ],
+            max: [maxX, maxY, maxZ],
+            center: [cx, cy, cz],
+            radius: rad,
+          },
+          _gpuVersion: 1,
+          _normalsDirty: true,
+          ephemeral: false,
+        };
+        scaledMeshPool.set(key, scaledMesh);
+      } else {
+        scaledMesh.positions = dst;
+        scaledMesh.normals = srcMesh.normals;
+        scaledMesh.indices = srcMesh.indices;
+        scaledMesh.bounds.min[0] = minX; scaledMesh.bounds.min[1] = minY; scaledMesh.bounds.min[2] = minZ;
+        scaledMesh.bounds.max[0] = maxX; scaledMesh.bounds.max[1] = maxY; scaledMesh.bounds.max[2] = maxZ;
+        scaledMesh.bounds.center[0] = cx; scaledMesh.bounds.center[1] = cy; scaledMesh.bounds.center[2] = cz;
+        scaledMesh.bounds.radius = rad;
+        scaledMesh._gpuVersion = ((scaledMesh._gpuVersion || 0) + 1) | 0;
+        scaledMesh._normalsDirty = Boolean(srcMesh._normalsDirty);
+        scaledMesh.ephemeral = false;
+      }
       out[idx] = { ...it, mesh: scaledMesh };
     }
     return out;
