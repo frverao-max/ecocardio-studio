@@ -87,6 +87,172 @@ export const PROCEDURAL_SURFACE_PRESETS = Object.freeze({
   }),
 });
 
+/** M-PRO-50: 6 escenarios compuestos de complejidad progresiva (N1 -> N6), separados de los 4 base F1-S08. */
+export const COMPLEX_SURFACE_PRESETS = Object.freeze({
+  eic_curvo: Object.freeze({
+    id: "eic_curvo",
+    label: "N1 · EIC Curvo (★★☆☆☆)",
+    shortLabel: "N1 EIC",
+    difficulty: 1,
+    description:
+      "Cúpula convexa + surcos intercostales rígidos. Entrena Slide entre costillas y Rock (heel-toe) evitando sombra ósea.",
+    baseShape: "silla",
+    curvatureU: 0.55,
+    curvatureV: 0.35,
+    boneRidgeStrength: 0.72,
+    softness01: 0.55,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    ribWaveAmpCm: 0.42,
+    ribTiltDeg: 0,
+    ribSpacingCm: 3.1,
+    fossaDepthCm: 0.0,
+  }),
+  subcostal_mixto: Object.freeze({
+    id: "subcostal_mixto",
+    label: "N2 · Reborde + Blando (★★★☆☆)",
+    shortLabel: "N2 Reborde",
+    difficulty: 2,
+    description:
+      "Escalón costal rígido superior con fosa abdominal blanda depresible. Entrena Compress firme + Tilt cefálico.",
+    baseShape: "reborde",
+    curvatureU: 0.30,
+    curvatureV: -0.15,
+    boneRidgeStrength: 0.90,
+    softness01: 0.85,
+    taper01: 0.0,
+    stepHeightCm: 1.70,
+    ribWaveAmpCm: 0.0,
+    ribTiltDeg: 0,
+    ribSpacingCm: 3.2,
+    fossaDepthCm: 0.55,
+  }),
+  supraesternal_profundo: Object.freeze({
+    id: "supraesternal_profundo",
+    label: "N3 · Fosa Estrecha (★★★★☆)",
+    shortLabel: "N3 Fosa",
+    difficulty: 3,
+    description:
+      "Cavidad cóncava profunda rodeada de reborde óseo rígido (horquilla esternal). Entrena Tilt/Rock sin chocar bordes.",
+    baseShape: "fosa",
+    curvatureU: -0.82,
+    curvatureV: -0.78,
+    boneRidgeStrength: 0.85,
+    softness01: 0.50,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    ribWaveAmpCm: 0.0,
+    ribTiltDeg: 0,
+    ribSpacingCm: 3.2,
+    fossaDepthCm: 0.65,
+  }),
+  cuello_vascular: Object.freeze({
+    id: "cuello_vascular",
+    label: "N4 · Cono + Relieve (★★★★☆)",
+    shortLabel: "N4 Cono",
+    difficulty: 4,
+    description:
+      "Cono asimétrico con relieve óseo/cartilaginoso oblicuo y tejido blando. Entrena Slide longitudinal + Rotate 90°.",
+    baseShape: "cono",
+    curvatureU: 0.78,
+    curvatureV: -0.10,
+    boneRidgeStrength: 0.58,
+    softness01: 0.68,
+    taper01: 0.65,
+    stepHeightCm: 0.0,
+    ribWaveAmpCm: 0.28,
+    ribTiltDeg: 18,
+    ribSpacingCm: 3.0,
+    fossaDepthCm: 0.0,
+  }),
+  silla_costillas: Object.freeze({
+    id: "silla_costillas",
+    label: "N5 · Silla + Costillas (★★★★★)",
+    shortLabel: "N5 Silla+EIC",
+    difficulty: 5,
+    description:
+      "Silla hiperbólica (convexa en U, cóncava en V) atravesada por costillas oblicuas rígidas. Desafío integral 6 maniobras + D5.",
+    baseShape: "silla",
+    curvatureU: 0.72,
+    curvatureV: -0.62,
+    boneRidgeStrength: 0.82,
+    softness01: 0.65,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    ribWaveAmpCm: 0.48,
+    ribTiltDeg: -22,
+    ribSpacingCm: 3.0,
+    fossaDepthCm: 0.0,
+  }),
+  caos_clinico: Object.freeze({
+    id: "caos_clinico",
+    label: "N6 · Extremo (★★★★★+)",
+    shortLabel: "N6 Extremo",
+    difficulty: 6,
+    description:
+      "Combinación máxima: reborde óseo + fosa cóncava + costillas oblicuas + tejido altamente deformable.",
+    baseShape: "reborde",
+    curvatureU: 0.58,
+    curvatureV: -0.42,
+    boneRidgeStrength: 0.88,
+    softness01: 0.82,
+    taper01: 0.0,
+    stepHeightCm: 1.55,
+    ribWaveAmpCm: 0.44,
+    ribTiltDeg: 24,
+    ribSpacingCm: 2.9,
+    fossaDepthCm: 0.62,
+  }),
+});
+
+export const COMPLEX_SURFACE_SCENARIO_IDS = Object.freeze([
+  "eic_curvo",
+  "subcostal_mixto",
+  "supraesternal_profundo",
+  "cuello_vascular",
+  "silla_costillas",
+  "caos_clinico",
+]);
+
+/** Genera una combinación procedural reproducible (semilla) para entrenar en terreno desconocido. */
+export function generateRandomSurfaceCombo(seed = 50) {
+  let s = (Math.abs(Math.floor(seed)) || 1) % 2147483647;
+  const rnd = () => {
+    s = (s * 48271) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+  const shapes = ["silla", "fosa", "reborde", "cono"];
+  const baseShape = shapes[Math.floor(rnd() * shapes.length)];
+  const curvatureU = Number(((rnd() * 1.7) - 0.85).toFixed(2));
+  const curvatureV = Number(((rnd() * 1.6) - 0.80).toFixed(2));
+  const boneRidgeStrength = Number((0.35 + rnd() * 0.60).toFixed(2));
+  const softness01 = Number((0.40 + rnd() * 0.50).toFixed(2));
+  const ribWaveAmpCm = rnd() > 0.25 ? Number((0.22 + rnd() * 0.34).toFixed(2)) : 0;
+  const ribTiltDeg = Math.round((rnd() * 56) - 28);
+  const ribSpacingCm = Number((2.6 + rnd() * 1.1).toFixed(2));
+  const fossaDepthCm = rnd() > 0.4 ? Number((0.25 + rnd() * 0.55).toFixed(2)) : 0;
+  const stepHeightCm = baseShape === "reborde" ? Number((1.1 + rnd() * 0.8).toFixed(2)) : 0;
+  const taper01 = baseShape === "cono" ? Number((0.35 + rnd() * 0.45).toFixed(2)) : 0;
+
+  return {
+    presetId: "mezcla",
+    label: `Mezcla #${Math.abs(Math.floor(seed)) % 9999}`,
+    shortLabel: `Mezcla #${Math.abs(Math.floor(seed)) % 9999}`,
+    description: `Combinación procedural aleatoria (${baseShape}, costillas=${ribWaveAmpCm > 0 ? "sí" : "no"}, fosa=${fossaDepthCm > 0 ? "sí" : "no"}).`,
+    baseShape,
+    curvatureU,
+    curvatureV,
+    boneRidgeStrength,
+    softness01,
+    taper01,
+    stepHeightCm,
+    ribWaveAmpCm,
+    ribTiltDeg,
+    ribSpacingCm,
+    fossaDepthCm,
+  };
+}
+
 export const PROCEDURAL_SURFACE_DEFAULTS = Object.freeze({
   presetId: "silla",
   baseShape: "silla",
@@ -120,10 +286,9 @@ function evalCompactKernel(u, v, cu, cv, R) {
 
 export class ProceduralSurfaceField extends BaseSurfaceField {
   constructor(opts = {}) {
-    const presetKey = opts.presetId && PROCEDURAL_SURFACE_PRESETS[opts.presetId]
-      ? opts.presetId
-      : "silla";
-    const preset = PROCEDURAL_SURFACE_PRESETS[presetKey];
+    const preset =
+      (opts.presetId && (PROCEDURAL_SURFACE_PRESETS[opts.presetId] || COMPLEX_SURFACE_PRESETS[opts.presetId])) ||
+      PROCEDURAL_SURFACE_PRESETS.silla;
     super({
       id: opts.id || `nivel8_procedural_${preset.id}`,
       level: 8,
@@ -149,12 +314,16 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       softness01: preset.softness01,
       taper01: preset.taper01,
       stepHeightCm: preset.stepHeightCm,
+      ribWaveAmpCm: preset.ribWaveAmpCm ?? 0,
+      ribTiltDeg: preset.ribTiltDeg ?? 0,
+      ribSpacingCm: preset.ribSpacingCm ?? 3.2,
+      fossaDepthCm: preset.fossaDepthCm ?? 0,
     };
     this.setParams(opts);
   }
 
   applyPreset(presetId) {
-    const preset = PROCEDURAL_SURFACE_PRESETS[presetId] || PROCEDURAL_SURFACE_PRESETS.silla;
+    const preset = PROCEDURAL_SURFACE_PRESETS[presetId] || COMPLEX_SURFACE_PRESETS[presetId] || PROCEDURAL_SURFACE_PRESETS.silla;
     this.params = {
       presetId: preset.id,
       baseShape: preset.baseShape,
@@ -164,6 +333,10 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       softness01: preset.softness01,
       taper01: preset.taper01,
       stepHeightCm: preset.stepHeightCm,
+      ribWaveAmpCm: preset.ribWaveAmpCm ?? 0,
+      ribTiltDeg: preset.ribTiltDeg ?? 0,
+      ribSpacingCm: preset.ribSpacingCm ?? 3.2,
+      fossaDepthCm: preset.fossaDepthCm ?? 0,
     };
     this.id = `nivel8_procedural_${preset.id}`;
     this.label = `Nivel 8 · Procedural (${preset.label})`;
@@ -171,8 +344,30 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     return this.getParams();
   }
 
+  applyRandomCombo(seed = Date.now()) {
+    const combo = generateRandomSurfaceCombo(seed);
+    this.params = {
+      presetId: combo.presetId,
+      baseShape: combo.baseShape,
+      curvatureU: combo.curvatureU,
+      curvatureV: combo.curvatureV,
+      boneRidgeStrength: combo.boneRidgeStrength,
+      softness01: combo.softness01,
+      taper01: combo.taper01,
+      stepHeightCm: combo.stepHeightCm,
+      ribWaveAmpCm: combo.ribWaveAmpCm,
+      ribTiltDeg: combo.ribTiltDeg,
+      ribSpacingCm: combo.ribSpacingCm,
+      fossaDepthCm: combo.fossaDepthCm,
+    };
+    this.id = "nivel8_procedural_mezcla";
+    this.label = `Nivel 8 · ${combo.label}`;
+    this.description = combo.description;
+    return this.getParams();
+  }
+
   setParams(next = {}) {
-    if (next.presetId && PROCEDURAL_SURFACE_PRESETS[next.presetId] && next.applyPresetDefaults) {
+    if (next.presetId && (PROCEDURAL_SURFACE_PRESETS[next.presetId] || COMPLEX_SURFACE_PRESETS[next.presetId]) && next.applyPresetDefaults) {
       this.applyPreset(next.presetId);
     }
     if (next.baseShape && ["silla", "fosa", "reborde", "cono"].includes(next.baseShape)) {
@@ -196,6 +391,18 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     if (Number.isFinite(next.stepHeightCm)) {
       this.params.stepHeightCm = clamp(next.stepHeightCm, 0.0, 2.6);
     }
+    if (Number.isFinite(next.ribWaveAmpCm)) {
+      this.params.ribWaveAmpCm = clamp(next.ribWaveAmpCm, 0.0, 0.75);
+    }
+    if (Number.isFinite(next.ribTiltDeg)) {
+      this.params.ribTiltDeg = clamp(next.ribTiltDeg, -45, 45);
+    }
+    if (Number.isFinite(next.ribSpacingCm)) {
+      this.params.ribSpacingCm = clamp(next.ribSpacingCm, 2.0, 4.5);
+    }
+    if (Number.isFinite(next.fossaDepthCm)) {
+      this.params.fossaDepthCm = clamp(next.fossaDepthCm, 0.0, 1.4);
+    }
     return this.getParams();
   }
 
@@ -213,6 +420,10 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       p.softness01.toFixed(2),
       p.taper01.toFixed(2),
       p.stepHeightCm.toFixed(2),
+      (p.ribWaveAmpCm || 0).toFixed(2),
+      (p.ribTiltDeg || 0).toFixed(1),
+      (p.ribSpacingCm || 3.2).toFixed(2),
+      (p.fossaDepthCm || 0).toFixed(2),
     ].join("|");
   }
 
@@ -228,61 +439,91 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     return clamp(baseR * (1 - 0.36 * taper * (v / 6.2)), 2.5, 9.5);
   }
 
-  /** Cobertura ósea [0..1] según geometría y `boneRidgeStrength`. */
+  /** Coordenada transversal de costillas oblicuas (cm). */
+  _ribCoord(u, v) {
+    const rad = ((this.params.ribTiltDeg || 0) * Math.PI) / 180;
+    return v * Math.cos(rad) - u * Math.sin(rad);
+  }
+
+  /** Cobertura ósea [0..1] según geometría, `boneRidgeStrength` y costillas compuestas. */
   _boneCoverageAt(u, v) {
     const strength = this.params.boneRidgeStrength;
     if (strength <= 0.02) return 0;
 
+    let cov = 0;
     if (this.params.baseShape === "reborde") {
       const archV = this._rebordeArchV(u);
-      return clamp(smoothstep(archV - 0.25, archV + 0.55, v) * strength, 0, 1);
-    }
-    if (this.params.baseShape === "fosa") {
+      cov = clamp(smoothstep(archV - 0.25, archV + 0.55, v) * strength, 0, 1);
+    } else if (this.params.baseShape === "fosa") {
       const r = Math.hypot(u * 0.92, v * 1.05);
-      return clamp(smoothstep(3.2, 4.9, r) * strength, 0, 1);
-    }
-    if (this.params.baseShape === "cono") {
-      // Relieve óseo lateral/posterior cuando se rota hacia bordes extremos
+      cov = clamp(smoothstep(3.2, 4.9, r) * strength, 0, 1);
+    } else if (this.params.baseShape === "cono") {
       const r = this._coneRadiusAtV(v);
       const frac = Math.abs(u) / Math.max(2.0, r);
-      return clamp(smoothstep(0.68, 0.92, frac) * strength, 0, 1);
+      cov = clamp(smoothstep(0.68, 0.92, frac) * strength, 0, 1);
+    } else {
+      cov = clamp(smoothstep(3.4, 5.2, Math.abs(u)) * strength, 0, 1);
     }
-    // silla: crestas laterales opcionales
-    return clamp(smoothstep(3.4, 5.2, Math.abs(u)) * strength, 0, 1);
+
+    // Crestas costales compuestas (M-PRO-50): crestas del coseno = hueso rígido, valles = EIC blando
+    const ribAmp = this.params.ribWaveAmpCm || 0;
+    if (ribAmp > 0.04) {
+      const spacing = Math.max(2.0, this.params.ribSpacingCm || 3.2);
+      const s = this._ribCoord(u, v);
+      const wave = 0.5 + 0.5 * Math.cos((2 * Math.PI * (s - spacing * 0.5)) / spacing);
+      const ribCov = smoothstep(0.62, 0.90, wave) * strength;
+      cov = Math.max(cov, clamp(ribCov, 0, 1));
+    }
+    return cov;
   }
 
-  /** Altura de reposo z0(u, v) en cm (exactamente 0 en (0, 0) para fosa/silla/cono y ~0 en zona blanda de reborde). */
+  /** Altura de reposo z0(u, v) en cm (compone forma base + costillas oblicuas + fosa aditiva). */
   _evalBaseHeight(u, v) {
     const p = this.params;
     const ku = p.curvatureU * 0.052;
     const kv = p.curvatureV * 0.052;
 
+    let z = 0;
     if (p.baseShape === "cono") {
       const rV = this._coneRadiusAtV(v);
       const uClamped = clamp(u, -0.88 * rV, 0.88 * rV);
       const dz = Math.sqrt(Math.max(1.4, rV * rV - uClamped * uClamped)) - rV;
       const ridge = p.boneRidgeStrength * 0.25 * smoothstep(0.65, 0.95, Math.abs(u) / Math.max(2.0, rV));
-      return dz - kv * v * v + ridge;
-    }
-
-    if (p.baseShape === "reborde") {
+      z = dz - kv * v * v + ridge;
+    } else if (p.baseShape === "reborde") {
       const archV = this._rebordeArchV(u);
       const archV0 = this._rebordeArchV(0);
       const sig = 0.5 * (1 + Math.tanh((v - archV) / 0.95));
       const sig0 = 0.5 * (1 + Math.tanh((0 - archV0) / 0.95));
       const stepH = p.stepHeightCm > 0 ? p.stepHeightCm : 1.45;
       const ridgeLift = p.boneRidgeStrength * 0.35 * smoothstep(archV - 0.1, archV + 0.8, v);
-      return stepH * (sig - sig0) + ridgeLift - ku * u * u - kv * v * v;
+      z = stepH * (sig - sig0) + ridgeLift - ku * u * u - kv * v * v;
+    } else {
+      z = -ku * u * u - kv * v * v;
+      if (p.baseShape === "fosa" && p.boneRidgeStrength > 0.02) {
+        const r = Math.hypot(u * 0.92, v * 1.05);
+        z += p.boneRidgeStrength * 0.45 * smoothstep(3.0, 5.4, r);
+      } else if (p.baseShape === "silla" && p.boneRidgeStrength > 0.02) {
+        z += p.boneRidgeStrength * 0.40 * smoothstep(3.2, 5.2, Math.abs(u));
+      }
     }
 
-    // silla / fosa (y cualquier combinación libre de curvatureU / curvatureV)
-    let z = -ku * u * u - kv * v * v;
-    if (p.baseShape === "fosa" && p.boneRidgeStrength > 0.02) {
-      const r = Math.hypot(u * 0.92, v * 1.05);
-      z += p.boneRidgeStrength * 0.45 * smoothstep(3.0, 5.4, r);
-    } else if (p.baseShape === "silla" && p.boneRidgeStrength > 0.02) {
-      z += p.boneRidgeStrength * 0.40 * smoothstep(3.2, 5.2, Math.abs(u));
+    // Aditivo M-PRO-50: costillas paralelas u oblicuas (valle centrado en 0 para ventana inicial limpia)
+    const ribAmp = p.ribWaveAmpCm || 0;
+    if (ribAmp > 0.01) {
+      const spacing = Math.max(2.0, p.ribSpacingCm || 3.2);
+      const s = this._ribCoord(u, v);
+      z += ribAmp * (0.5 - 0.5 * Math.cos((2 * Math.PI * s) / spacing));
     }
+
+    // Aditivo M-PRO-50: fosa cóncava elíptica local (ej. subcostal o supraesternal profunda)
+    const fossaD = p.fossaDepthCm || 0;
+    if (fossaD > 0.01) {
+      const cv = p.baseShape === "reborde" ? -1.4 : 0.0;
+      const r2 = (u * u) / 9.5 + ((v - cv) * (v - cv)) / 7.5;
+      z -= fossaD * Math.exp(-r2);
+    }
+
     return clamp(z, -4.5, 4.5);
   }
 
@@ -626,6 +867,54 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
           bounds: computeBounds(posArr),
         },
       });
+    }
+
+    // M-PRO-50: barras costales subsuperficiales cuando el escenario compuesto tiene costillas
+    if ((p.ribWaveAmpCm || 0) > 0.08 && p.boneRidgeStrength > 0.15) {
+      const spacing = Math.max(2.0, p.ribSpacingCm || 3.2);
+      const rad = ((p.ribTiltDeg || 0) * Math.PI) / 180;
+      const cosA = Math.cos(rad);
+      const sinA = Math.sin(rad);
+      const ribOffsets = [-1.5 * spacing, -0.5 * spacing, 0.5 * spacing, 1.5 * spacing];
+      for (let rIdx = 0; rIdx < ribOffsets.length; rIdx++) {
+        const sTarget = ribOffsets[rIdx];
+        const segU = 22;
+        const segTheta = 10;
+        const radius = 0.36;
+        const positions = [];
+        const indices = [];
+        for (let i = 0; i <= segU; i++) {
+          const u = this.uMin + (this.uMax - this.uMin) * (i / segU);
+          const vCenter = clamp((sTarget + u * sinA) / (cosA || 1e-6), this.vMin + 0.4, this.vMax - 0.4);
+          const zCenter = this._evalBaseHeight(u, vCenter) - 0.52;
+          for (let k = 0; k <= segTheta; k++) {
+            const th = (k / segTheta) * Math.PI * 2;
+            positions.push(u, vCenter + Math.cos(th) * radius * 1.1, zCenter + Math.sin(th) * radius * 0.65);
+          }
+        }
+        const stride = segTheta + 1;
+        for (let i = 0; i < segU; i++) {
+          for (let k = 0; k < segTheta; k++) {
+            const a = i * stride + k;
+            const b = (i + 1) * stride + k;
+            const c = a + 1;
+            const d = b + 1;
+            indices.push(a, b, d, a, d, c);
+          }
+        }
+        const posArr = new Float32Array(positions);
+        const idxArr = new Uint32Array(indices);
+        out.push({
+          id: `proc_comp_rib_${rIdx + 1}`,
+          label: `Costilla compuesta ${rIdx + 1}`,
+          mesh: {
+            positions: posArr,
+            normals: computeVertexNormals(posArr, idxArr),
+            indices: idxArr,
+            bounds: computeBounds(posArr),
+          },
+        });
+      }
     }
     return out;
   }

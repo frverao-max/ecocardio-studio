@@ -16,13 +16,15 @@ import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=2026
 import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261221f";
 import {
   PROCEDURAL_SURFACE_PRESETS,
+  COMPLEX_SURFACE_PRESETS,
+  COMPLEX_SURFACE_SCENARIO_IDS,
   ProceduralSurfaceField,
-} from "../superficies-base/procedural-superficie.mjs?v=20261222f1s08";
+} from "../superficies-base/procedural-superficie.mjs?v=20261223mpro50";
 
-export { PROCEDURAL_SURFACE_PRESETS };
+export { PROCEDURAL_SURFACE_PRESETS, COMPLEX_SURFACE_PRESETS, COMPLEX_SURFACE_SCENARIO_IDS };
 
 export function isProceduralSurfaceId(id) {
-  return id === "silla" || id === "fosa" || id === "reborde" || id === "cono";
+  return id === "mezcla" || Boolean(PROCEDURAL_SURFACE_PRESETS[id] || COMPLEX_SURFACE_PRESETS[id]);
 }
 
 export function createLazySurfaceRegistry() {
@@ -114,6 +116,16 @@ export function createLazySurfaceRegistry() {
       entry.mesh = entry.surface.buildMesh();
       entry.bones = entry.surface.buildSubsurfaceBoneMeshes();
       lastProcDeformSig = "";
+    },
+
+    applyRandomProceduralCombo(seed) {
+      const entry = ensureEntry("procedural");
+      const params = entry.surface.applyRandomCombo(seed);
+      entry.surface.releaseIndentation();
+      entry.mesh = entry.surface.buildMesh();
+      entry.bones = entry.surface.buildSubsurfaceBoneMeshes();
+      lastProcDeformSig = "";
+      return { params, label: entry.surface.label, description: entry.surface.description };
     },
 
     setProceduralParams(patch) {

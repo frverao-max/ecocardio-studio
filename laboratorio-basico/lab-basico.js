@@ -13,9 +13,10 @@ import { Viewport3D } from "../src/webgl3d.js?v=20261223mpro49";
 import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221f";
 import {
   PROCEDURAL_SURFACE_PRESETS,
+  COMPLEX_SURFACE_PRESETS,
   isProceduralSurfaceId,
   createLazySurfaceRegistry,
-} from "./superficies-registry.mjs?v=20261223mpro46";
+} from "./superficies-registry.mjs?v=20261223mpro50";
 import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro49";
 import {
   createTransducerState,
@@ -396,7 +397,7 @@ function syncPanels() {
   $("val-surface-angle").textContent = `${labState.surfaceAngleDeg}°`;
   $("sl-surface-resp").value = String(labState.surfaceRespPct);
   $("val-surface-resp").textContent = `${labState.surfaceRespPct}%`;
-  const procPreset = PROCEDURAL_SURFACE_PRESETS[labState.surfaceId];
+  const procPreset = PROCEDURAL_SURFACE_PRESETS[labState.surfaceId] || COMPLEX_SURFACE_PRESETS[labState.surfaceId];
   $("lbl-surface-type").textContent = isInclined
     ? `Inclinado ${labState.surfaceAngleDeg}°`
     : isWavy
@@ -413,7 +414,9 @@ function syncPanels() {
                 ? `Tórax Real (${labState.surfaceRespPct}%)`
                 : isProcSurf && procPreset
                   ? `Procedural · ${procPreset.shortLabel}`
-                  : "Plano 0°";
+                  : labState.surfaceId === "mezcla"
+                    ? surfaceRegistry.getProcedural().surface.label.replace("Nivel 8 · ", "")
+                    : "Plano 0°";
   $("lbl-surface-badge").textContent = isInclined
     ? `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`
     : isWavy
@@ -1604,18 +1607,33 @@ $("btn-reset").addEventListener("click", () => {
   setStatusHint("Escena, capas y controles reiniciados");
 });
 
-// Selector de superficie base (Plano 0..Nivel 7 + Nivel 8 Procedural) · F1-S01..S08
+// Selector de superficie base (Plano 0..Nivel 7 + Nivel 8 Procedural + M-PRO-50 Escenarios compuestos) · F1-S01..S08
 document.querySelectorAll("[data-surface]").forEach((btn) => {
   btn.addEventListener("click", () => {
     labState.surfaceId = btn.dataset.surface;
-    if (isProceduralSurfaceId(labState.surfaceId)) {
+    $("btn-surface-random")?.classList.remove("is-active");
+    if (isProceduralSurfaceId(labState.surfaceId) && labState.surfaceId !== "mezcla") {
       surfaceRegistry.applyProceduralPreset(labState.surfaceId);
     }
     cancelSmoothTick();
     poseSmoother.reset(null);
     syncPanels();
     renderFrame(0);
+    const p = PROCEDURAL_SURFACE_PRESETS[labState.surfaceId] || COMPLEX_SURFACE_PRESETS[labState.surfaceId];
+    if (p?.description) setStatusHint(`${p.label}: ${p.description}`);
   });
+});
+
+$("btn-surface-random")?.addEventListener("click", () => {
+  labState.surfaceId = "mezcla";
+  const res = surfaceRegistry.applyRandomProceduralCombo((Date.now() % 9999) + 1);
+  document.querySelectorAll("[data-surface]").forEach((b) => b.classList.remove("is-active"));
+  $("btn-surface-random")?.classList.add("is-active");
+  cancelSmoothTick();
+  poseSmoother.reset(null);
+  syncPanels();
+  renderFrame(0);
+  setStatusHint(`🎲 ${res.label}: ${res.description}`);
 });
 
 // Controles procedurales en vivo de superficie (F1-S08)

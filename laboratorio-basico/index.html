@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EcoCorazón Studio · Laboratorio Anatómico 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./lab-basico.css?v=20261223mpro49" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261223mpro50" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -56,6 +56,16 @@
             <button type="button" class="btn" data-surface="fosa" title="Fosa cóncava en 2 ejes · Gel y angulación">Fosa</button>
             <button type="button" class="btn" data-surface="reborde" title="Escalón/Reborde óseo superior + pared blanda · Subcostal">Reborde</button>
             <button type="button" class="btn" data-surface="cono" title="Cono anatómico de radio variable · Slide/Rotate 90°">Cono</button>
+          </div>
+          <div class="sub-label" style="margin-top:6px;">Escenarios compuestos (complejidad progresiva)</div>
+          <div class="pill-row" role="group" aria-label="Escenarios compuestos de complejidad progresiva" style="margin-top:3px;flex-wrap:wrap;gap:4px;">
+            <button type="button" class="btn" data-surface="eic_curvo" title="N1 (★★☆☆☆) Cúpula convexa + surcos intercostales rígidos">N1 EIC</button>
+            <button type="button" class="btn" data-surface="subcostal_mixto" title="N2 (★★★☆☆) Reborde costal rígido + fosa abdominal blanda">N2 Reborde</button>
+            <button type="button" class="btn" data-surface="supraesternal_profundo" title="N3 (★★★★☆) Fosa estrecha profunda + doble reborde óseo">N3 Fosa</button>
+            <button type="button" class="btn" data-surface="cuello_vascular" title="N4 (★★★★☆) Cono asimétrico + relieve oblicuo + tejido blando">N4 Cono</button>
+            <button type="button" class="btn" data-surface="silla_costillas" title="N5 (★★★★★) Silla hiperbólica + parrilla costal oblicua">N5 Silla+EIC</button>
+            <button type="button" class="btn" data-surface="caos_clinico" title="N6 (★★★★★+) Reborde + fosa + costillas oblicuas + alta deformación">N6 Extremo</button>
+            <button type="button" class="btn" id="btn-surface-random" title="Genera una combinación procedural aleatoria reproducible">🎲 Mezcla</button>
           </div>
           <div id="row-surface-procedural" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,rgba(128,128,128,0.28));">
             <div class="slider-row">
@@ -710,6 +720,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261223mpro49"></script>
+  <script type="module" src="./lab-basico.js?v=20261223mpro50"></script>
 </body>
 </html>
