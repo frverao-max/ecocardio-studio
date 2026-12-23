@@ -404,10 +404,29 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         ? { id: "ecocorazon_surface", projectPoint: scaledProjectPoint }
         : null;
 
+      // EC-10: Desde la mirada del operador frente a la pantalla, la Mano Izquierda debe entrar
+      // desde abajo-izquierda (-X, -Y) — espejo sagital exacto de la Mano Derecha (+X, -Y) —
+      // rotando 180° el marco de agarre alrededor de +beamDir (det = +1, 0 penetraciones).
+      const handPose = side === "left"
+        ? {
+            origin: worldPose.origin,
+            beamDir: worldPose.beamDir,
+            markDir: [-worldPose.markDir[0], -worldPose.markDir[1], -worldPose.markDir[2]],
+            planeNormal: [-worldPose.planeNormal[0], -worldPose.planeNormal[1], -worldPose.planeNormal[2]],
+          }
+        : worldPose;
+      const handManeuvers = side === "left"
+        ? {
+            ...maneuvers,
+            tiltDeg: -maneuvers.tiltDeg,
+            rockDeg: -maneuvers.rockDeg,
+          }
+        : maneuvers;
+
       const contactPacket = {
-        pose: worldPose,
+        pose: handPose,
         probeType,
-        maneuvers,
+        maneuvers: handManeuvers,
       };
 
       const handResult = solveHandCoupledToTransducer(
@@ -467,7 +486,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         skinShininess: effShininess,
         fcoHandSkin: useFco ? fcoSkin : null,
         useFcoMesh: useFco,
-        probePose: worldPose,
+        probePose: handPose,
         probeType,
         surfaceField,
         procedural: procDyn,

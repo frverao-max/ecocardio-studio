@@ -71,3 +71,32 @@ test("EC-08 b: selector visible Mano Izq / Der en topbar y wiring completo en in
   assert.match(html, /\.\/styles\.css\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar styles.css actualizado");
   assert.match(html, /\.\/src\/main\.js\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar src/main.js actualizado");
 });
+
+test("EC-10: Mano Izquierda del operador entra desde abajo-izquierda (-X, -Y) en espejo sagital exacto de Mano Derecha (+X, -Y)", () => {
+  const binPath = path.resolve("objetos/mano-biomecanica/assets/fco-hand.bin");
+  const buf = fs.readFileSync(binPath);
+  const bridge = createEcoCorazonHandBridge();
+  bridge.loadFcoArrayBuffer(buf);
+
+  // Pose frontal estándar sobre paciente acostado: markDir = -X (Notch a izquierda pantalla), planeNormal = +Y (cabeza), beamDir = -Z
+  const worldPose = {
+    origin: [0, 0, 5.5],
+    beamDir: [0, 0, -1],
+    markDir: [-1, 0, 0],
+    planeNormal: [0, 1, 0],
+  };
+
+  const rightItems = bridge.buildDrawItems({ worldPose, probeType: "linear", handedness: "right", handMode: "solid" });
+  const skinR = rightItems.find((it) => it.id === "hand_fco_skin");
+  assert.ok(skinR, "Mano Derecha debe generar hand_fco_skin");
+  const cR = [...skinR.mesh.bounds.center];
+
+  const leftItems = bridge.buildDrawItems({ worldPose, probeType: "linear", handedness: "left", handMode: "solid" });
+  const skinL = leftItems.find((it) => it.id === "hand_fco_skin");
+  assert.ok(skinL, "Mano Izquierda debe generar hand_fco_skin");
+  const cL = [...skinL.mesh.bounds.center];
+  assert.ok(cR[0] > 0.5 && cR[1] < -0.5, `Mano Derecha debe estar en abajo-derecha (+X, -Y), got [${cR.map((v) => v.toFixed(2))}]`);
+  assert.ok(cL[0] < -0.5 && cL[1] < -0.5, `Mano Izquierda debe estar en abajo-izquierda (-X, -Y), got [${cL.map((v) => v.toFixed(2))}]`);
+  assert.ok(Math.abs(cR[0] + cL[0]) < 0.25, `Simetría izquierda-derecha exacta en X (cR.x=${cR[0].toFixed(2)}, cL.x=${cL[0].toFixed(2)})`);
+  assert.ok(Math.abs(cR[1] - cL[1]) < 0.25, `Misma posición anteroposterior/inferior Y hacia el operador (cR.y=${cR[1].toFixed(2)}, cL.y=${cL[1].toFixed(2)})`);
+});
