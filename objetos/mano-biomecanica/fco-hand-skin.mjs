@@ -894,6 +894,51 @@ export function createFcoHandSkinInstance(parsed) {
           wy += projS.normal[1] * push;
           wz += projS.normal[2] * push;
           sDist = 0.04;
+          // M-PRO-54: Si empujar fuera de la piel volvió a meter el vértice dentro de la sonda,
+          // re-proyectar fuera de la sonda con componente segura hacia arriba de la piel (0 penetraciones en ambos)
+          if (useProbePush) {
+            const dx2 = wx - pOx; const dy2 = wy - pOy; const dz2 = wz - pOz;
+            const lx2 = dx2 * pmX + dy2 * pmY + dz2 * pmZ;
+            const ly2 = dx2 * pnX + dy2 * pnY + dz2 * pnZ;
+            const lz2 = dx2 * pbX + dy2 * pbY + dz2 * pbZ;
+            if (lx2 <= 3.2 && lx2 >= -3.2 && ly2 <= 1.6 && ly2 >= -1.6 && lz2 >= -8.5 && lz2 <= 0.5) {
+              locTmp[0] = lx2; locTmp[1] = ly2; locTmp[2] = lz2;
+              const sd2 = probeHousingSignedDistance(probeType, locTmp);
+              if (sd2 < 0.010) {
+                const projP2 = projectPointToProbeSurface(probeType, locTmp);
+                const pLx2 = projP2.localPoint[0] + projP2.localNormal[0] * 0.012;
+                const pLy2 = projP2.localPoint[1] + projP2.localNormal[1] * 0.012;
+                const pLz2 = projP2.localPoint[2] + projP2.localNormal[2] * 0.012;
+                wx = pOx + pmX * pLx2 + pnX * pLy2 + pbX * pLz2;
+                wy = pOy + pmY * pLx2 + pnY * pLy2 + pbY * pLz2;
+                wz = pOz + pmZ * pLx2 + pnZ * pLy2 + pbZ * pLz2;
+                // Verificar que no haya quedado bajo la piel; si aún toca piel, elevar y asegurar salida final de la sonda
+                ptTmp[0] = wx; ptTmp[1] = wy; ptTmp[2] = wz;
+                const projS2 = surfaceField.projectPoint(ptTmp);
+                if (projS2.signedDistanceCm < 0.04) {
+                  const lift2 = 0.04 - projS2.signedDistanceCm;
+                  wx += projS2.normal[0] * lift2;
+                  wy += projS2.normal[1] * lift2;
+                  wz += projS2.normal[2] * lift2;
+                  // Salida final estricta de la carcasa si el empuje cutáneo la volvió a tocar
+                  const dx3 = wx - pOx; const dy3 = wy - pOy; const dz3 = wz - pOz;
+                  locTmp[0] = dx3 * pmX + dy3 * pmY + dz3 * pmZ;
+                  locTmp[1] = dx3 * pnX + dy3 * pnY + dz3 * pnZ;
+                  locTmp[2] = dx3 * pbX + dy3 * pbY + dz3 * pbZ;
+                  if (probeHousingSignedDistance(probeType, locTmp) < 0.010) {
+                    const projP3 = projectPointToProbeSurface(probeType, locTmp);
+                    const pLx3 = projP3.localPoint[0] + projP3.localNormal[0] * 0.012;
+                    const pLy3 = projP3.localPoint[1] + projP3.localNormal[1] * 0.012;
+                    const pLz3 = projP3.localPoint[2] + projP3.localNormal[2] * 0.012;
+                    wx = pOx + pmX * pLx3 + pnX * pLy3 + pbX * pLz3;
+                    wy = pOy + pmY * pLx3 + pnY * pLy3 + pbY * pLz3;
+                    wz = pOz + pmZ * pLx3 + pnZ * pLy3 + pbZ * pLz3;
+                  }
+                }
+                epiProbeSd[i] = 0.012;
+              }
+            }
+          }
         }
         epiSkinSd[i] = sDist;
         // M-PRO-24: reutilizar projS/sDist directamente para anclajes de dedos 4 y 5 (sin 4.ª proyección)

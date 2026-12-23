@@ -16,13 +16,13 @@ import {
   COMPLEX_SURFACE_PRESETS,
   isProceduralSurfaceId,
   createLazySurfaceRegistry,
-} from "./superficies-registry.mjs?v=20261223mpro53";
+} from "./superficies-registry.mjs?v=20261223mpro54";
 import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro51";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261221f";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261223mpro54";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
@@ -46,7 +46,7 @@ import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261223mpro46";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261223mpro54";
 import {
   applyHandOpenClose,
   applyFingerAbductionAdduction,

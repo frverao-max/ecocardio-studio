@@ -808,7 +808,15 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
   sampleAt(uRaw, vRaw) {
     const u = clamp(uRaw, this.uMin, this.uMax);
     const v = clamp(vRaw, this.vMin, this.vMax);
-    const eps = 0.04;
+    const p = this.params;
+    const hasHighFreqRelief =
+      (p.ribWaveAmpCm || 0) > 0.05 ||
+      (p.lCornerRidge || 0) > 0.05 ||
+      (p.vGrooveAmpCm || 0) > 0.05 ||
+      (p.focalBumpCm || 0) > 0.05;
+    // M-PRO-54: En relieves compuestos con crestas afiladas, promediar el gradiente sobre un parche
+    // del tamaño real de apoyo del lente (~0.75 cm) para eliminar latigazos de normal (>60°).
+    const eps = hasHighFreqRelief ? 0.58 : 0.04;
     const z = this._evalHeight(u, v);
     const uLo = clamp(u - eps, this.uMin, this.uMax);
     const uHi = clamp(u + eps, this.uMin, this.uMax);
@@ -849,6 +857,19 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     };
 
     let bestD2 = dist2At(u, v);
+    // M-PRO-54: Sondeo local de 4 vecinos para evitar mínimos locales en crestas afiladas o bultos
+    const u0 = u;
+    const v0 = v;
+    for (const [du, dv] of [[-0.55, 0], [0.55, 0], [0, -0.55], [0, 0.55]]) {
+      const cu = clamp(u0 + du, this.uMin, this.uMax);
+      const cv = clamp(v0 + dv, this.vMin, this.vMax);
+      const cd2 = dist2At(cu, cv);
+      if (cd2 < bestD2) {
+        bestD2 = cd2;
+        u = cu;
+        v = cv;
+      }
+    }
     for (let iter = 0; iter < 12; iter++) {
       const z = this._evalHeight(u, v);
       const uLo = clamp(u - eps, this.uMin, this.uMax);

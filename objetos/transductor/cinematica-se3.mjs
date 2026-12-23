@@ -225,6 +225,36 @@ export function solveTransducerOnSurface(surfaceField, txState, probeSpec) {
     finalOrigin = add3(finalOrigin, scale3(curSample.normal, liftOutCm));
   }
 
+  // 5b. M-PRO-54: Guardia anti-penetración de la carcasa superior del transductor contra paredes/rebordes/bultos
+  let bodyLiftCm = 0;
+  const bodyCheckPts = [
+    [-halfFoot * 0.82, 0, -2.1],
+    [halfFoot * 0.82, 0, -2.1],
+    [0, -0.95, -2.1],
+    [0, 0.95, -2.1],
+    [-halfFoot * 0.88, 0, -4.5],
+    [halfFoot * 0.88, 0, -4.5],
+    [0, -1.05, -4.5],
+    [0, 1.05, -4.5],
+  ];
+  for (let bIdx = 0; bIdx < bodyCheckPts.length; bIdx++) {
+    const bp = bodyCheckPts[bIdx];
+    const wp = add3(
+      add3(add3(finalOrigin, scale3(markDir, bp[0])), scale3(planeNormal, bp[1])),
+      scale3(beamDir, bp[2])
+    );
+    const sd = surfaceField.projectPoint(wp).signedDistanceCm;
+    if (sd < 0.08) {
+      const need = 0.08 - sd;
+      if (need > bodyLiftCm) bodyLiftCm = need;
+    }
+  }
+  if (bodyLiftCm > 0.002) {
+    const safeLift = Math.min(2.4, bodyLiftCm);
+    finalOrigin = add3(finalOrigin, scale3(curSample.normal, safeLift));
+    liftOutCm += safeLift;
+  }
+
   // 6. Perfil de contacto físico de la huella en 9 puntos (u in [-1, +1] a lo largo de markDir)
   //    Calibrado con sim_tx_torax_fisica.py: gel <= 0.35 cm (Z_gel = 1.48), aire -> R = 0.999 dropout
   const N_FP = 9;

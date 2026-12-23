@@ -25,7 +25,7 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261223mpro46";
-import { computeFcoInternalSkeleton, buildFcoRealNailMesh } from "./fco-hand-skin.mjs?v=20261223mpro46";
+import { computeFcoInternalSkeleton, buildFcoRealNailMesh } from "./fco-hand-skin.mjs?v=20261223mpro54";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261223mpro46";
 import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261223mpro46";
 import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261223mpro46";
