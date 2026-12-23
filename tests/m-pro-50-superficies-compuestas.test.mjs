@@ -24,13 +24,13 @@ import {
 import { solveHandCoupledToTransducer } from "../objetos/mano-biomecanica/cinematica-mano.mjs";
 
 test("M-PRO-50.1: los 6 escenarios compuestos N1..N6 generan mallas válidas, huesos subsuperficiales y normales finitas", () => {
-  assert.equal(COMPLEX_SURFACE_SCENARIO_IDS.length, 6);
+  assert.ok(COMPLEX_SURFACE_SCENARIO_IDS.length >= 6);
   const sf = new ProceduralSurfaceField();
 
   for (const id of COMPLEX_SURFACE_SCENARIO_IDS) {
     assert.ok(isProceduralSurfaceId(id), `${id} debe reconocerse como superficie procedural`);
     const preset = COMPLEX_SURFACE_PRESETS[id];
-    assert.ok(preset && preset.difficulty >= 1 && preset.difficulty <= 6);
+    assert.ok(preset && preset.difficulty >= 1 && preset.difficulty <= 12);
 
     sf.applyPreset(id);
     const mesh = sf.buildMesh();

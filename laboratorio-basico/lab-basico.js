@@ -16,7 +16,7 @@ import {
   COMPLEX_SURFACE_PRESETS,
   isProceduralSurfaceId,
   createLazySurfaceRegistry,
-} from "./superficies-registry.mjs?v=20261223mpro50";
+} from "./superficies-registry.mjs?v=20261223mpro53";
 import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro51";
 import {
   createTransducerState,
@@ -1621,7 +1621,41 @@ $("btn-reset").addEventListener("click", () => {
   setStatusHint("Escena, capas y controles reiniciados");
 });
 
-// Selector de superficie base (Plano 0..Nivel 7 + Nivel 8 Procedural + M-PRO-50 Escenarios compuestos) · F1-S01..S08
+// Bucle suave de respiración + pulso en vivo para N11 Superficie Viva (M-PRO-53)
+let liveSurfaceRafId = 0;
+let lastLiveSurfTs = 0;
+
+function stopLiveSurfaceLoop() {
+  if (liveSurfaceRafId) {
+    cancelAnimationFrame(liveSurfaceRafId);
+    liveSurfaceRafId = 0;
+  }
+}
+
+function syncLiveSurfaceLoop() {
+  const shouldRun = labState.surfaceId === "superficie_viva" && labState.mode !== "hand";
+  if (!shouldRun) {
+    stopLiveSurfaceLoop();
+    return;
+  }
+  if (liveSurfaceRafId) return;
+  const tick = (now) => {
+    if (labState.surfaceId !== "superficie_viva" || labState.mode === "hand") {
+      liveSurfaceRafId = 0;
+      return;
+    }
+    if (now - lastLiveSurfTs >= 42) {
+      lastLiveSurfTs = now;
+      const phase01 = (now % 3800) / 3800;
+      surfaceRegistry.setProceduralLivePhase(phase01);
+      scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: false });
+    }
+    liveSurfaceRafId = requestAnimationFrame(tick);
+  };
+  liveSurfaceRafId = requestAnimationFrame(tick);
+}
+
+// Selector de superficie base (Plano 0..Nivel 7 + Nivel 8 Procedural + M-PRO-50/53 Escenarios N1..N12) · F1-S01..S08
 document.querySelectorAll("[data-surface]").forEach((btn) => {
   btn.addEventListener("click", () => {
     labState.surfaceId = btn.dataset.surface;
@@ -1632,6 +1666,7 @@ document.querySelectorAll("[data-surface]").forEach((btn) => {
     cancelSmoothTick();
     poseSmoother.reset(null);
     syncPanels();
+    syncLiveSurfaceLoop();
     renderFrame(0);
     const p = PROCEDURAL_SURFACE_PRESETS[labState.surfaceId] || COMPLEX_SURFACE_PRESETS[labState.surfaceId];
     if (p?.description) setStatusHint(`${p.label}: ${p.description}`);
@@ -1640,6 +1675,7 @@ document.querySelectorAll("[data-surface]").forEach((btn) => {
 
 $("btn-surface-random")?.addEventListener("click", () => {
   labState.surfaceId = "mezcla";
+  stopLiveSurfaceLoop();
   const res = surfaceRegistry.applyRandomProceduralCombo((Date.now() % 9999) + 1);
   document.querySelectorAll("[data-surface]").forEach((b) => b.classList.remove("is-active"));
   $("btn-surface-random")?.classList.add("is-active");

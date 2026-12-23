@@ -203,6 +203,114 @@ export const COMPLEX_SURFACE_PRESETS = Object.freeze({
     ribSpacingCm: 2.9,
     fossaDepthCm: 0.62,
   }),
+  // M-PRO-53: 6 escenarios extremos adicionales (N7 -> N12) para auditoría profunda de física y mano
+  blando_profundo: Object.freeze({
+    id: "blando_profundo",
+    label: "N7 · Blando Profundo (Obeso)",
+    shortLabel: "N7 Blando",
+    difficulty: 7,
+    description:
+      "Capa subcutánea muy gruesa y compresible (hasta 2.8 cm) + caída lateral en declive. Destapa hundimiento y bordes en aire.",
+    baseShape: "silla",
+    curvatureU: 0.48,
+    curvatureV: 0.28,
+    boneRidgeStrength: 0.0,
+    softness01: 1.0,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    slopeUDeg: -14,
+    slopeVDeg: 0,
+    maxIndentBoostCm: 1.05,
+  }),
+  torax_caquectico: Object.freeze({
+    id: "torax_caquectico",
+    label: "N8 · Tórax Caquéctico (EIC estrecho)",
+    shortLabel: "N8 Caquéctico",
+    difficulty: 8,
+    description:
+      "Costillas muy salientes y afiladas (EIC 2.2 cm). Destapa puenteo de la sonda lineal, saltos de normal y choques del meñique D5.",
+    baseShape: "silla",
+    curvatureU: 0.42,
+    curvatureV: 0.18,
+    boneRidgeStrength: 1.0,
+    softness01: 0.30,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    ribWaveAmpCm: 0.66,
+    ribTiltDeg: -10,
+    ribSpacingCm: 2.25,
+    fossaDepthCm: 0.0,
+  }),
+  esquina_osea: Object.freeze({
+    id: "esquina_osea",
+    label: "N9 · Esquina Ósea en L (Rampa 30°)",
+    shortLabel: "N9 Esquina L",
+    difficulty: 9,
+    description:
+      "Dos crestas óseas perpendiculares (clavícula + esternón) sobre pendiente 30°. Destapa giros de marco y colisiones de muñeca.",
+    baseShape: "silla",
+    curvatureU: 0.20,
+    curvatureV: 0.12,
+    boneRidgeStrength: 0.95,
+    softness01: 0.55,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    slopeUDeg: 16,
+    slopeVDeg: 24,
+    lCornerRidge: 0.85,
+  }),
+  pliegue_v: Object.freeze({
+    id: "pliegue_v",
+    label: "N10 · Pliegue en V Cerrado",
+    shortLabel: "N10 Pliegue V",
+    difficulty: 10,
+    description:
+      "Dos paredes enfrentadas formando un canal en V (pliegue submamario/cuello). Prueba extrema de colisión carcasa/mano contra pared opuesta.",
+    baseShape: "silla",
+    curvatureU: 0.10,
+    curvatureV: 0.0,
+    boneRidgeStrength: 0.35,
+    softness01: 0.62,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    vGrooveAmpCm: 0.62,
+  }),
+  superficie_viva: Object.freeze({
+    id: "superficie_viva",
+    label: "N11 · Superficie Viva (Resp. + Pulso)",
+    shortLabel: "N11 Viva",
+    difficulty: 11,
+    description:
+      "Relieve costal compuesto con expansión respiratoria cíclica + pulso arterial focal en vivo. Destapa desfases sonda↔piel↔mano.",
+    baseShape: "silla",
+    curvatureU: 0.52,
+    curvatureV: 0.22,
+    boneRidgeStrength: 0.78,
+    softness01: 0.68,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    ribWaveAmpCm: 0.42,
+    ribTiltDeg: -14,
+    ribSpacingCm: 3.0,
+    liveAmpCm: 0.65,
+  }),
+  bulto_focal: Object.freeze({
+    id: "bulto_focal",
+    label: "N12 · Bulto Focal + Depresión",
+    shortLabel: "N12 Bulto",
+    difficulty: 12,
+    description:
+      "Masa/apófisis firme asimétrica junto a una depresión blanda adyacente. Destapa desequilibrio de los 9 puntos y Rock irregular.",
+    baseShape: "silla",
+    curvatureU: 0.25,
+    curvatureV: -0.15,
+    boneRidgeStrength: 0.86,
+    softness01: 0.72,
+    taper01: 0.0,
+    stepHeightCm: 0.0,
+    focalBumpCm: 1.35,
+    focalDipCm: 0.95,
+  }),
 });
 
 export const COMPLEX_SURFACE_SCENARIO_IDS = Object.freeze([
@@ -212,6 +320,12 @@ export const COMPLEX_SURFACE_SCENARIO_IDS = Object.freeze([
   "cuello_vascular",
   "silla_costillas",
   "caos_clinico",
+  "blando_profundo",
+  "torax_caquectico",
+  "esquina_osea",
+  "pliegue_v",
+  "superficie_viva",
+  "bulto_focal",
 ]);
 
 /** Genera una combinación procedural reproducible (semilla) para entrenar en terreno desconocido. */
@@ -318,6 +432,15 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       ribTiltDeg: preset.ribTiltDeg ?? 0,
       ribSpacingCm: preset.ribSpacingCm ?? 3.2,
       fossaDepthCm: preset.fossaDepthCm ?? 0,
+      slopeUDeg: preset.slopeUDeg ?? 0,
+      slopeVDeg: preset.slopeVDeg ?? 0,
+      lCornerRidge: preset.lCornerRidge ?? 0,
+      vGrooveAmpCm: preset.vGrooveAmpCm ?? 0,
+      focalBumpCm: preset.focalBumpCm ?? 0,
+      focalDipCm: preset.focalDipCm ?? 0,
+      liveAmpCm: preset.liveAmpCm ?? 0,
+      livePhase01: 0,
+      maxIndentBoostCm: preset.maxIndentBoostCm ?? 0,
     };
     this.setParams(opts);
   }
@@ -337,11 +460,25 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       ribTiltDeg: preset.ribTiltDeg ?? 0,
       ribSpacingCm: preset.ribSpacingCm ?? 3.2,
       fossaDepthCm: preset.fossaDepthCm ?? 0,
+      slopeUDeg: preset.slopeUDeg ?? 0,
+      slopeVDeg: preset.slopeVDeg ?? 0,
+      lCornerRidge: preset.lCornerRidge ?? 0,
+      vGrooveAmpCm: preset.vGrooveAmpCm ?? 0,
+      focalBumpCm: preset.focalBumpCm ?? 0,
+      focalDipCm: preset.focalDipCm ?? 0,
+      liveAmpCm: preset.liveAmpCm ?? 0,
+      livePhase01: 0,
+      maxIndentBoostCm: preset.maxIndentBoostCm ?? 0,
     };
     this.id = `nivel8_procedural_${preset.id}`;
     this.label = `Nivel 8 · Procedural (${preset.label})`;
     this.description = preset.description;
     return this.getParams();
+  }
+
+  setLivePhase(phase01) {
+    this.params.livePhase01 = ((Number(phase01) || 0) % 1 + 1) % 1;
+    return this.params.livePhase01;
   }
 
   applyRandomCombo(seed = Date.now()) {
@@ -359,6 +496,15 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       ribTiltDeg: combo.ribTiltDeg,
       ribSpacingCm: combo.ribSpacingCm,
       fossaDepthCm: combo.fossaDepthCm,
+      slopeUDeg: 0,
+      slopeVDeg: 0,
+      lCornerRidge: 0,
+      vGrooveAmpCm: 0,
+      focalBumpCm: 0,
+      focalDipCm: 0,
+      liveAmpCm: 0,
+      livePhase01: 0,
+      maxIndentBoostCm: 0,
     };
     this.id = "nivel8_procedural_mezcla";
     this.label = `Nivel 8 · ${combo.label}`;
@@ -424,6 +570,13 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       (p.ribTiltDeg || 0).toFixed(1),
       (p.ribSpacingCm || 3.2).toFixed(2),
       (p.fossaDepthCm || 0).toFixed(2),
+      (p.slopeUDeg || 0).toFixed(1),
+      (p.slopeVDeg || 0).toFixed(1),
+      (p.lCornerRidge || 0).toFixed(2),
+      (p.vGrooveAmpCm || 0).toFixed(2),
+      (p.focalBumpCm || 0).toFixed(2),
+      (p.liveAmpCm || 0).toFixed(2),
+      (p.livePhase01 || 0).toFixed(2),
     ].join("|");
   }
 
@@ -473,6 +626,21 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       const wave = 0.5 + 0.5 * Math.cos((2 * Math.PI * (s - spacing * 0.5)) / spacing);
       const ribCov = smoothstep(0.62, 0.90, wave) * strength;
       cov = Math.max(cov, clamp(ribCov, 0, 1));
+    }
+
+    // M-PRO-53: Esquina ósea en L (N9: clavícula en v=1.6 + esternón en u=-1.6)
+    if ((this.params.lCornerRidge || 0) > 0.05) {
+      const dClav = Math.abs(v - 1.6);
+      const dStern = Math.abs(u + 1.6);
+      const c1 = u >= -2.1 ? smoothstep(1.05, 0.25, dClav) : 0;
+      const c2 = v <= 2.1 ? smoothstep(1.05, 0.25, dStern) : 0;
+      cov = Math.max(cov, clamp(Math.max(c1, c2) * this.params.lCornerRidge * strength, 0, 1));
+    }
+
+    // M-PRO-53: Masa/bulto firme focal asimétrico (N12)
+    if ((this.params.focalBumpCm || 0) > 0.05) {
+      const rB = Math.hypot(u - 1.6, v - 0.6);
+      cov = Math.max(cov, clamp(smoothstep(1.9, 0.7, rB) * strength, 0, 1));
     }
     return cov;
   }
@@ -524,7 +692,44 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       z -= fossaD * Math.exp(-r2);
     }
 
-    return clamp(z, -4.5, 4.5);
+    // Aditivo M-PRO-53: rampa inclinada en U / V (N7, N9)
+    if (p.slopeUDeg) z += u * Math.tan((clamp(p.slopeUDeg, -35, 35) * Math.PI) / 180);
+    if (p.slopeVDeg) z += v * Math.tan((clamp(p.slopeVDeg, -35, 35) * Math.PI) / 180);
+
+    // Aditivo M-PRO-53: esquina ósea en L (N9)
+    if ((p.lCornerRidge || 0) > 0.02) {
+      const dClav = Math.abs(v - 1.6);
+      const dStern = Math.abs(u + 1.6);
+      const c1 = u >= -2.1 ? Math.exp(-(dClav * dClav) / 0.55) : 0;
+      const c2 = v <= 2.1 ? Math.exp(-(dStern * dStern) / 0.55) : 0;
+      z += p.lCornerRidge * 0.95 * Math.max(c1, c2);
+    }
+
+    // Aditivo M-PRO-53: pliegue/canal en V cerrado (N10)
+    if ((p.vGrooveAmpCm || 0) > 0.01) {
+      z += p.vGrooveAmpCm * (Math.sqrt(v * v + 0.45) - Math.sqrt(0.45));
+    }
+
+    // Aditivo M-PRO-53: bulto firme asimétrico + depresión blanda adyacente (N12)
+    if ((p.focalBumpCm || 0) > 0.01) {
+      const rb2 = (u - 1.6) * (u - 1.6) + (v - 0.6) * (v - 0.6);
+      z += p.focalBumpCm * Math.exp(-rb2 / 2.2);
+    }
+    if ((p.focalDipCm || 0) > 0.01) {
+      const rd2 = (u + 1.6) * (u + 1.6) + (v + 0.6) * (v + 0.6);
+      z -= p.focalDipCm * Math.exp(-rd2 / 2.6);
+    }
+
+    // Aditivo M-PRO-53: respiración + pulso arterial en vivo (N11)
+    if ((p.liveAmpCm || 0) > 0.01) {
+      const resp = 0.5 * (1 - Math.cos(2 * Math.PI * (p.livePhase01 || 0)));
+      const pulse = Math.pow(Math.max(0, Math.sin(4 * Math.PI * (p.livePhase01 || 0))), 4);
+      const env = Math.exp(-((u * u) / 48 + (v * v) / 36));
+      const pulseEnv = Math.exp(-(((u - 0.8) * (u - 0.8) + (v + 0.5) * (v + 0.5)) / 3.2));
+      z += p.liveAmpCm * resp * env + 0.24 * pulse * pulseEnv;
+    }
+
+    return clamp(z, -4.8, 4.8);
   }
 
   /** Altura efectiva incluyendo deformación elástica local reversible (respetando hueso). */
@@ -572,7 +777,11 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     }
 
     const stiffness01 = clamp(lerp(0.48, 0.12, soft) + boneCoverage * 0.42, 0.08, 0.92);
-    const maxCompressCm = clamp(lerp(0.58, 1.75, soft) * (1 - boneCoverage * 0.72), 0.15, 1.85);
+    const maxCompressCm = clamp(
+      (lerp(0.58, 1.75, soft) + (this.params.maxIndentBoostCm || 0)) * (1 - boneCoverage * 0.72),
+      0.15,
+      2.85
+    );
     const boneClearanceCm = clamp(lerp(1.3, 2.8, soft) * (1 - boneCoverage * 0.65), 0.25, 3.0);
     const acousticQuality = clamp(0.94 - boneCoverage * 0.55, 0.25, 0.96);
 
@@ -915,6 +1124,81 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
           },
         });
       }
+    }
+
+    // M-PRO-53: barras óseas en L para N9 (clavícula + esternón)
+    if ((p.lCornerRidge || 0) > 0.15) {
+      const addBar = (id, label, samplePt) => {
+        const segs = 18;
+        const segTheta = 10;
+        const r = 0.42;
+        const pos = [];
+        const idx = [];
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const [u, v] = samplePt(t);
+          const zc = this._evalBaseHeight(u, v) - 0.55;
+          for (let k = 0; k <= segTheta; k++) {
+            const th = (k / segTheta) * Math.PI * 2;
+            pos.push(u + Math.cos(th) * r * 0.85, v + Math.cos(th) * r * 0.85, zc + Math.sin(th) * r * 0.65);
+          }
+        }
+        const st = segTheta + 1;
+        for (let i = 0; i < segs; i++) {
+          for (let k = 0; k < segTheta; k++) {
+            const a = i * st + k;
+            const b = (i + 1) * st + k;
+            idx.push(a, b, b + 1, a, b + 1, a + 1);
+          }
+        }
+        const pa = new Float32Array(pos);
+        const ia = new Uint32Array(idx);
+        out.push({
+          id,
+          label,
+          mesh: { positions: pa, normals: computeVertexNormals(pa, ia), indices: ia, bounds: computeBounds(pa) },
+        });
+      };
+      addBar("proc_lcorner_clavicle", "Cresta clavicular (L)", (t) => [-1.8 + t * (this.uMax + 1.4), 1.6]);
+      addBar("proc_lcorner_sternum", "Cresta esternal (L)", (t) => [-1.6, this.vMin + 0.5 + t * (1.8 - this.vMin)]);
+    }
+
+    // M-PRO-53: núcleo firme subsuperficial para N12 (Bulto Focal)
+    if ((p.focalBumpCm || 0) > 0.25) {
+      const segLat = 8;
+      const segLon = 12;
+      const r = 0.85;
+      const cx = 1.6;
+      const cy = 0.6;
+      const cz = this._evalBaseHeight(cx, cy) - 0.92;
+      const pos = [];
+      const idx = [];
+      for (let i = 0; i <= segLat; i++) {
+        const phi = (i / segLat) * Math.PI;
+        for (let j = 0; j <= segLon; j++) {
+          const th = (j / segLon) * Math.PI * 2;
+          pos.push(
+            cx + Math.sin(phi) * Math.cos(th) * r * 1.15,
+            cy + Math.sin(phi) * Math.sin(th) * r,
+            cz + Math.cos(phi) * r * 0.62
+          );
+        }
+      }
+      const st = segLon + 1;
+      for (let i = 0; i < segLat; i++) {
+        for (let j = 0; j < segLon; j++) {
+          const a = i * st + j;
+          const b = (i + 1) * st + j;
+          idx.push(a, b, b + 1, a, b + 1, a + 1);
+        }
+      }
+      const pa = new Float32Array(pos);
+      const ia = new Uint32Array(idx);
+      out.push({
+        id: "proc_focal_bump_core",
+        label: "Núcleo firme focal",
+        mesh: { positions: pa, normals: computeVertexNormals(pa, ia), indices: ia, bounds: computeBounds(pa) },
+      });
     }
     return out;
   }

@@ -19,7 +19,7 @@ import {
   COMPLEX_SURFACE_PRESETS,
   COMPLEX_SURFACE_SCENARIO_IDS,
   ProceduralSurfaceField,
-} from "../superficies-base/procedural-superficie.mjs?v=20261223mpro50";
+} from "../superficies-base/procedural-superficie.mjs?v=20261223mpro53";
 
 export { PROCEDURAL_SURFACE_PRESETS, COMPLEX_SURFACE_PRESETS, COMPLEX_SURFACE_SCENARIO_IDS };
 
@@ -134,6 +134,13 @@ export function createLazySurfaceRegistry() {
       entry.surface.releaseIndentation();
       entry.mesh = entry.surface.buildMesh();
       entry.bones = entry.surface.buildSubsurfaceBoneMeshes();
+      lastProcDeformSig = "";
+    },
+
+    setProceduralLivePhase(phase01) {
+      const entry = ensureEntry("procedural");
+      entry.surface.setLivePhase(phase01);
+      entry.mesh = entry.surface.buildMesh({ segU: 34, segV: 30 });
       lastProcDeformSig = "";
     },
 

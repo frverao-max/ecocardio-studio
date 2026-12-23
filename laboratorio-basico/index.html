@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>EcoCorazón Studio · Laboratorio Anatómico 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23192523'/%3E%3Cpath d='M16 7 L26 24 L6 24 Z' fill='none' stroke='%2349d8be' stroke-width='2.5'/%3E%3Ccircle cx='22' cy='11' r='3' fill='%23e2b54d'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./lab-basico.css?v=20261223mpro52" />
+  <link rel="stylesheet" href="./lab-basico.css?v=20261223mpro53" />
 </head>
 <body>
   <header class="lab-topbar">
@@ -66,6 +66,12 @@
             <button type="button" class="btn" data-surface="cuello_vascular" title="N4 (★★★★☆) Cono asimétrico + relieve oblicuo + tejido blando">N4 Cono</button>
             <button type="button" class="btn" data-surface="silla_costillas" title="N5 (★★★★★) Silla hiperbólica + parrilla costal oblicua">N5 Silla+EIC</button>
             <button type="button" class="btn" data-surface="caos_clinico" title="N6 (★★★★★+) Reborde + fosa + costillas oblicuas + alta deformación">N6 Extremo</button>
+            <button type="button" class="btn" data-surface="blando_profundo" title="N7 · Tejido blando muy profundo (hasta 2.8 cm) + caída lateral">N7 Blando</button>
+            <button type="button" class="btn" data-surface="torax_caquectico" title="N8 · Costillas muy salientes y EIC estrecho (2.2 cm)">N8 Caquéctico</button>
+            <button type="button" class="btn" data-surface="esquina_osea" title="N9 · Esquina ósea en L (clavícula + esternón) sobre rampa 30°">N9 Esquina L</button>
+            <button type="button" class="btn" data-surface="pliegue_v" title="N10 · Pliegue/canal en V cerrado (prueba extrema de colisiones)">N10 Pliegue V</button>
+            <button type="button" class="btn" data-surface="superficie_viva" title="N11 · Superficie viva con respiración costal + pulso en movimiento">N11 Viva 🌬</button>
+            <button type="button" class="btn" data-surface="bulto_focal" title="N12 · Bulto firme asimétrico junto a depresión blanda">N12 Bulto</button>
             <button type="button" class="btn" id="btn-surface-random" title="Genera una combinación procedural aleatoria reproducible">🎲 Mezcla</button>
           </div>
           <div id="row-surface-procedural" hidden style="display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,rgba(128,128,128,0.28));">
@@ -721,6 +727,6 @@
     </section>
   </main>
 
-  <script type="module" src="./lab-basico.js?v=20261223mpro52"></script>
+  <script type="module" src="./lab-basico.js?v=20261223mpro53"></script>
 </body>
 </html>
