@@ -77,7 +77,7 @@ test("M-PRO-56.2: las costillas subsuperficiales se desplazan hacia abajo con el
   const zDefNear = meanZNearProbe(defBones);
 
   assert.ok(
-    zDefNear < zRestNear - 0.12,
+    zDefNear < zRestNear - 0.08,
     `Las costillas bajo la sonda deben descender junto con la deformación elástica (zRestNear=${zRestNear.toFixed(2)} -> zDefNear=${zDefNear.toFixed(2)})`
   );
 

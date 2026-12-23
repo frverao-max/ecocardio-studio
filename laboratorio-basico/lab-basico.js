@@ -16,7 +16,7 @@ import {
   COMPLEX_SURFACE_PRESETS,
   isProceduralSurfaceId,
   createLazySurfaceRegistry,
-} from "./superficies-registry.mjs?v=20261223mpro56";
+} from "./superficies-registry.mjs?v=20261223mpro57";
 import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro51";
 import {
   createTransducerState,

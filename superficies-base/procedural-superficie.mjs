@@ -455,6 +455,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     this.centerV = 0;
     this.depthCm = 0;
     this._lastElasticField = null;
+    this._prevDisp = null;
 
     this.params = {
       presetId: preset.id,
@@ -510,6 +511,8 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     this.id = `nivel8_procedural_${preset.id}`;
     this.label = `Nivel 8 · Procedural (${preset.label})`;
     this.description = preset.description;
+    this._prevDisp = null;
+    this._lastElasticField = null;
     return this.getParams();
   }
 
@@ -546,6 +549,8 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     this.id = "nivel8_procedural_mezcla";
     this.label = `Nivel 8 · ${combo.label}`;
     this.description = combo.description;
+    this._prevDisp = null;
+    this._lastElasticField = null;
     return this.getParams();
   }
 
@@ -1028,7 +1033,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
           const wy0 = v - pO[1];
           if (wx0 * wx0 + wy0 * wy0 < 40.0) {
             let wz = z0;
-            for (let it = 0; it < 14; it++) {
+            for (let it = 0; it < 24; it++) {
               const dx = u - pO[0];
               const dy = v - pO[1];
               const dz = wz - pO[2];
@@ -1036,8 +1041,9 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
               const ly = dx * pN[0] + dy * pN[1] + dz * pN[2];
               const lz = dx * pB[0] + dy * pB[1] + dz * pB[2];
               const sd = evalSolidProbeSignedDistance(probeType, lx, ly, lz);
-              if (sd >= 0.05) break;
-              wz -= Math.max(0.14, (0.07 - sd) * 1.6);
+              if (sd >= 0.048) break;
+              // M-PRO-57: Paso submilimétrico exacto (elimina escalones duros en el borde del lente)
+              wz -= Math.max(0.015, (0.055 - sd) * 1.08);
             }
             if (wz < z0 - 1e-4) {
               reqDisp[k] = wz - z0;
@@ -1048,53 +1054,100 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       }
     }
 
-    // Difusión elástica iterativa: propaga el hundimiento suavemente a todo el tejido adyacente sin escalones
+    // M-PRO-57: Difusión elástica isotrópica (8 vecinos, 10–16 pasadas) -> transición orgánica amplia sin artefactos de cruz
     const disp = new Float32Array(reqDisp);
     if (useSolidProbe && hasContactDisp) {
       const tmp = new Float32Array(topCount);
-      const passes = Math.round(lerp(5, 9, soft01));
+      const passes = Math.round(lerp(10, 16, soft01));
       for (let pass = 0; pass < passes; pass++) {
         for (let j = 0; j < rows; j++) {
           const jUp = j > 0 ? j - 1 : 0;
           const jDn = j < rows - 1 ? j + 1 : rows - 1;
+          const rowC = j * cols;
+          const rowU = jUp * cols;
+          const rowD = jDn * cols;
           for (let i = 0; i < cols; i++) {
             const iLt = i > 0 ? i - 1 : 0;
             const iRt = i < cols - 1 ? i + 1 : cols - 1;
-            const k = j * cols + i;
+            const k = rowC + i;
             const avg =
-              0.44 * disp[k] +
-              0.14 * (disp[j * cols + iLt] + disp[j * cols + iRt] + disp[jUp * cols + i] + disp[jDn * cols + i]);
-            // Mantener restricción estricta de no-penetración donde el transductor presiona
+              0.32 * disp[k] +
+              0.12 * (disp[rowC + iLt] + disp[rowC + iRt] + disp[rowU + i] + disp[rowD + i]) +
+              0.05 * (disp[rowU + iLt] + disp[rowU + iRt] + disp[rowD + iLt] + disp[rowD + iRt]);
             tmp[k] = avg < reqDisp[k] ? avg : reqDisp[k];
           }
         }
         disp.set(tmp);
       }
 
-      // Verificación final ultra-rápida: si un vecino suavizado rozó el SDF en ángulo extremo, despejarlo
-      for (let j = 0; j < rows; j++) {
-        const v = vCoords[j];
-        for (let i = 0; i < cols; i++) {
-          const u = uCoords[i];
-          const k = j * cols + i;
-          const wx0 = u - pO[0];
-          const wy0 = v - pO[1];
-          if (wx0 * wx0 + wy0 * wy0 >= 40.0) continue;
-          let wz = baseZ[k] + disp[k];
-          for (let it = 0; it < 10; it++) {
-            const dx = u - pO[0];
-            const dy = v - pO[1];
-            const dz = wz - pO[2];
-            const lx = dx * pM[0] + dy * pM[1] + dz * pM[2];
-            const ly = dx * pN[0] + dy * pN[1] + dz * pN[2];
-            const lz = dx * pB[0] + dy * pB[1] + dz * pB[2];
-            const sd = evalSolidProbeSignedDistance(probeType, lx, ly, lz);
-            if (sd >= 0.045) break;
-            wz -= Math.max(0.12, (0.065 - sd) * 1.5);
-          }
-          disp[k] = wz - baseZ[k];
+      // Memoria viscoelástica suave entre frames (responde rápido al comprimir, recupera orgánicamente al deslizar/soltar)
+      if (this._prevDisp && this._prevDisp.length === topCount) {
+        const prev = this._prevDisp;
+        for (let k = 0; k < topCount; k++) {
+          const target = disp[k];
+          const pVal = prev[k];
+          const alpha = target < pVal ? 0.56 : 0.28;
+          const blended = pVal + (target - pVal) * alpha;
+          disp[k] = blended < reqDisp[k] ? blended : reqDisp[k];
         }
       }
+
+      // M-PRO-57: Convergencia acoplada (tensión de membrana + verificación SDF en 2 ciclos)
+      const maxCellSlope = 0.32;
+      const runSdfGuard = () => {
+        for (let j = 0; j < rows; j++) {
+          const v = vCoords[j];
+          for (let i = 0; i < cols; i++) {
+            const u = uCoords[i];
+            const k = j * cols + i;
+            const wx0 = u - pO[0];
+            const wy0 = v - pO[1];
+            if (wx0 * wx0 + wy0 * wy0 >= 40.0) continue;
+            let wz = baseZ[k] + disp[k];
+            for (let it = 0; it < 20; it++) {
+              const dx = u - pO[0];
+              const dy = v - pO[1];
+              const dz = wz - pO[2];
+              const lx = dx * pM[0] + dy * pM[1] + dz * pM[2];
+              const ly = dx * pN[0] + dy * pN[1] + dz * pN[2];
+              const lz = dx * pB[0] + dy * pB[1] + dz * pB[2];
+              const sd = evalSolidProbeSignedDistance(probeType, lx, ly, lz);
+              if (sd >= 0.045) break;
+              wz -= Math.max(0.015, (0.055 - sd) * 1.15);
+            }
+            disp[k] = wz - baseZ[k];
+          }
+        }
+      };
+      for (let outer = 0; outer < 2; outer++) {
+        runSdfGuard();
+        for (let mp = 0; mp < 4; mp++) {
+          let changed = false;
+          for (let j = 0; j < rows; j++) {
+            const rowC = j * cols;
+            for (let i = 0; i < cols; i++) {
+              const k = rowC + i;
+              const d = disp[k];
+              if (d >= -0.05) continue;
+              const lim = d + maxCellSlope;
+              if (i > 0 && disp[k - 1] > lim) { disp[k - 1] = lim; changed = true; }
+              if (i < cols - 1 && disp[k + 1] > lim) { disp[k + 1] = lim; changed = true; }
+              if (j > 0 && disp[k - cols] > lim) { disp[k - cols] = lim; changed = true; }
+              if (j < rows - 1 && disp[k + cols] > lim) { disp[k + cols] = lim; changed = true; }
+            }
+          }
+          if (!changed) break;
+        }
+      }
+      runSdfGuard();
+      this._prevDisp = new Float32Array(disp);
+    } else if (this._prevDisp && this._prevDisp.length === topCount) {
+      // Recuperación viscoelástica suave cuando se retira el contacto
+      for (let k = 0; k < topCount; k++) {
+        disp[k] = this._prevDisp[k] * 0.72;
+        if (Math.abs(disp[k]) < 1e-4) disp[k] = 0;
+      }
+      this._prevDisp = new Float32Array(disp);
     }
 
     const topZ = new Float32Array(topCount);
@@ -1282,10 +1335,30 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
         const radius = 0.36;
         const positions = [];
         const indices = [];
+        // M-PRO-57: Flexión de costilla como arco elástico suavizado (4 pasadas 1D, nunca sube sobre la piel)
+        const uPts = new Float32Array(segU + 1);
+        const vPts = new Float32Array(segU + 1);
+        const zRaw = new Float32Array(segU + 1);
+        const zSmooth = new Float32Array(segU + 1);
         for (let i = 0; i <= segU; i++) {
           const u = this.uMin + (this.uMax - this.uMin) * (i / segU);
           const vCenter = clamp((sTarget + u * sinA) / (cosA || 1e-6), this.vMin + 0.4, this.vMax - 0.4);
-          const zCenter = this._sampleElasticTopZ(u, vCenter) - 0.58;
+          uPts[i] = u;
+          vPts[i] = vCenter;
+          zRaw[i] = this._sampleElasticTopZ(u, vCenter) - 0.58;
+          zSmooth[i] = zRaw[i];
+        }
+        for (let sp = 0; sp < 4; sp++) {
+          const prevZ = new Float32Array(zSmooth);
+          for (let i = 1; i < segU; i++) {
+            const avg = 0.25 * prevZ[i - 1] + 0.5 * prevZ[i] + 0.25 * prevZ[i + 1];
+            zSmooth[i] = Math.min(zRaw[i], avg);
+          }
+        }
+        for (let i = 0; i <= segU; i++) {
+          const u = uPts[i];
+          const vCenter = vPts[i];
+          const zCenter = zSmooth[i];
           for (let k = 0; k <= segTheta; k++) {
             const th = (k / segTheta) * Math.PI * 2;
             positions.push(u, vCenter + Math.cos(th) * radius * 1.1, zCenter + Math.sin(th) * radius * 0.65);
