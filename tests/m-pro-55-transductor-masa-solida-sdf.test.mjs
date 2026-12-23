@@ -40,7 +40,7 @@ test("M-PRO-55.1: 0 vértices de la malla deformada penetran el volumen sólido 
       });
 
       const p = pkt.pose;
-      const topVerts = (40 + 1) * (36 + 1);
+      const topVerts = mesh.positions.length / 6;
       let minSd = Infinity;
       for (let i = 0; i < topVerts; i++) {
         const x = mesh.positions[i * 3];
@@ -86,7 +86,7 @@ test("M-PRO-55.2: la huella deformada en la piel rota 90° junto con la orientac
   const sampleZ = (mesh, tu, tv) => {
     let best = Infinity;
     let bz = 0;
-    const topVerts = (40 + 1) * (36 + 1);
+    const topVerts = mesh.positions.length / 6;
     for (let i = 0; i < topVerts; i++) {
       const d = Math.hypot(mesh.positions[i * 3] - tu, mesh.positions[i * 3 + 1] - tv);
       if (d < best) {

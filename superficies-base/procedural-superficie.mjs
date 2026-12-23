@@ -416,13 +416,14 @@ export function evalSolidProbeSignedDistance(probeType, lx, ly, lz) {
   const rx = lerp(baseRx, isPhased ? 1.05 : 1.38, bodyT);
   const ry = lerp(baseRy, 0.72, bodyT);
 
-  // Curvatura convexa frontal del lente curvilíneo (lente retrocede hacia -lz en los extremos)
+  // M-PRO-58: Redondeo de esquinas (cornerR = 0.36 cm) para eliminar aristas vivas de 90° y cortes en la piel
+  const cornerR = isPhased ? 0.30 : 0.36;
   const uNorm = clamp(Math.abs(lx) / Math.max(0.5, baseRx), 0, 1.2);
   const lensFrontZ = 0.08 - curveZ * uNorm * uNorm;
 
-  const dx = Math.abs(lx) - rx;
-  const dy = Math.abs(ly) - ry;
-  const dzFront = lz - lensFrontZ;
+  const dx = Math.abs(lx) - Math.max(0.15, rx - cornerR);
+  const dy = Math.abs(ly) - Math.max(0.15, ry - cornerR);
+  const dzFront = lz - (lensFrontZ - cornerR * 0.45);
   const dzBack = -6.8 - lz;
   const dz = Math.max(dzFront, dzBack);
 
@@ -431,7 +432,7 @@ export function evalSolidProbeSignedDistance(probeType, lx, ly, lz) {
   const oz = Math.max(dz, 0);
   const outDist = Math.hypot(ox, oy, oz);
   const inDist = Math.min(Math.max(dx, dy, dz), 0);
-  return outDist + inDist;
+  return outDist + inDist - cornerR * 0.85;
 }
 
 export class ProceduralSurfaceField extends BaseSurfaceField {
@@ -456,6 +457,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     this.depthCm = 0;
     this._lastElasticField = null;
     this._prevDisp = null;
+    this._viscoResidual = 0;
 
     this.params = {
       presetId: preset.id,
@@ -799,6 +801,11 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     return 0;
   }
 
+  /** M-PRO-58: Indica si el campo viscoelástico aún se está asentando/recuperando entre frames. */
+  needsViscoSettle() {
+    return (this._viscoResidual || 0) > 0.012;
+  }
+
   /** M-PRO-56: Interpolación bilineal de la altura elástica actual (piel deformada) para acoplar costillas/relieves. */
   _sampleElasticTopZ(u, v) {
     const f = this._lastElasticField;
@@ -1080,20 +1087,8 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
         disp.set(tmp);
       }
 
-      // Memoria viscoelástica suave entre frames (responde rápido al comprimir, recupera orgánicamente al deslizar/soltar)
-      if (this._prevDisp && this._prevDisp.length === topCount) {
-        const prev = this._prevDisp;
-        for (let k = 0; k < topCount; k++) {
-          const target = disp[k];
-          const pVal = prev[k];
-          const alpha = target < pVal ? 0.56 : 0.28;
-          const blended = pVal + (target - pVal) * alpha;
-          disp[k] = blended < reqDisp[k] ? blended : reqDisp[k];
-        }
-      }
-
-      // M-PRO-57: Convergencia acoplada (tensión de membrana + verificación SDF en 2 ciclos)
-      const maxCellSlope = 0.32;
+      // M-PRO-58: Convergencia acoplada del estado objetivo (tensión de membrana + verificación SDF)
+      const maxCellSlope = segU >= 56 ? 0.16 : 0.28;
       const runSdfGuard = () => {
         for (let j = 0; j < rows; j++) {
           const v = vCoords[j];
@@ -1121,14 +1116,14 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       };
       for (let outer = 0; outer < 2; outer++) {
         runSdfGuard();
-        for (let mp = 0; mp < 4; mp++) {
+        for (let mp = 0; mp < 10; mp++) {
           let changed = false;
           for (let j = 0; j < rows; j++) {
             const rowC = j * cols;
             for (let i = 0; i < cols; i++) {
               const k = rowC + i;
               const d = disp[k];
-              if (d >= -0.05) continue;
+              if (d >= -0.025) continue;
               const lim = d + maxCellSlope;
               if (i > 0 && disp[k - 1] > lim) { disp[k - 1] = lim; changed = true; }
               if (i < cols - 1 && disp[k + 1] > lim) { disp[k + 1] = lim; changed = true; }
@@ -1140,14 +1135,37 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
         }
       }
       runSdfGuard();
+
+      // Memoria viscoelástica monótona hacia el estado objetivo ya convergido (0 oscilación, 0% GPU al asentarse)
+      const prevSnapshot = this._prevDisp && this._prevDisp.length === topCount ? this._prevDisp : null;
+      let maxViscoDelta = 0;
+      if (prevSnapshot) {
+        for (let k = 0; k < topCount; k++) {
+          const target = disp[k];
+          const pVal = prevSnapshot[k];
+          const alpha = target < pVal ? 0.58 : 0.34;
+          const blended = pVal + (target - pVal) * alpha;
+          const nextV = blended < reqDisp[k] ? blended : reqDisp[k];
+          const dAbs = Math.abs(nextV - target);
+          if (dAbs > maxViscoDelta) maxViscoDelta = dAbs;
+          disp[k] = nextV;
+        }
+        runSdfGuard();
+      }
+      this._viscoResidual = maxViscoDelta;
       this._prevDisp = new Float32Array(disp);
     } else if (this._prevDisp && this._prevDisp.length === topCount) {
       // Recuperación viscoelástica suave cuando se retira el contacto
+      let maxViscoDelta = 0;
       for (let k = 0; k < topCount; k++) {
         disp[k] = this._prevDisp[k] * 0.72;
         if (Math.abs(disp[k]) < 1e-4) disp[k] = 0;
+        if (Math.abs(disp[k]) > maxViscoDelta) maxViscoDelta = Math.abs(disp[k]);
       }
+      this._viscoResidual = maxViscoDelta;
       this._prevDisp = new Float32Array(disp);
+    } else {
+      this._viscoResidual = 0;
     }
 
     const topZ = new Float32Array(topCount);
@@ -1222,11 +1240,31 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
 
     const idxArr = new Uint32Array(indices);
     const normals = computeVertexNormals(positions, idxArr);
+    // M-PRO-58: 1 pasada de suavizado de normales en la cara superior para sombreado Cel sedoso sin facetas
+    if (useSolidProbe) {
+      const nCopy = new Float32Array(normals.subarray(0, topCount * 3));
+      for (let j = 1; j < rows - 1; j++) {
+        const rowC = j * cols;
+        const rowU = (j - 1) * cols;
+        const rowD = (j + 1) * cols;
+        for (let i = 1; i < cols - 1; i++) {
+          const k = rowC + i;
+          const k3 = k * 3;
+          const nx = 0.44 * nCopy[k3] + 0.14 * (nCopy[(k - 1) * 3] + nCopy[(k + 1) * 3] + nCopy[(rowU + i) * 3] + nCopy[(rowD + i) * 3]);
+          const ny = 0.44 * nCopy[k3 + 1] + 0.14 * (nCopy[(k - 1) * 3 + 1] + nCopy[(k + 1) * 3 + 1] + nCopy[(rowU + i) * 3 + 1] + nCopy[(rowD + i) * 3 + 1]);
+          const nz = 0.44 * nCopy[k3 + 2] + 0.14 * (nCopy[(k - 1) * 3 + 2] + nCopy[(k + 1) * 3 + 2] + nCopy[(rowU + i) * 3 + 2] + nCopy[(rowD + i) * 3 + 2]);
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          normals[k3] = nx / nl;
+          normals[k3 + 1] = ny / nl;
+          normals[k3 + 2] = nz / nl;
+        }
+      }
+    }
     const bounds = computeBounds(positions);
     return { positions, normals, indices: idxArr, bounds };
   }
 
-  buildDeformedMesh({ centerU = 0, centerV = 0, depthCm = 0, segU = 40, segV = 36, probePose = null, probeType = "linear" } = {}) {
+  buildDeformedMesh({ centerU = 0, centerV = 0, depthCm = 0, segU = 68, segV = 60, probePose = null, probeType = "linear" } = {}) {
     this.setIndentation({ centerU, centerV, depthCm });
     return this.buildMesh({
       segU,

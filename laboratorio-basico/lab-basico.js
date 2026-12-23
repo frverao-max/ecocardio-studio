@@ -16,7 +16,7 @@ import {
   COMPLEX_SURFACE_PRESETS,
   isProceduralSurfaceId,
   createLazySurfaceRegistry,
-} from "./superficies-registry.mjs?v=20261223mpro57";
+} from "./superficies-registry.mjs?v=20261223mpro58";
 import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro51";
 import {
   createTransducerState,
@@ -838,7 +838,13 @@ function renderFrame(dtMs = 0, opts = null) {
         : contactPacket;
     }
     beamPose = displayPacket.pose;
-    surfaceRegistry.updateDeformationIfNeeded(labState.surfaceId, displayPacket, labState.tx.probeType);
+    const needsViscoMore = surfaceRegistry.updateDeformationIfNeeded(labState.surfaceId, displayPacket, labState.tx.probeType);
+    if (needsViscoMore && !isInteractiveDrag && !viscoSettleRafId) {
+      viscoSettleRafId = requestAnimationFrame(() => {
+        viscoSettleRafId = 0;
+        scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: false });
+      });
+    }
   }
 
   // 1. Superficie activa (Plano 0..Nivel 7)
@@ -1624,6 +1630,7 @@ $("btn-reset").addEventListener("click", () => {
 // Bucle suave de respiración + pulso en vivo para N11 Superficie Viva (M-PRO-53)
 let liveSurfaceRafId = 0;
 let lastLiveSurfTs = 0;
+let viscoSettleRafId = 0;
 
 function stopLiveSurfaceLoop() {
   if (liveSurfaceRafId) {
