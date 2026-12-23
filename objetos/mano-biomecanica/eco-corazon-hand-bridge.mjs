@@ -502,73 +502,76 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         ? { id: "ecocorazon_surface", projectPoint: scaledProjectPoint }
         : null;
 
-      // EC-10 + EC-16: Marco de mano anclado al lado del operador (médico a la izquierda del paciente en Tórax).
-      // Si se provee `operatorAnchorDir` (dirección fija desde el médico hacia el pecho), el antebrazo permanece
-      // anclado en el lado del médico (giro de muñeca/antebrazo acotado a ±28°), mientras el giro restante del
-      // transductor (Rotate ±90° PLAX↔PSAX) se absorbe con prono-supinación real y articulación de dedos.
-      let handPose = side === "left"
-        ? {
-            origin: worldPose.origin,
-            beamDir: worldPose.beamDir,
-            markDir: [-worldPose.markDir[0], -worldPose.markDir[1], -worldPose.markDir[2]],
-            planeNormal: [-worldPose.planeNormal[0], -worldPose.planeNormal[1], -worldPose.planeNormal[2]],
-          }
-        : worldPose;
+      // EC-10 + EC-18: Orientación anatómica real de la Mano Izquierda en 4. Tórax:
+      // - Anclada al eje cefálico (+Y) para que el PULGAR SIEMPRE mire hacia arriba (+Y), nunca hacia abajo.
+      // - Al rotar el transductor (PLAX -> PSAX +90°), la mano/muñeca solo acompaña ~22% (máx ±22°)
+      //   mientras los dedos ruedan el transductor; al desplazarse a Apical (A4C) viajan juntos en bloque.
+      // - En 2. Superficies / 3. Brazo (sin operatorAnchorDir): espejo sagital (-X, -Y) frente a pantalla.
+      let handPose = worldPose;
+      let handManeuvers = maneuvers;
+      if (Array.isArray(operatorAnchorDir) && operatorAnchorDir.length === 3 && side === "left") {
+        const b = worldPose.beamDir;
+        const bLen = Math.hypot(b[0], b[1], b[2]) || 1;
+        const bx = b[0] / bLen, by = b[1] / bLen, bz = b[2] / bLen;
+        const uDot = by;
+        let ux = -bx * uDot, uy = 1 - by * uDot, uz = -bz * uDot;
+        const uLen = Math.hypot(ux, uy, uz);
+        if (uLen > 0.12) { ux /= uLen; uy /= uLen; uz /= uLen; }
+        else { ux = 0; uy = 0; uz = 1; }
+        let lx = uy * bz - uz * by;
+        let ly = uz * bx - ux * bz;
+        let lz = ux * by - uy * bx;
+        const lLen = Math.hypot(lx, ly, lz) || 1;
+        lx /= lLen; ly /= lLen; lz /= lLen;
 
-      if (Array.isArray(operatorAnchorDir) && operatorAnchorDir.length === 3) {
-        const b = handPose.beamDir;
-        const m = handPose.markDir;
-        const n = handPose.planeNormal;
-        // Proyectar operatorAnchorDir al plano tangente perpendicular a beamDir
-        const dotAB = operatorAnchorDir[0] * b[0] + operatorAnchorDir[1] * b[1] + operatorAnchorDir[2] * b[2];
-        const ax = operatorAnchorDir[0] - dotAB * b[0];
-        const ay = operatorAnchorDir[1] - dotAB * b[1];
-        const az = operatorAnchorDir[2] - dotAB * b[2];
-        const aLen = Math.hypot(ax, ay, az);
-        if (aLen > 1e-4) {
-          const ux = ax / aLen;
-          const uy = ay / aLen;
-          const uz = az / aLen;
-          // En la postura base de agarre, la dirección de entrada del antebrazo es -markDir (hacia abajo/médico)
-          const curInX = -m[0], curInY = -m[1], curInZ = -m[2];
-          // Ángulo entre curIn y u alrededor de beamDir: cos = dot(u, curIn), sin = dot(b, cross(u, curIn))
-          const cosA = Math.max(-1, Math.min(1, ux * curInX + uy * curInY + uz * curInZ));
-          const cx = uy * curInZ - uz * curInY;
-          const cy = uz * curInX - ux * curInZ;
-          const cz = ux * curInY - uy * curInX;
-          const sinA = cx * b[0] + cy * b[1] + cz * b[2];
-          const rawAngle = Math.atan2(sinA, cosA);
-          const maxSwivel = 28 * (Math.PI / 180);
-          const clampedAngle = Math.max(-maxSwivel, Math.min(maxSwivel, rawAngle));
-          const corrAngle = clampedAngle - rawAngle;
-          if (Math.abs(corrAngle) > 1e-4) {
-            const c = Math.cos(corrAngle);
-            const sR = Math.sin(corrAngle);
-            const rotB = (v) => {
-              const bd = v[0] * b[0] + v[1] * b[1] + v[2] * b[2];
-              return [
-                v[0] * c + (b[1] * v[2] - b[2] * v[1]) * sR + b[0] * bd * (1 - c),
-                v[1] * c + (b[2] * v[0] - b[0] * v[2]) * sR + b[1] * bd * (1 - c),
-                v[2] * c + (b[0] * v[1] - b[1] * v[0]) * sR + b[2] * bd * (1 - c),
-              ];
-            };
-            handPose = {
-              origin: handPose.origin,
-              beamDir: b,
-              markDir: rotB(m),
-              planeNormal: rotB(n),
-            };
-          }
-        }
+        // Marco base ergonómico en deg=95° (pulgar +4 cm arriba del meñique, muñeca natural sin hiper-angulación)
+        const baseRad = (95 * Math.PI) / 180;
+        const cb = Math.cos(baseRad), sb = Math.sin(baseRad);
+        const bmX = lx * cb + ux * sb;
+        const bmY = ly * cb + uy * sb;
+        const bmZ = lz * cb + uz * sb;
+        const bpX = by * bmZ - bz * bmY;
+        const bpY = bz * bmX - bx * bmZ;
+        const bpZ = bx * bmY - by * bmX;
+
+        const wm = worldPose.markDir;
+        const cosA = wm[0] * bmX + wm[1] * bmY + wm[2] * bmZ;
+        const sinA = wm[0] * bpX + wm[1] * bpY + wm[2] * bpZ;
+        let deltaRad = Math.atan2(sinA, cosA);
+        if (deltaRad > Math.PI * 0.5) deltaRad -= Math.PI;
+        if (deltaRad < -Math.PI * 0.5) deltaRad += Math.PI;
+        const followRad = Math.max(-0.38, Math.min(0.38, deltaRad * 0.22));
+        const cf = Math.cos(followRad), sf = Math.sin(followRad);
+        const hmX = bmX * cf + bpX * sf;
+        const hmY = bmY * cf + bpY * sf;
+        const hmZ = bmZ * cf + bpZ * sf;
+        const hpX = by * hmZ - bz * hmY;
+        const hpY = bz * hmX - bx * hmZ;
+        const hpZ = bx * hmY - by * hmX;
+
+        handPose = {
+          origin: worldPose.origin,
+          beamDir: [bx, by, bz],
+          markDir: [hmX, hmY, hmZ],
+          planeNormal: [hpX, hpY, hpZ],
+        };
+        handManeuvers = {
+          ...maneuvers,
+          rotateDeg: Math.max(-25, Math.min(25, ((deltaRad * 180) / Math.PI) * 0.25)),
+        };
+      } else if (side === "left") {
+        handPose = {
+          origin: worldPose.origin,
+          beamDir: worldPose.beamDir,
+          markDir: [-worldPose.markDir[0], -worldPose.markDir[1], -worldPose.markDir[2]],
+          planeNormal: [-worldPose.planeNormal[0], -worldPose.planeNormal[1], -worldPose.planeNormal[2]],
+        };
+        handManeuvers = {
+          ...maneuvers,
+          tiltDeg: -maneuvers.tiltDeg,
+          rockDeg: -maneuvers.rockDeg,
+        };
       }
-
-      const handManeuvers = side === "left"
-        ? {
-            ...maneuvers,
-            tiltDeg: -maneuvers.tiltDeg,
-            rockDeg: -maneuvers.rockDeg,
-          }
-        : maneuvers;
 
       const contactPacket = {
         pose: handPose,
@@ -593,6 +596,12 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         }
       );
       lastWarmJoints = handResult.joints;
+
+      // EC-18: Evitar muñeca hiper-angulada/deformada cuando el antebrazo está oculto (puño neutro alineado a la mano)
+      if (!effForearm && handResult.frames?.wrist) {
+        handResult.frames.forearmDistal = handResult.frames.wrist;
+        handResult.frames.elbow = handResult.frames.wrist;
+      }
 
       const procDyn = evaluateProceduralDynamics(handResult, contactPacket, effProc);
       const theme = visualStyle === "paper" ? "paper" : "atlas";
