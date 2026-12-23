@@ -6,7 +6,7 @@
   <title>Eco Corazón · Level 1 Ultrasound &amp; Probe Movement Trainer</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect x='1.5' y='1.5' width='33' height='33' rx='9' fill='%2314171c' stroke='%2338bfa9' stroke-width='2'/%3E%3Cpath d='M18 28.2C18 28.2 8.8 22.3 8.8 14.9C8.8 11.4 11.4 9 14.4 9C16.2 9 17.4 9.9 18 11.2C18.6 9.9 19.8 9 21.6 9C24.6 9 27.2 11.4 27.2 14.9C27.2 22.3 18 28.2 18 28.2Z' fill='none' stroke='%2338bfa9' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M10.5 17.5H14.2L16 13.6L18.4 21.4L20.4 16.2L21.9 17.5H25.5' fill='none' stroke='%23e2b54d' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <meta name="description" content="Entrenador interactivo 3D/2D de ecografía Nivel 1: 3 capas independientes (Superficie AngioTAC / Antebrazo Netter, Estructuras con compresión y Transductor con Notch), 8 cortes cardíacos, gizmos Blender, soporte Samsung Tablet/S-Pen y paletas estilo Zelda Hyrule." />
-  <link rel="stylesheet" href="./styles.css?v=20261223ec14" />
+  <link rel="stylesheet" href="./styles.css?v=20261223ec15" />
   <link rel="stylesheet" href="./lapiz-spen-simulado/spen-layer.css?v=20261221tab06" />
   <link rel="stylesheet" href="./notas-captura-spen/notes-capture.css?v=20261220k" />
 </head>
@@ -457,6 +457,43 @@
           <div class="wg-row"><span class="wg-tag">Notch (reloj)</span><span id="wg-notch" style="color:var(--amber-text);font-weight:600;">Hombro derecho (10–11 h)</span></div>
           <div class="wg-row"><span class="wg-tag">Qué ver 2D</span><span id="wg-see">VD arriba, septo continuo con aorta, mitral, VI y AI.</span></div>
           <div id="wg-tip" class="wg-tip">Siguiente paso: pulsa <strong>W · Rotate +90°</strong> para pasar de PLAX a PSAX.</div>
+        </div>
+      </section>
+
+      <!-- EC-15: TÓRAX · PERSONALIZACIÓN CLARA DE PIEL Y ESTRUCTURAS (visible arriba en 4. Tórax) -->
+      <section id="card-thorax-quick" class="panel-card windows-card" style="display:none;" aria-label="Tórax · Piel y Estructuras">
+        <div class="panel-head">
+          <h2 class="panel-title"><span class="layer-dot l1"></span>Tórax · Piel y Estructuras</h2>
+          <span style="font-size:10px;color:var(--teal);font-weight:700;">1 Toque</span>
+        </div>
+        <div class="ec-acc-body" style="padding:0;gap:6px;">
+          <div class="ec-pill-grid" role="group" aria-label="Estilo rápido de piel torácica">
+            <button type="button" data-tx-skin="translucent" class="is-active">Piel Transl.</button>
+            <button type="button" data-tx-skin="relief">Relieve</button>
+            <button type="button" data-tx-skin="solid">Sólida</button>
+            <button type="button" data-tx-skin="off">Sin Piel</button>
+          </div>
+          <div class="ec-slider-row">
+            <label for="sl-tx-quick-opacity">Opacidad piel tórax</label>
+            <span class="ec-val" id="val-tx-quick-opacity">28%</span>
+            <input id="sl-tx-quick-opacity" type="range" min="0" max="100" step="2" value="28" />
+          </div>
+          <div class="ec-pill-grid" role="group" aria-label="Parrilla costal">
+            <button type="button" data-tx-toggle="showRibs" class="is-active">Costillas</button>
+            <button type="button" data-tx-toggle="showSternum" class="is-active">Esternón</button>
+            <button type="button" data-tx-toggle="showCartilage" class="is-active">Cartílagos</button>
+          </div>
+          <div class="ec-pill-grid" role="group" aria-label="Órganos torácicos">
+            <button type="button" data-tx-toggle="showHeartNih" class="is-active">Corazón</button>
+            <button type="button" data-tx-toggle="showPericardium" class="is-active">Pericardio</button>
+            <button type="button" data-tx-toggle="showLungs" class="is-active">Pulmones</button>
+          </div>
+          <div class="ec-pill-grid" role="group" aria-label="Diafragma, Hígado y Movimiento">
+            <button type="button" data-tx-toggle="showDiaphragm" class="is-active">Diafragma</button>
+            <button type="button" data-tx-toggle="showLiver" class="is-active">Hígado</button>
+            <button type="button" data-tx-toggle="playPulse" class="is-active">♥ Latido</button>
+            <button type="button" data-tx-toggle="playResp" class="is-active">🌬 Resp.</button>
+          </div>
         </div>
       </section>
 
@@ -1437,6 +1474,6 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=20261223ec14"></script>
+  <script type="module" src="./src/main.js?v=20261223ec15"></script>
 </body>
 </html>

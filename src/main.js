@@ -1506,8 +1506,25 @@ function orbitCameraFree360(dx, dy, speed = 0.008) {
   state.camera.quat = orbitQuaternion(q, dx, dy, speed);
 }
 
+function syncYawPitchFromCameraQuat(cam = state.camera) {
+  if (!cam || !cam.quat) return;
+  const basis = viewport3d.lastCamBasis;
+  if (basis && basis.forward) {
+    // eye = target - forward * dist -> dirFromTarget = -forward = [sin(yaw)*cos(pitch), sin(pitch), cos(yaw)*cos(pitch)]
+    const dx = -basis.forward[0];
+    const dy = -basis.forward[1];
+    const dz = -basis.forward[2];
+    const len = Math.hypot(dx, dy, dz) || 1;
+    cam.pitch = clampNum(Math.asin(clampNum(dy / len, -0.995, 0.995)), -1.42, 1.42);
+    cam.yaw = Math.atan2(dx, dz);
+  }
+}
+
 function clearCameraQuat(cam = state.camera) {
-  if (cam && cam.quat) delete cam.quat;
+  if (cam && cam.quat) {
+    syncYawPitchFromCameraQuat(cam);
+    delete cam.quat;
+  }
 }
 
 const axisGizmo = new AxisGizmo(
@@ -3137,7 +3154,26 @@ function syncUiFromState() {
     slSlideY.max = String(syMax);
   }
   $("card-windows").style.display = isHeartMode ? "flex" : "none";
+  if ($("card-thorax-quick")) {
+    $("card-thorax-quick").style.display = isHeartMode ? "flex" : "none";
+  }
   if (isHeartMode) {
+    // EC-15: Sincronizar tarjeta rápida Tórax · Piel y Estructuras
+    for (const btn of document.querySelectorAll("[data-tx-skin]")) {
+      const m = btn.dataset.txSkin;
+      const active =
+        m === "off" ? !state.showSkin
+        : m === "translucent" ? (state.showSkin && state.surfaceOpacity <= 0.40)
+        : m === "relief" ? (state.showSkin && state.surfaceOpacity > 0.40 && state.surfaceOpacity < 0.78)
+        : (state.showSkin && state.surfaceOpacity >= 0.78);
+      btn.classList.toggle("is-active", active);
+    }
+    if ($("sl-tx-quick-opacity")) $("sl-tx-quick-opacity").value = String(Math.round(state.surfaceOpacity * 100));
+    if ($("val-tx-quick-opacity")) $("val-tx-quick-opacity").textContent = `${Math.round(state.surfaceOpacity * 100)}%`;
+    for (const btn of document.querySelectorAll("[data-tx-toggle]")) {
+      const key = btn.dataset.txToggle;
+      btn.classList.toggle("is-active", Boolean(state[key]));
+    }
     $("chk-window-spots").checked = state.showWindowSpots;
     if ($("btn-thorax-explore")) {
       $("btn-thorax-explore").classList.toggle("is-active", state.thoraxExploreMode);
@@ -4254,6 +4290,37 @@ $("btn-arm-blender")?.addEventListener("click", () => {
 });
 $("btn-fix-surface-done").addEventListener("click", fixSurfaceAndReturn);
 $("btn-center-surf").addEventListener("click", centerSurface);
+// EC-15: Controles rápidos de Piel y Estructuras en 4. Tórax
+for (const btn of document.querySelectorAll("[data-tx-skin]")) {
+  btn.addEventListener("click", () => {
+    const m = btn.dataset.txSkin;
+    if (m === "off") {
+      state.showSkin = false;
+    } else if (m === "translucent") {
+      state.showSkin = true; state.thoraxReliefView = false; state.surfaceOpacity = 0.28;
+    } else if (m === "relief") {
+      state.showSkin = true; state.thoraxReliefView = true; state.surfaceOpacity = 0.62;
+    } else {
+      state.showSkin = true; state.thoraxReliefView = true; state.surfaceOpacity = 0.92;
+    }
+    syncUiFromState();
+  });
+}
+$("sl-tx-quick-opacity")?.addEventListener("input", (e) => {
+  state.showSkin = Number(e.target.value) > 0;
+  state.surfaceOpacity = Number(e.target.value) / 100;
+  syncUiFromState();
+});
+for (const btn of document.querySelectorAll("[data-tx-toggle]")) {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.txToggle;
+    if (key in state) {
+      state[key] = !state[key];
+      syncUiFromState();
+    }
+  });
+}
+
 $("btn-reset-surf-tf").addEventListener("click", () => {
   state.surfaceTransform = { rx: 0, ry: 0, rz: 0, tx: 0, ty: 0, tz: 0, scale: 1.0 };
   syncUiFromState();
@@ -4838,15 +4905,24 @@ function updateOverlayPins(pins) {
   }
 }
 
+function computeAdaptiveMaxDpr() {
+  // En escenas ligeras (1. Sonda, 2. Superficies, 3. Brazo) mantiene HD constante (maxDpr: 2.5);
+  // en 4. Tórax (+150k triángulos) adapta según el tiempo real de GPU para nunca trabarse en tablet.
+  if (state.anatomyPack !== "heart") return 2.5;
+  if (emaGpuFrameMs > 38) return 1.35;
+  if (emaGpuFrameMs > 24) return 1.65;
+  return 2.0;
+}
+
 function renderCameraOnlyMain(isInteracting = false) {
   if (!cachedMainScene) return false;
-  // Calidad HD constante al hacer zoom, pan y orbit (sin bajar DPR ni degradar contornos)
-  const fastMode = emaGpuFrameMs > 75;
+  const isThoraxHeavy = state.anatomyPack === "heart";
+  const fastMode = isThoraxHeavy ? emaGpuFrameMs > 36 : emaGpuFrameMs > 75;
   viewport3d.render({
     ...cachedMainScene.renderArgs,
     camera: state.camera,
     fastOutlineMode: fastMode,
-    maxDpr: 2.5,
+    maxDpr: computeAdaptiveMaxDpr(),
   });
   axisGizmo.render(viewport3d.lastCamBasis);
   updateOverlayPins(cachedMainScene.pins);
@@ -5563,8 +5639,8 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   viewport3d.render({
     ...renderArgs,
     camera: state.camera,
-    fastOutlineMode: emaGpuFrameMs > 75,
-    maxDpr: 2.5,
+    fastOutlineMode: state.anatomyPack === "heart" ? emaGpuFrameMs > 36 : emaGpuFrameMs > 75,
+    maxDpr: computeAdaptiveMaxDpr(),
   });
 
   // Render interactive Blender XYZ Axis Gizmo synced to live camera orientation
@@ -5854,7 +5930,7 @@ function tick(now) {
   // Smooth glide when switching between the Cardiac Windows (PLAX -> PSAX -> A4C -> A5C -> Subx)
   let gliding = false;
   if (currentHeartBasePose !== targetHeartBasePose) {
-    const kPose = isSlowGpu ? 0.55 : 1 - Math.exp(-8.5 * dt);
+    const kPose = 1 - Math.exp(-8.5 * Math.min(dt, 0.05));
     const dOrig = Math.hypot(
       targetHeartBasePose.origin[0] - currentHeartBasePose.origin[0],
       targetHeartBasePose.origin[1] - currentHeartBasePose.origin[1],
@@ -5873,22 +5949,23 @@ function tick(now) {
     }
   }
 
-  // Smooth camera glide when clicking an Acoustic Window preset
+  // Smooth camera glide when clicking an Acoustic Window preset (EC-15: sincroniza yaw/pitch desde quat sin salto!)
   if (targetCamera) {
     stopCamInertia();
     clearCameraQuat(state.camera);
-    const kCam = isSlowGpu ? 0.55 : 1 - Math.exp(-7.0 * dt);
-    state.camera.yaw += (targetCamera.yaw - state.camera.yaw) * kCam;
+    const kCam = 1 - Math.exp(-7.5 * Math.min(dt, 0.05));
+    const dYaw = shortestAngleRad(state.camera.yaw, targetCamera.yaw);
+    state.camera.yaw += dYaw * kCam;
     state.camera.pitch += (targetCamera.pitch - state.camera.pitch) * kCam;
     state.camera.distance += (targetCamera.distance - state.camera.distance) * kCam;
     state.camera.target[0] += (targetCamera.target[0] - state.camera.target[0]) * kCam;
     state.camera.target[1] += (targetCamera.target[1] - state.camera.target[1]) * kCam;
     state.camera.target[2] += (targetCamera.target[2] - state.camera.target[2]) * kCam;
     const rem =
-      Math.abs(targetCamera.yaw - state.camera.yaw) +
+      Math.abs(dYaw) +
       Math.abs(targetCamera.pitch - state.camera.pitch) +
       Math.abs(targetCamera.distance - state.camera.distance) * 0.05;
-    if (rem < 0.005) targetCamera = null;
+    if (rem < 0.006) targetCamera = null;
     else gliding = true;
   }
 
@@ -5959,14 +6036,17 @@ function tick(now) {
     state.playPulse &&
     !state.isFrozen &&
     activePointers.size === 0 &&
-    !inertiaActive;
+    !inertiaActive &&
+    !gliding;
 
   const isHeart = state.anatomyPack === "heart";
   const isSoft = viewport3d.isSoftwareGpu;
-  // EC-14: Fluidez 60 FPS en GPU hardware (16 ms piso) para corazón, diafragma, tórax y piel
+  // EC-15: 60 FPS en escenas ligeras (16 ms), adaptativo suave en 4. Tórax (+150k tris) para nunca trabar el tacto
   const min3dPulseMs = isSoft
     ? (isHeart ? 180 : 140)
-    : Math.max(16, Math.min(90, emaGpuFrameMs * 1.25));
+    : isHeart
+      ? Math.max(32, Math.min(115, emaGpuFrameMs * 1.55))
+      : Math.max(16, Math.min(75, emaGpuFrameMs * 1.25));
 
   const wants3dPulse = canPulse && (now - last3dPulseTs >= min3dPulseMs);
   const advancePhase = () => {

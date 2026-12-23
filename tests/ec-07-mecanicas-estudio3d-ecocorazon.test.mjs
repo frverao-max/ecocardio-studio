@@ -44,7 +44,7 @@ test("EC-07 b: Y-Orbit libre 360°, 2 dedos computeTwoFingerGesture y calidad HD
   assert.ok(mainJs.includes('state.gestureMode !== "pan" && state.gestureMode !== "orbit"'), "Y Orbit no debe ser interceptado por sonda/gizmo");
   assert.ok(!mainJs.includes("maxDpr: isInteracting ? 1.35"), "No debe bajar maxDpr a 1.35 al hacer zoom o mover la cámara");
   assert.ok(!mainJs.includes("maxDpr: isUserInteracting ? 1.35"), "No debe bajar maxDpr a 1.35 durante interacción");
-  assert.ok(mainJs.includes("maxDpr: 2.5"), "Debe mantener calidad HD constante (maxDpr: 2.5)");
+  assert.ok(mainJs.includes("return 2.5") || mainJs.includes("maxDpr: 2.5"), "Debe mantener calidad HD constante (2.5) en escenas ligeras");
   assert.ok(webglJs.includes("Math.min(3.0, Math.max(1.0, maxDprOverride))"), "webgl3d.js debe permitir DPR HD hasta 3.0");
 });
 

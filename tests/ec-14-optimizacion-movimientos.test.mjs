@@ -93,11 +93,15 @@ test("EC-14 b: Mano con traslación rígida respiratoria (< 2.5 ms vs ~35 ms) + 
   assert.strictEqual(n1.positions, n2.positions, "buildFcoRealNailMesh debe reutilizar el mismo Float32Array (0 allocs/frame)");
 });
 
-test("EC-14 c: Wiring 60 FPS en src/main.js y anti-caché ?v=20261223ec14", () => {
+test("EC-14 c + EC-15: Wiring 60 FPS adaptativo, panel Tórax Piel/Estructuras y animación suave de ventanas", () => {
   const html = fs.readFileSync(path.resolve("index.html"), "utf8");
   const mainJs = fs.readFileSync(path.resolve("src/main.js"), "utf8");
-  assert.ok(mainJs.includes("Math.max(16, Math.min(90"), "min3dPulseMs debe permitir 60 FPS (16 ms piso) en GPU hardware");
+  assert.ok(mainJs.includes("Math.max(16, Math.min(75"), "min3dPulseMs debe permitir 60 FPS (16 ms piso) en escenas ligeras");
+  assert.ok(mainJs.includes("computeAdaptiveMaxDpr"), "src/main.js debe usar DPR adaptativo en 4. Tórax para fluidez en tablet");
+  assert.ok(mainJs.includes("syncYawPitchFromCameraQuat"), "targetCamera debe sincronizar yaw/pitch desde camera.quat sin saltos");
   assert.ok(mainJs.includes("showRibs: state.showRibs"), "src/main.js debe pasar visibilityFlags a applyThoraxRespiration");
   assert.ok(mainJs.includes("state.showSurface && state.showSkin"), "src/main.js debe omitir applySkinPhysics si la piel está oculta");
-  assert.ok(html.includes("./styles.css?v=20261223ec14") && html.includes("./src/main.js?v=20261223ec14"), "index.html debe cargar ?v=20261223ec14");
+  assert.ok(html.includes('id="card-thorax-quick"') && html.includes('data-tx-skin="translucent"') && html.includes('data-tx-toggle="showDiaphragm"'), "index.html debe incluir el panel claro Tórax · Piel y Estructuras");
+  assert.match(html, /\.\/styles\.css\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar styles.css actualizado");
+  assert.match(html, /\.\/src\/main\.js\?v=2026122\d(?:ec\d+|mpro\d+)/, "index.html debe cargar src/main.js actualizado");
 });
