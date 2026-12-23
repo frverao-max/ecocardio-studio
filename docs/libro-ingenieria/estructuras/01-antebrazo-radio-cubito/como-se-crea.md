@@ -48,3 +48,13 @@ Los vértices de `radiusPos`, `ulnaPos` y la membrana (`Float32Array`) + normale
 
 ## 7. Cómo reutilizar y calibrar
 Importa `solveIsolatedArmHandFK` sin DOM en cualquier otro proyecto o simulador. Para auditar y optimizar el acople radiocarpiano usa `herramientas/auto-calibrador.mjs` manteniendo fijos los ángulos verificados (`22.8°` / `13.5°`).
+
+
+---
+
+## Actualización `M-PRO-38` (2026-12-22) · Fase 2: 16 músculos diferenciados + tendones del antebrazo y 19 intrínsecos de mano con picking individual Netter
+
+- **Compartimento anterior del antebrazo (8 músculos · Netter Lám. 432–435):** `muscle_pronator_teres`, `muscle_flexor_carpi_radialis` (+ tendón), `muscle_palmaris_longus` (+ tendón), `muscle_flexor_carpi_ulnaris` (+ tendón), `muscle_flexor_digitorum_superficialis` (+ tendón), `muscle_flexor_digitorum_profundus` (+ tendón), `muscle_flexor_pollicis_longus` (+ tendón), `muscle_pronator_quadratus`.
+- **Compartimento posterior/lateral del antebrazo (8 músculos · Netter Lám. 436–438):** `muscle_brachioradialis` (+ tendón), `muscle_extensor_carpi_radialis_longus` (+ tendón), `muscle_extensor_carpi_radialis_brevis` (+ tendón), `muscle_extensor_digitorum` (+ tendón), `muscle_extensor_digiti_minimi` (+ tendón), `muscle_extensor_carpi_ulnaris` (+ tendón), `muscle_supinator`, `muscle_apl_epb_epl` (+ tendón).
+- **19 músculos intrínsecos de la mano separados individualmente:** tenar (4), hipotenar (4), interóseos dorsales (4), interóseos palmares (3) y lumbricales (4), 100% acoplados al Motor Procedural (`muscleScale`, `forearmScale`, `tendonRelief`, `liveContraction`).
+- **Prueba automatizada:** `tests/m-pro-38-musculos-antebrazo-mano-netter.test.mjs` (`23/23` en verde).

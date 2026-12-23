@@ -47,7 +47,7 @@ import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
 } from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261222mpro36";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro37";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro38";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
@@ -62,7 +62,7 @@ import {
   VFX_HIGHLIGHT_STYLES,
   resolveAnatomyInspectorCard,
   applySelectionVfxToDrawItems,
-} from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261222mpro37";
+} from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261222mpro38";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
