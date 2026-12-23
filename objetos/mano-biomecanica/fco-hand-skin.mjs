@@ -1098,9 +1098,24 @@ export function buildFcoRealNailMesh(fcoMesh, fingerIndex = -1, offsetCm = 0.014
   }
   if (totalVerts === 0 || totalIdx === 0) return null;
 
-  const positions = new Float32Array(totalVerts * 3);
-  const normals = new Float32Array(totalVerts * 3);
-  const indices = new Uint32Array(totalIdx);
+  // EC-14: Pool de buffers reutilizables por dedo (0 asignaciones Float32Array/Uint32Array por frame)
+  const poolKey = `${fingerIndex}_${isRight ? 1 : 0}`;
+  if (!fcoMesh._nailBufPool) fcoMesh._nailBufPool = new Map();
+  let entry = fcoMesh._nailBufPool.get(poolKey);
+  if (!entry || entry.positions.length !== totalVerts * 3 || entry.indices.length !== totalIdx) {
+    entry = {
+      positions: new Float32Array(totalVerts * 3),
+      normals: new Float32Array(totalVerts * 3),
+      indices: new Uint32Array(totalIdx),
+      indicesFilled: false,
+      bounds: { min: [0, 0, 0], max: [0, 0, 0], center: [0, 0, 0], radius: 0 },
+      _gpuVersion: 0,
+    };
+    fcoMesh._nailBufPool.set(poolKey, entry);
+  }
+  const positions = entry.positions;
+  const normals = entry.normals;
+  const indices = entry.indices;
 
   let vOff = 0;
   let iOff = 0;
@@ -1138,14 +1153,18 @@ export function buildFcoRealNailMesh(fcoMesh, fingerIndex = -1, offsetCm = 0.014
       if (y < minY) minY = y; if (y > maxY) maxY = y;
       if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
     }
-    for (let k = 0; k < srcIdx.length; k++) {
-      indices[iOff + k] = srcIdx[k] + vOff;
+    if (!entry.indicesFilled) {
+      for (let k = 0; k < srcIdx.length; k++) {
+        indices[iOff + k] = srcIdx[k] + vOff;
+      }
     }
     vOff += vIds.length;
     iOff += srcIdx.length;
   }
+  entry.indicesFilled = true;
 
   const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+  entry._gpuVersion = ((entry._gpuVersion || 0) + 1) | 0;
   return {
     positions,
     normals,
@@ -1156,6 +1175,7 @@ export function buildFcoRealNailMesh(fcoMesh, fingerIndex = -1, offsetCm = 0.014
       center: [cx, cy, cz],
       radius: Math.hypot(maxX - cx, maxY - cy, maxZ - cz),
     },
+    _gpuVersion: entry._gpuVersion,
   };
 }
 

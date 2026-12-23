@@ -1337,14 +1337,18 @@ export class ThoraxSurfaceField {
   applySkinPhysics(skinStructure, contact, insp01 = 0) {
     if (!skinStructure || !skinStructure.restPositions || !skinStructure.mesh) return;
     const indentCm = contact ? contact.effectiveIndentCm : 0;
-    const qInsp = insp01 < 0.002 ? 0 : Math.round(insp01 * 64) / 64;
+    // EC-14: 128 pasos de cuantización (sincronizado con tórax/diafragma) + inlining zero-GC + normales solo si cambia indentación
+    const qInsp = insp01 < 0.002 ? 0 : Math.round(insp01 * 128) / 128;
     const qIndent = indentCm < 0.004 || !contact ? 0 : Math.round(indentCm * 100) / 100;
     const sp = contact?.surfacePoint || [0, 0, 8];
-    const sig = qIndent > 0
-      ? `${qInsp}|${qIndent}|${Math.round(sp[0] * 10)},${Math.round(sp[1] * 10)},${Math.round(sp[2] * 10)}`
-      : `${qInsp}|0`;
+    const indentSig = qIndent > 0
+      ? `${qIndent}|${Math.round(sp[0] * 10)},${Math.round(sp[1] * 10)},${Math.round(sp[2] * 10)}`
+      : "0";
+    const sig = `${qInsp}|${indentSig}`;
     if (skinStructure._lastSkinPhysSig === sig) return;
+    const indentChanged = skinStructure._lastSkinIndentSig !== indentSig;
     skinStructure._lastSkinPhysSig = sig;
+    skinStructure._lastSkinIndentSig = indentSig;
 
     const needsResp = qInsp > 0;
     const needsIndent = qIndent > 0;
@@ -1373,7 +1377,11 @@ export class ThoraxSurfaceField {
     const spX = sp[0], spY = sp[1], spZ = sp[2];
     const snX = sn[0], snY = sn[1], snZ = sn[2];
     const sigmaSq = contact && contact.tissueType === "subcostal" ? 11.5 : 6.2;
+    const invSigmaSq = 1 / sigmaSq;
     const maxDistSq = sigmaSq * 4.5;
+    const kLat = 0.85 * qInsp;
+    const kY = 0.55 * qInsp;
+    const kZ = 0.72 * qInsp;
     let minX = Infinity, minY = Infinity, minZ = Infinity;
     let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
 
@@ -1383,10 +1391,19 @@ export class ThoraxSurfaceField {
       let z = rest[i + 2];
 
       if (needsResp) {
-        const [dx, dy, dz] = computeThoraxRespDelta(x, y, z, qInsp);
-        x += dx;
-        y += dy;
-        z += dz;
+        // Inline zero-GC de computeThoraxRespDelta (evita 5.734 asignaciones de array por frame)
+        const antRaw = (z + 8.5) * (1 / 16.5);
+        const antW = antRaw < 0 ? 0 : antRaw > 1 ? 1 : antRaw;
+        const lowRaw = (4.0 - y) * (1 / 14.0);
+        const lowW = lowRaw < 0 ? 0 : lowRaw > 1 ? 1 : lowRaw;
+        const absX = x < 0 ? -x : x;
+        const latMag = absX > 12.0 ? 1.0 : absX * (1 / 12.0);
+        const ribRaw = (absX - 1.5) * (1 / 8.5);
+        const ribW = ribRaw < 0 ? 0 : ribRaw > 1 ? 1 : ribRaw;
+        const blend = 1 - ribW + ribW * antW;
+        x += (x < 0 ? -1 : x > 0 ? 1 : 0) * latMag * ribW * (0.45 + 0.55 * lowW) * kLat * antW;
+        y += kY * blend;
+        z += kZ * (0.65 + 0.35 * lowW) * blend;
       }
 
       if (needsIndent) {
@@ -1395,7 +1412,7 @@ export class ThoraxSurfaceField {
         const rz = z - spZ;
         const distSq = rx * rx + ry * ry + rz * rz;
         if (distSq < maxDistSq) {
-          const w = Math.exp(-distSq / sigmaSq);
+          const w = Math.exp(-distSq * invSigmaSq);
           x -= snX * qIndent * w;
           y -= snY * qIndent * w;
           z -= snZ * qIndent * w;
@@ -1410,9 +1427,12 @@ export class ThoraxSurfaceField {
       if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
     }
 
-    // Only recompute vertex normals when local probe indentation actually creates a dimple!
-    if (needsIndent) {
+    // Recalcular normales solo cuando cambia la indentación local (nunca en respiración pura)
+    if (needsIndent && indentChanged) {
       skinStructure.mesh.normals = computeVertexNormals(out, skinStructure.mesh.indices);
+      skinStructure.mesh._normalsDirty = true;
+    } else if (!needsIndent && indentChanged && skinStructure._restNormals) {
+      skinStructure.mesh.normals.set(skinStructure._restNormals);
       skinStructure.mesh._normalsDirty = true;
     }
     let b = skinStructure.mesh.bounds;

@@ -11,12 +11,12 @@
  */
 
 import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222ec13";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222ec13";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261223ec14";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
   buildFcoRealNailMesh,
-} from "./fco-hand-skin.mjs?v=20261222ec13";
+} from "./fco-hand-skin.mjs?v=20261223ec14";
 import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220k";
 import {
   PROCEDURAL_PRESETS,
@@ -132,6 +132,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
   let fcoParsed = parsedFco || null;
   let fcoSkin = parsedFco ? createFcoHandSkinInstance(parsedFco) : null;
   let lastSig = "";
+  let lastNonOriginSig = "";
+  let lastOrigin = null;
   let cachedItems = [];
   let lastWarmKey = "";
   let lastWarmJoints = null;
@@ -208,6 +210,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       fcoParsed = parsed;
       fcoSkin = createFcoHandSkinInstance(parsed);
       lastSig = "";
+      lastNonOriginSig = "";
+      lastOrigin = null;
       cachedItems = [];
       lastWarmJoints = null;
       return fcoSkin;
@@ -304,6 +308,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
     /** Invalida manualmente la caché (p. ej. tras cambiar de escena o superficie). */
     invalidate() {
       lastSig = "";
+      lastNonOriginSig = "";
+      lastOrigin = null;
       cachedItems = [];
     },
 
@@ -383,6 +389,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       const effOutline = skinOutline !== false;
       const effCoupling = colorCoupling !== false;
 
+      const orig = worldPose.origin;
       const sig = makePoseSig(
         worldPose,
         probeType,
@@ -410,13 +417,63 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         return cachedItems;
       }
 
+      // EC-14: Ruta ultrarrápida (<0.25 ms vs ~35 ms IK+skinning) para traslación rígida pura (respiración del tórax!)
+      // Si orientación, maniobras, agarre y capas no cambiaron y solo trasladó worldPose.origin (< 2.5 cm), trasladar mallas in-place.
+      const nonOriginSig = makePoseSig(
+        { origin: [0, 0, 0], beamDir: worldPose.beamDir, markDir: worldPose.markDir, planeNormal: worldPose.planeNormal },
+        probeType,
+        maneuvers,
+        side,
+        handMode,
+        visualStyle,
+        isInteracting,
+        useFco,
+        effScale,
+        Boolean(projectSurfacePoint),
+        effForearm,
+        gripId,
+        effSkinRgb,
+        effOpacity,
+        effLayers,
+        effProfile,
+        effProc,
+        effShininess,
+        effOutline,
+        effCoupling
+      );
+      if (nonOriginSig === lastNonOriginSig && lastOrigin && cachedItems.length > 0) {
+        const dx = orig[0] - lastOrigin[0];
+        const dy = orig[1] - lastOrigin[1];
+        const dz = orig[2] - lastOrigin[2];
+        if (Math.hypot(dx, dy, dz) < 2.5) {
+          for (let idx = 0; idx < cachedItems.length; idx++) {
+            const m = cachedItems[idx]?.mesh;
+            if (!m || !m.positions) continue;
+            const pos = m.positions;
+            for (let k = 0; k < pos.length; k += 3) {
+              pos[k] += dx;
+              pos[k + 1] += dy;
+              pos[k + 2] += dz;
+            }
+            if (m.bounds && m.bounds.min && m.bounds.max && m.bounds.center) {
+              m.bounds.min[0] += dx; m.bounds.min[1] += dy; m.bounds.min[2] += dz;
+              m.bounds.max[0] += dx; m.bounds.max[1] += dy; m.bounds.max[2] += dz;
+              m.bounds.center[0] += dx; m.bounds.center[1] += dy; m.bounds.center[2] += dz;
+            }
+            m._gpuVersion = ((m._gpuVersion || 0) + 1) | 0;
+          }
+          lastOrigin = [orig[0], orig[1], orig[2]];
+          lastSig = sig;
+          return cachedItems;
+        }
+      }
+
       const warmKey = `${probeType}|${side}|${gripId}|${effProfile}|${useFco ? 1 : 0}`;
       if (warmKey !== lastWarmKey) {
         lastWarmJoints = null;
         lastWarmKey = warmKey;
       }
 
-      const orig = worldPose.origin;
       const scaledProjectPoint = typeof projectSurfacePoint === "function"
         ? (needsScale
             ? (pt) => {
@@ -541,6 +598,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       const tagged = needsScale ? scaleItemsAroundOrigin(taggedRaw, orig, effScale) : taggedRaw;
 
       lastSig = sig;
+      lastNonOriginSig = nonOriginSig;
+      lastOrigin = [orig[0], orig[1], orig[2]];
       cachedItems = tagged;
       return tagged;
     },

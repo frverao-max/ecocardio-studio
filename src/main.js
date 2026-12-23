@@ -28,7 +28,7 @@ import {
   updateCardiopulmonaryHeart,
   applyThoraxRespiration,
   evaluateRespiration,
-} from "./cardiopulmonary-kinematics.js?v=20261221ec04";
+} from "./cardiopulmonary-kinematics.js?v=20261223ec14";
 import { Viewport3D } from "./webgl3d.js?v=20261222ec07";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
@@ -40,7 +40,7 @@ import {
 import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=20261220k";
 import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261221tab01";
 import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220k";
-import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261220k";
+import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261223ec14";
 import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261222ec07";
 import {
   ECO_PATIENT_PRESETS,
@@ -68,7 +68,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261222ec13";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec14";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -1060,8 +1060,12 @@ function updateNihHeartKinematics(kin, respState, skip3D = false) {
       cardiacProc: ep,
     }
   );
-  if (!skip3D && state.surfaceType === "thorax" && surfaceSets.thorax) {
-    applyThoraxRespiration(surfaceSets.thorax, respState, state.playResp, state.respAmp, ep);
+  if (!skip3D && state.surfaceType === "thorax" && surfaceSets.thorax && state.showSurface) {
+    applyThoraxRespiration(surfaceSets.thorax, respState, state.playResp, state.respAmp, ep, {
+      showRibs: state.showRibs,
+      showSternum: state.showSternum,
+      showCartilage: state.showCartilage,
+    });
   }
 }
 
@@ -4986,7 +4990,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         ? `${tc.surfacePoint[0].toFixed(2)},${tc.surfacePoint[1].toFixed(2)},${tc.surfacePoint[2].toFixed(2)},${tc.effectiveIndentCm.toFixed(3)},${tc.boneBlocked ? 1 : 0},${tc.tissueType}`
         : "none";
       const thoraxSkinSig = `${state.surfaceType}|${inspForSkin.toFixed(3)}|${tcSig}|${hasSurfTf ? 1 : 0}|${state.autoAlignToSurface ? 1 : 0}`;
-      if (forceMonitor || (pulseTick && state.playResp) || thoraxSkin !== lastThoraxSkinRef || thoraxSkinSig !== lastThoraxSkinSig || hasSurfTf) {
+      if (state.showSurface && state.showSkin && (forceMonitor || (pulseTick && state.playResp) || thoraxSkin !== lastThoraxSkinRef || thoraxSkinSig !== lastThoraxSkinSig || hasSurfTf)) {
         thoraxSurfaceField.applySkinPhysics(thoraxSkin, tc, inspForSkin);
         lastThoraxSkinRef = thoraxSkin;
         lastThoraxSkinSig = thoraxSkinSig;
@@ -5959,9 +5963,10 @@ function tick(now) {
 
   const isHeart = state.anatomyPack === "heart";
   const isSoft = viewport3d.isSoftwareGpu;
+  // EC-14: Fluidez 60 FPS en GPU hardware (16 ms piso) para corazón, diafragma, tórax y piel
   const min3dPulseMs = isSoft
     ? (isHeart ? 180 : 140)
-    : Math.max(isHeart ? 28 : 24, Math.min(120, emaGpuFrameMs * 1.45));
+    : Math.max(16, Math.min(90, emaGpuFrameMs * 1.25));
 
   const wants3dPulse = canPulse && (now - last3dPulseTs >= min3dPulseMs);
   const advancePhase = () => {

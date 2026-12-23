@@ -717,20 +717,30 @@ export function updateCardiopulmonaryHeart(
         if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (s.id === "diaphragm" || s.id === "liver") {
-      const qInsp = Math.round(insp * 80) / 80;
+      // EC-14: 128 pasos de respiración sedosa + aplanamiento fisiológico de cúpula diafragmática (zero-GC)
+      const qInsp = Math.round(insp * 128) / 128;
       if (s._lastRespInsp === qInsp) continue;
       s._lastRespInsp = qInsp;
       const dropY = respEnabled ? respState.diaphragmDescentCm * (s.id === "diaphragm" ? 1.0 : 0.85) : 0;
       const shiftZ = 0.18 * insp;
+      const isDiaph = s.id === "diaphragm";
       for (let i = 0, k = 0; i < n; i++, k += 3) {
-        const ox = rest[k], oy = rest[k + 1] - dropY, oz = rest[k + 2] + shiftZ;
+        const px = rest[k], py = rest[k + 1], pz = rest[k + 2];
+        // En el diafragma, la cúpula central desciende ~100% y la inserción costal periférica ~55% (aplanamiento real)
+        let localDrop = dropY;
+        if (isDiaph && dropY > 0.001) {
+          const r2 = (px * px + (pz - 1.0) * (pz - 1.0)) * (1 / 120.0);
+          const domeW = r2 >= 1 ? 0.55 : 1.0 - 0.45 * r2;
+          localDrop = dropY * domeW;
+        }
+        const ox = px, oy = py - localDrop, oz = pz + shiftZ;
         out[k] = ox; out[k + 1] = oy; out[k + 2] = oz;
         if (ox < minX) minX = ox; if (ox > maxX) maxX = ox;
         if (oy < minY) minY = oy; if (oy > maxY) maxY = oy;
         if (oz < minZ) minZ = oz; if (oz > maxZ) maxZ = oz;
       }
     } else if (s.id === "lungs") {
-      const qInsp = Math.round(insp * 60) / 60;
+      const qInsp = Math.round(insp * 128) / 128;
       if (s._lastRespInsp === qInsp) continue;
       s._lastRespInsp = qInsp;
       const lingAdv = respEnabled ? respState.lingulaAdvanceCm : 0;
@@ -778,7 +788,7 @@ export function updateCardiopulmonaryHeart(
  * Sternum anterior-superior lift, Costal Cartilage smooth torsion interpolation).
  * EC-01: 128-step quantization for silky smooth ribcage motion + `respAmp` scaling.
  */
-export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled, respAmp = 1.0, thoraxProc = null) {
+export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled, respAmp = 1.0, thoraxProc = null, visibilityFlags = null) {
   const amp = clamp(Number.isFinite(respAmp) ? respAmp : 1.0, 0.5, 1.6);
   const tVol = thoraxProc && Number.isFinite(thoraxProc.thoraxVolumeScale) ? clamp(thoraxProc.thoraxVolumeScale, 0.85, 1.25) : 1.0;
   const pExp = thoraxProc && Number.isFinite(thoraxProc.pulmExpansionScale) ? clamp(thoraxProc.pulmExpansionScale, 0.60, 1.60) : 1.0;
@@ -792,13 +802,23 @@ export function applyThoraxRespiration(thoraxSurfaceList, respState, respEnabled
     const s = thoraxSurfaceList[si];
     if (!s.restPositions) continue;
     if (s.id !== "ribs" && s.id !== "sternum" && s.id !== "costal_cartilage") continue;
+    if (visibilityFlags) {
+      if (s.id === "ribs" && !visibilityFlags.showRibs) continue;
+      if (s.id === "sternum" && !visibilityFlags.showSternum) continue;
+      if (s.id === "costal_cartilage" && !visibilityFlags.showCartilage) continue;
+    }
     if (s._lastThoraxResp === cacheKey) continue;
     s._lastThoraxResp = cacheKey;
 
     if (qInsp === 0 && Math.abs(qVol - 1.0) < 0.004) {
       if (s._wasRespDeformed) {
         s.mesh.positions.set(s.restPositions);
-        s.mesh.bounds = computeBounds(s.mesh.positions);
+        if (s._restBounds) {
+          writeBounds(s.mesh, s._restBounds.min[0], s._restBounds.min[1], s._restBounds.min[2], s._restBounds.max[0], s._restBounds.max[1], s._restBounds.max[2]);
+        } else {
+          s.mesh.bounds = computeBounds(s.mesh.positions);
+          s._restBounds = { min: [...s.mesh.bounds.min], max: [...s.mesh.bounds.max] };
+        }
         s.mesh._gpuVersion = (s.mesh._gpuVersion || 0) + 1;
         s._wasRespDeformed = false;
       }
