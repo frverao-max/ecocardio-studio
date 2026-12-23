@@ -50,8 +50,8 @@ test("EC-08 a: buildPatientRightHandMesh genera mano esculpida (29.489 vértices
   assert.ok(thumb[0] < index[0] && index[0] < 0 && pinky[0] > 2.0, `Pulgar (-X radial) < Índice < 0 < Meñique (+X ulnar): ${thumb[0].toFixed(2)}, ${index[0].toFixed(2)}, ${pinky[0].toFixed(2)}`);
   assert.ok(thumb[2] > index[2] && maxZ > 4.5, `Palma y pulgar deben proyectarse hacia +Z anterior (thumbZ=${thumb[2].toFixed(2)})`);
   assert.ok(Math.abs(wrist[0]) < 0.8 && Math.abs(wrist[1] + 12.55) < 1.5, `Muñeca centrada al antebrazo (${wrist.map((v) => v.toFixed(2)).join(", ")})`);
-  // EC-11: Uñas dorsales curvas D1-D5 acopladas + respuesta procedural armAdiposeMm
-  assert.ok(mesh.nailsMesh && mesh.nailsMesh.positions.length === 350 * 3, "Debe generar las 5 uñas dorsales curvas (350 vértices)");
+  // EC-11 + EC-13: Uñas dorsales reales 1:1 extraídas de fco-hand.bin (D1–D5, >1000 vértices reales) + respuesta procedural armAdiposeMm
+  assert.ok(mesh.nailsMesh && mesh.nailsMesh.positions.length > 1000 * 3, "Debe extraer las 5 uñas reales 1:1 de fco-hand.bin");
   const meshAdip = bridge.buildPatientRightHandMesh({ armAdiposeMm: 4 });
   assert.ok(meshAdip.bounds.max[0] > mesh.bounds.max[0] + 0.15, "Empalme procedural debe responder a armAdiposeMm");
   // Volumen positivo (normales exteriores intactas, sin reflexión invertida)

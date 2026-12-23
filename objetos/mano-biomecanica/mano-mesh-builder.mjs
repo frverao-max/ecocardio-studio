@@ -25,7 +25,7 @@ import {
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
 import { CARPAL_BONES_LOCAL, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { computeFcoInternalSkeleton } from "./fco-hand-skin.mjs?v=20261222mpro40";
+import { computeFcoInternalSkeleton, buildFcoRealNailMesh } from "./fco-hand-skin.mjs?v=20261222ec13";
 import { buildNetterHandForearmPieces } from "./piezas-anatomicas-netter.mjs?v=20261222mpro41";
 import { buildNetterHandMuscles } from "./musculos-mano-netter.mjs?v=20261222mpro41";
 import { buildNetterHandVesselsAndNerves } from "./vasos-mano-netter.mjs?v=20261222mpro41";
@@ -1222,94 +1222,27 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           priority: isTranslucent ? 1.5 : 4.1,
         });
 
-        // M-PRO-37: Uñas dorsales curvas anatómicas (D1–D5) apoyadas sobre la piel real de fco-hand.bin (100% procedurales + picking individual)
-        if (fcoSkel && Array.isArray(fcoSkel.fingers) && fcoMesh.positions && fcoMesh.positions.length > 0) {
-          const nailPos = [];
-          const nailIdx = [];
-          const fPos = fcoMesh.positions;
-          const fNorm = fcoMesh.normals;
-          const sideSign = handResult.handedness === "left" ? -1 : 1;
-          const nailScale = (fcoSkel.profileScale || 1.0) * Math.min(1.16, Math.max(0.86, proc?.boneCaliber ?? 1.0));
+        // EC-13: Uñas dorsales reales 1:1 extraídas directamente de los triángulos esculpidos de fco-hand.bin (D1–D5)
+        if (fcoMesh._nailPatches && fcoMesh.positions && fcoMesh.positions.length > 0) {
           const individualNails = Boolean(opts.individualAnatomyPicking);
-          const nailLabels = {
-            thumb:  { id: "hand_nail_1", label: "Uña del pulgar — Lámina ungueal (D1)" },
-            index:  { id: "hand_nail_2", label: "Uña del índice — Lámina ungueal (D2)" },
-            middle: { id: "hand_nail_3", label: "Uña del dedo medio — Lámina ungueal (D3)" },
-            ring:   { id: "hand_nail_4", label: "Uña del anular — Lámina ungueal (D4)" },
-            pinky:  { id: "hand_nail_5", label: "Uña del meñique — Lámina ungueal (D5)" },
-          };
-          const nailSpecs = fcoSkel.fingers.map((f) => {
-            const dip = f.joints[f.joints.length - 2];
-            const tip = f.joints[f.joints.length - 1];
-            const dir = sub3(tip, dip);
-            const len = Math.hypot(dir[0], dir[1], dir[2]);
-            const yAx = len > 1e-4 ? scale3(dir, 1 / len) : wf.y;
-            const rBone = f.radii[f.radii.length - 1] || 0.24;
-            const mid = add3(dip, scale3(dir, 0.58));
-            let dRef;
-            if (f.id === "thumb") {
-              const rawD = add3(scale3(wf.x, sideSign * 0.72), scale3(wf.z, -0.69));
-              dRef = norm3(sub3(rawD, scale3(yAx, rawD[0] * yAx[0] + rawD[1] * yAx[1] + rawD[2] * yAx[2])));
-            } else {
-              const cD = cross3(yAx, wf.x);
-              dRef = Math.hypot(cD[0], cD[1], cD[2]) > 0.12 ? norm3(cD) : norm3(scale3(wf.z, -1));
-            }
-            const xAx = norm3(cross3(yAx, dRef));
-            const zAx = norm3(cross3(xAx, yAx));
-            return {
-              id: f.id, mid, yAx, xAx, zAx, len, rBone,
-              proxSum: 0, proxN: 0, midSum: 0, midN: 0, distSum: 0, distN: 0,
-            };
-          });
-          // EC-12: Barrido en 3 bandas (proximal/centro/distal) sobre fcoMesh.positions para seguir la pendiente real del lecho ungueal sin flotación
-          for (let i = 0; i < fPos.length; i += 6) {
-            const px = fPos[i];
-            const py = fPos[i + 1];
-            const pz = fPos[i + 2];
-            for (let fi = 0; fi < nailSpecs.length; fi++) {
-              const ns = nailSpecs[fi];
-              const dx = px - ns.mid[0];
-              const dy = py - ns.mid[1];
-              const dz = pz - ns.mid[2];
-              if (Math.abs(dx) > 1.10 || Math.abs(dy) > 1.10 || Math.abs(dz) > 1.10) continue;
-              const along = dx * ns.yAx[0] + dy * ns.yAx[1] + dz * ns.yAx[2];
-              if (Math.abs(along) > 0.38) continue;
-              const lat = Math.abs(dx * ns.xAx[0] + dy * ns.xAx[1] + dz * ns.xAx[2]);
-              if (lat > ns.rBone * 0.85) continue;
-              if (fNorm) {
-                const nDot = fNorm[i] * ns.zAx[0] + fNorm[i + 1] * ns.zAx[1] + fNorm[i + 2] * ns.zAx[2];
-                if (nDot <= 0.30) continue;
-              }
-              const dors = dx * ns.zAx[0] + dy * ns.zAx[1] + dz * ns.zAx[2];
-              if (dors > 0.05 && dors < 1.05) {
-                if (along < -0.10) { ns.proxSum += dors; ns.proxN++; }
-                else if (along > 0.10) { ns.distSum += dors; ns.distN++; }
-                else { ns.midSum += dors; ns.midN++; }
-              }
-            }
-          }
-          for (const ns of nailSpecs) {
-            const dMid = ns.midN > 0 ? ns.midSum / ns.midN : (ns.proxN > 0 ? ns.proxSum / ns.proxN : ns.rBone * 1.12);
-            const dProx = ns.proxN > 0 ? ns.proxSum / ns.proxN : dMid;
-            const dDist = ns.distN > 0 ? ns.distSum / ns.distN : dMid;
-            // Inclinar yAx/zAx suavemente siguiendo la pendiente longitudinal real de la falange distal
-            const slope = Math.max(-0.42, Math.min(0.42, (dDist - dProx) / 0.44));
-            const yFit = norm3(add3(ns.yAx, scale3(ns.zAx, slope)));
-            const zFit = norm3(cross3(ns.xAx, yFit));
-            // Embeber la base en la piel del dedo (cero espacio de aire incluso en zoom macro)
-            const dorsOff = dMid - 0.006;
-            const nailCenter = add3(ns.mid, scale3(ns.zAx, dorsOff));
-            const halfW = (ns.id === "thumb" ? 0.48 : ns.id === "pinky" ? 0.28 : ns.id === "middle" ? 0.37 : 0.34) * nailScale;
-            const halfL = Math.min(0.60, Math.max(0.36, ns.len * 0.31)) * nailScale;
-            if (individualNails) {
-              const pN = []; const iN = [];
-              appendCurvedNailPlate(pN, iN, nailCenter, ns.xAx, yFit, zFit, halfW, halfL, 0.056 * nailScale);
-              const meta = nailLabels[ns.id] || { id: `hand_nail_${ns.id}`, label: `Uña (${ns.id})` };
+          const nailMetas = [
+            { id: "hand_nail_1", label: "Uña del pulgar — Lámina ungueal (D1)" },
+            { id: "hand_nail_2", label: "Uña del índice — Lámina ungueal (D2)" },
+            { id: "hand_nail_3", label: "Uña del dedo medio — Lámina ungueal (D3)" },
+            { id: "hand_nail_4", label: "Uña del anular — Lámina ungueal (D4)" },
+            { id: "hand_nail_5", label: "Uña del meñique — Lámina ungueal (D5)" },
+          ];
+          const nailCaliber = proc?.boneCaliber ?? 1.0;
+          if (individualNails) {
+            for (let fi = 0; fi < 5; fi++) {
+              const nm = buildFcoRealNailMesh(fcoMesh, fi, 0.014, nailCaliber);
+              if (!nm) continue;
+              const meta = nailMetas[fi];
               items.push({
                 id: meta.id,
                 pickId: meta.id,
                 label: meta.label,
-                mesh: finalizeMesh(pN, iN),
+                mesh: nm,
                 color3D: palette.nail,
                 materialId: 1,
                 opacity: isTranslucent ? Math.min(0.86, baseOpacity + 0.36) : 0.99,
@@ -1320,26 +1253,26 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
                 shininess: 76,
                 priority: isTranslucent ? 1.85 : 4.35,
               });
-            } else {
-              appendCurvedNailPlate(nailPos, nailIdx, nailCenter, ns.xAx, yFit, zFit, halfW, halfL, 0.056 * nailScale);
             }
-          }
-          if (!individualNails && nailIdx.length > 0) {
-            items.push({
-              id: "hand_fco_nails",
-              pickId: "hand_fco_nails",
-              label: "Uñas dorsales (lámina ungueal D1–D5)",
-              mesh: finalizeMesh(nailPos, nailIdx),
-              color3D: palette.nail,
-              materialId: 1,
-              opacity: isTranslucent ? Math.min(0.86, baseOpacity + 0.36) : 0.99,
-              cullBackFaces: true,
-              transparentOrder: 32,
-              noOutline: true,
-              visible: true,
-              shininess: 76,
-              priority: isTranslucent ? 1.85 : 4.35,
-            });
+          } else {
+            const nmAll = buildFcoRealNailMesh(fcoMesh, -1, 0.014, nailCaliber);
+            if (nmAll) {
+              items.push({
+                id: "hand_fco_nails",
+                pickId: "hand_fco_nails",
+                label: "Uñas dorsales (lámina ungueal D1–D5)",
+                mesh: nmAll,
+                color3D: palette.nail,
+                materialId: 1,
+                opacity: isTranslucent ? Math.min(0.86, baseOpacity + 0.36) : 0.99,
+                cullBackFaces: true,
+                transparentOrder: 32,
+                noOutline: true,
+                visible: true,
+                shininess: 76,
+                priority: isTranslucent ? 1.85 : 4.35,
+              });
+            }
           }
         }
       }

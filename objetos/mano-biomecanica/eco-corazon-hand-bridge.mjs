@@ -10,13 +10,13 @@
  *   - Fallback procedural limpio si `fco-hand.bin` todavía está descargando.
  */
 
-import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222ec12";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222ec12";
+import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222ec13";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222ec13";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-  computeFcoInternalSkeleton,
-} from "./fco-hand-skin.mjs?v=20261222ec12";
+  buildFcoRealNailMesh,
+} from "./fco-hand-skin.mjs?v=20261222ec13";
 import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220k";
 import {
   PROCEDURAL_PRESETS,
@@ -285,101 +285,12 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
       const normals = computeVertexNormals(positions, indices);
       const bounds = computeBounds(positions);
 
-      // EC-11: Uñas dorsales curvas (D1–D5) proyectadas directamente sobre la piel dorsal real de la mano del paciente
-      const fcoSkel = computeFcoInternalSkeleton(handResult, { profileScale: effScale });
-      const nailPos = [];
-      const nailIdx = [];
-      if (fcoSkel && Array.isArray(fcoSkel.fingers)) {
-        const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-        const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-        const sc3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
-        const cr3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-        const n3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-        const nailSpecs = fcoSkel.fingers.map((f) => {
-          const dip = f.joints[f.joints.length - 2];
-          const tip = f.joints[f.joints.length - 1];
-          const dir = sub3(tip, dip);
-          const len = Math.hypot(dir[0], dir[1], dir[2]);
-          const yAx = len > 1e-4 ? sc3(dir, 1 / len) : wf.y;
-          const rBone = f.radii[f.radii.length - 1] || 0.24;
-          const mid = add3(dip, sc3(dir, 0.58));
-          let dRef;
-          if (f.id === "thumb") {
-            const rawD = add3(sc3(wf.x, 0.72), sc3(wf.z, -0.69));
-            dRef = n3(sub3(rawD, sc3(yAx, rawD[0] * yAx[0] + rawD[1] * yAx[1] + rawD[2] * yAx[2])));
-          } else {
-            const cD = cr3(yAx, wf.x);
-            dRef = Math.hypot(cD[0], cD[1], cD[2]) > 0.12 ? n3(cD) : n3(sc3(wf.z, -1));
-          }
-          const xAx = n3(cr3(yAx, dRef));
-          const zAx = n3(cr3(xAx, yAx));
-          return { id: f.id, mid, yAx, xAx, zAx, len, rBone, maxD: -Infinity };
-        });
-        for (let i = 0; i < positions.length; i += 6) {
-          const px = positions[i], py = positions[i + 1], pz = positions[i + 2];
-          for (let fi = 0; fi < nailSpecs.length; fi++) {
-            const ns = nailSpecs[fi];
-            const dx = px - ns.mid[0], dy = py - ns.mid[1], dz = pz - ns.mid[2];
-            if (Math.abs(dx) > 1.35 || Math.abs(dy) > 1.35 || Math.abs(dz) > 1.35) continue;
-            const along = dx * ns.yAx[0] + dy * ns.yAx[1] + dz * ns.yAx[2];
-            if (Math.abs(along) > 0.34) continue;
-            const lat = Math.abs(dx * ns.xAx[0] + dy * ns.xAx[1] + dz * ns.xAx[2]);
-            if (lat > ns.rBone * 1.15) continue;
-            const nDot = normals[i] * ns.zAx[0] + normals[i + 1] * ns.zAx[1] + normals[i + 2] * ns.zAx[2];
-            if (nDot <= 0.22) continue;
-            const dors = dx * ns.zAx[0] + dy * ns.zAx[1] + dz * ns.zAx[2];
-            if (dors > ns.maxD && dors < 1.35) ns.maxD = dors;
-          }
-        }
-        for (const ns of nailSpecs) {
-          const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD - 0.006 : ns.rBone * 1.12;
-          const center = add3(ns.mid, sc3(ns.zAx, dorsOff));
-          const halfW = (ns.id === "thumb" ? 0.48 : ns.id === "pinky" ? 0.28 : ns.id === "middle" ? 0.37 : 0.34) * effScale;
-          const halfL = Math.min(0.60, Math.max(0.36, ns.len * 0.31)) * effScale;
-          const thick = 0.056 * effScale;
-          const cols = 6, rows = 4, stride = cols + 1;
-          const topBase = nailPos.length / 3;
-          const pushGrid = (zOff) => {
-            for (let r = 0; r <= rows; r++) {
-              const v = (r / rows) * 2 - 1;
-              const taper = v < 0 ? (1 - 0.14 * v * v) : (1 - 0.22 * v * v);
-              const longArch = -0.045 * halfL * v * v;
-              for (let c = 0; c <= cols; c++) {
-                const u = (c / cols) * 2 - 1;
-                const lx = u * halfW * taper;
-                const ly = v * halfL;
-                const lz = zOff + longArch - 0.36 * halfW * u * u;
-                nailPos.push(
-                  center[0] + ns.xAx[0] * lx + ns.yAx[0] * ly + ns.zAx[0] * lz,
-                  center[1] + ns.xAx[1] * lx + ns.yAx[1] * ly + ns.zAx[1] * lz,
-                  center[2] + ns.xAx[2] * lx + ns.yAx[2] * ly + ns.zAx[2] * lz
-                );
-              }
-            }
-          };
-          pushGrid(thick * 0.42);
-          const botBase = nailPos.length / 3;
-          pushGrid(-thick * 0.58);
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const a = topBase + r * stride + c, b = a + stride;
-              nailIdx.push(a, a + 1, b + 1, a, b + 1, b);
-              const ba = botBase + r * stride + c, bb = ba + stride;
-              nailIdx.push(ba, bb + 1, ba + 1, ba, bb, bb + 1);
-            }
-          }
-        }
-      }
-      const nPosArr = new Float32Array(nailPos);
-      const nIdxArr = new Uint32Array(nailIdx);
-      const nailsMesh = nIdxArr.length > 0
-        ? {
-            positions: nPosArr,
-            indices: nIdxArr,
-            normals: computeVertexNormals(nPosArr, nIdxArr),
-            bounds: computeBounds(nPosArr),
-          }
-        : null;
+      // EC-13: Uñas dorsales reales 1:1 extraídas directamente de los triángulos esculpidos de fco-hand.bin (D1–D5)
+      const nailsMesh = buildFcoRealNailMesh(
+        { positions, normals, _nailPatches: fcoParsed.nailPatches, _isRight: true },
+        -1,
+        0.014
+      );
 
       return {
         positions,

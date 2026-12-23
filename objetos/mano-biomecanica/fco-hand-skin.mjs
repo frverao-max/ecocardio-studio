@@ -254,6 +254,65 @@ export function parseFcoHandBinary(input) {
     }
   }
 
+  // EC-13: Precomputar parches 1:1 de los 5 lechos ungueales esculpidos reales de fco-hand.bin (D1–D5)
+  const nailPatches = [];
+  const nailHalfW = [5.6, 4.4, 4.7, 4.4, 3.6];
+  for (let r = 0; r < 5; r++) {
+    const dip = r === 0 ? FCO_THUMB_CENTERS[2] : FCO_FINGER_JOINTS[r][2];
+    const tip = r === 0 ? FCO_THUMB_CENTERS[3] : FCO_FINGER_JOINTS[r][3];
+    const dx0 = tip[0] - dip[0], dy0 = tip[1] - dip[1], dz0 = tip[2] - dip[2];
+    const len = Math.hypot(dx0, dy0, dz0) || 1;
+    const yAx = [dx0 / len, dy0 / len, dz0 / len];
+    // Pulgar en fco-hand.bin tiene su lecho ungueal esculpido a 150° ([-0.866, 0, +0.500]); dedos 1..4 hacia -Z
+    const rawD = r === 0 ? [-0.866, 0, 0.5] : [0, 0, -1];
+    const dDot = rawD[0] * yAx[0] + rawD[1] * yAx[1] + rawD[2] * yAx[2];
+    const zx = rawD[0] - yAx[0] * dDot, zy = rawD[1] - yAx[1] * dDot, zz = rawD[2] - yAx[2] * dDot;
+    const zLen = Math.hypot(zx, zy, zz) || 1;
+    const zAx = [zx / zLen, zy / zLen, zz / zLen];
+    const xx = yAx[1] * zAx[2] - yAx[2] * zAx[1];
+    const xy = yAx[2] * zAx[0] - yAx[0] * zAx[2];
+    const xz = yAx[0] * zAx[1] - yAx[1] * zAx[0];
+    const xLen = Math.hypot(xx, xy, xz) || 1;
+    const xAx = [xx / xLen, xy / xLen, xz / xLen];
+
+    const mask = new Uint8Array(points);
+    for (let i = 0; i < points; i++) {
+      if (regions[i] !== r) continue;
+      const dpx = restPositions[i * 3] - dip[0];
+      const dpy = restPositions[i * 3 + 1] - dip[1];
+      const dpz = restPositions[i * 3 + 2] - dip[2];
+      const t = (dpx * yAx[0] + dpy * yAx[1] + dpz * yAx[2]) / len;
+      if (t < 0.18 || t > 1.02) continue;
+      const lat = dpx * xAx[0] + dpy * xAx[1] + dpz * xAx[2];
+      const nd = restNormals[i * 3] * zAx[0] + restNormals[i * 3 + 1] * zAx[1] + restNormals[i * 3 + 2] * zAx[2];
+      if (nd < 0.58) continue;
+      const u = (t - 0.60) / 0.40;
+      const v = lat / nailHalfW[r];
+      if (u * u + v * v <= 1.0) mask[i] = 1;
+    }
+
+    const remap = new Int32Array(points).fill(-1);
+    const vertList = [];
+    const triL = [];
+    const triR = [];
+    for (let i = 0; i < indicesLeft.length; i += 3) {
+      const a = indicesLeft[i], b = indicesLeft[i + 1], c = indicesLeft[i + 2];
+      if (mask[a] && mask[b] && mask[c]) {
+        if (remap[a] < 0) { remap[a] = vertList.length; vertList.push(a); }
+        if (remap[b] < 0) { remap[b] = vertList.length; vertList.push(b); }
+        if (remap[c] < 0) { remap[c] = vertList.length; vertList.push(c); }
+        triL.push(remap[a], remap[b], remap[c]);
+        // Mano derecha invierte winding (misma convención que indicesRight)
+        triR.push(remap[a], remap[c], remap[b]);
+      }
+    }
+    nailPatches.push({
+      vertIds: new Uint32Array(vertList),
+      indicesLeft: new Uint32Array(triL),
+      indicesRight: new Uint32Array(triR),
+    });
+  }
+
   return {
     header,
     points,
@@ -273,6 +332,7 @@ export function parseFcoHandBinary(input) {
     wKnuckle,
     wWrist,
     wTendonRay,
+    nailPatches,
   };
 }
 
@@ -1002,10 +1062,101 @@ export function createFcoHandSkinInstance(parsed) {
       lastSubLayersBuilt = true;
     }
 
+    mesh._nailPatches = parsed.nailPatches || null;
+    mesh._isRight = isRight;
     return mesh;
   }
 
   return { mesh, updatePose };
+}
+
+/**
+ * EC-13: Extrae la malla 1:1 de las uñas esculpidas reales de `fco-hand.bin` usando
+ * los propios vértices/normales ya deformados de `fcoMesh` (cero desfase, cero flotación,
+ * funciona en mano derecha e izquierda en cualquier pose).
+ * @param {object} fcoMesh - Malla devuelta por `updatePose` (o con `positions`, `normals`, `_nailPatches`, `_isRight`)
+ * @param {number} [fingerIndex=-1] - `-1` para las 5 uñas combinadas, o `0..4` (pulgar..meñique) individual
+ * @param {number} [offsetCm=0.014] - Micro-elevación normal para evitar z-fighting sin flotar
+ */
+export function buildFcoRealNailMesh(fcoMesh, fingerIndex = -1, offsetCm = 0.014, caliberScale = 1.0) {
+  const patches = fcoMesh?._nailPatches;
+  if (!patches || !fcoMesh.positions || !fcoMesh.normals) return null;
+  const fPos = fcoMesh.positions;
+  const fNorm = fcoMesh.normals;
+  const isRight = fcoMesh._isRight !== false;
+  const range = fingerIndex >= 0 && fingerIndex < patches.length ? [fingerIndex] : [0, 1, 2, 3, 4];
+  const scaleK = 1 + (Math.min(1.25, Math.max(0.80, Number.isFinite(caliberScale) ? caliberScale : 1.0)) - 1) * 0.65;
+  const doScale = Math.abs(scaleK - 1.0) > 1e-4;
+
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const r of range) {
+    const p = patches[r];
+    if (!p) continue;
+    totalVerts += p.vertIds.length;
+    totalIdx += (isRight ? p.indicesRight : p.indicesLeft).length;
+  }
+  if (totalVerts === 0 || totalIdx === 0) return null;
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const indices = new Uint32Array(totalIdx);
+
+  let vOff = 0;
+  let iOff = 0;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+
+  for (const r of range) {
+    const p = patches[r];
+    if (!p || p.vertIds.length === 0) continue;
+    const vIds = p.vertIds;
+    const srcIdx = isRight ? p.indicesRight : p.indicesLeft;
+    let pcx = 0, pcy = 0, pcz = 0;
+    if (doScale) {
+      for (let k = 0; k < vIds.length; k++) {
+        const vi = vIds[k] * 3;
+        pcx += fPos[vi]; pcy += fPos[vi + 1]; pcz += fPos[vi + 2];
+      }
+      pcx /= vIds.length; pcy /= vIds.length; pcz /= vIds.length;
+    }
+    for (let k = 0; k < vIds.length; k++) {
+      const vi = vIds[k] * 3;
+      const nx = fNorm[vi], ny = fNorm[vi + 1], nz = fNorm[vi + 2];
+      let x = fPos[vi] + nx * offsetCm;
+      let y = fPos[vi + 1] + ny * offsetCm;
+      let z = fPos[vi + 2] + nz * offsetCm;
+      if (doScale) {
+        x = pcx + (x - pcx) * scaleK;
+        y = pcy + (y - pcy) * scaleK;
+        z = pcz + (z - pcz) * scaleK;
+      }
+      const o = (vOff + k) * 3;
+      positions[o] = x; positions[o + 1] = y; positions[o + 2] = z;
+      normals[o] = nx; normals[o + 1] = ny; normals[o + 2] = nz;
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    for (let k = 0; k < srcIdx.length; k++) {
+      indices[iOff + k] = srcIdx[k] + vOff;
+    }
+    vOff += vIds.length;
+    iOff += srcIdx.length;
+  }
+
+  const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+  return {
+    positions,
+    normals,
+    indices,
+    bounds: {
+      min: [minX, minY, minZ],
+      max: [maxX, maxY, maxZ],
+      center: [cx, cy, cz],
+      radius: Math.hypot(maxX - cx, maxY - cy, maxZ - cz),
+    },
+  };
 }
 
 const FCO_META_BASES = [
