@@ -68,7 +68,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261222ec11";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261222ec12";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -4877,8 +4877,9 @@ function syncProceduralPatientHandInArm() {
         acousticImpedance: 0.55,
         acousticShadow: false,
         compressible: false,
-        outlineScale: 0.22,
-        shininess: 56,
+        noOutline: true,
+        outlineScale: 0.14,
+        shininess: 68,
         restPositions: new Float32Array(sculptedPatientHand.nailsMesh.positions),
         mesh: sculptedPatientHand.nailsMesh,
       };

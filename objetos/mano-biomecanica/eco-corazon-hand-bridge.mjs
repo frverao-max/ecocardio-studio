@@ -10,13 +10,13 @@
  *   - Fallback procedural limpio si `fco-hand.bin` todavía está descargando.
  */
 
-import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222mpro36";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222ec11";
+import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222ec12";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261222ec12";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
   computeFcoInternalSkeleton,
-} from "./fco-hand-skin.mjs?v=20261222mpro36";
+} from "./fco-hand-skin.mjs?v=20261222ec12";
 import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220k";
 import {
   PROCEDURAL_PRESETS,
@@ -332,11 +332,11 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
           }
         }
         for (const ns of nailSpecs) {
-          const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD + 0.008 : ns.rBone * 1.24;
+          const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD - 0.006 : ns.rBone * 1.12;
           const center = add3(ns.mid, sc3(ns.zAx, dorsOff));
-          const halfW = (ns.id === "thumb" ? 0.50 : ns.id === "pinky" ? 0.29 : ns.id === "middle" ? 0.39 : 0.36) * effScale;
-          const halfL = Math.min(0.68, Math.max(0.38, ns.len * 0.33)) * effScale;
-          const thick = 0.052 * effScale;
+          const halfW = (ns.id === "thumb" ? 0.48 : ns.id === "pinky" ? 0.28 : ns.id === "middle" ? 0.37 : 0.34) * effScale;
+          const halfL = Math.min(0.60, Math.max(0.36, ns.len * 0.31)) * effScale;
+          const thick = 0.056 * effScale;
           const cols = 6, rows = 4, stride = cols + 1;
           const topBase = nailPos.length / 3;
           const pushGrid = (zOff) => {
@@ -348,7 +348,7 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
                 const u = (c / cols) * 2 - 1;
                 const lx = u * halfW * taper;
                 const ly = v * halfL;
-                const lz = zOff + longArch - 0.32 * halfW * u * u;
+                const lz = zOff + longArch - 0.36 * halfW * u * u;
                 nailPos.push(
                   center[0] + ns.xAx[0] * lx + ns.yAx[0] * ly + ns.zAx[0] * lz,
                   center[1] + ns.xAx[1] * lx + ns.yAx[1] * ly + ns.zAx[1] * lz,
@@ -357,9 +357,9 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
               }
             }
           };
-          pushGrid(thick * 0.65);
+          pushGrid(thick * 0.42);
           const botBase = nailPos.length / 3;
-          pushGrid(-thick * 0.35);
+          pushGrid(-thick * 0.58);
           for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
               const a = topBase + r * stride + c, b = a + stride;

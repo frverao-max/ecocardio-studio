@@ -13,7 +13,7 @@ import {
   projectPointToProbeSurface,
   worldToProbeLocal,
   probeLocalToWorld,
-} from "./agarre-transductor-ik.mjs?v=20261221mpro27";
+} from "./agarre-transductor-ik.mjs?v=20261222ec12";
 
 const DEG2RAD = Math.PI / 180;
 
@@ -751,19 +751,20 @@ export function createFcoHandSkinInstance(parsed) {
         } else {
           locTmp[0] = lxP; locTmp[1] = lyP; locTmp[2] = lzP;
           const sd = probeHousingSignedDistance(probeType, locTmp);
-          if (sd < 0.04) {
+          // EC-12: Margen mínimo 0.008 cm (0.08 mm) para contacto firme al ras en zoom macro con 0 penetraciones
+          if (sd < 0.008) {
             const projP = projectPointToProbeSurface(probeType, locTmp);
-            const pLx = projP.localPoint[0] + projP.localNormal[0] * 0.04;
-            const pLy = projP.localPoint[1] + projP.localNormal[1] * 0.04;
-            const pLz = projP.localPoint[2] + projP.localNormal[2] * 0.04;
+            const pLx = projP.localPoint[0] + projP.localNormal[0] * 0.008;
+            const pLy = projP.localPoint[1] + projP.localNormal[1] * 0.008;
+            const pLz = projP.localPoint[2] + projP.localNormal[2] * 0.008;
             wx = pOx + pmX * pLx + pnX * pLy + pbX * pLz;
             wy = pOy + pmY * pLx + pnY * pLy + pbY * pLz;
             wz = pOz + pmZ * pLx + pnZ * pLy + pbZ * pLz;
-            epiProbeSd[i] = 0.04;
+            epiProbeSd[i] = 0.008;
           } else if (padSquishAmt > 0 && reg >= 0 && reg <= 4 && sd < 0.22) {
-            // M-PRO-22: aplanamiento elástico suave de pulpejos al presionar la carcasa (siempre sd >= 0.04 cm)
+            // M-PRO-22 / EC-12: aplanamiento elástico suave de pulpejos al presionar la carcasa (siempre sd >= 0.008 cm)
             const projP = projectPointToProbeSurface(probeType, locTmp);
-            const targetSd = 0.04 + (sd - 0.04) * (1 - 0.35 * padSquishAmt);
+            const targetSd = 0.008 + (sd - 0.008) * (1 - 0.42 * padSquishAmt);
             const sLx = projP.localPoint[0] + projP.localNormal[0] * targetSd;
             const sLy = projP.localPoint[1] + projP.localNormal[1] * targetSd;
             const sLz = projP.localPoint[2] + projP.localNormal[2] * targetSd;

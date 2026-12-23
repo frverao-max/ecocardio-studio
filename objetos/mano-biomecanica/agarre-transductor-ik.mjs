@@ -488,7 +488,7 @@ export function solveFingerIKToTarget({
 
   let surfWorld = targetLocal && probePose ? probeLocalToWorld(targetLocal, probePose) : null;
   let normWorld = targetNormalLocal && probePose ? probeLocalDirToWorld(targetNormalLocal, probePose) : null;
-  const padOffset = evalChainOverride ? (fingerId === "thumb" ? 0.34 : 0.34) : tipRadius * 0.90;
+  const padOffset = evalChainOverride ? (fingerId === "thumb" ? 0.32 : 0.34) : tipRadius * 0.90;
   const targetWorld = surfWorld && normWorld ? add3(surfWorld, scale3(normWorld, padOffset)) : null;
 
   const _mid = [0, 0, 0];
