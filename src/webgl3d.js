@@ -1532,10 +1532,18 @@ export class Viewport3D {
         const inkS = useInk && !item.noOutline ? (item.inkStrength ?? 0.85) : 0.0;
         const allowGlow = hasBeam && item.isAnatomy && (!useVectorContours || sliceCut3D) ? 1.0 : 0.0;
         const itemClip = item.isAnatomy ? activeClipSide : 0.0;
+        // EC-27: Backface culling en mallas opacas cerradas (~50% menos fragmentos/fillrate en GPU) cuando no hay Corte 3D activo
+        if (item.cullBackFaces && itemClip === 0.0) {
+          gl.enable(gl.CULL_FACE);
+          gl.cullFace(gl.BACK);
+        } else {
+          gl.disable(gl.CULL_FACE);
+        }
         gl.uniform1f(this.loc.uBeamSliceGlow, allowGlow);
         gl.uniform1f(this.loc.uClipSide, itemClip);
         this.drawMesh(item.mesh, [...item.color3D, 1.0], item.emissive || 0, hi, item.shininess || 32, inkS, item.materialId || 0, item.id || null);
       }
+      gl.disable(gl.CULL_FACE);
     };
 
     // 1. Deep Anatomy Pass (Heart, Vessels, Nerves, Muscles, Liver, Forearm Bones)

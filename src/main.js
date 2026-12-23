@@ -30,7 +30,7 @@ import {
   evaluateRespiration,
 } from "./cardiopulmonary-kinematics.js?v=20261223ec24";
 import { buildThoracoabdominalVessels } from "../lib/vasos-toracoabdominales.mjs?v=20261223ec24";
-import { Viewport3D } from "./webgl3d.js?v=20261223ec26";
+import { Viewport3D } from "./webgl3d.js?v=20261223ec27";
 import { AxisGizmo } from "./axis-gizmo.js?v=20261221tab05";
 import {
   buildProbeGizmoItems,
@@ -4909,14 +4909,11 @@ function updateOverlayPins(pins) {
   }
 }
 
-function computeAdaptiveMaxDpr(isInteracting = false) {
-  // En escenas ligeras (1. Sonda, 2. Superficies, 3. Brazo) mantiene HD constante (maxDpr: 2.5);
-  // en 4. Tórax (+150k triángulos) baja de inmediato a 1.35 durante arrastre/órbita y restaura HD 2.0 al soltar (EC-17).
+function computeAdaptiveMaxDpr() {
+  // EC-27: DPR estable sin realocar framebuffer WebGL2 al tocar/soltar (evita tirones en GPU).
+  // En escenas ligeras (1. Sonda, 2. Superficies, 3. Brazo) mantiene HD 2.5×; en 4. Tórax (+300k tris) 1.5× estable (1.0× en software GPU).
   if (state.anatomyPack !== "heart") return 2.5;
-  if (isInteracting) return 1.35;
-  if (emaGpuFrameMs > 38) return 1.35;
-  if (emaGpuFrameMs > 24) return 1.65;
-  return 2.0;
+  return viewport3d.isSoftwareGpu ? 1.0 : 1.5;
 }
 
 function renderCameraOnlyMain(isInteracting = false) {
@@ -5310,6 +5307,8 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isG
           }
           // When Corte 3D cross-section is ON, reveal the internal beating 3D valves & papillary muscles!
           if (!state.sliceCut3D && SKIP_3D_HIDDEN_IDS.has(s.id)) continue;
+          // EC-27: LOD interactivo GPU durante arrastre/transición en 4. Tórax (-105k tris ocultos/micro-detalle, restaurados en settle)
+          if (isUserInteracting && !state.sliceCut3D && (s.id === "coronaries" || s.id === "cardiac_veins" || s.id === "papillary" || VALVE_CONTOUR_IDS.has(s.id))) continue;
           drawList.push({
             pickId: s.id,
             mesh: s.mesh,
@@ -5317,6 +5316,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isG
             opacity: s.opacity3D,
             visible: true,
             isAnatomy: true,
+            cullBackFaces: true,
             materialId: resolveMaterialId(s),
             shininess: s.shininess ?? 42,
             noOutline: Boolean(s.noOutline),
@@ -5327,6 +5327,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isG
       }
       for (const s of extraHeartStructures) {
         if (!isExtraHeartStructVisible(s)) continue;
+        if (isUserInteracting && !state.sliceCut3D && (s.id === "moderator_band" || s.id === "coronary_sinus")) continue;
         drawList.push({
           pickId: s.id,
           tooltipKey: `struct_${s.id}`,
@@ -5335,6 +5336,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isG
           opacity: s.opacity3D,
           visible: true,
           isAnatomy: true,
+          cullBackFaces: s.id === "liver" || s.group === "thorax_vessels",
           materialId: resolveMaterialId(s),
           shininess: s.shininess ?? (s.id === "liver" ? 56 : 44),
           noOutline: Boolean(s.noOutline),
@@ -5552,6 +5554,9 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false, isG
         colorCoupling: state.handColorCoupling,
         operatorAnchorDir: clinicalOperatorAnchor,
       });
+      for (let hi = 0; hi < handItems.length; hi++) {
+        if (handItems[hi].id === "hand_fco_skin") handItems[hi].cullBackFaces = true;
+      }
       lastHandWasFast = Boolean(isUserInteracting && handItems.length > 0);
       drawList.push(...handItems);
     }
@@ -5927,8 +5932,20 @@ function computeSceneSignature() {
 }
 
 let lastUiSyncTs = 0;
+let fpsFrameCount = 0;
+let fpsWindowStart = 0;
+let liveFpsRounded = 60;
 
 function tick(now) {
+  fpsFrameCount++;
+  if (!fpsWindowStart) fpsWindowStart = now;
+  else if (now - fpsWindowStart >= 450) {
+    liveFpsRounded = Math.min(120, Math.round((fpsFrameCount * 1000) / (now - fpsWindowStart)));
+    fpsFrameCount = 0;
+    fpsWindowStart = now;
+    const fpsEl = $("hud-fps-pill");
+    if (fpsEl) fpsEl.textContent = `${liveFpsRounded} fps`;
+  }
   const dt = Math.min(0.05, (now - lastTs) / 1000);
   lastTs = now;
 
