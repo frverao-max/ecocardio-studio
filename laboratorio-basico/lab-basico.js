@@ -17,6 +17,10 @@ import {
   createLazySurfaceRegistry,
 } from "./superficies-registry.mjs?v=20261223mpro46";
 import {
+  ECO_WINDOW_PRESETS,
+  evaluateActiveMusclesForManeuver,
+} from "./ventanas-eco-presets.mjs?v=20261223mpro48";
+import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
@@ -1103,6 +1107,7 @@ function renderFrame(dtMs = 0, opts = null) {
   updateHud(displayPacket, handResult);
   if (!isInteractiveDrag && labState.mode !== "transducer") {
     refreshAtlasNetterIndex(drawList);
+    updateActiveMusclesMonitor(handResult, procDyn);
   }
   if (displayPacket && labState.mode !== "hand") {
     renderNotchScreen(displayPacket, probeSpec);
@@ -2896,6 +2901,103 @@ $("btn-quiz-stop")?.addEventListener("click", () => {
 });
 
 initAtlasCategoryButtons();
+
+// =============================================================================
+// PRESETS VENTANAS ECO + MONITOR MUSCULAR EN VIVO (M-PRO-48)
+// =============================================================================
+let activeEcoWindowId = null;
+
+function applyEcoWindowPreset(windowId) {
+  const preset = ECO_WINDOW_PRESETS[windowId];
+  if (!preset) return;
+  activeEcoWindowId = preset.id;
+  labState.mode = "integrated";
+  labState.surfaceId = preset.surfaceId;
+  labState.handedness = preset.handedness;
+  labState.handJoints.handedness = preset.handedness;
+  labState.gripId = preset.gripId;
+  labState.showForearmInIntegrated = true;
+  if ($("chk-show-forearm-int")) $("chk-show-forearm-int").checked = true;
+  labState.tx = createTransducerState({
+    probeType: preset.probeType,
+    rotateDeg: preset.rotateDeg,
+    tiltDeg: preset.tiltDeg,
+    rockDeg: preset.rockDeg,
+    compressPct: preset.compressPct,
+  });
+  labState.slideSliderA = preset.slideU;
+  labState.slideSliderB = preset.slideV;
+  lastWarmHandJoints = null;
+  cancelSmoothTick();
+  poseSmoother.reset(null);
+
+  document.querySelectorAll("[data-eco-window]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.ecoWindow === preset.id);
+  });
+  const tipEl = $("lbl-eco-window-tip");
+  if (tipEl) {
+    tipEl.textContent = preset.clinicalTip;
+    tipEl.hidden = false;
+  }
+
+  syncPanels();
+  syncTransducerSliders();
+  syncTouchDockUi();
+  renderFrame(0, { directInteract: true });
+  setStatusHint(`Ventana ${preset.label} · Tórax Real (Mano Izquierda)`);
+}
+
+document.querySelectorAll("[data-eco-window]").forEach((btn) => {
+  btn.addEventListener("click", () => applyEcoWindowPreset(btn.dataset.ecoWindow));
+});
+
+function updateActiveMusclesMonitor(handResult, procDyn) {
+  const listEl = $("active-muscles-list");
+  if (!listEl) return;
+  const activeMuscles = evaluateActiveMusclesForManeuver(labState.tx, handResult, procDyn);
+  const frag = document.createDocumentFragment();
+  for (const m of activeMuscles) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "muscle-bar-btn";
+    btn.title = `${m.label} (${m.pct}%) — Clic para enfocar en 3D`;
+    btn.innerHTML = `
+      <div class="muscle-bar-head">
+        <span>${m.label}</span>
+        <span class="mono">${m.pct}%</span>
+      </div>
+      <div class="muscle-bar-role">${m.role}</div>
+      <div class="muscle-bar-track"><div class="muscle-bar-fill" style="width:${m.pct}%"></div></div>
+    `;
+    btn.addEventListener("click", () => {
+      const entry = atlasIndex.find((e) => e.pickId === m.pickId);
+      if (entry) {
+        selectAnatomyPieceById(entry.pickId, entry.title, entry.bounds, {
+          focusCamera: true,
+          forcePopup: true,
+        });
+      } else {
+        // Si el antebrazo o los músculos estaban ocultos, activarlos y enfocar
+        labState.handLayers.muscles = true;
+        if (labState.mode === "integrated") labState.showForearmInIntegrated = true;
+        syncPanels();
+        renderFrame(0, { directInteract: true });
+        const retry = atlasIndex.find((e) => e.pickId === m.pickId);
+        if (retry) {
+          selectAnatomyPieceById(retry.pickId, retry.title, retry.bounds, {
+            focusCamera: true,
+            forcePopup: true,
+          });
+        } else {
+          setStatusHint(`Músculo activo: ${m.label} (${m.pct}%)`);
+        }
+      }
+    });
+    frag.appendChild(btn);
+  }
+  listEl.innerHTML = "";
+  listEl.appendChild(frag);
+}
 
 // Arranque inicial
 buildPaletteAndShortcutMenus();

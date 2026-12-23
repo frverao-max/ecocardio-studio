@@ -119,6 +119,6 @@ test("M-PRO-47.4: wiring UI de Atlas Netter (buscador, aislar y quiz) y anti-cac
   for (const id of ["panel-atlas-netter", "inp-atlas-search", "atlas-cat-row", "btn-atlas-isolate", "btn-atlas-quiz", "atlas-quiz-box", "atlas-structure-list"]) {
     assert.ok(html.includes(`id="${id}"`), `index.html debe incluir #${id}`);
   }
-  assert.ok(js.includes("atlas-netter-ui.mjs?v=20261223mpro47"), "lab-basico.js debe importar atlas-netter-ui.mjs?v=20261223mpro47");
-  assert.ok(html.includes("./lab-basico.js?v=20261223mpro47"), "index.html debe cargar lab-basico.js?v=20261223mpro47");
+  assert.match(js, /atlas-netter-ui\.mjs\?v=2026\d{4}mpro\d+/, "lab-basico.js debe importar atlas-netter-ui.mjs con anti-caché");
+  assert.match(html, /\.\/lab-basico\.js\?v=2026\d{4}mpro\d+/, "index.html debe cargar lab-basico.js con anti-caché");
 });
