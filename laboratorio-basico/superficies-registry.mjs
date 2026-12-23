@@ -19,7 +19,7 @@ import {
   COMPLEX_SURFACE_PRESETS,
   COMPLEX_SURFACE_SCENARIO_IDS,
   ProceduralSurfaceField,
-} from "../superficies-base/procedural-superficie.mjs?v=20261223mpro55";
+} from "../superficies-base/procedural-superficie.mjs?v=20261223mpro56";
 
 export { PROCEDURAL_SURFACE_PRESETS, COMPLEX_SURFACE_PRESETS, COMPLEX_SURFACE_SCENARIO_IDS };
 
@@ -141,6 +141,7 @@ export function createLazySurfaceRegistry() {
       const entry = ensureEntry("procedural");
       entry.surface.setLivePhase(phase01);
       entry.mesh = entry.surface.buildMesh({ segU: 34, segV: 30 });
+      entry.bones = entry.surface.buildSubsurfaceBoneMeshes();
       lastProcDeformSig = "";
     },
 
@@ -187,6 +188,8 @@ export function createLazySurfaceRegistry() {
             probePose: p || null,
             probeType: pType,
           });
+          // M-PRO-56: Reconstruir también las costillas/relieves subsuperficiales acopladas al campo elástico
+          entry.bones = entry.surface.buildSubsurfaceBoneMeshes();
           lastProcDeformSig = sig;
         }
       }

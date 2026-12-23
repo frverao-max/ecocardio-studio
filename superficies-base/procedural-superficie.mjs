@@ -454,6 +454,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     this.centerU = 0;
     this.centerV = 0;
     this.depthCm = 0;
+    this._lastElasticField = null;
 
     this.params = {
       presetId: preset.id,
@@ -789,7 +790,32 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
 
   releaseIndentation() {
     this.depthCm = 0;
+    this._lastElasticField = null;
     return 0;
+  }
+
+  /** M-PRO-56: Interpolación bilineal de la altura elástica actual (piel deformada) para acoplar costillas/relieves. */
+  _sampleElasticTopZ(u, v) {
+    const f = this._lastElasticField;
+    if (!f) return this._evalBaseHeight(u, v);
+    const tu = clamp((u - this.uMin) / (this.uMax - this.uMin || 1), 0, 1) * f.segU;
+    const tv = clamp((v - this.vMin) / (this.vMax - this.vMin || 1), 0, 1) * f.segV;
+    const i0 = Math.min(f.segU - 1, Math.floor(tu));
+    const j0 = Math.min(f.segV - 1, Math.floor(tv));
+    const fx = tu - i0;
+    const fy = tv - j0;
+    const c = f.cols;
+    const k00 = j0 * c + i0;
+    const k10 = k00 + 1;
+    const k01 = k00 + c;
+    const k11 = k01 + 1;
+    const z00 = f.topZ[k00];
+    const z10 = f.topZ[k10];
+    const z01 = f.topZ[k01];
+    const z11 = f.topZ[k11];
+    const z0 = z00 + (z10 - z00) * fx;
+    const z1 = z01 + (z11 - z01) * fx;
+    return z0 + (z1 - z0) * fy;
   }
 
   classifyTissueAt(u, v) {
@@ -973,7 +999,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     const positions = new Float32Array(topCount * 2 * 3);
     const indices = [];
 
-    // M-PRO-55: Precomputar marco local del transductor para deformación sólida prioritaria (SDF)
+    // M-PRO-56: Campo elástico continuo sobre la grilla 2D (piel + tejido adyacente + costillas acopladas)
     const useSolidProbe = Boolean(probePose?.origin && probePose?.markDir && probePose?.planeNormal && probePose?.beamDir);
     const pO = useSolidProbe ? probePose.origin : null;
     const pM = useSolidProbe ? probePose.markDir : null;
@@ -981,24 +1007,27 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     const pB = useSolidProbe ? probePose.beamDir : null;
     const soft01 = clamp(this.params.softness01 ?? 0.5, 0.1, 1.0);
 
+    const baseZ = new Float32Array(topCount);
+    const reqDisp = new Float32Array(topCount);
+    const uCoords = new Float32Array(cols);
+    const vCoords = new Float32Array(rows);
+    for (let i = 0; i < cols; i++) uCoords[i] = this.uMin + (this.uMax - this.uMin) * (i / segU);
+    for (let j = 0; j < rows; j++) vCoords[j] = this.vMin + (this.vMax - this.vMin) * (j / segV);
+
+    let hasContactDisp = false;
     for (let j = 0; j < rows; j++) {
-      const tv = j / segV;
-      const v = this.vMin + (this.vMax - this.vMin) * tv;
+      const v = vCoords[j];
       for (let i = 0; i < cols; i++) {
-        const tu = i / segU;
-        const u = this.uMin + (this.uMax - this.uMin) * tu;
-        let zTop = this._evalHeight(u, v, cu, cv, depth);
+        const u = uCoords[i];
+        const k = j * cols + i;
+        const z0 = this._evalHeight(u, v, cu, cv, depth);
+        baseZ[k] = z0;
 
         if (useSolidProbe) {
-          // Descarte AABB rápido en coordenadas mundo alrededor del transductor
           const wx0 = u - pO[0];
           const wy0 = v - pO[1];
-          if (wx0 * wx0 + wy0 * wy0 < 38.0) {
-            let wz = zTop;
-            const boneCov = this._boneCoverageAt(u, v);
-            const softFactor = clamp(1 - boneCov * 0.78, 0.12, 1.0);
-
-            // 1) Empuje estricto: el transductor manda como masa sólida (0 piel dentro del lente/carcasa)
+          if (wx0 * wx0 + wy0 * wy0 < 40.0) {
+            let wz = z0;
             for (let it = 0; it < 14; it++) {
               const dx = u - pO[0];
               const dy = v - pO[1];
@@ -1007,40 +1036,88 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
               const ly = dx * pN[0] + dy * pN[1] + dz * pN[2];
               const lz = dx * pB[0] + dy * pB[1] + dz * pB[2];
               const sd = evalSolidProbeSignedDistance(probeType, lx, ly, lz);
-              if (sd >= 0.05) {
-                // 2) Halo elástico orgánico alrededor de la huella (colchón blando al paso de la sonda, nunca re-entra al SDF)
-                if (it === 0 && sd < 1.35 && depth > 0.03) {
-                  const haloW = smoothstep(1.35, 0.05, sd);
-                  const candZ = wz - depth * 0.28 * haloW * softFactor * (0.55 + 0.45 * soft01);
-                  const dzH = candZ - pO[2];
-                  const lxH = dx * pM[0] + dy * pM[1] + dzH * pM[2];
-                  const lyH = dx * pN[0] + dy * pN[1] + dzH * pN[2];
-                  const lzH = dx * pB[0] + dy * pB[1] + dzH * pB[2];
-                  if (evalSolidProbeSignedDistance(probeType, lxH, lyH, lzH) >= 0.04) {
-                    wz = candZ;
-                  }
-                }
-                break;
-              }
-              // Ceder hacia abajo (-Z) para despejar el volumen sólido del transductor
-              const pushDown = Math.max(0.14, (0.07 - sd) * 1.6);
-              wz -= pushDown;
+              if (sd >= 0.05) break;
+              wz -= Math.max(0.14, (0.07 - sd) * 1.6);
             }
-            zTop = wz;
+            if (wz < z0 - 1e-4) {
+              reqDisp[k] = wz - z0;
+              hasContactDisp = true;
+            }
           }
         }
+      }
+    }
 
-        const idxTop = (j * cols + i) * 3;
+    // Difusión elástica iterativa: propaga el hundimiento suavemente a todo el tejido adyacente sin escalones
+    const disp = new Float32Array(reqDisp);
+    if (useSolidProbe && hasContactDisp) {
+      const tmp = new Float32Array(topCount);
+      const passes = Math.round(lerp(5, 9, soft01));
+      for (let pass = 0; pass < passes; pass++) {
+        for (let j = 0; j < rows; j++) {
+          const jUp = j > 0 ? j - 1 : 0;
+          const jDn = j < rows - 1 ? j + 1 : rows - 1;
+          for (let i = 0; i < cols; i++) {
+            const iLt = i > 0 ? i - 1 : 0;
+            const iRt = i < cols - 1 ? i + 1 : cols - 1;
+            const k = j * cols + i;
+            const avg =
+              0.44 * disp[k] +
+              0.14 * (disp[j * cols + iLt] + disp[j * cols + iRt] + disp[jUp * cols + i] + disp[jDn * cols + i]);
+            // Mantener restricción estricta de no-penetración donde el transductor presiona
+            tmp[k] = avg < reqDisp[k] ? avg : reqDisp[k];
+          }
+        }
+        disp.set(tmp);
+      }
+
+      // Verificación final ultra-rápida: si un vecino suavizado rozó el SDF en ángulo extremo, despejarlo
+      for (let j = 0; j < rows; j++) {
+        const v = vCoords[j];
+        for (let i = 0; i < cols; i++) {
+          const u = uCoords[i];
+          const k = j * cols + i;
+          const wx0 = u - pO[0];
+          const wy0 = v - pO[1];
+          if (wx0 * wx0 + wy0 * wy0 >= 40.0) continue;
+          let wz = baseZ[k] + disp[k];
+          for (let it = 0; it < 10; it++) {
+            const dx = u - pO[0];
+            const dy = v - pO[1];
+            const dz = wz - pO[2];
+            const lx = dx * pM[0] + dy * pM[1] + dz * pM[2];
+            const ly = dx * pN[0] + dy * pN[1] + dz * pN[2];
+            const lz = dx * pB[0] + dy * pB[1] + dz * pB[2];
+            const sd = evalSolidProbeSignedDistance(probeType, lx, ly, lz);
+            if (sd >= 0.045) break;
+            wz -= Math.max(0.12, (0.065 - sd) * 1.5);
+          }
+          disp[k] = wz - baseZ[k];
+        }
+      }
+    }
+
+    const topZ = new Float32Array(topCount);
+    for (let j = 0; j < rows; j++) {
+      const v = vCoords[j];
+      for (let i = 0; i < cols; i++) {
+        const u = uCoords[i];
+        const k = j * cols + i;
+        const zTop = baseZ[k] + disp[k];
+        topZ[k] = zTop;
+
+        const idxTop = k * 3;
         positions[idxTop] = u;
         positions[idxTop + 1] = v;
         positions[idxTop + 2] = zTop;
 
-        const idxBot = (topCount + j * cols + i) * 3;
+        const idxBot = (topCount + k) * 3;
         positions[idxBot] = u;
         positions[idxBot + 1] = v;
         positions[idxBot + 2] = zTop - this.thicknessCm;
       }
     }
+    this._lastElasticField = { segU, segV, cols, rows, topZ, disp };
 
     // Cara superior
     for (let j = 0; j < segV; j++) {
@@ -1124,7 +1201,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       for (let i = 0; i <= segU; i++) {
         const u = this.uMin + (this.uMax - this.uMin) * (i / segU);
         const vCenter = this._rebordeArchV(u) + 0.65;
-        const zCenter = this._evalBaseHeight(u, vCenter) - 0.55;
+        const zCenter = this._sampleElasticTopZ(u, vCenter) - 0.62;
         for (let k = 0; k <= segTheta; k++) {
           const th = (k / segTheta) * Math.PI * 2;
           positions.push(u, vCenter + Math.cos(th) * radius * 1.15, zCenter + Math.sin(th) * radius * 0.72);
@@ -1161,7 +1238,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       for (let j = 0; j <= segV; j++) {
         const v = this.vMin + (this.vMax - this.vMin) * (j / segV);
         const rBone = clamp(this._coneRadiusAtV(v) * 0.24, 0.55, 1.35);
-        const zCenter = this._evalBaseHeight(0, v) - rBone * 1.55;
+        const zCenter = this._sampleElasticTopZ(0, v) - rBone * 1.55;
         for (let k = 0; k <= segTheta; k++) {
           const th = (k / segTheta) * Math.PI * 2;
           positions.push(Math.cos(th) * rBone, v, zCenter + Math.sin(th) * rBone);
@@ -1208,7 +1285,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
         for (let i = 0; i <= segU; i++) {
           const u = this.uMin + (this.uMax - this.uMin) * (i / segU);
           const vCenter = clamp((sTarget + u * sinA) / (cosA || 1e-6), this.vMin + 0.4, this.vMax - 0.4);
-          const zCenter = this._evalBaseHeight(u, vCenter) - 0.52;
+          const zCenter = this._sampleElasticTopZ(u, vCenter) - 0.58;
           for (let k = 0; k <= segTheta; k++) {
             const th = (k / segTheta) * Math.PI * 2;
             positions.push(u, vCenter + Math.cos(th) * radius * 1.1, zCenter + Math.sin(th) * radius * 0.65);
@@ -1250,7 +1327,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
         for (let i = 0; i <= segs; i++) {
           const t = i / segs;
           const [u, v] = samplePt(t);
-          const zc = this._evalBaseHeight(u, v) - 0.55;
+          const zc = this._sampleElasticTopZ(u, v) - 0.60;
           for (let k = 0; k <= segTheta; k++) {
             const th = (k / segTheta) * Math.PI * 2;
             pos.push(u + Math.cos(th) * r * 0.85, v + Math.cos(th) * r * 0.85, zc + Math.sin(th) * r * 0.65);
@@ -1283,7 +1360,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
       const r = 0.85;
       const cx = 1.6;
       const cy = 0.6;
-      const cz = this._evalBaseHeight(cx, cy) - 0.92;
+      const cz = this._sampleElasticTopZ(cx, cy) - 0.95;
       const pos = [];
       const idx = [];
       for (let i = 0; i <= segLat; i++) {
