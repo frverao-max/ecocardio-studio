@@ -204,22 +204,16 @@ export function solveTransducerOnSurface(surfaceField, txState, probeSpec) {
 
   let finalOrigin = add3(curSample.point, scale3(curSample.normal, 0.02 - effectiveIndentCm));
 
-  // 5. Guardia anti-penetración en bordes del lente (si un extremo choca con hueso bajo Rock)
-  const leftEdgeProj = surfaceField.projectPoint(add3(finalOrigin, scale3(markDir, -halfFoot)));
-  const rightEdgeProj = surfaceField.projectPoint(add3(finalOrigin, scale3(markDir, halfFoot)));
-  const leftMaxPen = -(leftEdgeProj.tissue.boneBlocked
-    ? Math.max(0.14, leftEdgeProj.boneClearanceCm - MANEUVER_LIMITS.periosteumGuardCm)
-    : tissue.maxCompressCm * 1.15);
-  const rightMaxPen = -(rightEdgeProj.tissue.boneBlocked
-    ? Math.max(0.14, rightEdgeProj.boneClearanceCm - MANEUVER_LIMITS.periosteumGuardCm)
-    : tissue.maxCompressCm * 1.15);
-
+  // 5. Guardia anti-penetración en 5 puntos a lo largo del lente (tope óseo rígido real)
   let liftOutCm = 0;
-  if (leftEdgeProj.signedDistanceCm < leftMaxPen) {
-    liftOutCm = Math.max(liftOutCm, leftMaxPen - leftEdgeProj.signedDistanceCm);
-  }
-  if (rightEdgeProj.signedDistanceCm < rightMaxPen) {
-    liftOutCm = Math.max(liftOutCm, rightMaxPen - rightEdgeProj.signedDistanceCm);
+  for (const frac of [-1.0, -0.5, 0.0, 0.5, 1.0]) {
+    const edgeProj = surfaceField.projectPoint(add3(finalOrigin, scale3(markDir, frac * halfFoot)));
+    const maxPen = -(edgeProj.tissue.boneBlocked
+      ? Math.max(0.08, edgeProj.boneClearanceCm - MANEUVER_LIMITS.periosteumGuardCm)
+      : tissue.maxCompressCm * 1.15);
+    if (edgeProj.signedDistanceCm < maxPen) {
+      liftOutCm = Math.max(liftOutCm, maxPen - edgeProj.signedDistanceCm);
+    }
   }
   if (liftOutCm > 0.002) {
     finalOrigin = add3(finalOrigin, scale3(curSample.normal, liftOutCm));

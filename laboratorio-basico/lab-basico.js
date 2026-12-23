@@ -16,13 +16,13 @@ import {
   COMPLEX_SURFACE_PRESETS,
   isProceduralSurfaceId,
   createLazySurfaceRegistry,
-} from "./superficies-registry.mjs?v=20261223mpro54";
+} from "./superficies-registry.mjs?v=20261223mpro55";
 import { createAtlasAndWindowsController } from "./atlas-y-ventanas-controller.mjs?v=20261223mpro51";
 import {
   createTransducerState,
   solveTransducerOnSurface,
   mapSlideDeltaToSurface,
-} from "../objetos/transductor/cinematica-se3.mjs?v=20261223mpro54";
+} from "../objetos/transductor/cinematica-se3.mjs?v=20261223mpro55";
 import {
   buildCutPlaneDrawItems,
   worldToScan,
@@ -838,7 +838,7 @@ function renderFrame(dtMs = 0, opts = null) {
         : contactPacket;
     }
     beamPose = displayPacket.pose;
-    surfaceRegistry.updateDeformationIfNeeded(labState.surfaceId, contactPacket);
+    surfaceRegistry.updateDeformationIfNeeded(labState.surfaceId, displayPacket, labState.tx.probeType);
   }
 
   // 1. Superficie activa (Plano 0..Nivel 7)

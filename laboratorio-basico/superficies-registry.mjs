@@ -19,7 +19,7 @@ import {
   COMPLEX_SURFACE_PRESETS,
   COMPLEX_SURFACE_SCENARIO_IDS,
   ProceduralSurfaceField,
-} from "../superficies-base/procedural-superficie.mjs?v=20261223mpro54";
+} from "../superficies-base/procedural-superficie.mjs?v=20261223mpro55";
 
 export { PROCEDURAL_SURFACE_PRESETS, COMPLEX_SURFACE_PRESETS, COMPLEX_SURFACE_SCENARIO_IDS };
 
@@ -152,7 +152,7 @@ export function createLazySurfaceRegistry() {
       }
     },
 
-    updateDeformationIfNeeded(surfaceId, contactPacket) {
+    updateDeformationIfNeeded(surfaceId, contactPacket, probeTypeOverride = null) {
       if (!contactPacket) return;
       if (surfaceId === "deformable") {
         const entry = ensureEntry("deformable");
@@ -173,12 +173,19 @@ export function createLazySurfaceRegistry() {
         const defU = contactPacket.surfaceSample.u;
         const defV = contactPacket.surfaceSample.v;
         const defD = contactPacket.mechanics.effectiveIndentCm;
-        const sig = `${entry.surface.getSignature()}|${defU.toFixed(2)}|${defV.toFixed(2)}|${defD.toFixed(3)}`;
+        const p = contactPacket.pose;
+        const pType = probeTypeOverride || contactPacket.probeType || contactPacket.probeSpec?.id || "linear";
+        const poseSig = p?.origin
+          ? `${p.origin[0].toFixed(2)},${p.origin[1].toFixed(2)},${p.origin[2].toFixed(2)}|${p.beamDir[0].toFixed(2)},${p.beamDir[1].toFixed(2)}|${p.markDir[0].toFixed(2)},${p.markDir[1].toFixed(2)}|${pType}`
+          : "";
+        const sig = `${entry.surface.getSignature()}|${defU.toFixed(2)}|${defV.toFixed(2)}|${defD.toFixed(3)}|${poseSig}`;
         if (sig !== lastProcDeformSig) {
           entry.mesh = entry.surface.buildDeformedMesh({
             centerU: defU,
             centerV: defV,
             depthCm: defD,
+            probePose: p || null,
+            probeType: pType,
           });
           lastProcDeformSig = sig;
         }

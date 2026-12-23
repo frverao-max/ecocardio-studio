@@ -398,6 +398,42 @@ function evalCompactKernel(u, v, cu, cv, R) {
   return t * t;
 }
 
+/**
+ * M-PRO-55: SDF sólido exacto del volumen 3D del transductor (lente + carcasa + reborde notch)
+ * en coordenadas locales de la sonda: lx (+markDir), ly (+planeNormal), lz (+beamDir, 0 = lente, <0 = mango).
+ * Negativo = dentro del volumen rígido del transductor; positivo = fuera (cm).
+ */
+export function evalSolidProbeSignedDistance(probeType, lx, ly, lz) {
+  const isPhased = probeType === "phased";
+  const isCurv = probeType === "curvilinear";
+  const baseRx = isPhased ? 1.25 : isCurv ? 2.75 : 2.28;
+  const baseRy = isPhased ? 0.84 : isCurv ? 0.88 : 0.78;
+  const curveZ = isCurv ? 0.42 : 0.0;
+
+  // Perfil de ancho a lo largo del cuerpo (lz = 0 en lente -> lz = -6.8 en mango)
+  const zUp = clamp(-lz, 0, 6.8);
+  const bodyT = smoothstep(0.6, 4.8, zUp);
+  const rx = lerp(baseRx, isPhased ? 1.05 : 1.38, bodyT);
+  const ry = lerp(baseRy, 0.72, bodyT);
+
+  // Curvatura convexa frontal del lente curvilíneo (lente retrocede hacia -lz en los extremos)
+  const uNorm = clamp(Math.abs(lx) / Math.max(0.5, baseRx), 0, 1.2);
+  const lensFrontZ = 0.08 - curveZ * uNorm * uNorm;
+
+  const dx = Math.abs(lx) - rx;
+  const dy = Math.abs(ly) - ry;
+  const dzFront = lz - lensFrontZ;
+  const dzBack = -6.8 - lz;
+  const dz = Math.max(dzFront, dzBack);
+
+  const ox = Math.max(dx, 0);
+  const oy = Math.max(dy, 0);
+  const oz = Math.max(dz, 0);
+  const outDist = Math.hypot(ox, oy, oz);
+  const inDist = Math.min(Math.max(dx, dy, dz), 0);
+  return outDist + inDist;
+}
+
 export class ProceduralSurfaceField extends BaseSurfaceField {
   constructor(opts = {}) {
     const preset =
@@ -926,7 +962,7 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     };
   }
 
-  buildMesh({ segU = 40, segV = 36, deform = null } = {}) {
+  buildMesh({ segU = 40, segV = 36, deform = null, probePose = null, probeType = "linear" } = {}) {
     const cu = deform ? deform.centerU : this.centerU;
     const cv = deform ? deform.centerV : this.centerV;
     const depth = deform ? deform.depthCm : this.depthCm;
@@ -937,13 +973,63 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     const positions = new Float32Array(topCount * 2 * 3);
     const indices = [];
 
+    // M-PRO-55: Precomputar marco local del transductor para deformación sólida prioritaria (SDF)
+    const useSolidProbe = Boolean(probePose?.origin && probePose?.markDir && probePose?.planeNormal && probePose?.beamDir);
+    const pO = useSolidProbe ? probePose.origin : null;
+    const pM = useSolidProbe ? probePose.markDir : null;
+    const pN = useSolidProbe ? probePose.planeNormal : null;
+    const pB = useSolidProbe ? probePose.beamDir : null;
+    const soft01 = clamp(this.params.softness01 ?? 0.5, 0.1, 1.0);
+
     for (let j = 0; j < rows; j++) {
       const tv = j / segV;
       const v = this.vMin + (this.vMax - this.vMin) * tv;
       for (let i = 0; i < cols; i++) {
         const tu = i / segU;
         const u = this.uMin + (this.uMax - this.uMin) * tu;
-        const zTop = this._evalHeight(u, v, cu, cv, depth);
+        let zTop = this._evalHeight(u, v, cu, cv, depth);
+
+        if (useSolidProbe) {
+          // Descarte AABB rápido en coordenadas mundo alrededor del transductor
+          const wx0 = u - pO[0];
+          const wy0 = v - pO[1];
+          if (wx0 * wx0 + wy0 * wy0 < 38.0) {
+            let wz = zTop;
+            const boneCov = this._boneCoverageAt(u, v);
+            const softFactor = clamp(1 - boneCov * 0.78, 0.12, 1.0);
+
+            // 1) Empuje estricto: el transductor manda como masa sólida (0 piel dentro del lente/carcasa)
+            for (let it = 0; it < 14; it++) {
+              const dx = u - pO[0];
+              const dy = v - pO[1];
+              const dz = wz - pO[2];
+              const lx = dx * pM[0] + dy * pM[1] + dz * pM[2];
+              const ly = dx * pN[0] + dy * pN[1] + dz * pN[2];
+              const lz = dx * pB[0] + dy * pB[1] + dz * pB[2];
+              const sd = evalSolidProbeSignedDistance(probeType, lx, ly, lz);
+              if (sd >= 0.05) {
+                // 2) Halo elástico orgánico alrededor de la huella (colchón blando al paso de la sonda, nunca re-entra al SDF)
+                if (it === 0 && sd < 1.35 && depth > 0.03) {
+                  const haloW = smoothstep(1.35, 0.05, sd);
+                  const candZ = wz - depth * 0.28 * haloW * softFactor * (0.55 + 0.45 * soft01);
+                  const dzH = candZ - pO[2];
+                  const lxH = dx * pM[0] + dy * pM[1] + dzH * pM[2];
+                  const lyH = dx * pN[0] + dy * pN[1] + dzH * pN[2];
+                  const lzH = dx * pB[0] + dy * pB[1] + dzH * pB[2];
+                  if (evalSolidProbeSignedDistance(probeType, lxH, lyH, lzH) >= 0.04) {
+                    wz = candZ;
+                  }
+                }
+                break;
+              }
+              // Ceder hacia abajo (-Z) para despejar el volumen sólido del transductor
+              const pushDown = Math.max(0.14, (0.07 - sd) * 1.6);
+              wz -= pushDown;
+            }
+            zTop = wz;
+          }
+        }
+
         const idxTop = (j * cols + i) * 3;
         positions[idxTop] = u;
         positions[idxTop + 1] = v;
@@ -1010,9 +1096,15 @@ export class ProceduralSurfaceField extends BaseSurfaceField {
     return { positions, normals, indices: idxArr, bounds };
   }
 
-  buildDeformedMesh({ centerU = 0, centerV = 0, depthCm = 0, segU = 40, segV = 36 } = {}) {
+  buildDeformedMesh({ centerU = 0, centerV = 0, depthCm = 0, segU = 40, segV = 36, probePose = null, probeType = "linear" } = {}) {
     this.setIndentation({ centerU, centerV, depthCm });
-    return this.buildMesh({ segU, segV, deform: { centerU: this.centerU, centerV: this.centerV, depthCm: this.depthCm } });
+    return this.buildMesh({
+      segU,
+      segV,
+      deform: { centerU: this.centerU, centerV: this.centerV, depthCm: this.depthCm },
+      probePose,
+      probeType,
+    });
   }
 
   /**
