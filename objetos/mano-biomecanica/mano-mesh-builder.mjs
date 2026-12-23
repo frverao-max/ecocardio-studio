@@ -95,6 +95,64 @@ function appendEllipsoid(pos, idx, center, axX, axY, axZ, rx, ry, rz, lat = 8, l
   }
 }
 
+/** Lámina ungueal curva anatómica (M-PRO-37): arco transversal siguiendo la falange distal + espesor real. */
+function appendCurvedNailPlate(pos, idx, center, xAx, yAx, zAx, halfW, halfL, thick = 0.052) {
+  const cols = 6;
+  const rows = 4;
+  const stride = cols + 1;
+  const topBase = pos.length / 3;
+  const pushGrid = (zOff) => {
+    for (let r = 0; r <= rows; r++) {
+      const v = (r / rows) * 2 - 1; // -1 proximal (matriz/lúnula) -> +1 distal (borde libre)
+      // Contorno ovalado suave (ligeramente más estrecho en matriz proximal y redondeado en borde libre)
+      const taper = v < 0 ? (1 - 0.14 * v * v) : (1 - 0.22 * v * v);
+      const longArch = -0.045 * halfL * v * v;
+      for (let c = 0; c <= cols; c++) {
+        const u = (c / cols) * 2 - 1; // -1 borde lateral -> +1 borde opuesto
+        const lx = u * halfW * taper;
+        const ly = v * halfL;
+        const lz = zOff + longArch - 0.30 * halfW * u * u;
+        pos.push(
+          center[0] + xAx[0] * lx + yAx[0] * ly + zAx[0] * lz,
+          center[1] + xAx[1] * lx + yAx[1] * ly + zAx[1] * lz,
+          center[2] + xAx[2] * lx + yAx[2] * ly + zAx[2] * lz
+        );
+      }
+    }
+  };
+  pushGrid(thick * 0.65);
+  const botBase = pos.length / 3;
+  pushGrid(-thick * 0.35);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const a = topBase + r * stride + c;
+      const b = a + stride;
+      idx.push(a, a + 1, b + 1, a, b + 1, b);
+      const ba = botBase + r * stride + c;
+      const bb = ba + stride;
+      idx.push(ba, bb + 1, ba + 1, ba, bb, bb + 1);
+    }
+  }
+  // Bordes laterales y distal/proximal cerrados
+  for (let c = 0; c < cols; c++) {
+    const t0 = topBase + c; const t1 = t0 + 1;
+    const b0 = botBase + c; const b1 = b0 + 1;
+    idx.push(t0, b0, b1, t0, b1, t1);
+    const td0 = topBase + rows * stride + c; const td1 = td0 + 1;
+    const bd0 = botBase + rows * stride + c; const bd1 = bd0 + 1;
+    idx.push(td0, td1, bd1, td0, bd1, bd0);
+  }
+  for (let r = 0; r < rows; r++) {
+    const tl0 = topBase + r * stride; const tl1 = tl0 + stride;
+    const bl0 = botBase + r * stride; const bl1 = bl0 + stride;
+    idx.push(tl0, tl1, bl1, tl0, bl1, bl0);
+    const tr0 = topBase + r * stride + cols; const tr1 = tr0 + stride;
+    const br0 = botBase + r * stride + cols; const br1 = br0 + stride;
+    idx.push(tr0, br0, br1, tr0, br1, tr1);
+  }
+}
+
 /** Hueso anatómico con epífisis bicondilares redondeadas y cúpula distal/ungueal (M-PRO-29: cero tapas planas). */
 function appendBoneSegment(pos, idx, a, b, rA, rB, segs = 10, refAxis = null, isDistal = false) {
   const dir = sub3(b, a);
@@ -532,34 +590,138 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
       }
     }
 
-    // 8 huesos carpianos diferenciados en 2 filas (proximal y distal)
+    // 8 huesos carpianos diferenciados en 2 filas (proximal y distal) + 5 metacarpianos + 14 falanges + 2 sesamoideos del pulgar
+    const individualPick = Boolean(opts.individualAnatomyPicking);
+    const boneCaliber = Math.min(1.25, Math.max(0.78, proc?.boneCaliber ?? 1.0));
+    const profScale = fcoSkel?.profileScale || 1.0;
+    const CARPAL_META = [
+      { id: "bone_carpal_scaphoid", label: "Hueso escafoides (Os scaphoideum)" },
+      { id: "bone_carpal_lunate", label: "Hueso semilunar (Os lunatum)" },
+      { id: "bone_carpal_triquetrum", label: "Hueso piramidal (Os triquetrum)" },
+      { id: "bone_carpal_pisiform", label: "Hueso pisiforme (Os pisiforme)" },
+      { id: "bone_carpal_trapezium", label: "Hueso trapecio (Os trapezium)" },
+      { id: "bone_carpal_trapezoid", label: "Hueso trapezoide (Os trapezoideum)" },
+      { id: "bone_carpal_capitate", label: "Hueso grande (Os capitatum)" },
+      { id: "bone_carpal_hamate", label: "Hueso ganchoso (Os hamatum)" },
+    ];
+    const FINGER_META = {
+      thumb:  { num: 1, name: "del pulgar (D1)" },
+      index:  { num: 2, name: "del índice (D2)" },
+      middle: { num: 3, name: "del dedo medio (D3)" },
+      ring:   { num: 4, name: "del anular (D4)" },
+      pinky:  { num: 5, name: "del meñique (D5)" },
+    };
+    const pushIndividualBone = (id, label, pArr, iArr) => {
+      if (iArr.length === 0) return;
+      items.push({
+        id,
+        pickId: id,
+        label,
+        mesh: finalizeMesh(pArr, iArr),
+        color3D: palette.bone,
+        materialId: 1,
+        opacity: 1.0,
+        noOutline: false,
+        visible: true,
+        shininess: 34,
+        priority: 4.5,
+      });
+    };
+
     if (fcoSkel) {
       for (let ci = 0; ci < fcoSkel.carpals.length; ci++) {
         const cp = fcoSkel.carpals[ci];
         const cr = fcoSkel.carpalRadii?.[ci] || [0.42, 0.42, 0.34];
-        appendEllipsoid(bonePos, boneIdx, cp, wf.x, wf.y, wf.z, cr[0], cr[1], cr[2], 4, 6);
+        if (individualPick) {
+          const pArr = []; const iArr = [];
+          appendEllipsoid(pArr, iArr, cp, wf.x, wf.y, wf.z, cr[0], cr[1], cr[2], 4, 6);
+          const cm = CARPAL_META[ci] || { id: `bone_carpal_${ci}`, label: `Hueso carpiano ${ci + 1}` };
+          pushIndividualBone(cm.id, cm.label, pArr, iArr);
+        } else {
+          appendEllipsoid(bonePos, boneIdx, cp, wf.x, wf.y, wf.z, cr[0], cr[1], cr[2], 4, 6);
+        }
       }
       for (const f of fcoSkel.fingers) {
-        for (let k = 0; k < f.joints.length - 1; k++) {
+        const fm = FINGER_META[f.id] || { num: 0, name: f.id };
+        const segCount = f.joints.length - 1;
+        for (let k = 0; k < segCount; k++) {
           const r = f.radii[Math.min(k, f.radii.length - 1)];
-          const isDistal = k === f.joints.length - 2;
-          appendBoneSegment(bonePos, boneIdx, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 8, wf.z, isDistal);
+          const isDistal = k === segCount - 1;
+          if (individualPick) {
+            const pArr = []; const iArr = [];
+            appendBoneSegment(pArr, iArr, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 8, wf.z, isDistal);
+            let bId; let bLabel;
+            if (k === 0) {
+              bId = `bone_mc_${fm.num}`;
+              bLabel = `${fm.num}.º Metacarpiano ${fm.name}`;
+            } else if (k === 1) {
+              bId = `bone_phalanx_prox_${fm.num}`;
+              bLabel = `Falange proximal ${fm.name}`;
+            } else if (k === 2 && !isDistal) {
+              bId = `bone_phalanx_mid_${fm.num}`;
+              bLabel = `Falange media ${fm.name}`;
+            } else {
+              bId = `bone_phalanx_dist_${fm.num}`;
+              bLabel = `Falange distal ${fm.name}`;
+            }
+            pushIndividualBone(bId, bLabel, pArr, iArr);
+          } else {
+            appendBoneSegment(bonePos, boneIdx, f.joints[k], f.joints[k + 1], r * 0.9, r * 0.78, 8, wf.z, isDistal);
+          }
+        }
+      }
+      // M-PRO-37: 2 huesos sesamoideos reales en MCP palmar del pulgar (radial y cubital, 100% procedurales)
+      const thF = fcoSkel.fingers[0];
+      if (thF && thF.joints.length >= 3) {
+        const sideSign = handResult.handedness === "left" ? -1 : 1;
+        const mcpPos = thF.joints[1];
+        const thDir = norm3(sub3(thF.joints[2], thF.joints[0]));
+        const latAx = norm3(cross3(thDir, wf.z));
+        const palmAx = norm3(cross3(latAx, thDir));
+        const rSes = 0.16 * profScale * boneCaliber;
+        const sesRadCenter = add3(add3(mcpPos, scale3(palmAx, 0.30 * profScale)), scale3(latAx, sideSign * 0.19 * profScale));
+        const sesUlnCenter = add3(add3(mcpPos, scale3(palmAx, 0.30 * profScale)), scale3(latAx, -sideSign * 0.19 * profScale));
+        if (individualPick) {
+          const pR = []; const iR = [];
+          appendEllipsoid(pR, iR, sesRadCenter, latAx, thDir, palmAx, rSes, rSes * 1.22, rSes * 0.78, 4, 6);
+          pushIndividualBone("bone_sesamoid_thumb_radial", "Hueso sesamoideo radial del pulgar (MCP D1)", pR, iR);
+          const pU = []; const iU = [];
+          appendEllipsoid(pU, iU, sesUlnCenter, latAx, thDir, palmAx, rSes * 0.95, rSes * 1.18, rSes * 0.76, 4, 6);
+          pushIndividualBone("bone_sesamoid_thumb_ulnar", "Hueso sesamoideo cubital del pulgar (MCP D1)", pU, iU);
         }
       }
     } else {
       const sideSign = handResult.handedness === "left" ? -1 : 1;
-      for (const cb of CARPAL_BONES_LOCAL) {
+      for (let ci = 0; ci < CARPAL_BONES_LOCAL.length; ci++) {
+        const cb = CARPAL_BONES_LOCAL[ci];
         const cx = wf.origin[0] + wf.x[0] * (cb.pos[0] * sideSign) + wf.y[0] * cb.pos[1] + wf.z[0] * cb.pos[2];
         const cy = wf.origin[1] + wf.x[1] * (cb.pos[0] * sideSign) + wf.y[1] * cb.pos[1] + wf.z[1] * cb.pos[2];
         const cz = wf.origin[2] + wf.x[2] * (cb.pos[0] * sideSign) + wf.y[2] * cb.pos[1] + wf.z[2] * cb.pos[2];
-        appendEllipsoid(bonePos, boneIdx, [cx, cy, cz], wf.x, wf.y, wf.z, cb.radii[0], cb.radii[1], cb.radii[2], 4, 6);
+        if (individualPick) {
+          const pArr = []; const iArr = [];
+          appendEllipsoid(pArr, iArr, [cx, cy, cz], wf.x, wf.y, wf.z, cb.radii[0] * boneCaliber, cb.radii[1] * boneCaliber, cb.radii[2] * boneCaliber, 4, 6);
+          const cm = CARPAL_META[ci] || { id: `bone_carpal_${cb.id}`, label: cb.label };
+          pushIndividualBone(cm.id, cm.label, pArr, iArr);
+        } else {
+          appendEllipsoid(bonePos, boneIdx, [cx, cy, cz], wf.x, wf.y, wf.z, cb.radii[0], cb.radii[1], cb.radii[2], 4, 6);
+        }
       }
 
       // Metacarpianos y 14 falanges
       for (const f of Object.values(handResult.fingers)) {
+        const fm = FINGER_META[f.id] || { num: 0, name: f.id };
         for (let bi = 0; bi < f.bones.length; bi++) {
           const b = f.bones[bi];
-          appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6, wf.z, bi === f.bones.length - 1);
+          const isDistal = bi === f.bones.length - 1;
+          if (individualPick) {
+            const pArr = []; const iArr = [];
+            appendBoneSegment(pArr, iArr, b.a, b.b, b.radius * 0.62 * boneCaliber, b.radius * 0.52 * boneCaliber, 6, wf.z, isDistal);
+            const bId = bi === 0 ? `bone_mc_${fm.num}` : bi === 1 ? `bone_phalanx_prox_${fm.num}` : (!isDistal ? `bone_phalanx_mid_${fm.num}` : `bone_phalanx_dist_${fm.num}`);
+            const bLabel = bi === 0 ? `${fm.num}.º Metacarpiano ${fm.name}` : bi === 1 ? `Falange proximal ${fm.name}` : (!isDistal ? `Falange media ${fm.name}` : `Falange distal ${fm.name}`);
+            pushIndividualBone(bId, bLabel, pArr, iArr);
+          } else {
+            appendBoneSegment(bonePos, boneIdx, b.a, b.b, b.radius * 0.62, b.radius * 0.52, 6, wf.z, isDistal);
+          }
         }
       }
     }
@@ -874,6 +1036,119 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
     );
   }
 
+  // 3b. FASCIA ANTEBRAQUIAL PROFUNDA Y FASCIA DORSAL DE LA MANO (M-PRO-37, 100% procedurales)
+  if (hasLayers && !skinOpaque && (showLigaments || showMuscles)) {
+    const fasciaCol = ov?.aponeurosis || (theme === "paper" ? [0.80, 0.78, 0.72] : [0.88, 0.85, 0.78]);
+    if (showArm && handResult.armBones?.ulna && handResult.armBones?.radius) {
+      const fPos = [];
+      const fIdx = [];
+      const midProxF = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
+      const midDistF = add3(wf.origin, scale3(fd.y, -0.35));
+      const fSkinScale = proc?.skinCoupling?.forearmSkinScale ?? 1.0;
+      const hypoThick = (proc?.hypodermisThickCm ?? 0.175) * (fcoSkel?.profileScale || 1.0);
+      const rProxF = Math.max(1.2, 3.24 * fSkinScale - hypoThick - 0.18);
+      const rMidF = Math.max(1.2, 3.42 * fSkinScale - hypoThick - 0.18);
+      const rWristF = Math.max(1.1, (fcoMesh?.cuffRadiusCm || 2.05) - hypoThick - 0.14);
+      const rFlatF = Math.max(fcoMesh?.cuffFlatRatio || 0.82, 0.80);
+      const dVec = sub3(midDistF, midProxF);
+      const len = Math.hypot(dVec[0], dVec[1], dVec[2]);
+      if (len > 1e-4) {
+        const tAx = scale3(dVec, 1 / len);
+        const proj = sub3(fd.z, scale3(tAx, fd.z[0] * tAx[0] + fd.z[1] * tAx[1] + fd.z[2] * tAx[2]));
+        const pLen = Math.hypot(proj[0], proj[1], proj[2]);
+        const vAx = pLen > 1e-3 ? scale3(proj, 1 / pLen) : norm3(cross3(tAx, [0, 1, 0]));
+        const uAx = norm3(cross3(vAx, tAx));
+        const segs = 16;
+        const ringDefs = [
+          { frac: 0.06, r: rProxF },
+          { frac: 0.30, r: rMidF },
+          { frac: 0.68, r: rMidF * 0.56 + rWristF * 0.44 },
+          { frac: 0.96, r: rWristF },
+        ];
+        for (const rd of ringDefs) {
+          const c = add3(midProxF, scale3(dVec, rd.frac));
+          const rv = rd.r * rFlatF;
+          for (let s = 0; s < segs; s++) {
+            const ang = (s / segs) * Math.PI * 2;
+            const ca = Math.cos(ang); const sa = Math.sin(ang);
+            fPos.push(
+              c[0] + uAx[0] * ca * rd.r + vAx[0] * sa * rv,
+              c[1] + uAx[1] * ca * rd.r + vAx[1] * sa * rv,
+              c[2] + uAx[2] * ca * rd.r + vAx[2] * sa * rv
+            );
+          }
+        }
+        for (let i = 0; i < ringDefs.length - 1; i++) {
+          for (let s = 0; s < segs; s++) {
+            const sn = (s + 1) % segs;
+            const p0 = i * segs + s; const p1 = i * segs + sn;
+            const p2 = (i + 1) * segs + s; const p3 = (i + 1) * segs + sn;
+            fIdx.push(p0, p1, p3, p0, p3, p2);
+          }
+        }
+        items.push({
+          id: "netter_antebrachial_fascia",
+          pickId: "netter_antebrachial_fascia",
+          label: "Fascia antebraquial profunda (Fascia antebrachii)",
+          mesh: finalizeMesh(fPos, fIdx),
+          color3D: fasciaCol,
+          materialId: 5,
+          opacity: 0.32,
+          cullBackFaces: true,
+          transparentOrder: 5,
+          noOutline: true,
+          visible: true,
+          shininess: 30,
+          priority: 2.2,
+        });
+      }
+    }
+    if (fcoSkel && fcoSkel.fingers.length >= 5) {
+      // Fascia dorsal de la mano (hoja fibrosa delgada sobre los metacarpianos 2–5)
+      const dPos = [];
+      const dIdx = [];
+      const cols = 4; // index..pinky
+      const rows = 3; // proximal -> mid -> distal metacarpal
+      const mFingers = [fcoSkel.fingers[1], fcoSkel.fingers[2], fcoSkel.fingers[3], fcoSkel.fingers[4]];
+      for (let r = 0; r < rows; r++) {
+        const t = 0.14 + (r / (rows - 1)) * 0.72;
+        for (let c = 0; c < cols; c++) {
+          const f = mFingers[c];
+          const p0 = f.joints[0]; const p1 = f.joints[1];
+          const pt = add3(p0, scale3(sub3(p1, p0), t));
+          const lifted = add3(pt, scale3(wf.z, -0.30 * (fcoSkel.profileScale || 1.0)));
+          dPos.push(lifted[0], lifted[1], lifted[2]);
+        }
+      }
+      for (let r = 0; r < rows - 1; r++) {
+        for (let c = 0; c < cols - 1; c++) {
+          const a = r * cols + c;
+          const b = a + 1;
+          const d = a + cols;
+          const e = d + 1;
+          dIdx.push(a, d, e, a, e, b, a, e, d, a, b, e);
+        }
+      }
+      if (dIdx.length > 0) {
+        items.push({
+          id: "netter_dorsal_hand_fascia",
+          pickId: "netter_dorsal_hand_fascia",
+          label: "Fascia dorsal de la mano (Fascia dorsalis manus)",
+          mesh: finalizeMesh(dPos, dIdx),
+          color3D: fasciaCol,
+          materialId: 5,
+          opacity: 0.34,
+          cullBackFaces: false,
+          transparentOrder: 5,
+          noOutline: true,
+          visible: true,
+          shininess: 28,
+          priority: 2.25,
+        });
+      }
+    }
+  }
+
   // 4. CAPA 6: PIEL HISTOLÓGICA EN 3 CAPAS (Subcutáneo/Hipodermis → Dermis → Epidermis)
   if (includeOrganic) {
     const isTranslucent = skinTranslucent;
@@ -938,13 +1213,22 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
           priority: isTranslucent ? 1.5 : 4.1,
         });
 
-        // M-PRO-27: Uñas dorsales anatómicas (D1–D5) asentadas al ras sobre la piel real de fco-hand.bin
+        // M-PRO-37: Uñas dorsales curvas anatómicas (D1–D5) apoyadas sobre la piel real de fco-hand.bin (100% procedurales + picking individual)
         if (fcoSkel && Array.isArray(fcoSkel.fingers) && fcoMesh.positions && fcoMesh.positions.length > 0) {
           const nailPos = [];
           const nailIdx = [];
           const fPos = fcoMesh.positions;
           const fNorm = fcoMesh.normals;
           const sideSign = handResult.handedness === "left" ? -1 : 1;
+          const nailScale = (fcoSkel.profileScale || 1.0) * Math.min(1.16, Math.max(0.86, proc?.boneCaliber ?? 1.0));
+          const individualNails = Boolean(opts.individualAnatomyPicking);
+          const nailLabels = {
+            thumb:  { id: "hand_nail_1", label: "Uña del pulgar — Lámina ungueal (D1)" },
+            index:  { id: "hand_nail_2", label: "Uña del índice — Lámina ungueal (D2)" },
+            middle: { id: "hand_nail_3", label: "Uña del dedo medio — Lámina ungueal (D3)" },
+            ring:   { id: "hand_nail_4", label: "Uña del anular — Lámina ungueal (D4)" },
+            pinky:  { id: "hand_nail_5", label: "Uña del meñique — Lámina ungueal (D5)" },
+          };
           const nailSpecs = fcoSkel.fingers.map((f) => {
             const dip = f.joints[f.joints.length - 2];
             const tip = f.joints[f.joints.length - 1];
@@ -952,13 +1236,12 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
             const len = Math.hypot(dir[0], dir[1], dir[2]);
             const yAx = len > 1e-4 ? scale3(dir, 1 / len) : wf.y;
             const rBone = f.radii[f.radii.length - 1] || 0.24;
-            const mid = add3(dip, scale3(dir, 0.56));
+            const mid = add3(dip, scale3(dir, 0.58));
             let dRef;
             if (f.id === "thumb") {
               const rawD = add3(scale3(wf.x, sideSign * 0.72), scale3(wf.z, -0.69));
               dRef = norm3(sub3(rawD, scale3(yAx, rawD[0] * yAx[0] + rawD[1] * yAx[1] + rawD[2] * yAx[2])));
             } else {
-              // Para marco diestro wf, cross3(yAx, wf.x) apunta SIEMPRE al dorso incluso con flexión > 90°
               const cD = cross3(yAx, wf.x);
               dRef = Math.hypot(cD[0], cD[1], cD[2]) > 0.12 ? norm3(cD) : norm3(scale3(wf.z, -1));
             }
@@ -966,7 +1249,7 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
             const zAx = norm3(cross3(xAx, yAx));
             return { id: f.id, mid, yAx, xAx, zAx, len, rBone, maxD: -Infinity };
           });
-          // Un solo barrido rápido sobre fcoMesh.positions + normales para clavar cada uña al lecho ungueal real
+          // Barrido sobre fcoMesh.positions + normales para clavar cada uña al lecho ungueal real
           for (let i = 0; i < fPos.length; i += 6) {
             const px = fPos[i];
             const py = fPos[i + 1];
@@ -976,49 +1259,69 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
               const dx = px - ns.mid[0];
               const dy = py - ns.mid[1];
               const dz = pz - ns.mid[2];
-              if (Math.abs(dx) > 0.95 || Math.abs(dy) > 0.95 || Math.abs(dz) > 0.95) continue;
+              if (Math.abs(dx) > 1.10 || Math.abs(dy) > 1.10 || Math.abs(dz) > 1.10) continue;
               const along = dx * ns.yAx[0] + dy * ns.yAx[1] + dz * ns.yAx[2];
-              if (Math.abs(along) > 0.20) continue;
+              if (Math.abs(along) > 0.28) continue;
               const lat = Math.abs(dx * ns.xAx[0] + dy * ns.xAx[1] + dz * ns.xAx[2]);
-              if (lat > ns.rBone * 0.62) continue;
+              if (lat > ns.rBone * 0.90) continue;
               if (fNorm) {
                 const nDot = fNorm[i] * ns.zAx[0] + fNorm[i + 1] * ns.zAx[1] + fNorm[i + 2] * ns.zAx[2];
-                if (nDot <= 0.30) continue;
+                if (nDot <= 0.22) continue;
               }
               const dors = dx * ns.zAx[0] + dy * ns.zAx[1] + dz * ns.zAx[2];
-              if (dors > ns.maxD && dors < 0.90) ns.maxD = dors;
+              if (dors > ns.maxD && dors < 1.05) ns.maxD = dors;
             }
           }
           for (const ns of nailSpecs) {
-            const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD - 0.018 : ns.rBone * 1.02;
+            const dorsOff = Number.isFinite(ns.maxD) ? ns.maxD + 0.032 : ns.rBone * 1.32;
             const nailCenter = add3(ns.mid, scale3(ns.zAx, dorsOff));
-            const nWid = ns.id === "thumb" ? 0.28 : ns.id === "pinky" ? 0.17 : 0.21;
-            const nLen = Math.min(0.36, Math.max(0.20, ns.len * 0.24));
-            appendEllipsoid(nailPos, nailIdx, nailCenter, ns.xAx, ns.yAx, ns.zAx, nWid, nLen, 0.030, 3, 6);
+            const halfW = (ns.id === "thumb" ? 0.50 : ns.id === "pinky" ? 0.29 : ns.id === "middle" ? 0.39 : 0.36) * nailScale;
+            const halfL = Math.min(0.64, Math.max(0.38, ns.len * 0.33)) * nailScale;
+            if (individualNails) {
+              const pN = []; const iN = [];
+              appendCurvedNailPlate(pN, iN, nailCenter, ns.xAx, ns.yAx, ns.zAx, halfW, halfL, 0.052 * nailScale);
+              const meta = nailLabels[ns.id] || { id: `hand_nail_${ns.id}`, label: `Uña (${ns.id})` };
+              items.push({
+                id: meta.id,
+                pickId: meta.id,
+                label: meta.label,
+                mesh: finalizeMesh(pN, iN),
+                color3D: palette.nail,
+                materialId: 1,
+                opacity: isTranslucent ? Math.min(0.86, baseOpacity + 0.36) : 0.99,
+                cullBackFaces: true,
+                transparentOrder: 32,
+                noOutline: false,
+                visible: true,
+                shininess: 76,
+                priority: isTranslucent ? 1.85 : 4.35,
+              });
+            } else {
+              appendCurvedNailPlate(nailPos, nailIdx, nailCenter, ns.xAx, ns.yAx, ns.zAx, halfW, halfL, 0.052 * nailScale);
+            }
           }
-          if (nailIdx.length > 0) {
+          if (!individualNails && nailIdx.length > 0) {
             items.push({
               id: "hand_fco_nails",
               pickId: "hand_fco_nails",
               label: "Uñas dorsales (lámina ungueal D1–D5)",
               mesh: finalizeMesh(nailPos, nailIdx),
               color3D: palette.nail,
-              opacity: isTranslucent ? Math.min(0.62, baseOpacity + 0.14) : 0.98,
+              materialId: 1,
+              opacity: isTranslucent ? Math.min(0.86, baseOpacity + 0.36) : 0.99,
               cullBackFaces: true,
               transparentOrder: 32,
-              noOutline: true,
+              noOutline: false,
               visible: true,
-              shininess: 58,
-              priority: isTranslucent ? 1.7 : 4.3,
+              shininess: 76,
+              priority: isTranslucent ? 1.85 : 4.35,
             });
           }
         }
       }
 
-      // Antebrazo conectado concéntricamente al centro real del puño FCO (M-PRO-28: loft único continuo sin anillo en codo ni escalón en muñeca)
+      // Antebrazo conectado concéntricamente al centro real del puño FCO (M-PRO-28/37: 3 capas histológicas 6a/6b/6c)
       if (showArm) {
-        const armPos = [];
-        const armIdx = [];
         const hum = handResult.armBones.humerus;
         const midProx = scale3(add3(handResult.armBones.ulna.a, handResult.armBones.radius.a), 0.5);
         const fSkinScale = proc?.skinCoupling?.forearmSkinScale ?? 1.0;
@@ -1027,92 +1330,143 @@ export function buildHandBiomechanicsDrawItems(handResult, opts = {}) {
         const rFlat = Math.max(fcoMesh.cuffFlatRatio || 0.82, 0.80);
         const rProx = 3.24 * fSkinScale;
         const rMid = 3.42 * fSkinScale;
-        const appendCappedLoft = (pA, pB, ringDefs, segs = 18, flatAxis = fd.z, flatRatio = rFlat, capDistal = true) => {
-          const dVec = sub3(pB, pA);
-          const len = Math.hypot(dVec[0], dVec[1], dVec[2]);
-          if (len < 1e-4) return;
-          const tAx = scale3(dVec, 1 / len);
-          const proj = sub3(flatAxis, scale3(tAx, flatAxis[0] * tAx[0] + flatAxis[1] * tAx[1] + flatAxis[2] * tAx[2]));
-          const pLen = Math.hypot(proj[0], proj[1], proj[2]);
-          const vAx = pLen > 1e-3 ? scale3(proj, 1 / pLen) : norm3(cross3(tAx, Math.abs(tAx[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0]));
-          const uAx = norm3(cross3(vAx, tAx));
-          const base = armPos.length / 3;
-          for (const rd of ringDefs) {
-            const c = add3(pA, scale3(dVec, rd.frac));
-            const rv = rd.r * flatRatio;
-            for (let s = 0; s < segs; s++) {
-              const ang = (s / segs) * Math.PI * 2;
-              const ca = Math.cos(ang);
-              const sa = Math.sin(ang);
-              armPos.push(
-                c[0] + uAx[0] * ca * rd.r + vAx[0] * sa * rv,
-                c[1] + uAx[1] * ca * rd.r + vAx[1] * sa * rv,
-                c[2] + uAx[2] * ca * rd.r + vAx[2] * sa * rv
-              );
+        // M-PRO-37: Capas histológicas concéntricas completas en el antebrazo (6a Tejido graso/subcutáneo, 6b Dermis, 6c Epidermis)
+        const buildForearmLoftMesh = (radialShrinkCm = 0) => {
+          const p = [];
+          const ix = [];
+          const sr = (val) => Math.max(0.65, val - radialShrinkCm);
+          const appendLoft = (pA, pB, ringDefs, segs = 18, flatAxis = fd.z, flatRatio = rFlat, capDistal = true) => {
+            const dVec = sub3(pB, pA);
+            const len = Math.hypot(dVec[0], dVec[1], dVec[2]);
+            if (len < 1e-4) return;
+            const tAx = scale3(dVec, 1 / len);
+            const proj = sub3(flatAxis, scale3(tAx, flatAxis[0] * tAx[0] + flatAxis[1] * tAx[1] + flatAxis[2] * tAx[2]));
+            const pLen = Math.hypot(proj[0], proj[1], proj[2]);
+            const vAx = pLen > 1e-3 ? scale3(proj, 1 / pLen) : norm3(cross3(tAx, Math.abs(tAx[1]) < 0.88 ? [0, 1, 0] : [1, 0, 0]));
+            const uAx = norm3(cross3(vAx, tAx));
+            const base = p.length / 3;
+            for (const rd of ringDefs) {
+              const c = add3(pA, scale3(dVec, rd.frac));
+              const r = sr(rd.r);
+              const rv = r * flatRatio;
+              for (let s = 0; s < segs; s++) {
+                const ang = (s / segs) * Math.PI * 2;
+                const ca = Math.cos(ang);
+                const sa = Math.sin(ang);
+                p.push(
+                  c[0] + uAx[0] * ca * r + vAx[0] * sa * rv,
+                  c[1] + uAx[1] * ca * r + vAx[1] * sa * rv,
+                  c[2] + uAx[2] * ca * r + vAx[2] * sa * rv
+                );
+              }
             }
-          }
-          for (let i = 0; i < ringDefs.length - 1; i++) {
-            for (let s = 0; s < segs; s++) {
-              const sn = (s + 1) % segs;
-              const p0 = base + i * segs + s;
-              const p1 = base + i * segs + sn;
-              const p2 = base + (i + 1) * segs + s;
-              const p3 = base + (i + 1) * segs + sn;
-              armIdx.push(p0, p1, p3, p0, p3, p2);
+            for (let i = 0; i < ringDefs.length - 1; i++) {
+              for (let s = 0; s < segs; s++) {
+                const sn = (s + 1) % segs;
+                const p0 = base + i * segs + s;
+                const p1 = base + i * segs + sn;
+                const p2 = base + (i + 1) * segs + s;
+                const p3 = base + (i + 1) * segs + sn;
+                ix.push(p0, p1, p3, p0, p3, p2);
+              }
             }
-          }
-          const tipA = add3(pA, scale3(dVec, ringDefs[0].frac - 0.015));
-          const capA = armPos.length / 3;
-          armPos.push(tipA[0], tipA[1], tipA[2]);
-          for (let s = 0; s < segs; s++) {
-            const sn = (s + 1) % segs;
-            armIdx.push(capA, base + sn, base + s);
-          }
-          if (capDistal) {
-            const capB = armPos.length / 3;
-            armPos.push(pB[0], pB[1], pB[2]);
-            const lastBase = base + (ringDefs.length - 1) * segs;
+            const tipA = add3(pA, scale3(dVec, ringDefs[0].frac - 0.015));
+            const capA = p.length / 3;
+            p.push(tipA[0], tipA[1], tipA[2]);
             for (let s = 0; s < segs; s++) {
               const sn = (s + 1) % segs;
-              armIdx.push(capB, lastBase + s, lastBase + sn);
+              ix.push(capA, base + sn, base + s);
             }
+            if (capDistal) {
+              const capB = p.length / 3;
+              p.push(pB[0], pB[1], pB[2]);
+              const lastBase = base + (ringDefs.length - 1) * segs;
+              for (let s = 0; s < segs; s++) {
+                const sn = (s + 1) % segs;
+                ix.push(capB, lastBase + s, lastBase + sn);
+              }
+            }
+          };
+          appendLoft(midProx, cuffTarget, [
+            { frac: -0.09, r: rProx * 0.42 },
+            { frac: -0.05, r: rProx * 0.76 },
+            { frac: 0.0, r: rProx * 0.96 },
+            { frac: 0.08, r: rProx },
+            { frac: 0.30, r: rMid },
+            { frac: 0.72, r: rMid * 0.58 + rWrist * 0.42 },
+            { frac: 1.0, r: rWrist },
+          ], 18, fd.z, rFlat, false);
+          if (showUpperArm) {
+            const rSh = 3.80 * fSkinScale;
+            appendLoft(hum.a, hum.b, [
+              { frac: -0.06, r: rSh * 0.48 },
+              { frac: -0.02, r: rSh * 0.85 },
+              { frac: 0.06, r: rSh },
+              { frac: 0.48, r: 3.55 * fSkinScale },
+              { frac: 1.0, r: rProx },
+            ]);
           }
+          return finalizeMesh(p, ix);
         };
-        // M-PRO-29: sin disco interno distal en el puño (capDistal=false) para eliminar burbuja translúcida en muñeca
-        appendCappedLoft(midProx, cuffTarget, [
-          { frac: -0.09, r: rProx * 0.42 },
-          { frac: -0.05, r: rProx * 0.76 },
-          { frac: 0.0, r: rProx * 0.96 },
-          { frac: 0.08, r: rProx },
-          { frac: 0.30, r: rMid },
-          { frac: 0.72, r: rMid * 0.58 + rWrist * 0.42 },
-          { frac: 1.0, r: rWrist },
-        ], 18, fd.z, rFlat, false);
-        if (showUpperArm) {
-          const rSh = 3.80 * fSkinScale;
-          appendCappedLoft(hum.a, hum.b, [
-            { frac: -0.06, r: rSh * 0.48 },
-            { frac: -0.02, r: rSh * 0.85 },
-            { frac: 0.06, r: rSh },
-            { frac: 0.48, r: 3.55 * fSkinScale },
-            { frac: 1.0, r: rProx },
-          ]);
+
+        const dermShrink = (proc?.dermisThickCm ?? 0.085) * (fcoSkel?.profileScale || 1.0);
+        const hypoShrink = (proc?.hypodermisThickCm ?? 0.175) * (fcoSkel?.profileScale || 1.0) * 1.18;
+
+        if (buildSubLayers && showHypodermis) {
+          const isOuter = !showDermis && !showSkin;
+          const hOp = isOuter ? Math.max(baseOpacity, 0.88) : Math.min(0.46, Math.max(0.24, baseOpacity + 0.14));
+          items.push({
+            id: "forearm_skin_hypodermis",
+            pickId: "forearm_skin_hypodermis",
+            label: "Tejido subcutáneo / Hipodermis del antebrazo (panículo adiposo)",
+            mesh: buildForearmLoftMesh(hypoShrink),
+            color3D: hypoCol,
+            materialId: 6,
+            opacity: hOp,
+            cullBackFaces: true,
+            transparentOrder: 10,
+            noOutline: !isOuter,
+            visible: true,
+            shininess: 18,
+            priority: isOuter ? 3.82 : 1.22,
+          });
         }
-        items.push({
-          id: "hand_organic_forearm",
-          pickId: "hand_organic_forearm",
-          label: showUpperArm ? "Brazo y antebrazo" : "Antebrazo",
-          mesh: finalizeMesh(armPos, armIdx),
-          color3D: ov?.forearmSkin || (showSkin ? (isTranslucent ? palette.skinHybrid : palette.skinOrganic) : (showDermis ? dermisCol : hypoCol)),
-          materialId: 6,
-          opacity: baseOpacity,
-          cullBackFaces: true,
-          transparentOrder: 30,
-          noOutline: skinOutlineOpt !== null ? !skinOutlineOpt : isTranslucent,
-          visible: true,
-          shininess: skinShininessOverride !== null ? skinShininessOverride : (isTranslucent ? 20 : 24),
-          priority: isTranslucent ? 1.4 : 4.0,
-        });
+        if (buildSubLayers && showDermis) {
+          const isOuter = !showSkin;
+          const dOp = isOuter ? Math.max(baseOpacity, 0.86) : Math.min(0.40, Math.max(0.20, baseOpacity + 0.08));
+          items.push({
+            id: "forearm_skin_dermis",
+            pickId: "forearm_skin_dermis",
+            label: "Dermis del antebrazo (colágeno y plexo dérmico)",
+            mesh: buildForearmLoftMesh(dermShrink),
+            color3D: dermisCol,
+            materialId: 6,
+            opacity: dOp,
+            cullBackFaces: true,
+            transparentOrder: 20,
+            noOutline: !isOuter,
+            visible: true,
+            shininess: 22,
+            priority: isOuter ? 3.92 : 1.35,
+          });
+        }
+        if (showSkin || (!showDermis && !showHypodermis)) {
+          items.push({
+            id: "hand_organic_forearm",
+            pickId: "hand_organic_forearm",
+            label: showUpperArm ? "Epidermis · Brazo y antebrazo" : "Epidermis · Piel del antebrazo",
+            mesh: buildForearmLoftMesh(0),
+            color3D: ov?.forearmSkin || (showSkin ? (isTranslucent ? palette.skinHybrid : palette.skinOrganic) : (showDermis ? dermisCol : hypoCol)),
+            materialId: 6,
+            opacity: baseOpacity,
+            cullBackFaces: true,
+            transparentOrder: 30,
+            noOutline: skinOutlineOpt !== null ? !skinOutlineOpt : isTranslucent,
+            visible: true,
+            shininess: skinShininessOverride !== null ? skinShininessOverride : (isTranslucent ? 20 : 24),
+            priority: isTranslucent ? 1.4 : 4.0,
+          });
+        }
       }
     } else {
       const skinPos = [];

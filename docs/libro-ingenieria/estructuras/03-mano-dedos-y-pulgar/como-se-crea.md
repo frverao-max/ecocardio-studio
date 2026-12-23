@@ -130,3 +130,14 @@ Tras auditar una vista macro palmar/oblicua de los dedos flexionados, se elimina
    - **4 estilos visuales seleccionables:** **Ragnarök** (rúnico dorado/Bifrost, por defecto), **Persona** (tinta carmesí/blanco de alto contraste), **Cyber-HIT** (escáner neón cian/violeta) y **Clínico** (sutil).
 
 **Verificación:** `tests/m-pro-31-35-mano-movimientos-vasos-vfx.test.mjs` (`5/5` en verde), regresión completa `M-PRO-21` (`162/162`), `M-PRO-23`, `M-PRO-30` (`5/5`), `F1-M01..M05` (`5/5`) y `laboratorio-basico/test-mecanicas.mjs` (`10/10`), `?v=20261222mpro35`.
+
+
+---
+
+## Actualización `M-PRO-37` (2026-12-22) · Fase 1: Uñas curvas D1–D5, 31 huesos + 2 sesamoideos, capas 6a/6b/6c en antebrazo y fascias (100% procedural + picking Netter)
+
+- **Uñas dorsales curvas (`appendCurvedNailPlate`):** lámina queratinizada curva de `4×6` segmentos con arco transversal (`-0.30·halfW·u²`) y espesor real (`0.52 mm`) apoyada sobre el lecho ungueal real de `fco-hand.bin` (`maxD + 0.032 cm`), escalada proceduralmente con `profileScale · boneCaliber` y seleccionable dedo a dedo (`hand_nail_1..5`).
+- **31 huesos con picking individual Netter (`individualAnatomyPicking: true`):** 8 carpianos (`bone_carpal_*`), 5 metacarpianos (`bone_mc_1..5`), 14 falanges (`bone_phalanx_{prox,mid,dist}_{1..5}`), **2 huesos sesamoideos reales MCP pulgar** (`bone_sesamoid_thumb_radial`, `bone_sesamoid_thumb_ulnar`), Radio y Cúbito.
+- **Capas histológicas completas en antebrazo + fascias:** `forearm_skin_hypodermis` (6a), `forearm_skin_dermis` (6b) y `hand_organic_forearm` (6c) concéntricas acopladas a `hypodermisThickCm`, `dermisThickCm` y `forearmSkinScale`, más **Fascia antebraquial profunda** (`netter_antebrachial_fascia`) y **Fascia dorsal de la mano** (`netter_dorsal_hand_fascia`).
+- **Diccionario Netter ampliado (`inspector-y-vfx-mano.mjs`):** cada pieza muestra su nombre anatómico exacto (Español + Latín), lámina Netter, función biomecánica y relevancia clínica en el Inspector Anatómico emergente.
+- **Prueba automatizada:** `tests/m-pro-37-unas-capas-antebrazo-picking-netter.test.mjs` (`21/21` en verde junto a `M-PRO-36`, `M-PRO-31..35` y `M-PRO-12/16..19`).

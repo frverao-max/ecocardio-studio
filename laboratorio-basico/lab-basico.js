@@ -47,7 +47,7 @@ import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
 } from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261222mpro36";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro36";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro37";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
@@ -62,7 +62,7 @@ import {
   VFX_HIGHLIGHT_STYLES,
   resolveAnatomyInspectorCard,
   applySelectionVfxToDrawItems,
-} from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261222mpro35";
+} from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261222mpro37";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
@@ -1106,6 +1106,7 @@ function renderFrame(dtMs = 0, opts = null) {
         skinOutline: labState.skinOutline,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
+        individualAnatomyPicking: true,
         procedural: procDyn,
       })
     );
@@ -1153,6 +1154,7 @@ function renderFrame(dtMs = 0, opts = null) {
         skinOutline: labState.skinOutline,
         fcoHandSkin: labState.useFcoMesh ? fcoHandSkin : null,
         useFcoMesh: labState.useFcoMesh,
+        individualAnatomyPicking: true,
         probePose: displayPacket.pose,
         probeType: labState.tx.probeType,
         surfaceField: activeSurface,
