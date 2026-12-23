@@ -261,28 +261,28 @@ export function computeGripTargets(
 
     if (!isNeutral) {
       isActiveManeuver = true;
-      dThumbZ = -rockN * 0.22 - compDelta * 0.28 + slideU * 0.12 - zLift;
-      dThumbAngRatio = s * (rotNorm * 0.12 + tiltN * 0.08 - rockN * 0.045 + slideU * 0.025 + slideV * 0.02 + compDelta * 0.06);
+      dThumbZ = -rockN * 0.22 - compDelta * 0.28 + s * slideU * 0.12 - zLift;
+      dThumbAngRatio = s * rotNorm * 0.12 + tiltN * 0.08 - rockN * 0.045 + s * slideU * 0.025 + slideV * 0.032 + compDelta * 0.06;
       dFingerZ = -compDelta * 0.20 - zLift;
-      dFingerAngRatio = -s * (rotNorm * 0.06 + tiltN * 0.04);
+      dFingerAngRatio = -(s * rotNorm * 0.06 + tiltN * 0.04);
       dynamicPivot = {
         pivotLocalZ: -3.3,
         compShaftShift: -compDelta * 0.25,
-        tiltCompDeg: clamp(s * (-tilt * 0.26) - slideV * 0.9, -13, 13),
+        tiltCompDeg: clamp(s * (-tilt * 0.26 - slideV * 0.9), -13, 13),
         rockCompDeg: clamp((-rock * 0.26) + s * slideU * 0.9, -11, 11),
         rotCompDeg: clamp(s * (rotNorm * 5.0 + slideU * 0.8), -8, 8),
       };
-      // M-PRO-23 / M-PRO-25: soporte dinámico y natural del meñique (D5) según Slide, Rotate, Tilt y Rock
+      // M-PRO-23 / M-PRO-25 / M-PRO-45: soporte dinámico simétrico del meñique (D5) en Derecha e Izquierda
       const negTilt = Math.max(0, -tiltN);
       const posTilt = Math.max(0, tiltN);
       const negRock = Math.max(0, -rockN);
       const posRock = Math.max(0, rockN);
       pinkyBias = {
         wantTipSkin: clamp(0.41 - compDelta * 0.05, 0.38, 0.45),
-        wantDipSkin: clamp(0.56 - compDelta * 0.08 - negTilt * 0.04 + posTilt * 0.04 - posRock * 0.04 + negRock * 0.12 - Math.max(0, slideU) * 0.01, 0.44, 0.72),
-        prefMcpFlex: clamp(18 + slideV * 2.2 + rotNorm * 3.5 - tiltN * 6.0 + posRock * 5.0 - negRock * 3.0 + compDelta * 8.0, 2, 44),
-        prefPipFlex: clamp(24 + rotNorm * 12.0 - slideU * 2.8 - negTilt * 5.0 + posTilt * 10.0 + posRock * 5.5 - negRock * 4.0 + compDelta * 12.0, 8, 58),
-        prefAbd: clamp(4 + slideU * 1.6 - rotNorm * 5.5 + posRock * 3.5 - negRock * 2.5, -10, 10),
+        wantDipSkin: clamp(0.56 - compDelta * 0.08 - negTilt * 0.04 + posTilt * 0.04 - posRock * 0.04 + negRock * 0.12 - Math.max(0, s * slideU) * 0.01, 0.44, 0.72),
+        prefMcpFlex: clamp(18 + slideV * 2.2 + s * rotNorm * 3.5 - tiltN * 6.0 + posRock * 5.0 - negRock * 3.0 + compDelta * 8.0, 2, 44),
+        prefPipFlex: clamp(24 + s * rotNorm * 12.0 - s * slideU * 2.8 - negTilt * 5.0 + posTilt * 10.0 + posRock * 5.5 - negRock * 4.0 + compDelta * 12.0, 8, 58),
+        prefAbd: clamp(4 + s * slideU * 1.6 - s * rotNorm * 5.5 + posRock * 3.5 - negRock * 2.5, -10, 10),
       };
     }
   }
@@ -301,12 +301,12 @@ export function computeGripTargets(
     );
 
   // Diferenciación biomecánica de roles D2 (guía superior), D3 (pivote central), D4 (contrapeso inferior)
-  const d2Dz = slideU * 0.08 + rockN * 0.24 - tiltN * 0.16;
-  const d2Da = s * (-rotNorm * 0.085 - tiltN * 0.055 + slideU * 0.020);
-  const d3Dz = slideU * 0.04;
-  const d3Da = s * (-rotNorm * 0.040 - tiltN * 0.035);
+  const d2Dz = s * slideU * 0.08 + rockN * 0.24 - tiltN * 0.16;
+  const d2Da = -s * rotNorm * 0.085 - tiltN * 0.055 + s * slideU * 0.020;
+  const d3Dz = s * slideU * 0.04;
+  const d3Da = -s * rotNorm * 0.040 - tiltN * 0.035;
   const d4Dz = -rockN * 0.18 - slideV * 0.06 - Math.max(0, tiltN) * 0.12;
-  const d4Da = s * (rotNorm * 0.055 - tiltN * 0.025 - slideU * 0.015);
+  const d4Da = s * rotNorm * 0.055 - tiltN * 0.025 - s * slideU * 0.015;
   const d5Dz = -rockN * 0.14;
   const d5Da = s * (rotNorm * 0.05 - tiltN * 0.03);
 

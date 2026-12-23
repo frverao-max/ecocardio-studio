@@ -46,7 +46,7 @@ import {
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261222mpro36";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261223mpro45";
 import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro44";
 import {
   parseFcoHandBinary,
@@ -235,7 +235,7 @@ const labState = {
   showForearmInHand: true,
   showForearmInIntegrated: false,
   operatorProfile: "promedio", // "promedio" | "hombre" | "mujer"
-  handedness: "right", // "right" | "left" (M-PRO-30)
+  handedness: "left", // "left" | "right" (M-PRO-45: Mano Izquierda por defecto)
   gripId: "pencil", // "palmar" | "pencil" | "pinch"
   activeFinger: "thumb", // "thumb" | "index" | "middle" | "ring" | "pinky"
   // M-PRO-32 / M-PRO-34 / M-PRO-35: movimientos globales, inspector emergente y VFX gamer
@@ -1653,8 +1653,8 @@ $("btn-reset").addEventListener("click", () => {
   if ($("chk-show-forearm-hand")) $("chk-show-forearm-hand").checked = true;
   labState.showForearmInIntegrated = false;
   if ($("chk-show-forearm-int")) $("chk-show-forearm-int").checked = false;
-  labState.handedness = "right";
-  labState.handJoints = createNeutralHandJoints({ handedness: "right" });
+  labState.handedness = "left";
+  labState.handJoints = createNeutralHandJoints({ handedness: "left" });
   if (isProceduralSurfaceId(labState.surfaceId)) {
     surfaceProcedural.applyPreset(labState.surfaceId);
     rebuildProceduralSurfaceGeometry();
