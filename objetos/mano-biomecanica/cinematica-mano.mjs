@@ -36,8 +36,8 @@ import {
   HAND_PRESETS,
   createNeutralHandJoints,
   getSegmentLengths,
-} from "./anatomia-y-rom.mjs?v=20261221mpro10";
-import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261221mpro10";
+} from "./anatomia-y-rom.mjs?v=20261223mpro46";
+import { solveUpperLimbIK } from "./brazo-ik.mjs?v=20261223mpro46";
 import {
   computeGripTargets,
   solveFingerIKToTarget,
@@ -45,9 +45,9 @@ import {
   projectPointToProbeSurface,
   probeLocalToWorld,
   worldToProbeLocal,
-} from "./agarre-transductor-ik.mjs?v=20261223mpro45";
-import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261222mpro42";
-import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261221mpro";
+} from "./agarre-transductor-ik.mjs?v=20261223mpro46";
+import { evalFcoFingerChainWorld } from "./fco-hand-skin.mjs?v=20261223mpro46";
+import { evaluateGripPhysics } from "./fisica-agarre.mjs?v=20261223mpro46";
 
 /** Crea un marco ortonormal derecho `{ origin, x, y, z }`. */
 function makeFrame(origin, x, y, z) {

@@ -156,8 +156,8 @@ test("M-PRO-25 c: wiring UI de gráfica oscura, estilos, iluminación y anti-cac
   ]) {
     assert.ok(html.includes(token), `index.html debe incluir ${token}`);
   }
-  assert.match(html, /lab-basico\.js\?v=20261221mpro\d+/, "index.html debe cargar lab-basico.js con versión mpro");
+  assert.match(html, /lab-basico\.js\?v=2026\d{4}mpro\d+/, "index.html debe cargar lab-basico.js con versión mpro");
   assert.match(js, /eco-lab-palette-v2/, "lab-basico.js debe usar eco-lab-palette-v2");
-  assert.match(js, /paletas-y-atajos\.mjs\?v=20261221mpro\d+/, "lab-basico.js debe importar paletas-y-atajos.mjs con versión mpro");
+  assert.match(js, /paletas-y-atajos\.mjs\?v=2026\d{4}mpro\d+/, "lab-basico.js debe importar paletas-y-atajos.mjs con versión mpro");
   assert.match(js, /lightPreset: labState\.lightPreset/, "lab-basico.js debe aplicar lightPreset dinámico");
 });

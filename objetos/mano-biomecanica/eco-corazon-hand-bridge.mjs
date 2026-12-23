@@ -10,20 +10,20 @@
  *   - Fallback procedural limpio si `fco-hand.bin` todavía está descargando.
  */
 
-import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261222ec13";
-import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261223ec14";
+import { solveHandCoupledToTransducer } from "./cinematica-mano.mjs?v=20261223mpro46";
+import { buildHandBiomechanicsDrawItems } from "./mano-mesh-builder.mjs?v=20261223mpro46";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
   buildFcoRealNailMesh,
-} from "./fco-hand-skin.mjs?v=20261223ec14";
+} from "./fco-hand-skin.mjs?v=20261223mpro46";
 import { computeBounds, computeVertexNormals } from "../../lib/decode-atlas.mjs?v=20261220k";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "./motor-procedural.mjs?v=20261221ec03";
+} from "./motor-procedural.mjs?v=20261223mpro46";
 import { deriveCoupledHandColors } from "../../laboratorio-basico/paletas-y-atajos.mjs?v=20261221mpro28";
 
 export {
@@ -502,14 +502,14 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         ? { id: "ecocorazon_surface", projectPoint: scaledProjectPoint }
         : null;
 
-      // EC-10 + EC-18: Orientación anatómica real de la Mano Izquierda en 4. Tórax:
-      // - Anclada al eje cefálico (+Y) para que el PULGAR SIEMPRE mire hacia arriba (+Y), nunca hacia abajo.
-      // - Al rotar el transductor (PLAX -> PSAX +90°), la mano/muñeca solo acompaña ~22% (máx ±22°)
-      //   mientras los dedos ruedan el transductor; al desplazarse a Apical (A4C) viajan juntos en bloque.
-      // - En 2. Superficies / 3. Brazo (sin operatorAnchorDir): espejo sagital (-X, -Y) frente a pantalla.
+      // EC-10 + EC-18 + EC-19: Orientación anatómica ergonómica bilateral + rodamiento digital real:
+      // - En 4. Tórax (Mano Izquierda o Derecha): marco ergonómico anclado al eje cefálico (+Y) para que
+      //   el PULGAR SIEMPRE mire hacia arriba (+Y) y al rotar (PLAX <-> PSAX) la mano solo acompañe ~22% (±22°)
+      //   mientras los dedos ruedan el transductor; al pasar a Apical (A4C) viajan juntos en bloque.
+      // - En 2. Superficies / 3. Brazo: espejo sagital (-X, -Y) para Izquierda, con absorción digital suave en W·Rotate.
       let handPose = worldPose;
       let handManeuvers = maneuvers;
-      if (Array.isArray(operatorAnchorDir) && operatorAnchorDir.length === 3 && side === "left") {
+      if (Array.isArray(operatorAnchorDir) && operatorAnchorDir.length === 3) {
         const b = worldPose.beamDir;
         const bLen = Math.hypot(b[0], b[1], b[2]) || 1;
         const bx = b[0] / bLen, by = b[1] / bLen, bz = b[2] / bLen;
@@ -524,8 +524,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         const lLen = Math.hypot(lx, ly, lz) || 1;
         lx /= lLen; ly /= lLen; lz /= lLen;
 
-        // Marco base ergonómico en deg=95° (pulgar +4 cm arriba del meñique, muñeca natural sin hiper-angulación)
-        const baseRad = (95 * Math.PI) / 180;
+        // Marco base ergonómico: Izquierda deg=95° (pulgar +Y, muñeca lateral izq.), Derecha deg=-85° (pulgar +Y, muñeca lateral der.)
+        const baseRad = ((side === "left" ? 95 : -85) * Math.PI) / 180;
         const cb = Math.cos(baseRad), sb = Math.sin(baseRad);
         const bmX = lx * cb + ux * sb;
         const bmY = ly * cb + uy * sb;
@@ -557,20 +557,54 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         };
         handManeuvers = {
           ...maneuvers,
-          rotateDeg: Math.max(-25, Math.min(25, ((deltaRad * 180) / Math.PI) * 0.25)),
+          rotateDeg: Math.max(-35, Math.min(35, ((deltaRad * 180) / Math.PI) * 0.45)),
         };
-      } else if (side === "left") {
-        handPose = {
-          origin: worldPose.origin,
-          beamDir: worldPose.beamDir,
-          markDir: [-worldPose.markDir[0], -worldPose.markDir[1], -worldPose.markDir[2]],
-          planeNormal: [-worldPose.planeNormal[0], -worldPose.planeNormal[1], -worldPose.planeNormal[2]],
-        };
-        handManeuvers = {
-          ...maneuvers,
-          tiltDeg: -maneuvers.tiltDeg,
-          rockDeg: -maneuvers.rockDeg,
-        };
+      } else {
+        // 2. Superficies / 3. Brazo: espejo sagital para Mano Izquierda + rodamiento digital suave en W·Rotate
+        let basePose = side === "left"
+          ? {
+              origin: worldPose.origin,
+              beamDir: worldPose.beamDir,
+              markDir: [-worldPose.markDir[0], -worldPose.markDir[1], -worldPose.markDir[2]],
+              planeNormal: [-worldPose.planeNormal[0], -worldPose.planeNormal[1], -worldPose.planeNormal[2]],
+            }
+          : worldPose;
+
+        // Absorber ~72% del giro W·Rotate con los dedos (la muñeca acompaña hasta ±24° en vez de girar 180° en bloque)
+        const rotDegRaw = Number(maneuvers.rotateDeg) || 0;
+        if (Math.abs(rotDegRaw) > 0.5) {
+          let wrapped = ((rotDegRaw + 90) % 180 + 180) % 180 - 90;
+          const keepDeg = Math.max(-24, Math.min(24, wrapped * 0.28));
+          const undoRad = ((keepDeg - rotDegRaw) * Math.PI) / 180;
+          const b = basePose.beamDir;
+          const c = Math.cos(undoRad), sR = Math.sin(undoRad);
+          const rotB = (v) => {
+            const bd = v[0] * b[0] + v[1] * b[1] + v[2] * b[2];
+            return [
+              v[0] * c + (b[1] * v[2] - b[2] * v[1]) * sR + b[0] * bd * (1 - c),
+              v[1] * c + (b[2] * v[0] - b[0] * v[2]) * sR + b[1] * bd * (1 - c),
+              v[2] * c + (b[0] * v[1] - b[1] * v[0]) * sR + b[2] * bd * (1 - c),
+            ];
+          };
+          basePose = {
+            origin: basePose.origin,
+            beamDir: b,
+            markDir: rotB(basePose.markDir),
+            planeNormal: rotB(basePose.planeNormal),
+          };
+          handManeuvers = {
+            ...maneuvers,
+            rotateDeg: Math.max(-45, Math.min(45, wrapped * 0.55)),
+            ...(side === "left" ? { tiltDeg: -maneuvers.tiltDeg, rockDeg: -maneuvers.rockDeg } : {}),
+          };
+        } else if (side === "left") {
+          handManeuvers = {
+            ...maneuvers,
+            tiltDeg: -maneuvers.tiltDeg,
+            rockDeg: -maneuvers.rockDeg,
+          };
+        }
+        handPose = basePose;
       }
 
       const contactPacket = {

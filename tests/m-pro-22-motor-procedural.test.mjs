@@ -159,8 +159,8 @@ test("M-PRO-22 e: wiring UI de Motor Procedural y anti-caché mpro22", () => {
   ]) {
     assert.ok(html.includes(token), `index.html debe incluir ${token}`);
   }
-  assert.match(html, /lab-basico\.js\?v=20261221mpro\d+/, "index.html debe cargar lab-basico.js con anti-caché mpro");
-  assert.match(js, /motor-procedural\.mjs\?v=20261221mpro\d+/, "lab-basico.js debe importar motor-procedural.mjs con anti-caché mpro");
+  assert.match(html, /lab-basico\.js\?v=2026\d{4}mpro\d+/, "index.html debe cargar lab-basico.js con anti-caché mpro");
+  assert.match(js, /motor-procedural\.mjs\?v=2026\d{4}mpro\d+/, "lab-basico.js debe importar motor-procedural.mjs con anti-caché mpro");
   assert.ok(js.includes("evaluateProceduralDynamics"), "lab-basico.js debe evaluar evaluateProceduralDynamics");
   assert.ok(js.includes("detailStrength: procDyn.detailStrength"), "lab-basico.js debe enlazar detailStrength");
 });

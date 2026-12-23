@@ -17,7 +17,7 @@ import {
   norm3,
   rotateAroundAxis,
 } from "../../superficies-base/surface-contract.mjs?v=20261221mpro";
-import { DIP_PIP_COUPLING_RATIO, JOINT_ROM_SPECS } from "./anatomia-y-rom.mjs?v=20261221mpro10";
+import { DIP_PIP_COUPLING_RATIO, JOINT_ROM_SPECS } from "./anatomia-y-rom.mjs?v=20261223mpro46";
 
 export const PROBE_HOUSING_SECTIONS = Object.freeze({
   linear: Object.freeze([
@@ -262,9 +262,10 @@ export function computeGripTargets(
     if (!isNeutral) {
       isActiveManeuver = true;
       dThumbZ = -rockN * 0.22 - compDelta * 0.28 + s * slideU * 0.12 - zLift;
-      dThumbAngRatio = s * rotNorm * 0.12 + tiltN * 0.08 - rockN * 0.045 + s * slideU * 0.025 + slideV * 0.032 + compDelta * 0.06;
+      // EC-19: Rodamiento digital más expresivo y opuesto entre pulgar (+0.18) e índice/medio (-0.11) al rotar el transductor
+      dThumbAngRatio = s * rotNorm * 0.18 + tiltN * 0.08 - rockN * 0.045 + s * slideU * 0.025 + slideV * 0.032 + compDelta * 0.06;
       dFingerZ = -compDelta * 0.20 - zLift;
-      dFingerAngRatio = -(s * rotNorm * 0.06 + tiltN * 0.04);
+      dFingerAngRatio = -(s * rotNorm * 0.11 + tiltN * 0.04);
       dynamicPivot = {
         pivotLocalZ: -3.3,
         compShaftShift: -compDelta * 0.25,
@@ -306,7 +307,7 @@ export function computeGripTargets(
   const d3Dz = s * slideU * 0.04;
   const d3Da = -s * rotNorm * 0.040 - tiltN * 0.035;
   const d4Dz = -rockN * 0.18 - slideV * 0.06 - Math.max(0, tiltN) * 0.12;
-  const d4Da = s * rotNorm * 0.055 - tiltN * 0.025 - s * slideU * 0.015;
+  const d4Da = s * rotNorm * 0.088 - tiltN * 0.025 - s * slideU * 0.015;
   const d5Dz = -rockN * 0.14;
   const d5Da = s * (rotNorm * 0.05 - tiltN * 0.03);
 

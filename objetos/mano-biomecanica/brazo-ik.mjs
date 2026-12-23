@@ -17,7 +17,7 @@ import {
   norm3,
   rotateAroundAxis,
 } from "../../superficies-base/surface-contract.mjs?v=20261221mpro";
-import { SEGMENT_LENGTHS_CM, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261221mpro10";
+import { SEGMENT_LENGTHS_CM, RADIOCARPAL_MORPHOMETRY } from "./anatomia-y-rom.mjs?v=20261223mpro46";
 
 function makeFrame(origin, x, y, z) {
   const xn = norm3(x);

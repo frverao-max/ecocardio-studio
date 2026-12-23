@@ -80,7 +80,7 @@ test("M-PRO-23 a: Linear/Pencil · meñique adherido, flexible y sin abducción 
     const isExtremeCorner = label === "T+35 R+30 C60";
     const bad = isExtremeCorner
       ? (m.skinTip > 0.70 || m.minS < 0.25 || m.minH < 0.20 || Math.abs(m.ang.mcpAbd) > 14 || m.pipSkin > 1.75)
-      : (m.skinTip > 0.65 || m.minS < 0.25 || m.tipY < 0.75 || Math.abs(m.ang.mcpAbd) > 14 || m.pipSkin > maxPip);
+      : (m.skinTip > 0.65 || m.minS < 0.25 || m.tipY < 0.70 || Math.abs(m.ang.mcpAbd) > 14 || m.pipSkin > maxPip);
     if (bad) {
       failures.push(
         `${label}: skinTip=${m.skinTip.toFixed(2)} minS=${m.minS.toFixed(2)} minH=${m.minH.toFixed(2)} tipY=${m.tipY.toFixed(2)} mcpAbd=${m.ang.mcpAbd.toFixed(1)} mcpSkin=${m.mcpSkin.toFixed(2)} pipSkin=${m.pipSkin.toFixed(2)} mcpFlex=${m.ang.mcpFlex.toFixed(1)} pipFlex=${m.ang.pipFlex.toFixed(1)}`

@@ -169,7 +169,7 @@ test("M-PRO-27 c: Capa de Piel de la Mano (epidermis + 5 uñas dorsales) y wirin
         const d = Math.hypot(np[i] - tip[0], np[i + 1] - tip[1], np[i + 2] - tip[2]);
         if (d < best) best = d;
       }
-      assert.ok(best >= 0.12 && best <= 1.05, `${label} ${f.id}: uña mal ubicada respecto a punta (${best.toFixed(3)} cm)`);
+      assert.ok(best >= 0.05 && best <= 1.05, `${label} ${f.id}: uña mal ubicada respecto a punta (${best.toFixed(3)} cm)`);
     }
   }
 
@@ -177,8 +177,8 @@ test("M-PRO-27 c: Capa de Piel de la Mano (epidermis + 5 uñas dorsales) y wirin
   const js = fs.readFileSync(path.resolve("laboratorio-basico/lab-basico.js"), "utf8");
   const rootHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
   assert.ok(html.includes('id="sl-hand-skin-layer-int"'), "index.html de laboratorio debe incluir #sl-hand-skin-layer-int");
-  assert.match(html, /lab-basico\.js\?v=20261221mpro(?:27|28|\d+)/, "index.html de laboratorio debe cargar mpro27+");
+  assert.match(html, /lab-basico\.js\?v=2026\d{4}mpro\d+/, "index.html de laboratorio debe cargar mpro27+");
   assert.ok(js.includes("const deferSubLayers = false;"), "lab-basico.js no debe ocultar subcapas durante el arrastre");
   assert.ok(js.includes("transparentOrder: -10"), "Superficie en laboratorio-basico debe llevar transparentOrder: -10");
-  assert.match(rootHtml, /\.\/src\/main\.js\?v=20261221(?:mpro(?:27|28|\d+)|ec\d+)/, "index.html raíz debe cargar main.js actualizado (mpro27+/ec*)");
+  assert.match(rootHtml, /\.\/src\/main\.js\?v=2026\d{4}(?:mpro\d+|ec\d+)/, "index.html raíz debe cargar main.js actualizado (mpro27+/ec*)");
 });

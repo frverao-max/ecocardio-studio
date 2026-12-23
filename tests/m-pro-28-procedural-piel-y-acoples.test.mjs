@@ -244,8 +244,8 @@ test("M-PRO-28 d: wiring UI de controles procedurales, acoplamiento cromático y
   ]) {
     assert.ok(labHtml.includes(token), `laboratorio-basico/index.html debe incluir ${token}`);
   }
-  assert.match(labHtml, /lab-basico\.js\?v=20261221mpro(?:28|29)/, "laboratorio-basico/index.html debe cargar lab-basico actualizado");
+  assert.match(labHtml, /lab-basico\.js\?v=2026\d{4}mpro\d+/, "laboratorio-basico/index.html debe cargar lab-basico actualizado");
   assert.ok(labJs.includes("deriveCoupledHandColors"), "lab-basico.js debe usar deriveCoupledHandColors");
-  assert.ok(labJs.includes("motor-procedural.mjs?v=20261221mpro28"), "lab-basico.js debe cargar mpro28");
-  assert.match(rootHtml, /\.\/src\/main\.js\?v=20261221(?:mpro\d+|ec\d+)/, "index.html raíz debe cargar main.js actualizado (mpro*/ec*)");
+  assert.match(labJs, /motor-procedural\.mjs\?v=2026\d{4}mpro\d+/, "lab-basico.js debe cargar motor-procedural actualizado");
+  assert.match(rootHtml, /\.\/src\/main\.js\?v=2026\d{4}(?:mpro\d+|ec\d+)/, "index.html raíz debe cargar main.js actualizado (mpro*/ec*)");
 });

@@ -27,7 +27,7 @@ import {
   norm3,
 } from "../../superficies-base/surface-contract.mjs?v=20261221f";
 
-import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261221mpro10";
+import { CARPAL_BONES_LOCAL } from "./anatomia-y-rom.mjs?v=20261223mpro46";
 
 /** Catálogo declarativo de todas las piezas anatómicas del Netter modeladas en M-PRO-9. */
 export const NETTER_ANATOMY_CATALOG = Object.freeze([

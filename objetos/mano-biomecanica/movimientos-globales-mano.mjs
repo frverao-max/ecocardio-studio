@@ -15,7 +15,7 @@
  *   - Abducción CMC pulgar 0–60°: Dinh et al. 2025 (PMID 40807797).
  */
 
-import { DIP_PIP_COUPLING_RATIO, JOINT_ROM_SPECS } from "./anatomia-y-rom.mjs?v=20261221mpro10";
+import { DIP_PIP_COUPLING_RATIO, JOINT_ROM_SPECS } from "./anatomia-y-rom.mjs?v=20261223mpro46";
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a, b, t) => a + (b - a) * t;

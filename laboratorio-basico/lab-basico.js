@@ -9,20 +9,13 @@
  *   - Renderizador 3D: `src/webgl3d.js` (`Viewport3D`)
  */
 
-import { Viewport3D } from "../src/webgl3d.js?v=20261222mpro35";
+import { Viewport3D } from "../src/webgl3d.js?v=20261223mpro46";
 import { PROBE_SPECS, buildProbeModel, transformLocalToWorldMesh } from "../transductor/transductor-model.mjs?v=20261221f";
-import { FlatPlaneSurfaceLevel0 } from "../superficies-base/plano-nivel0.mjs?v=20261221f";
-import { InclinedPlaneSurfaceLevel1 } from "../superficies-base/plano-inclinado.mjs?v=20261221f";
-import { WavySurfaceLevel2 } from "../superficies-base/ondulada.mjs?v=20261221f";
-import { CylinderSurfaceLevel3 } from "../superficies-base/cilindro.mjs?v=20261221f";
-import { DomeSurfaceLevel4 } from "../superficies-base/cupula.mjs?v=20261221f";
-import { DeformableSkinSurfaceLevel5 } from "../superficies-base/deformable.mjs?v=20261221f";
-import { RibsPlaneSurfaceLevel6 } from "../superficies-base/costillas.mjs?v=20261221f";
-import { RealThoraxSurfaceLevel7 } from "../superficies-base/torax-real.mjs?v=20261221f";
 import {
   PROCEDURAL_SURFACE_PRESETS,
-  ProceduralSurfaceField,
-} from "../superficies-base/procedural-superficie.mjs?v=20261222f1s08";
+  isProceduralSurfaceId,
+  createLazySurfaceRegistry,
+} from "./superficies-registry.mjs?v=20261223mpro46";
 import {
   createTransducerState,
   solveTransducerOnSurface,
@@ -42,33 +35,33 @@ import { createPoseSmoother } from "../objetos/transductor/suavizado.mjs?v=20261
 import {
   createNeutralHandJoints,
   HAND_PRESETS,
-} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261221mpro10";
+} from "../objetos/mano-biomecanica/anatomia-y-rom.mjs?v=20261223mpro46";
 import {
   solveIsolatedArmHandFK,
   solveHandCoupledToTransducer,
-} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261223mpro45";
-import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261222mpro44";
+} from "../objetos/mano-biomecanica/cinematica-mano.mjs?v=20261223mpro46";
+import { buildHandBiomechanicsDrawItems } from "../objetos/mano-biomecanica/mano-mesh-builder.mjs?v=20261223mpro46";
 import {
   parseFcoHandBinary,
   createFcoHandSkinInstance,
-} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261222mpro42";
+} from "../objetos/mano-biomecanica/fco-hand-skin.mjs?v=20261223mpro46";
 import {
   applyHandOpenClose,
   applyFingerAbductionAdduction,
   applyAllFingersFlexExt,
-} from "../objetos/mano-biomecanica/movimientos-globales-mano.mjs?v=20261222mpro36";
+} from "../objetos/mano-biomecanica/movimientos-globales-mano.mjs?v=20261223mpro46";
 import {
   DEFAULT_VFX_STYLE_ID,
   VFX_HIGHLIGHT_STYLES,
   resolveAnatomyInspectorCard,
   applySelectionVfxToDrawItems,
-} from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261222mpro42";
+} from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261223mpro46";
 import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
   evaluateProceduralDynamics,
-} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261221mpro28";
+} from "../objetos/mano-biomecanica/motor-procedural.mjs?v=20261223mpro46";
 import { buildPhysicsDebug3DItems } from "../fisica/debug-visual/physics-debug-3d.mjs?v=20261221f";
 import {
   DEFAULT_PALETTE_ID,
@@ -96,51 +89,9 @@ import {
 const $ = (id) => document.getElementById(id);
 
 // =============================================================================
-// ESTADO AISLADO DEL LABORATORIO
+// ESTADO AISLADO DEL LABORATORIO (M-PRO-46: superficies perezosas)
 // =============================================================================
-const surfaceLevel0 = new FlatPlaneSurfaceLevel0();
-const surfaceMesh = surfaceLevel0.buildMesh();
-
-const surfaceInclined = new InclinedPlaneSurfaceLevel1({ angleDeg: 15 });
-let surfaceInclinedMesh = surfaceInclined.buildMesh();
-
-const surfaceWavy = new WavySurfaceLevel2();
-const surfaceWavyMesh = surfaceWavy.buildMesh();
-const surfaceWavyRibs = surfaceWavy.buildSubsurfaceRibMeshes();
-
-const surfaceCylinder = new CylinderSurfaceLevel3();
-const surfaceCylinderMesh = surfaceCylinder.buildMesh();
-const surfaceCylinderCore = surfaceCylinder.buildSubsurfaceCoreMesh();
-
-const surfaceDome = new DomeSurfaceLevel4();
-const surfaceDomeMesh = surfaceDome.buildMesh();
-
-const surfaceDeformable = new DeformableSkinSurfaceLevel5();
-let surfaceDeformableMesh = surfaceDeformable.buildMesh();
-let lastDeformSig = "";
-
-const surfaceRibs = new RibsPlaneSurfaceLevel6();
-const surfaceRibsMesh = surfaceRibs.buildMesh();
-const surfaceRibBars = surfaceRibs.buildSubsurfaceRibMeshes();
-
-const surfaceThorax = new RealThoraxSurfaceLevel7();
-let surfaceThoraxMesh = surfaceThorax.buildMesh();
-
-const surfaceProcedural = new ProceduralSurfaceField({ presetId: "silla" });
-let surfaceProceduralMesh = surfaceProcedural.buildMesh();
-let surfaceProceduralBones = surfaceProcedural.buildSubsurfaceBoneMeshes();
-let lastProcDeformSig = "";
-
-function isProceduralSurfaceId(id) {
-  return id === "silla" || id === "fosa" || id === "reborde" || id === "cono";
-}
-
-function rebuildProceduralSurfaceGeometry() {
-  surfaceProcedural.releaseIndentation();
-  surfaceProceduralMesh = surfaceProcedural.buildMesh();
-  surfaceProceduralBones = surfaceProcedural.buildSubsurfaceBoneMeshes();
-  lastProcDeformSig = "";
-}
+const surfaceRegistry = createLazySurfaceRegistry();
 
 const probeMeshes = {
   linear: buildProbeModel("linear"),
@@ -425,7 +376,7 @@ function syncPanels() {
     rowProc.style.display = isProcSurf ? "flex" : "none";
   }
   if (isProcSurf) {
-    const pp = surfaceProcedural.getParams();
+    const pp = surfaceRegistry.getProcedural().surface.getParams();
     const cuPct = Math.round(pp.curvatureU * 100);
     const cvPct = Math.round(pp.curvatureV * 100);
     const bonePct = Math.round(pp.boneRidgeStrength * 100);
@@ -750,31 +701,7 @@ function scheduleSmoothTick() {
 }
 
 function getActiveSurfaceAndMesh() {
-  if (labState.surfaceId === "inclinado") {
-    return { surface: surfaceInclined, mesh: surfaceInclinedMesh };
-  }
-  if (labState.surfaceId === "ondulada") {
-    return { surface: surfaceWavy, mesh: surfaceWavyMesh };
-  }
-  if (labState.surfaceId === "cilindro") {
-    return { surface: surfaceCylinder, mesh: surfaceCylinderMesh };
-  }
-  if (labState.surfaceId === "cupula") {
-    return { surface: surfaceDome, mesh: surfaceDomeMesh };
-  }
-  if (labState.surfaceId === "deformable") {
-    return { surface: surfaceDeformable, mesh: surfaceDeformableMesh };
-  }
-  if (labState.surfaceId === "costillas") {
-    return { surface: surfaceRibs, mesh: surfaceRibsMesh };
-  }
-  if (labState.surfaceId === "torax") {
-    return { surface: surfaceThorax, mesh: surfaceThoraxMesh };
-  }
-  if (isProceduralSurfaceId(labState.surfaceId)) {
-    return { surface: surfaceProcedural, mesh: surfaceProceduralMesh };
-  }
-  return { surface: surfaceLevel0, mesh: surfaceMesh };
+  return surfaceRegistry.getActive(labState.surfaceId);
 }
 
 // M-PRO-24: Caché de escena para órbita/pan/zoom < 2 ms + coalescencia rAF + LOD interactivo suave
@@ -820,6 +747,7 @@ function renderCameraOnly(maxDprOverride = null) {
     lightPreset: labState.lightPreset || "dramatic",
     clearColor: cachedScene.pal.clearColor,
     maxDpr: maxDprOverride ?? 2.0,
+    fastOutlineMode: Boolean(maxDprOverride != null && maxDprOverride < 1.9),
   });
   labAxisGizmo?.render(viewport.lastCamBasis);
 }
@@ -870,7 +798,8 @@ function renderFrame(dtMs = 0, opts = null) {
   let handResult = null;
   let beamPose = null;
   const probeSpec = PROBE_SPECS[labState.tx.probeType] || PROBE_SPECS.linear;
-  const { surface: activeSurface, mesh: activeMesh } = getActiveSurfaceAndMesh();
+  const activeSurfEntry = getActiveSurfaceAndMesh();
+  const activeSurface = activeSurfEntry.surface;
 
   // 2. Transductor 150% SE(3) + Contacto de 9 puntos (resolver antes de la malla para deformación visual en vivo)
   const isDeformable = labState.surfaceId === "deformable";
@@ -883,8 +812,7 @@ function renderFrame(dtMs = 0, opts = null) {
       labState.tx.slideFrame
     );
     const txInput = { ...labState.tx, slideU: dU, slideV: dV };
-    if (isDeformable) surfaceDeformable.releaseIndentation();
-    if (isProcSurf) surfaceProcedural.releaseIndentation();
+    surfaceRegistry.releaseIndentationIfNeeded(labState.surfaceId);
     contactPacket = solveTransducerOnSurface(activeSurface, txInput, probeSpec);
     poseSmoother.setEnabled(labState.smoothingEnabled);
     if (opts?.directInteract) {
@@ -898,34 +826,7 @@ function renderFrame(dtMs = 0, opts = null) {
         : contactPacket;
     }
     beamPose = displayPacket.pose;
-
-    if (isDeformable) {
-      const defU = contactPacket.surfaceSample.u;
-      const defV = contactPacket.surfaceSample.v;
-      const defD = contactPacket.mechanics.effectiveIndentCm;
-      const sig = `${defU.toFixed(2)}|${defV.toFixed(2)}|${defD.toFixed(3)}`;
-      if (sig !== lastDeformSig) {
-        surfaceDeformableMesh = surfaceDeformable.buildDeformedMesh({
-          centerU: defU,
-          centerV: defV,
-          depthCm: defD,
-        });
-        lastDeformSig = sig;
-      }
-    } else if (isProcSurf) {
-      const defU = contactPacket.surfaceSample.u;
-      const defV = contactPacket.surfaceSample.v;
-      const defD = contactPacket.mechanics.effectiveIndentCm;
-      const sig = `${surfaceProcedural.getSignature()}|${defU.toFixed(2)}|${defV.toFixed(2)}|${defD.toFixed(3)}`;
-      if (sig !== lastProcDeformSig) {
-        surfaceProceduralMesh = surfaceProcedural.buildDeformedMesh({
-          centerU: defU,
-          centerV: defV,
-          depthCm: defD,
-        });
-        lastProcDeformSig = sig;
-      }
-    }
+    surfaceRegistry.updateDeformationIfNeeded(labState.surfaceId, contactPacket);
   }
 
   // 1. Superficie activa (Plano 0..Nivel 7)
@@ -944,7 +845,7 @@ function renderFrame(dtMs = 0, opts = null) {
       id: activeSurface.id,
       pickId: activeSurface.id,
       label: activeSurface.label,
-      mesh: isDeformable ? surfaceDeformableMesh : isProcSurf ? surfaceProceduralMesh : activeMesh,
+      mesh: activeSurfEntry.mesh,
       color3D: surfCol,
       opacity: isRibs ? 0.68 : isWavy || isCylinder || isDome || isDeformable || isThorax || isProcSurf ? 0.78 : 0.80,
       isOuterSkin: false,
@@ -953,8 +854,8 @@ function renderFrame(dtMs = 0, opts = null) {
       shininess: 18,
       priority: 1.0,
     });
-    if (isWavy) {
-      for (const rib of surfaceWavyRibs) {
+    if (isWavy && activeSurfEntry.ribs) {
+      for (const rib of activeSurfEntry.ribs) {
         drawList.push({
           id: rib.id,
           pickId: rib.id,
@@ -967,8 +868,8 @@ function renderFrame(dtMs = 0, opts = null) {
           priority: 1.4,
         });
       }
-    } else if (isRibs) {
-      for (const rib of surfaceRibBars) {
+    } else if (isRibs && activeSurfEntry.ribs) {
+      for (const rib of activeSurfEntry.ribs) {
         drawList.push({
           id: rib.id,
           pickId: rib.id,
@@ -981,20 +882,20 @@ function renderFrame(dtMs = 0, opts = null) {
           priority: 1.4,
         });
       }
-    } else if (isCylinder) {
+    } else if (isCylinder && activeSurfEntry.core) {
       drawList.push({
-        id: surfaceCylinderCore.id,
-        pickId: surfaceCylinderCore.id,
-        label: surfaceCylinderCore.label,
-        mesh: surfaceCylinderCore.mesh,
+        id: activeSurfEntry.core.id,
+        pickId: activeSurfEntry.core.id,
+        label: activeSurfEntry.core.label,
+        mesh: activeSurfEntry.core.mesh,
         color3D: [0.91, 0.86, 0.76],
         opacity: 0.95,
         visible: true,
         shininess: 24,
         priority: 1.4,
       });
-    } else if (isProcSurf && surfaceProceduralBones.length > 0) {
-      for (const bone of surfaceProceduralBones) {
+    } else if (isProcSurf && activeSurfEntry.bones?.length > 0) {
+      for (const bone of activeSurfEntry.bones) {
         drawList.push({
           id: bone.id,
           pickId: bone.id,
@@ -1185,6 +1086,7 @@ function renderFrame(dtMs = 0, opts = null) {
     lightPreset: labState.lightPreset || "dramatic",
     clearColor: pal.clearColor,
     maxDpr: isInteractiveDrag ? 1.35 : 2.0,
+    fastOutlineMode: isInteractiveDrag,
   });
   labAxisGizmo?.render(viewport.lastCamBasis);
 
@@ -1645,8 +1547,7 @@ $("btn-reset").addEventListener("click", () => {
   labState.tx = createTransducerState({ probeType: labState.tx.probeType, compressPct: 12 });
   labState.slideSliderA = 0;
   labState.slideSliderB = 0;
-  labState.surfaceAngleDeg = surfaceInclined.setAngleDeg(15);
-  surfaceInclinedMesh = surfaceInclined.buildMesh();
+  labState.surfaceAngleDeg = surfaceRegistry.setInclinedAngle(15);
   labState.surfaceRespPct = 0;
   labState.touchMode = "orbit";
   labState.showForearmInHand = true;
@@ -1656,8 +1557,7 @@ $("btn-reset").addEventListener("click", () => {
   labState.handedness = "left";
   labState.handJoints = createNeutralHandJoints({ handedness: "left" });
   if (isProceduralSurfaceId(labState.surfaceId)) {
-    surfaceProcedural.applyPreset(labState.surfaceId);
-    rebuildProceduralSurfaceGeometry();
+    surfaceRegistry.applyProceduralPreset(labState.surfaceId);
   }
   labState.procedural = createDefaultProceduralParams();
   savePalettePrefs();
@@ -1703,8 +1603,7 @@ document.querySelectorAll("[data-surface]").forEach((btn) => {
   btn.addEventListener("click", () => {
     labState.surfaceId = btn.dataset.surface;
     if (isProceduralSurfaceId(labState.surfaceId)) {
-      surfaceProcedural.applyPreset(labState.surfaceId);
-      rebuildProceduralSurfaceGeometry();
+      surfaceRegistry.applyProceduralPreset(labState.surfaceId);
     }
     cancelSmoothTick();
     poseSmoother.reset(null);
@@ -1722,21 +1621,20 @@ const bindProcSurfSlider = (id, valId, fmt, onChange) => {
     const n = Number(el.value);
     if (vEl) vEl.textContent = fmt(n);
     onChange(n);
-    rebuildProceduralSurfaceGeometry();
     scheduleRender({ sceneDirty: true, directInteract: true, interactiveDrag: true });
   });
 };
 bindProcSurfSlider("sl-surf-curv-u", "val-surf-curv-u", (v) => `${v >= 0 ? "+" : ""}${v}%`, (v) => {
-  surfaceProcedural.setParams({ curvatureU: v / 100 });
+  surfaceRegistry.setProceduralParams({ curvatureU: v / 100 });
 });
 bindProcSurfSlider("sl-surf-curv-v", "val-surf-curv-v", (v) => `${v >= 0 ? "+" : ""}${v}%`, (v) => {
-  surfaceProcedural.setParams({ curvatureV: v / 100 });
+  surfaceRegistry.setProceduralParams({ curvatureV: v / 100 });
 });
 bindProcSurfSlider("sl-surf-bone", "val-surf-bone", (v) => `${v}%`, (v) => {
-  surfaceProcedural.setParams({ boneRidgeStrength: v / 100 });
+  surfaceRegistry.setProceduralParams({ boneRidgeStrength: v / 100 });
 });
 bindProcSurfSlider("sl-surf-soft", "val-surf-soft", (v) => `${v}%`, (v) => {
-  surfaceProcedural.setParams({ softness01: v / 100 });
+  surfaceRegistry.setProceduralParams({ softness01: v / 100 });
 });
 
 // Selector de lateralidad Mano Derecha / Mano Izquierda (M-PRO-30)
@@ -1755,8 +1653,7 @@ document.querySelectorAll("[data-handedness]").forEach((btn) => {
 
 $("sl-surface-angle").addEventListener("input", (e) => {
   const angle = Number(e.target.value);
-  labState.surfaceAngleDeg = surfaceInclined.setAngleDeg(angle);
-  surfaceInclinedMesh = surfaceInclined.buildMesh();
+  labState.surfaceAngleDeg = surfaceRegistry.setInclinedAngle(angle);
   $("val-surface-angle").textContent = `${labState.surfaceAngleDeg}°`;
   $("lbl-surface-type").textContent = `Inclinado ${labState.surfaceAngleDeg}°`;
   $("lbl-surface-badge").textContent = `Nivel 1 · Inclinado ${labState.surfaceAngleDeg}°`;
@@ -1766,8 +1663,7 @@ $("sl-surface-angle").addEventListener("input", (e) => {
 $("sl-surface-resp").addEventListener("input", (e) => {
   const pct = Number(e.target.value);
   labState.surfaceRespPct = pct;
-  surfaceThorax.setInspiration(pct / 100);
-  surfaceThoraxMesh = surfaceThorax.buildMesh();
+  surfaceRegistry.setThoraxInspiration(pct / 100);
   $("val-surface-resp").textContent = `${pct}%`;
   $("lbl-surface-type").textContent = `Tórax Real (${pct}%)`;
   $("lbl-surface-badge").textContent = `Nivel 7 · Tórax (${pct}%)`;
