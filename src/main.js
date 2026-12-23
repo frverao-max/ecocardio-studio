@@ -41,7 +41,7 @@ import { TOOLTIPS, lookupStructureTooltip } from "./tooltip-catalog.js?v=2026122
 import { StylusOverlayLayer } from "../lapiz-spen-simulado/spen-overlay-layer.js?v=20261221tab01";
 import { NotesCaptureStudio } from "../notas-captura-spen/notes-capture-studio.js?v=20261220k";
 import { ThoraxSurfaceField } from "../superficie-torax/thorax-surface-field.mjs?v=20261223ec17";
-import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261222ec07";
+import { createSandboxSurfaceFields, SANDBOX_SURFACE_CATALOG } from "../superficie-torax/surface-sandbox.mjs?v=20261223ec19";
 import {
   ECO_PATIENT_PRESETS,
   DEFAULT_ECO_TISSUE_COLORS,
@@ -68,7 +68,7 @@ import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
-} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec18";
+} from "../objetos/mano-biomecanica/eco-corazon-hand-bridge.mjs?v=20261223ec19";
 
 const $ = (id) => document.getElementById(id);
 const thoraxSurfaceField = new ThoraxSurfaceField();
@@ -5040,7 +5040,7 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
   // Physical compression, venous tourniquet engorgement & arterial pulsation in canonical frame
   if (needsDeform) {
     const deformTargets = [
-      ...activeSurface.filter((s) => !s.thoraxPhysicsManaged),
+      ...activeSurface.filter((s) => !s.thoraxPhysicsManaged && !s.sandboxPhysicsManaged),
       ...(state.anatomyPack === "vessels" ? vesselStructures : []),
     ];
     applyCompressionAndPulse(deformTargets, localPose, comp01, arterialPulse, {
@@ -5072,6 +5072,22 @@ function renderOnce(forceMonitor = false, pulseTick = false, skip3D = false) {
         thoraxSurfaceField.applySkinPhysics(thoraxSkin, tc, inspForSkin, isDraggingNow);
         lastThoraxSkinRef = thoraxSkin;
         lastThoraxSkinSig = isDraggingNow ? `${thoraxSkinSig}|drag` : thoraxSkinSig;
+      }
+    }
+  } else if (!skip3D && state.activeLab === "surfaces" && sandboxFields[state.sandboxSurface]) {
+    // EC-19: Deformación elástica en tiempo real + tope rígido óseo en las 10 superficies HD
+    const sandboxSkin = activeSurface.find((s) => s.sandboxPhysicsManaged);
+    if (sandboxSkin) {
+      const tc = lastThoraxContact;
+      const tcSig = tc
+        ? `${tc.surfacePoint[0].toFixed(2)},${tc.surfacePoint[1].toFixed(2)},${tc.surfacePoint[2].toFixed(2)},${tc.effectiveIndentCm.toFixed(3)},${tc.boneBlocked ? 1 : 0}`
+        : "none";
+      const sandboxSkinSig = `sbx|${state.sandboxSurface}|${tcSig}|${hasSurfTf ? 1 : 0}`;
+      const isDraggingNow = activePointers.size > 0 || Boolean(heldVirtualKey);
+      if (state.showSurface && state.showSkin && (forceMonitor || sandboxSkin !== lastThoraxSkinRef || sandboxSkinSig !== lastThoraxSkinSig || hasSurfTf)) {
+        sandboxFields[state.sandboxSurface].applySurfaceIndentation(sandboxSkin, tc, { skipNormals: isDraggingNow });
+        lastThoraxSkinRef = sandboxSkin;
+        lastThoraxSkinSig = isDraggingNow ? `${sandboxSkinSig}|drag` : sandboxSkinSig;
       }
     }
   }

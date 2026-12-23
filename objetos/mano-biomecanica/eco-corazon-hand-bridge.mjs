@@ -524,8 +524,8 @@ export function createEcoCorazonHandBridge({ parsedFco = null } = {}) {
         const lLen = Math.hypot(lx, ly, lz) || 1;
         lx /= lLen; ly /= lLen; lz /= lLen;
 
-        // Marco base ergonómico: Izquierda deg=95° (pulgar +Y, muñeca lateral izq.), Derecha deg=-85° (pulgar +Y, muñeca lateral der.)
-        const baseRad = ((side === "left" ? 95 : -85) * Math.PI) / 180;
+        // Marco base ergonómico: Izquierda deg=95° (pulgar +Y, muñeca abajo-der +X,-Y), Derecha deg=85° (pulgar +Y, muñeca abajo-izq -X,-Y)
+        const baseRad = ((side === "left" ? 95 : 85) * Math.PI) / 180;
         const cb = Math.cos(baseRad), sb = Math.sin(baseRad);
         const bmX = lx * cb + ux * sb;
         const bmY = ly * cb + uy * sb;

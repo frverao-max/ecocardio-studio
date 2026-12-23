@@ -767,6 +767,8 @@ export class ParametricSurfaceField {
       {
         id: "skin",
         isSandboxSurface: true,
+        sandboxPhysicsManaged: true,
+        _topLayerVerts: layerVerts,
         name: `Superficie ${this.spec.label}`,
         shortLabel: this.spec.shortLabel,
         layer: "surface",
@@ -919,6 +921,85 @@ export class ParametricSurfaceField {
     }
 
     return out;
+  }
+
+  /**
+   * EC-19: Indentación elástica viva (zero-GC) sobre cualquiera de las 10 superficies HD
+   * bajo la huella del transductor, respetando tope óseo rígido en crestas/costillas/reborde.
+   */
+  applySurfaceIndentation(skinStructure, contact, { skipNormals = false } = {}) {
+    if (!skinStructure || !skinStructure.mesh || !skinStructure.restPositions) return;
+    const indentCm = contact && Number.isFinite(contact.effectiveIndentCm) ? contact.effectiveIndentCm : 0;
+    const qIndent = indentCm < 0.006 ? 0 : Math.round(indentCm * 100) / 100;
+    const sp = contact?.surfacePoint || [0, 0, 5.5];
+    const sn = contact?.surfaceNormal || [0, 0, 1];
+    const sig = qIndent > 0
+      ? `${qIndent}|${Math.round(sp[0] * 10)},${Math.round(sp[1] * 10)},${Math.round(sp[2] * 10)}|${skipNormals ? 0 : 1}`
+      : "0";
+    if (skinStructure._lastSandboxIndentSig === sig) return;
+    skinStructure._lastSandboxIndentSig = sig;
+
+    const rest = skinStructure.restPositions;
+    const out = skinStructure.mesh.positions;
+    if (!skinStructure._restNormals && skinStructure.mesh.normals) {
+      skinStructure._restNormals = new Float32Array(skinStructure.mesh.normals);
+    }
+
+    if (qIndent <= 0) {
+      if (skinStructure._wasSandboxIndented) {
+        out.set(rest);
+        if (skinStructure._restNormals) {
+          skinStructure.mesh.normals.set(skinStructure._restNormals);
+          skinStructure.mesh._normalsDirty = true;
+        }
+        skinStructure.mesh._gpuVersion = (skinStructure.mesh._gpuVersion || 0) + 1;
+        skinStructure._wasSandboxIndented = false;
+      }
+      return;
+    }
+
+    const topVerts = skinStructure._topLayerVerts || Math.floor(rest.length / 6);
+    const spX = sp[0], spY = sp[1], spZ = sp[2];
+    const snX = sn[0], snY = sn[1], snZ = sn[2];
+    const sigmaSq = 4.6;
+    const invSigmaSq = 1 / sigmaSq;
+    const maxDistSq = sigmaSq * 4.5;
+
+    // Copiar capa superior y aplicar depresión elástica modulada por rigidez ósea local
+    out.set(rest);
+    const topFloats = Math.min(rest.length, topVerts * 3);
+    for (let i = 0; i < topFloats; i += 3) {
+      const x = rest[i], y = rest[i + 1], z = rest[i + 2];
+      const rx = x - spX, ry = y - spY, rz = z - spZ;
+      const distSq = rx * rx + ry * ry + rz * rz;
+      if (distSq < maxDistSq) {
+        let boneResist = 1.0;
+        if (this.kind === "wavy") {
+          const dRidge = Math.min(Math.abs(x + 2.9), Math.abs(x - 2.9));
+          boneResist = 1.0 - 0.86 * Math.exp(-Math.pow(dRidge / 0.85, 2));
+        } else if (this.kind === "ribs") {
+          let dMin = 99;
+          for (const ryRib of [-4.5, -1.5, 1.5, 4.5]) {
+            const d = Math.abs(y - ryRib);
+            if (d < dMin) dMin = d;
+          }
+          boneResist = 1.0 - 0.86 * Math.exp(-Math.pow(dMin / 0.56, 2));
+        } else if (this.kind === "ridge" && y > 0.7) {
+          boneResist = 1.0 - 0.84 * Math.exp(-Math.pow((y - 1.6) / 0.88, 2));
+        }
+        const d = qIndent * boneResist * Math.exp(-distSq * invSigmaSq);
+        out[i] = x - snX * d;
+        out[i + 1] = y - snY * d;
+        out[i + 2] = z - snZ * d;
+      }
+    }
+
+    if (!skipNormals) {
+      skinStructure.mesh.normals = computeVertexNormals(out, skinStructure.mesh.indices);
+      skinStructure.mesh._normalsDirty = true;
+    }
+    skinStructure.mesh._gpuVersion = (skinStructure.mesh._gpuVersion || 0) + 1;
+    skinStructure._wasSandboxIndented = true;
   }
 }
 
