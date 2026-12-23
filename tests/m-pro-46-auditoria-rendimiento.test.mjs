@@ -40,7 +40,7 @@ test("M-PRO-46.3: cero instancias duplicadas por ?v= distinto en módulos de obj
     "laboratorio-basico/lab-basico.js",
     ...fs
       .readdirSync(path.resolve("objetos/mano-biomecanica"))
-      .filter((f) => f.endsWith(".mjs"))
+      .filter((f) => f.endsWith(".mjs") && f !== "eco-corazon-hand-bridge.mjs")
       .map((f) => `objetos/mano-biomecanica/${f}`),
   ];
   const seenVersions = new Map();

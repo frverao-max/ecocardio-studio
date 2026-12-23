@@ -57,6 +57,15 @@ import {
   applySelectionVfxToDrawItems,
 } from "../objetos/mano-biomecanica/inspector-y-vfx-mano.mjs?v=20261223mpro46";
 import {
+  ATLAS_CATEGORIES,
+  buildAnatomyIndex,
+  filterAnatomyIndex,
+  createNetterQuizSession,
+  getCurrentQuizQuestion,
+  evaluateNetterQuizPick,
+  nextNetterQuizQuestion,
+} from "../objetos/mano-biomecanica/atlas-netter-ui.mjs?v=20261223mpro47";
+import {
   PROCEDURAL_PRESETS,
   createDefaultProceduralParams,
   generateProceduralHandVariant,
@@ -347,6 +356,7 @@ function syncPanels() {
   $("panel-hand-isolated").hidden = m !== "hand";
   if ($("panel-hand-global-motions")) $("panel-hand-global-motions").hidden = m !== "hand";
   $("panel-hand-fingers").hidden = m !== "hand";
+  if ($("panel-atlas-netter")) $("panel-atlas-netter").hidden = m === "transducer";
   $("panel-ergonomics").hidden = m === "transducer";
   if ($("panel-procedural")) $("panel-procedural").hidden = m === "transducer";
   syncProceduralUi();
@@ -1091,6 +1101,9 @@ function renderFrame(dtMs = 0, opts = null) {
   labAxisGizmo?.render(viewport.lastCamBasis);
 
   updateHud(displayPacket, handResult);
+  if (!isInteractiveDrag && labState.mode !== "transducer") {
+    refreshAtlasNetterIndex(drawList);
+  }
   if (displayPacket && labState.mode !== "hand") {
     renderNotchScreen(displayPacket, probeSpec);
   }
@@ -2618,7 +2631,39 @@ function clearSelectionVfx() {
   stopVfxPulseLoop();
   if ($("anatomy-inspector-popup")) $("anatomy-inspector-popup").hidden = true;
   if ($("btn-popup-isolate")) $("btn-popup-isolate").classList.remove("is-active");
+  if ($("btn-atlas-isolate")) $("btn-atlas-isolate").classList.remove("is-active");
+  renderAtlasList();
   if (cachedScene) renderCameraOnly(2.0);
+}
+
+function selectAnatomyPieceById(pid, label, bounds, opts = {}) {
+  if (!pid) return;
+  labState.selectedPickId = pid;
+  labState.selectedLabel = label || pid;
+  labState.selectedBounds = bounds || null;
+
+  const card = resolveAnatomyInspectorCard(pid, label);
+  const style = VFX_HIGHLIGHT_STYLES[labState.vfxStyleId] || VFX_HIGHLIGHT_STYLES[DEFAULT_VFX_STYLE_ID];
+  setStatusHint(`✦ ${card.title} (${style.shortLabel})`);
+
+  if (opts.focusCamera && bounds?.center) {
+    labState.camera.target = [bounds.center[0], bounds.center[1], bounds.center[2]];
+    labState.camera.distance = Math.max(2.6, Math.min(18, (bounds.radius || 2.8) * 2.7));
+    if ($("lbl-zoom-dist")) $("lbl-zoom-dist").textContent = `${labState.camera.distance.toFixed(1)} cm`;
+  }
+
+  const popup = $("anatomy-inspector-popup");
+  if (popup && (labState.inspectorPopupEnabled || opts.forcePopup)) {
+    syncPopupVfxTheme();
+    if ($("popup-category")) $("popup-category").textContent = card.category;
+    if ($("popup-title")) $("popup-title").textContent = card.title;
+    if ($("popup-plate")) $("popup-plate").textContent = card.netterPlate;
+    if ($("popup-bio")) $("popup-bio").textContent = card.biomechanics;
+    if ($("popup-clinical")) $("popup-clinical").textContent = card.clinicalNote;
+    popup.hidden = false;
+  }
+  renderAtlasList();
+  startVfxPulseLoop();
 }
 
 function selectAndInspectPieceAt(clientX, clientY) {
@@ -2630,26 +2675,23 @@ function selectAndInspectPieceAt(clientX, clientY) {
 
   const pid = hit.pickId || hit.id || "";
   if (!pid) return;
-  labState.selectedPickId = pid;
-  labState.selectedLabel = hit.label || pid;
-  labState.selectedBounds = hit.mesh?.bounds || null;
-
   spawnVfxPing(cssX, cssY);
-  const card = resolveAnatomyInspectorCard(pid, hit.label);
-  const style = VFX_HIGHLIGHT_STYLES[labState.vfxStyleId] || VFX_HIGHLIGHT_STYLES[DEFAULT_VFX_STYLE_ID];
-  setStatusHint(`✦ ${card.title} (${style.shortLabel})`);
 
-  const popup = $("anatomy-inspector-popup");
-  if (popup && labState.inspectorPopupEnabled) {
-    syncPopupVfxTheme();
-    if ($("popup-category")) $("popup-category").textContent = card.category;
-    if ($("popup-title")) $("popup-title").textContent = card.title;
-    if ($("popup-plate")) $("popup-plate").textContent = card.netterPlate;
-    if ($("popup-bio")) $("popup-bio").textContent = card.biomechanics;
-    if ($("popup-clinical")) $("popup-clinical").textContent = card.clinicalNote;
-    popup.hidden = false;
+  // Si el Mini-Quiz Netter está activo, evaluar la respuesta directamente en el 3D
+  if (atlasQuizSession?.active) {
+    const card = resolveAnatomyInspectorCard(pid, hit.label);
+    const res = evaluateNetterQuizPick(atlasQuizSession, pid, card.title);
+    renderAtlasQuizUi();
+    if (res.correct) {
+      selectAnatomyPieceById(pid, hit.label, hit.mesh?.bounds || null, { forcePopup: false });
+      setStatusHint(`✅ ${res.message}`);
+    } else {
+      setStatusHint(`❌ ${res.message}`);
+    }
+    return;
   }
-  startVfxPulseLoop();
+
+  selectAnatomyPieceById(pid, hit.label, hit.mesh?.bounds || null);
 }
 
 $("chk-inspector-popup")?.addEventListener("change", (e) => {
@@ -2680,11 +2722,180 @@ $("btn-popup-focus")?.addEventListener("click", () => {
   if ($("lbl-zoom-dist")) $("lbl-zoom-dist").textContent = `${labState.camera.distance.toFixed(1)} cm`;
   renderCameraOnly(2.0);
 });
-$("btn-popup-isolate")?.addEventListener("click", () => {
+function toggleIsolateSelected() {
+  if (!labState.selectedPickId) {
+    setStatusHint("Primero selecciona una estructura en el 3D o en el buscador Netter.");
+    return;
+  }
   labState.isolateSelected = !labState.isolateSelected;
   $("btn-popup-isolate")?.classList.toggle("is-active", labState.isolateSelected);
+  $("btn-atlas-isolate")?.classList.toggle("is-active", labState.isolateSelected);
   if (cachedScene) renderCameraOnly(2.0);
+  setStatusHint(labState.isolateSelected ? "Modo Aislar activo · resto atenuado" : "Modo Aislar desactivado");
+}
+
+$("btn-popup-isolate")?.addEventListener("click", toggleIsolateSelected);
+$("btn-atlas-isolate")?.addEventListener("click", toggleIsolateSelected);
+
+// =============================================================================
+// ATLAS NETTER INTERACTIVO · BUSCADOR Y MINI-QUIZ 3D (M-PRO-47)
+// =============================================================================
+let atlasIndex = [];
+let atlasIndexSig = "";
+let atlasCategory = "all";
+let atlasQuery = "";
+let atlasQuizSession = null;
+
+function initAtlasCategoryButtons() {
+  const row = $("atlas-cat-row");
+  if (!row) return;
+  row.innerHTML = "";
+  for (const cat of ATLAS_CATEGORIES) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `btn${cat.id === atlasCategory ? " is-active" : ""}`;
+    btn.dataset.atlasCat = cat.id;
+    btn.textContent = cat.label;
+    btn.addEventListener("click", () => {
+      atlasCategory = cat.id;
+      row.querySelectorAll("[data-atlas-cat]").forEach((b) => {
+        b.classList.toggle("is-active", b.dataset.atlasCat === atlasCategory);
+      });
+      renderAtlasList();
+    });
+    row.appendChild(btn);
+  }
+}
+
+function refreshAtlasNetterIndex(drawList) {
+  const nextIndex = buildAnatomyIndex(drawList, resolveAnatomyInspectorCard);
+  const sig = `${nextIndex.length}|${nextIndex[0]?.pickId || ""}|${nextIndex[nextIndex.length - 1]?.pickId || ""}`;
+  atlasIndex = nextIndex;
+  if ($("lbl-atlas-count")) $("lbl-atlas-count").textContent = `${atlasIndex.length} piezas`;
+  if (sig !== atlasIndexSig) {
+    atlasIndexSig = sig;
+    renderAtlasList();
+  }
+}
+
+function renderAtlasList() {
+  const listEl = $("atlas-structure-list");
+  if (!listEl) return;
+  const filtered = filterAnatomyIndex(atlasIndex, atlasQuery, atlasCategory);
+  if ($("lbl-atlas-count")) {
+    $("lbl-atlas-count").textContent =
+      atlasQuery || atlasCategory !== "all"
+        ? `${filtered.length}/${atlasIndex.length}`
+        : `${atlasIndex.length} piezas`;
+  }
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<div class="sub-label" style="padding:6px 2px;">Sin coincidencias en las capas visibles. Activa más capas anatómicas arriba.</div>`;
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  for (const entry of filtered) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `atlas-item-btn${entry.pickId === labState.selectedPickId ? " is-selected" : ""}`;
+    btn.title = `${entry.title} · ${entry.netterPlate}`;
+    btn.innerHTML = `<span class="atlas-item-title">${entry.title}</span><span class="atlas-item-tag">${entry.categoryId}</span>`;
+    btn.addEventListener("click", () => {
+      selectAnatomyPieceById(entry.pickId, entry.title, entry.bounds, {
+        focusCamera: true,
+        forcePopup: true,
+      });
+    });
+    frag.appendChild(btn);
+  }
+  listEl.innerHTML = "";
+  listEl.appendChild(frag);
+}
+
+function renderAtlasQuizUi() {
+  const box = $("atlas-quiz-box");
+  if (!box) return;
+  if (!atlasQuizSession) {
+    box.hidden = true;
+    $("btn-atlas-quiz")?.classList.remove("is-active");
+    return;
+  }
+  box.hidden = false;
+  $("btn-atlas-quiz")?.classList.add("is-active");
+  const total = atlasQuizSession.questions.length;
+  const q = getCurrentQuizQuestion(atlasQuizSession);
+  if ($("atlas-quiz-score")) {
+    $("atlas-quiz-score").textContent = `${atlasQuizSession.score}/${total} pts · Racha ${atlasQuizSession.streak}`;
+  }
+  const fbEl = $("atlas-quiz-feedback");
+  const nextBtn = $("btn-quiz-next");
+
+  if (!q || atlasQuizSession.finished) {
+    if ($("atlas-quiz-progress")) $("atlas-quiz-progress").textContent = "Quiz completado";
+    if ($("atlas-quiz-prompt")) $("atlas-quiz-prompt").textContent = `Resultado final: ${atlasQuizSession.score} de ${total} aciertos.`;
+    if ($("atlas-quiz-clue")) $("atlas-quiz-clue").textContent = "Pulsa «🎯 Mini-Quiz» para empezar una ronda nueva.";
+    if (fbEl) fbEl.hidden = true;
+    if (nextBtn) nextBtn.hidden = true;
+    return;
+  }
+
+  if ($("atlas-quiz-progress")) $("atlas-quiz-progress").textContent = `Pregunta ${atlasQuizSession.currentIndex + 1}/${total}`;
+  if ($("atlas-quiz-prompt")) $("atlas-quiz-prompt").textContent = `Encuentra en el 3D: ${q.title}`;
+  if ($("atlas-quiz-clue")) $("atlas-quiz-clue").textContent = `${q.categoryLabel} · ${q.netterPlate}`;
+
+  if (atlasQuizSession.lastFeedback && fbEl) {
+    fbEl.hidden = false;
+    fbEl.className = `atlas-quiz-feedback ${atlasQuizSession.lastFeedback.correct ? "is-ok" : "is-err"}`;
+    fbEl.textContent = atlasQuizSession.lastFeedback.message;
+    if (nextBtn) nextBtn.hidden = !atlasQuizSession.lastFeedback.correct;
+  } else {
+    if (fbEl) fbEl.hidden = true;
+    if (nextBtn) nextBtn.hidden = true;
+  }
+}
+
+$("inp-atlas-search")?.addEventListener("input", (e) => {
+  atlasQuery = e.target.value || "";
+  renderAtlasList();
 });
+
+$("btn-atlas-quiz")?.addEventListener("click", () => {
+  if (atlasIndex.length === 0) {
+    setStatusHint("Activa al menos una capa anatómica para iniciar el Mini-Quiz.");
+    return;
+  }
+  clearSelectionVfx();
+  atlasQuizSession = createNetterQuizSession(atlasIndex, {
+    count: 5,
+    categoryId: atlasCategory,
+    seed: Date.now() % 100000,
+  });
+  renderAtlasQuizUi();
+  const q = getCurrentQuizQuestion(atlasQuizSession);
+  if (q) setStatusHint(`🎯 Mini-Quiz Netter: toca «${q.title}» en el visor 3D`);
+});
+
+$("btn-quiz-hint")?.addEventListener("click", () => {
+  const q = getCurrentQuizQuestion(atlasQuizSession);
+  if (!q) return;
+  selectAnatomyPieceById(q.pickId, q.title, q.bounds, { focusCamera: true, forcePopup: false });
+  setStatusHint(`Pista enfocada: ${q.title} (${q.netterPlate})`);
+});
+
+$("btn-quiz-next")?.addEventListener("click", () => {
+  if (!atlasQuizSession) return;
+  clearSelectionVfx();
+  nextNetterQuizQuestion(atlasQuizSession);
+  renderAtlasQuizUi();
+});
+
+$("btn-quiz-stop")?.addEventListener("click", () => {
+  atlasQuizSession = null;
+  renderAtlasQuizUi();
+  clearSelectionVfx();
+  setStatusHint("Mini-Quiz Netter finalizado");
+});
+
+initAtlasCategoryButtons();
 
 // Arranque inicial
 buildPaletteAndShortcutMenus();
